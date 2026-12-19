@@ -1,0 +1,199 @@
+# nomiss
+
+Everything a software project needs, from idea to retirement, written down once
+so it stops living in one head. Two halves:
+
+- **The blueprint** (`blueprint/`): general guidance, one markdown file per
+  node. What the activity is for, what to do, what goes wrong, how to know it is
+  done, and what experience taught about it. Written by hand, reused everywhere.
+- **A project map** (`map/` inside each project's repo): what *this* project
+  decided for each node, and the evidence. Kept current by the AI agents that
+  work on the project, instead of the TODO.md and CHECKLIST.md files they would
+  otherwise scatter around.
+
+Anyone learning reads both: the blueprint says what and why, the real project
+maps show what it looked like when it was done.
+
+v1 is engineering only. No dates, timelines, budgets or reminders.
+
+## The blueprint
+
+```
+blueprint/
+  11-production-operations/
+    _phase.md              the phase: what it covers, why it exists, and
+                           `nodes:` its nodes in reading order (a name with
+                           no file yet is planned)
+    error-tracking.md      a node
+    backups-and-restore.md
+    ...
+```
+
+A node's id is its path without `.md`: `11-production-operations/error-tracking`.
+
+```markdown
+---
+title: Error tracking
+version: 2              # bump when the guidance changes in a way that matters
+changeability: easy     # easy | moderate | hard: how painful to change later
+ongoing: true           # set up once, then keeps running after it is "done"
+depends_on: [10-deployment/release-pipeline]
+feeds: [08-implementation/error-handling]   # where its findings send work back to
+concerns: [security, privacy]               # cross-cutting concerns it carries
+---
+
+## Purpose        why this exists
+## Guidance       what normally gets considered or done
+## Risks          what goes wrong, and the trade-offs
+## Deliverables   what exists when it is complete
+## Done when      acceptance criteria, checkable
+## From experience  real incidents and near misses, first person. Founder-written.
+```
+
+## A project map
+
+```
+my-project/
+  AGENTS.md                one line pointing at this repo's skill
+  map/
+    MAP.md                 which blueprint, and what the project is
+    11-production-operations/
+      error-tracking.md    only nodes the project has touched
+```
+
+A blueprint node with no file in `map/` is **not started**. That is how an
+unopened branch stays visible instead of silently skipped.
+
+```markdown
+---
+status: done            # not-started | in-progress | done | deferred | n/a | blocked
+key: true               # optional: show it under Key decisions
+guidance: 2             # the blueprint version this was decided against
+owner: you
+approval: none          # none | required | approved
+---
+
+## Decision       what this project decided            (required once in progress)
+## Evidence       links: commits, PRs, dashboards, docs (required once done)
+## Rationale      why                                  (optional)
+## Tasks          what is left                         (optional)
+## Notes          anything else                        (optional)
+## For the blueprint  a lesson worth promoting into the blueprint (optional)
+```
+
+Deferred and n/a are decisions, not misses: say why in **Decision**.
+
+## Phases
+
+Folder names, which are also the first part of every node id:
+
+```
+01-idea  02-discovery  03-product-definition  04-planning  05-design
+06-architecture  07-foundations  08-implementation  09-quality  10-deployment
+11-production-operations  12-analytics-feedback  13-growth  14-maintenance
+```
+
+Renaming a node file changes its id; the check reports the old project files as
+unknown, so rename both sides together.
+
+## Install
+
+```bash
+npm i -g nomiss
+```
+
+That puts `nomiss` on your PATH. `npx nomiss check` works too, but install it
+globally before `init`, so the skill link it makes does not point into npx's
+temporary cache. To edit the blueprint, run `npm link` in a clone of this repo
+instead: every project then sees your edits as you make them. Run each command from a
+project's root, or pass its path.
+
+## Using it in a project
+
+```bash
+nomiss init       # map/MAP.md, and one pointer line in AGENTS.md or CLAUDE.md
+nomiss serve      # the map on http://127.0.0.1:3005, live
+nomiss check      # what is missed, stale or missing evidence
+nomiss view       # the map once, as a static page in /tmp
+```
+
+`init` creates `map/MAP.md` and adds one line to the project's `AGENTS.md` (or
+`CLAUDE.md` if that is what it has), and to every other tracked `AGENTS.md` or
+`CLAUDE.md` in the repo, pointing at the skill. The line names no path on your
+machine, so it works for teammates, CI and cloud agents. It also links that skill into `~/.agents/skills` and
+`~/.claude/skills`, so Claude Code and Codex load it on their own. The
+instructions live here, not in each project, so improving them improves every
+project at once. Run it twice and nothing changes.
+
+Then ask your agent to fill the map ("fill the nomiss map"). The skill has
+it set `stage`, walk each phase up to it, find the evidence in the code
+(`skills/nomiss/phases.md` says where to look for every step), and ask
+you only what the code cannot answer, in one batch. From there the agent keeps
+the map current around every task, and runs the check before a release.
+
+## Seeing the map, live
+
+Run `nomiss serve` next to your dev server and keep the tab open. It
+watches the project's `map/` and the blueprint, and the page reloads whenever an
+agent (or you) changes a node. The node you had open stays open. Port 3005, or
+the next free one; `--port 4000` to choose.
+
+What is on it:
+
+It is laid out like a Figma file:
+
+- **The canvas**: every phase is a frame, every step a card inside it, joined
+  in lifecycle order. Your current phase has a blue outline and "You are here".
+  Dashed cards are steps with no guidance written yet. Drag or scroll to move
+  around, pinch or ⌘ + scroll to zoom, `⇧1` to fit everything.
+- **Layers** (left): the phases and their steps as a list. Click one to zoom
+  to it.
+- **Inspector** (right): with nothing selected, the project's progress bar and
+  its key decisions. Select a step to see the project's decision and evidence,
+  then its guidance, folded. Lines on the canvas show what the step depends on
+  (solid) and where its findings feed back (dashed).
+
+A node is key when the project marks it `key: true`, or when the blueprint
+says it is hard to change later (`changeability: hard`).
+
+A project can decide a node whose guidance is not written yet (the stack gets
+chosen before anyone writes "technology selection"): give it a file under
+`map/` anyway, with the id from the phase's `nodes:` list.
+
+## What check reports
+
+- **missed**: a step with no file, in a phase at or before the project's
+  `stage`, whether or not its guidance is written yet. This is the forgotten
+  work. Open it: decide it, defer it or mark it n/a, but do not leave it
+  unopened.
+- **behind**: a step still `not-started` in a phase the project has moved past
+  (a phase before `stage`). Opening a file is not a decision.
+- **stale**: the blueprint guidance changed since the node was decided
+  (`guidance` < the node's `version`). Re-read it and update the node.
+- **gaps**: in progress with no decision, done with no evidence, or evidence
+  that names no URL, commit, PR (`#142`) or file that exists in the project.
+- **invalid**: files check cannot trust: no frontmatter, a status that is not
+  one of the six, a `stage` that is not a phase number.
+- **unknown**: map files that match no step, written or planned (a typo, or a
+  renamed step).
+- **blocked**, and **for the blueprint** notes waiting to be promoted.
+- **not started**: steps ahead of the stage, or in the current phase. Phases
+  marked `scope: later` (04 in v1) are never reported.
+
+Exits 1 when anything is missed, behind, stale, invalid, unknown or has a gap,
+so an agent or CI can stop on it. Run it before every merge or deploy: that is
+the moment forgotten work should surface, and it needs no dates.
+
+Run any command from anywhere inside the project: it uses the nearest folder up
+that has `map/MAP.md`. A new map goes at the root of the git repository, one per
+repository, monorepos included.
+
+## Status
+
+Written: all of phase 11, and the steps the first production trials showed
+were missing or most often got wrong (privacy and users' rights, environments,
+migrations, payments, webhooks, notifications, email delivery, localization, AI
+features, deep links, everything that ships, accounts and access, the mobile
+release steps, secret rotation). The rest are planned: named in their phase's
+`nodes:` list, guidance still to write. The `From experience` sections are
+empty on purpose: they are yours to fill.

@@ -1,0 +1,132 @@
+---
+name: nomiss
+description: Fill in and keep current a project's nomiss map (the map/ folder next to the code), so nothing in the lifecycle gets missed. Use in any project that has map/MAP.md, before and after work, when asked where the project stands or what is missing, to fill the map for an existing project, to walk a new idea through its phases, or before a merge, release or deploy. Also use when the user says "nomiss", "engineering map", "map", "check the map" or "what did we miss".
+---
+
+# nomiss
+
+A project's map records what it decided at each step of its lifecycle, with
+evidence. The general guidance for every step lives in the blueprint.
+`nomiss path` prints where it is installed; in there:
+
+- `blueprint/`: one folder per phase; `_phase.md` lists its steps in `nodes:`.
+  A step with no file has no guidance written yet.
+- `README.md`: the file format.
+- What to look for in the code, and what to ask, for every phase and step:
+  [phases.md](phases.md). Read the part for the phase you are in.
+
+The map replaces TODO.md, CHECKLIST.md, PLAN.md and NOTES.md. Never create
+those. Remaining work goes under **Tasks** in the step it belongs to.
+
+## Pick the job
+
+1. **Fill**: the project has no map, or a thin one. Go to "Filling the map".
+2. **Work**: you are about to change code. Go to "Around every task".
+3. **Status**: the user asks where things stand. Run `nomiss check`,
+   then answer in three lines: the phase, what is missed, behind or stale, what
+   is next.
+4. **Release**: before a merge to main, a deploy or a launch, run the check and
+   refuse to call it ready while it exits 1 (anything missed, behind, stale,
+   invalid, unknown or with a gap).
+   Say what is missing; the user decides.
+
+## Filling the map
+
+For an existing codebase, the code answers most questions. Ask only what it
+cannot.
+
+1. If there is no `map/MAP.md`, run `nomiss init`. Write two or three
+   sentences under its heading: what the project is, who uses it, whether it is
+   live.
+2. Set `stage` in `map/MAP.md` to the furthest phase reached. Signals: deployed
+   to production → at least 10; real users → 11; analytics in place → 12. Code
+   being written, not live → 8. Only an idea → 1. One map per repository, at
+   its root, even in a monorepo: `stage` is the furthest phase any shipped part
+   has reached, and a part that is behind (the mobile app still in store
+   review) says so in each step's **Decision** ("web: done; iOS: in review").
+3. Walk the phases from 01 up to `stage`. For each step in the phase's `nodes:`
+   list, use [phases.md](phases.md) to find the evidence, then write the step's
+   file (`map/<phase>/<step>.md`):
+   - Found it in the code: `status: done` or `in-progress`, the decision in one
+     sentence, the files or commits as **Evidence**.
+   - Clearly does not apply (no mobile app, so no app store): `status: n/a`,
+     one line why.
+   - Chosen to leave for later: `status: deferred`, one line why and when it
+     would matter (a size, a load, an event; never a date).
+   - Not done, and it should be: `status: not-started` or `in-progress` with
+     **Tasks**. This is the point of the map: say it plainly. In a phase the
+     project has moved past, check reports a not-started step as **behind**.
+     Leave it that way until it is really started or decided; that report is
+     the point.
+   - Cannot tell from the code: collect it as a question.
+4. Ask the collected questions in one batch, grouped by phase, at most ten,
+   each answerable in a line. Write the answers into the steps.
+5. Mark `key: true` on the few decisions that shape everything else: the stack,
+   the architecture, the MVP scope, the data model.
+6. Move what existing TODO or checklist files say into the steps they belong
+   to, then tell the user which files are now redundant. Delete them only when
+   asked.
+7. Run `nomiss check` and report the result.
+
+For a new idea with no code, walk phases 01 to 03 as an interview instead:
+one phase at a time, the questions from [phases.md](phases.md), the answers
+written into the steps as you go. Stop at the end of each phase and show what
+was recorded.
+
+## Around every task
+
+Before:
+
+1. Find the steps the task touches. Usually more than the obvious one: a
+   payment webhook touches implementation, and also error tracking, logs and
+   alerting. Grep the blueprint for the task's nouns.
+2. Read the blueprint step (all of it, **Risks** and **Done when** too) and the
+   project's file for it.
+3. Run `nomiss check`. Report anything **missed** before starting,
+   even if unrelated. If a step you touch is **stale**, re-read its guidance
+   and say what changed.
+
+While working, record decisions in their step as you make them. If the work
+changes a decision recorded elsewhere, update that step too.
+
+After:
+
+- `status` honestly: done means the blueprint's **Done when** holds, not that
+  code was written. Unsure: `in-progress`, and say what is missing.
+- **Evidence** for done: commits, PRs, file paths, dashboard links.
+- Updating a stale step: set `guidance` to the blueprint's current `version`.
+- The first sentence of **Decision** is what the map shows: the decision itself.
+- A lesson the blueprint lacks goes under **For the blueprint** in the project
+  step. Never edit the blueprint from project work.
+- Moved into a new phase (first deploy, launch, first users)? Raise `stage`
+  and say so.
+- Run the check again and report it, including what is still not started in
+  the phases you touched.
+
+Never mark a step done, n/a or deferred to make the check pass.
+
+## Writing a step file
+
+```markdown
+---
+status: in-progress   # not-started | in-progress | done | deferred | n/a | blocked
+key: true             # only for the few shaping decisions
+guidance: 1           # the step's `version` in the blueprint; 0 if it has no guidance file yet
+---
+
+## Decision
+
+One sentence: what was decided. Then the details that matter.
+
+## Tasks
+
+- What is left, each item checkable.
+
+## Evidence
+
+- app/api/contact/route.ts
+- 39c158e: Turnstile verified server-side
+```
+
+Short. A reader should get the decision in five seconds and the proof in ten.
+Point at files and commits instead of copying code.
