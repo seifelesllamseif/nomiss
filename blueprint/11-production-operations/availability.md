@@ -8,39 +8,36 @@ feeds: [06-architecture/infrastructure, 11-production-operations/incident-respon
 concerns: [risk]
 ---
 
+## What breaks
+
+Without an honest outside check, the product can be down for users while every
+signal says it is fine.
+
 ## Purpose
 
-Know the product is down before a user tells you. Every other signal assumes the
-thing is reachable; this is the one that checks.
+Know the product is down before a user tells you.
 
 ## Guidance
 
-- Check from outside your own infrastructure, from more than one region. A check
-  that runs on the server it is checking goes down with it.
-- Check what users actually do, not just that a port answers: load the main
-  page, hit one authenticated API route, and a health endpoint that touches the
-  database.
-- Keep the health endpoint honest and cheap: it checks the database and any
-  dependency the app cannot work without, it does not run business logic, and it
-  is not cached.
-- Watch the providers you depend on (database host, email, auth, payments).
-  Subscribe to their status pages so their outage is not a mystery on your side.
-- Keep the uptime history. "Was it down last Tuesday" comes up.
+- ==Check from outside your infrastructure==, from more than one place.
+- Check what users do: the main page, one authenticated route, and a health
+  endpoint.
+- Make the health endpoint touch the database and any hard dependency, skip
+  business logic, and never cache it.
+- Follow the status of the providers you depend on.
+- Keep the uptime history.
 
 ## Risks
 
-- A health check that returns 200 while the app is broken (static page, cached
-  response, no database touch) is worse than none: it says all is well.
-- Too frequent checks on a serverless app can keep it warm and hide cold-start
-  latency real users see.
-- A public status page is a promise. Skip it until someone needs it.
+- A health check that passes while the app is broken, which is worse than none.
+- Checks frequent enough to keep a serverless app warm and hide cold starts.
+- A public status page is a promise; skip it until someone needs it.
 
 ## Deliverables
 
-- External uptime checks on the main page, one authenticated route and a health
-  endpoint.
-- A health endpoint that touches the database.
-- A list of critical providers and where their status lives.
+- External checks on the main page, an authenticated route and a health endpoint
+  that touches the database, and a list of critical providers and their status
+  pages.
 
 ## Done when
 

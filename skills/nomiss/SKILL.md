@@ -60,7 +60,10 @@ cannot.
      the point.
    - Cannot tell from the code: collect it as a question.
 4. Ask the collected questions in one batch, grouped by phase, at most ten,
-   each answerable in a line. Write the answers into the steps.
+   each answerable in a line. If your tool has a question prompt (choices the
+   user clicks), use it, with likely answers as options; otherwise ask in one
+   message. A subagent cannot ask: it returns the questions to its parent,
+   which asks. Write the answers into the steps.
 5. Mark `key: true` on the few decisions that shape everything else: the stack,
    the architecture, the MVP scope, the data model.
 6. Move what existing TODO or checklist files say into the steps they belong
@@ -71,7 +74,11 @@ cannot.
 For a new idea with no code, walk phases 01 to 03 as an interview instead:
 one phase at a time, the questions from [phases.md](phases.md), the answers
 written into the steps as you go. Stop at the end of each phase and show what
-was recorded.
+was recorded. If you can search the web, search existing-alternatives and
+market-research yourself before asking: write what you found with links and
+keep both `in-progress` until the user confirms (market-research until they
+have used the main competitors). Never narrow the idea to make an answer
+easier; a cut goes in scope-boundaries with who asked for it.
 
 ## Around every task
 
@@ -95,6 +102,9 @@ After:
   code was written. Unsure: `in-progress`, and say what is missing.
 - **Evidence** for done: commits, PRs, file paths, dashboard links.
 - Updating a stale step: set `guidance` to the blueprint's current `version`.
+- A changed decision: rewrite **Decision** in place and say why under
+  **Rationale**; never keep the old plan beside it. Commit the map with the
+  work: the viewer's History tab shows each committed version, to compare.
 - The first sentence of **Decision** is what the map shows: the decision itself.
 - A lesson the blueprint lacks goes under **For the blueprint** in the project
   step. Never edit the blueprint from project work.
@@ -105,12 +115,33 @@ After:
 
 Never mark a step done, n/a or deferred to make the check pass.
 
+## When the blueprint does not fit
+
+The blueprint is generic; the project is not. Notice the gap and propose the
+change, then write it only once the user agrees.
+
+- **Work with no step**: the project needs something no step covers (a
+  migration, a hardware rig, a compliance audit). Propose a project step:
+  `map/<phase>/<slug>.md` with a `title:` line and the usual fields.
+- **A whole stretch with no phase**: propose a project phase:
+  `map/<slug>/_phase.md` with `title:`, `after: <blueprint phase>` and a
+  sentence on what it is for. Its steps go in the same folder, each with a
+  `title:`.
+- **A phase that does not matter here** (no money, so no launch marketing):
+  propose skipping it: `map/<phase>/_phase.md` with `status: skipped` and the
+  reason as its body. The check stops counting its steps. Delete the file to
+  bring it back.
+
+Never skip a phase because it is behind: skipping is for "does not apply",
+like `n/a`.
+
 ## Writing a step file
 
 ```markdown
 ---
 status: in-progress   # not-started | in-progress | done | deferred | n/a | blocked
 key: true             # only for the few shaping decisions
+stack: [Next.js, React, Tailwind CSS]  # optional: the tools this step chose, by name
 guidance: 1           # the step's `version` in the blueprint; 0 if it has no guidance file yet
 ---
 

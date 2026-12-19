@@ -82,3 +82,54 @@ test("check: what the production trials caught", () => {
   const bad = tree({ "map/MAP.md": fm("stage: 12-analytics") });
   assert.deepEqual(check(bad, bp).invalid, ['map/MAP.md: stage "12-analytics" is not a phase number (1 to 14)']);
 });
+
+test("tasks tick and untick in place", async () => {
+  const { tasks, setTask } = await import("./map.mjs");
+  const file = "---\nstatus: in-progress\n---\n\n## Decision\n\n- not a task\n\n## Tasks\n\n- Add CI\n  on every PR\n- [x] Pick a host\n* [ ] Rate limits\n\n## Evidence\n\n- a.ts\n";
+  const sec = file.split("## Tasks")[1].split("## Evidence")[0];
+  assert.deepEqual(tasks(sec), [{ text: "Add CI on every PR", done: false }, { text: "Pick a host", done: true }, { text: "Rate limits", done: false }]);
+  const ticked = setTask(file, 0, true);
+  assert.equal(ticked, file.replace("- Add CI", "- [x] Add CI"));
+  assert.equal(setTask(ticked, 1, false), ticked.replace("- [x] Pick", "- [ ] Pick"));
+  assert.equal(setTask(file, 2, true), file.replace("* [ ] Rate", "* [x] Rate"));
+  assert.throws(() => setTask(file, 3, true));
+});
+
+test("notes go under ## Notes", async () => {
+  const { addNote } = await import("./map.mjs");
+  const base = "---\nstatus: done\n---\n\n## Decision\n\nX.\n\n## Evidence\n\n- a.ts\n";
+  const one = addNote(base, "first  thought\n");
+  assert.equal(one, "---\nstatus: done\n---\n\n## Decision\n\nX.\n\n## Notes\n\n- first thought\n\n## Evidence\n\n- a.ts\n");
+  assert.equal(addNote(one, "second"), one.replace("- first thought\n", "- first thought\n- second\n"));
+  assert.equal(addNote("---\nstatus: done\n---\n\n## Decision\n\nX.\n", "n"), "---\nstatus: done\n---\n\n## Decision\n\nX.\n\n## Notes\n\n- n\n");
+});
+
+test("check: a skipped phase, the project's own steps and phases", () => {
+  const bp = tree({
+    "04-planning/_phase.md": fm("title: Planning\nnodes: [budget]"),
+    "04-planning/budget.md": fm("version: 1"),
+    "08-implementation/_phase.md": fm("title: Implementation\nnodes: [backend]"),
+    "08-implementation/backend.md": fm("version: 1"),
+  });
+  const proj = tree({
+    "map/MAP.md": fm("stage: 9"),
+    "map/04-planning/_phase.md": fm("status: skipped", "No client, no budget."),
+    "map/08-implementation/backend.md": fm("status: done", "## Decision\nx\n## Evidence\nhttps://x.dev"),
+    // the project's own step: names itself, so it is not a typo
+    "map/08-implementation/sync-worker.md": fm("title: Sync worker\nstatus: not-started"),
+    "map/08-implementation/typo.md": fm("status: done"),
+    // the project's own phase, after 08
+    "map/data-migration/_phase.md": fm("title: Data migration\nafter: 08-implementation", "Moving the old system's data."),
+    "map/data-migration/import.md": fm("title: Import\nstatus: in-progress", "## Decision\nnightly batches"),
+    "map/10-deployment/_phase.md": fm("status: done"),
+    "map/nameless/_phase.md": fm("after: 08"),
+  });
+  const r = check(proj, bp);
+  assert.deepEqual(r.missed, []); // 04 skipped, so budget is not missed
+  assert.deepEqual(r.behind, ["08-implementation/sync-worker"]); // its phase is passed
+  assert.deepEqual(r.unknown, ["08-implementation/typo"]);
+  assert.deepEqual(r.invalid.sort(), [
+    'map/10-deployment/_phase.md: a project phase needs a title',
+    "map/nameless/_phase.md: a project phase needs a title",
+  ].sort());
+});

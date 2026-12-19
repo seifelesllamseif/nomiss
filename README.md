@@ -42,6 +42,7 @@ feeds: [08-implementation/error-handling]   # where its findings send work back 
 concerns: [security, privacy]               # cross-cutting concerns it carries
 ---
 
+## What breaks    one sentence: what goes wrong when the step is skipped
 ## Purpose        why this exists
 ## Guidance       what normally gets considered or done
 ## Risks          what goes wrong, and the trade-offs
@@ -49,6 +50,13 @@ concerns: [security, privacy]               # cross-cutting concerns it carries
 ## Done when      acceptance criteria, checkable
 ## From experience  real incidents and near misses, first person. Founder-written.
 ```
+
+Steps are short reminders for the reader's agent, written to fit any product;
+the agent works out the details for its own project. `blueprint/_system-parts.md`
+is not a step: it lists the parts of a running system (cache, queue, CDN,
+containers and the rest), what each solves and the sign that it is needed.
+Agents use it at technology selection and scalability to say what a project
+needs now, later or never.
 
 ## A project map
 
@@ -68,6 +76,7 @@ unopened branch stays visible instead of silently skipped.
 ---
 status: done            # not-started | in-progress | done | deferred | n/a | blocked
 key: true               # optional: show it under Key decisions
+stack: [Next.js, React] # optional: tools this step chose; the viewer shows their logos
 guidance: 2             # the blueprint version this was decided against
 owner: you
 approval: none          # none | required | approved
@@ -82,6 +91,20 @@ approval: none          # none | required | approved
 ```
 
 Deferred and n/a are decisions, not misses: say why in **Decision**.
+
+A changed plan replaces the old one in the file. The old one stays in git: the
+viewer's **History** tab lists each commit that changed a step and compares
+any two versions word by word.
+
+When the blueprint does not fit the project:
+
+- **Skip a phase**: `map/<phase>/_phase.md` with `status: skipped` and the
+  reason as its body. Its steps stop counting. Delete the file to bring it back.
+- **Add a step**: a step file the blueprint lacks, with a `title:` line.
+- **Add a phase**: `map/<slug>/_phase.md` with `title:` and
+  `after: <blueprint phase>`. Its steps go in the same folder.
+
+Under `nomiss serve` the viewer writes all three for you.
 
 ## Phases
 
@@ -112,7 +135,7 @@ project's root, or pass its path.
 
 ```bash
 nomiss init       # map/MAP.md, and one pointer line in AGENTS.md or CLAUDE.md
-nomiss serve      # the map on http://127.0.0.1:3005, live
+nomiss serve      # the map on http://127.0.0.1:6420, live
 nomiss check      # what is missed, stale or missing evidence
 nomiss view       # the map once, as a static page in /tmp
 ```
@@ -135,8 +158,9 @@ the map current around every task, and runs the check before a release.
 
 Run `nomiss serve` next to your dev server and keep the tab open. It
 watches the project's `map/` and the blueprint, and the page reloads whenever an
-agent (or you) changes a node. The node you had open stays open. Port 3005, or
-the next free one; `--port 4000` to choose.
+agent (or you) changes a node. The node you had open stays open. Port 6420, or
+the next free one. Choose another any time with `--port 7000`, or set
+`NOMISS_PORT` in your shell profile to change the default.
 
 What is on it:
 
@@ -190,10 +214,5 @@ repository, monorepos included.
 
 ## Status
 
-Written: all of phase 11, and the steps the first production trials showed
-were missing or most often got wrong (privacy and users' rights, environments,
-migrations, payments, webhooks, notifications, email delivery, localization, AI
-features, deep links, everything that ships, accounts and access, the mobile
-release steps, secret rotation). The rest are planned: named in their phase's
-`nodes:` list, guidance still to write. The `From experience` sections are
-empty on purpose: they are yours to fill.
+Every step of every phase has guidance written, version 1. The `From
+experience` sections are empty on purpose: they are yours to fill.

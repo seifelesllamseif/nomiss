@@ -8,52 +8,42 @@ feeds: [07-foundations/env-and-secrets, 09-quality/e2e-testing, 10-deployment/en
 concerns: [risk, privacy]
 ---
 
+## What breaks
+
+Environments that share production's database or accounts let tests and
+mistakes reach real users and real data.
+
 ## Purpose
 
-An environment is a full copy of the system: app, database, storage, keys. The
-point of having several is that a mistake in one cannot touch another. A
-"staging" that shares production's database is not an environment, it is a
-second door into production.
+Several environments exist so a mistake in one cannot touch another. One that
+shares production's resources is a second door into production.
 
 ## Guidance
 
-- List the environments you actually have (local, preview, staging, production)
-  and, for each, which database, storage bucket, auth project and third-party
-  accounts it uses. Write it in one place, and delete docs that disagree.
-- Production data lives only in production. Local, preview and staging get
-  their own databases, filled from seed data or anonymized copies.
-- Tests that write data (end-to-end, load, manual QA) run against a
-  non-production environment. Give testers their own environment, not prod
-  credentials.
-- Third parties get test or sandbox accounts outside production: payment test
-  mode, a mail sandbox, a separate push project, so a test cannot charge a card
-  or message a real user.
-- Nothing environment-specific is hardcoded: base URLs, callback URLs, webhook
-  endpoints and bucket names come from configuration, so the same build runs
-  anywhere.
-- Make it obvious where you are: a banner or a different colour outside
-  production, and a different name for each database.
-- Keep the number small. Every environment has to be kept in step with
-  production, and one you cannot keep in step lies to you.
+- List the environments you have and, for each, the database, storage, auth
+  and third-party accounts it uses. Keep it in one place.
+- ==Keep production data only in production==; other environments get seed or
+  anonymized data.
+- Run tests that write data, and give testers access, outside production.
+- Use test or sandbox accounts for third parties outside production, so a test
+  cannot charge or message a real user.
+- Take environment-specific URLs, callbacks and names from configuration, not
+  code.
+- Make it obvious which environment you are in.
+- Keep the number small enough to keep each in step with production.
 
 ## Risks
 
-- Staging, preview and local all pointing at the production database, so a
-  test run or a bad migration damages real data.
-- End-to-end or load tests creating users, orders and emails in production.
-- Docs contradicting each other about where production runs, so nobody is sure
-  which project to back up or restore.
-- A URL hardcoded to one environment, so a preview sends users or webhooks to
-  production.
-- Environments drifting apart until "it worked on staging" means nothing.
+- Non-production environments pointing at the production database.
+- Tests creating real records or sending real messages in production.
+- A hardcoded URL sending users or events from a preview to production.
+- Docs disagreeing about where production runs, or environments drifting
+  until a pass outside production means nothing.
 
 ## Deliverables
 
-- A table of environments, each with its database, storage, auth and
-  third-party accounts.
-- Separate databases per environment, with seed data for the non-production
-  ones.
-- Configuration for every environment-specific URL and name.
+- A table of environments with their resources, separate databases with seed
+  data, and configuration for every environment-specific URL and name.
 
 ## Done when
 

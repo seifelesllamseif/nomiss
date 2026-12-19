@@ -1,0 +1,19 @@
+import { Ban, Circle, CircleAlert, CircleCheck, CircleDashed, CircleMinus, Contrast, type LucideIcon } from "lucide-react"
+import { cn } from "@/lib/utils"
+import type { Status } from "@/data"
+
+const ICON: Record<Status, [LucideIcon, string]> = {
+  done: [CircleCheck, "text-success"],
+  "in-progress": [Contrast, "text-info [&>path]:fill-current"],
+  missed: [CircleAlert, "text-warning"],
+  blocked: [Ban, "text-destructive"],
+  deferred: [CircleMinus, "text-muted-foreground"],
+  "n/a": [CircleMinus, "text-muted-foreground"],
+  "not-started": [Circle, "text-muted-foreground"],
+  unwritten: [CircleDashed, "text-muted-foreground/60"],
+}
+
+export function StatusIcon({ status, className }: { status: Status; className?: string }) {
+  const [Icon, tone] = ICON[status]
+  return <Icon aria-hidden className={cn("size-4 shrink-0", tone, className)} />
+}

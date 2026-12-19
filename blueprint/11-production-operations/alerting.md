@@ -8,35 +8,36 @@ feeds: [11-production-operations/incident-response]
 concerns: [risk]
 ---
 
+## What breaks
+
+Without alerts that matter, problems wait for a user to report them, and noisy
+alerts get muted along with the one that mattered.
+
 ## Purpose
 
-Seeing a problem requires looking. Alerting is what makes the problem come to
-you. It is the difference between monitoring you have and monitoring that works.
+Alerting makes the problem come to you. It is the difference between having
+monitoring and monitoring that works.
 
 ## Guidance
 
-- Alert on what users feel: the site is down, errors spiked, a critical flow
-  (sign-up, payment, invitation) stopped succeeding, latency crossed a line.
-  Not on CPU at 80 percent.
-- Every alert has a destination a human will actually see, and an owner. An
-  alert to an inbox nobody reads is not an alert.
-- Every alert should be actionable. If the right response to an alert is "ignore
-  it", delete or retune it. Noise trains everyone to ignore the real one.
-- Two levels are enough: interrupt me now, and look at this today.
-- Alert on the absence of things too: no sign-ups in a day that normally has
-  dozens, a nightly job that did not run.
+- ==Alert on what users feel==: downtime, error spikes, a critical flow failing,
+  latency past a line. Not on resource use alone.
+- Give every alert an owner and a destination a person will see.
+- Delete or retune any alert whose right response is to ignore it.
+- Keep two levels: now, and today.
+- Alert on absence too: expected activity missing, a scheduled job that did not
+  run.
 
 ## Risks
 
-- Alert fatigue: too many alerts, and the important one is muted with the rest.
-- Single destination: one person, one phone, on holiday.
-- Alerts that were never tested fire into a dead webhook.
+- Alert fatigue, and the important alert muted with the rest.
+- One destination: one person, one phone, away.
+- Untested alerts firing into a dead endpoint.
 
 ## Deliverables
 
-- Alerts for downtime, error spikes, and failure of each critical flow.
-- A dead-man alert for scheduled jobs.
-- A destination and owner for each.
+- Alerts for downtime, error spikes and each critical flow, a dead-man alert for
+  scheduled jobs, and a destination and owner for each.
 
 ## Done when
 

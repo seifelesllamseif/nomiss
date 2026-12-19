@@ -1,0 +1,58 @@
+---
+title: Conversion
+version: 1
+changeability: easy
+ongoing: true
+depends_on: [12-analytics-feedback/funnels, 08-implementation/auth, 08-implementation/payments]
+feeds: [13-growth/experimentation, 05-design/user-flows, 13-growth/iteration]
+concerns: []
+---
+
+## What breaks
+
+A signup or checkout that loses what the visitor was doing, or fails without an
+error, reads as users losing interest.
+
+## Purpose
+
+Conversion is visitor to user, and free to paying. Much of the drop is code: a
+slow page, a form that loses input, an error nobody sees.
+
+## Guidance
+
+- Define each conversion step as a pair of events and know the rate.
+- Keep the visitor's state and input across signup, and return them to what
+  they were doing.
+- ==Ask only for what is needed now==; ask for the rest later.
+- Make forms fill automatically, show errors by the field, and keep input on
+  failure; check the verification email arrives (see
+  08-implementation/email-delivery).
+- Report failed signups and payments to error tracking with a reason.
+- Measure speed on landing and signup pages on mobile (see
+  13-growth/performance-optimization).
+- Change one thing at a time, ideally as an experiment (see
+  13-growth/experimentation).
+
+## Risks
+
+- A drop blamed on marketing when a deploy broke signup on one platform.
+- Bot signups inflating the rate.
+- Dark patterns that convert now and cost trust and refunds later.
+- Raising signups while activation falls.
+
+## Deliverables
+
+- Events and a rate per conversion step, state kept across signup, failures
+  reported with a reason.
+
+## Done when
+
+- The visitor-to-user rate, and if paid the user-to-customer rate, can be
+  stated from the data.
+- Starting an action logged out, signing up and returning lands the user back
+  on it with input intact.
+- A forced signup failure shows up in error tracking.
+
+## From experience
+
+<!-- Your own incidents and near misses, first person. Agents never write here. -->

@@ -1,0 +1,484 @@
+// The canvas: every phase a column of step cards, seven to a row, panned and
+// zoomed by a transform on one element. Positions come from CSS grid layout;
+// only the transform and the wires are computed here.
+import { StackIcons } from "@/stack"
+import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import { cn } from "@/lib/utils"
+import { StatusIcon } from "@/status"
+import { Plus } from "lucide-react"
+import { DATA, OPEN, P, STATUS, addStep, canWrite, outOfScope, write, links, num, phaseById, settled, stage, stepById, statusOf, type Status } from "@/data"
+import { TONES, usePrefs } from "@/prefs"
+
+export type Tool = "move" | "hand"
+export type Filter = "all" | "open" | "key"
+
+const PER_ROW = 7
+const SPOT = "nomiss-view:" + location.pathname
+const listeners = new Set<() => void>()
+
+// One canvas per page, so its view lives here, outside React: a wheel event
+// moves the world without re-rendering a hundred cards.
+export const viewport = {
+  x: 0, y: 0, z: 1,
+  canvas: null as HTMLElement | null,
+  world: null as HTMLElement | null,
+  // Screen space the floating panels cover, kept clear when fitting.
+  inset: { left: 0, top: 0, right: 0, bottom: 0 },
+  moved: false, // the last pointer gesture panned, so it was not a click
+  hand: false, // the hand tool, or Space held: everything pans, nothing is dragged
+}
+
+function apply(anim = false) {
+  const { world, canvas, x, y, z } = viewport
+  if (!world) return
+  world.toggleAttribute("data-anim", anim)
+  world.toggleAttribute("data-far", z < 0.6) // labels drop to one line, as Figma's do
+  world.style.transform = `translate(${x}px, ${y}px) scale(${z})`
+  world.style.setProperty("--z", String(z))
+  // The dot grid moves with the world; below 50% it would turn to grey mush.
+  if (canvas) { const g = 24 * (z < 0.5 ? z * 2 : z); canvas.style.backgroundSize = `${g}px ${g}px`; canvas.style.backgroundPosition = `${x}px ${y}px` }
+  sessionStorage.setItem(SPOT, JSON.stringify({ x, y, z }))
+  tick++
+  listeners.forEach((l) => l())
+}
+let tick = 0
+const subscribe = (l: () => void) => (listeners.add(l), () => { listeners.delete(l) })
+export const useZoom = () => useSyncExternalStore(subscribe, () => Math.round(viewport.z * 100))
+const useView = () => useSyncExternalStore(subscribe, () => tick)
+
+// No further out than a little past the whole map fitting the screen.
+const clamp = (z: number) => Math.min(4, Math.max(viewport.world ? fitZoom() * 0.8 : 0.05, 0.05, z))
+const area = () => {
+  const c = viewport.canvas!, i = viewport.inset
+  return { x: i.left, y: i.top, w: c.clientWidth - i.left - i.right, h: c.clientHeight - i.top - i.bottom }
+}
+export function zoomAt(z: number, px?: number, py?: number, anim = false) {
+  const a = area()
+  const preset = px === undefined
+  px ??= a.x + a.w / 2
+  py ??= a.y + a.h / 2
+  z = clamp(z)
+  viewport.x = px - ((px - viewport.x) / viewport.z) * z
+  viewport.y = py - ((py - viewport.y) / viewport.z) * z
+  viewport.z = z
+  if (preset) keepInView()
+  apply(anim)
+}
+// After a zoom from a button or a key: a map smaller than the screen sits in
+// its middle; a larger one leaves no empty band at an edge.
+function keepInView() {
+  const a = area(), m = all(), z = viewport.z, pad = 48
+  const axis = (pos: number, start: number, size: number, from: number, len: number) =>
+    size * z <= len - pad * 2 ? from + (len - size * z) / 2 - start * z
+      : Math.min(from + pad - start * z, Math.max(from + len - pad - (start + size) * z, pos))
+  viewport.x = axis(viewport.x, m.x, m.w, a.x, a.w)
+  viewport.y = axis(viewport.y, m.y - 56, m.h + 56, a.y, a.h)
+}
+type Rect = { x: number; y: number; w: number; h: number }
+// World coordinates from layout, so they hold while a zoom animates.
+function box(el: HTMLElement): Rect {
+  let x = 0, y = 0
+  for (let e: HTMLElement | null = el; e && e !== viewport.world; e = e.offsetParent as HTMLElement | null) { x += e.offsetLeft; y += e.offsetTop }
+  return { x, y, w: el.offsetWidth, h: el.offsetHeight }
+}
+const col = (id: string) => document.getElementById("f:" + id)
+const card = (id: string) => document.getElementById("n:" + id)
+
+// Fit a world rect in the clear area. `label` keeps screen room above it for
+// the phase labels, which keep their screen size at any zoom. `top`: fit the
+// width only and start at the top, for columns taller than the window.
+function fit(r: Rect, maxZ = 1, top = false) {
+  const a = area(), pad = 48, label = 56
+  const z = clamp(Math.min((a.w - pad * 2) / r.w, top ? maxZ : (a.h - pad * 2 - label) / r.h, maxZ))
+  viewport.z = z
+  viewport.x = a.x + (a.w - r.w * z) / 2 - r.x * z
+  viewport.y = a.y + label + (top ? pad / 2 : (a.h - label - r.h * z) / 2) - r.y * z
+  apply(true)
+}
+const union = (bs: Rect[]): Rect => {
+  const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y))
+  return { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y }
+}
+const all = () => union(DATA.phases.map((p) => box(col(p.id)!)))
+const fitZoom = () => { const a = area(), r = all(); return Math.min((a.w - 96) / r.w, (a.h - 152) / r.h) }
+export const fitAll = () => fit(all())
+export function zoomTo(id: string | null) {
+  if (!id) return
+  const c = card(id), f = col(id.split("/")[0])
+  if (!f) return
+  const fb = box(f)
+  if (c) { const b = box(c); fit({ x: fb.x - 40, y: b.y - 140, w: fb.w + 80, h: 280 }, 1) }
+  else fit(fb, 1.5)
+}
+// Pan, without zooming, when the element is out of the clear area.
+export function reveal(id: string) {
+  const el = card(id) ?? col(id)
+  if (!el || !viewport.canvas) return
+  const r = el.getBoundingClientRect(), a = area(), m = 24
+  const inside = r.left > a.x + m && r.right < a.x + a.w - m && r.top > a.y + m && r.bottom < a.y + a.h - m
+  if (inside) return
+  viewport.x += a.x + a.w / 2 - (r.left + r.width / 2)
+  viewport.y += a.y + a.h / 2 - (r.top + Math.min(r.height, a.h - 2 * m) / 2)
+  apply(true)
+}
+// The current phase with its neighbours on either side.
+export function goHere() {
+  if (!stage) return fitAll()
+  const i = DATA.phases.indexOf(stage), rs = i - (i % PER_ROW)
+  const start = Math.max(rs, Math.min(i - 1, rs + PER_ROW - 3))
+  const bs = DATA.phases.slice(start, start + 3).map((p) => box(col(p.id)!))
+  fit(union(bs), 1, true)
+}
+export function restoreView() {
+  const saved = JSON.parse(sessionStorage.getItem(SPOT) ?? "null")
+  if (!saved) return false
+  Object.assign(viewport, saved)
+  apply()
+  return true
+}
+
+// ── where you dragged phases to: this browser's own, per map ──
+
+type Offsets = Record<string, { x: number; y: number }>
+const LAYOUT = "nomiss-layout:" + location.pathname
+const layoutListeners = new Set<() => void>()
+let offsets: Offsets = JSON.parse(localStorage.getItem(LAYOUT) ?? "{}")
+const setOffsets = (o: Offsets) => {
+  offsets = o
+  localStorage.setItem(LAYOUT, JSON.stringify(o))
+  layoutListeners.forEach((l) => l())
+}
+export const useLayout = () => useSyncExternalStore((l) => (layoutListeners.add(l), () => { layoutListeners.delete(l) }), () => offsets)
+export const autoLayout = () => setOffsets({})
+
+// ── the canvas element: pan and zoom gestures ──
+
+export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackground: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const { background } = usePrefs()
+  const [space, setSpace] = useState(false)
+  const [grabbing, setGrabbing] = useState(false)
+  const live = useRef({ tool, space, onBackground })
+  live.current = { tool, space, onBackground }
+  viewport.hand = tool === "hand" || space
+
+  useEffect(() => {
+    const el = ref.current!
+    viewport.canvas = el
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const r = el.getBoundingClientRect()
+      // A pinch arrives as ctrl + wheel, in larger steps than a mouse wheel with cmd.
+      if (e.ctrlKey || e.metaKey) zoomAt(viewport.z * Math.exp(-e.deltaY * (e.ctrlKey && !e.metaKey ? 0.01 : 0.002)), e.clientX - r.left, e.clientY - r.top)
+      else { viewport.x -= e.deltaX; viewport.y -= e.deltaY; apply() }
+    }
+    let drag: { x: number; y: number; vx: number; vy: number; hit: HTMLElement | null } | null = null
+    const down = (e: PointerEvent) => {
+      viewport.moved = false
+      const { tool, space } = live.current
+      const hit = (e.target as Element).closest<HTMLElement>("[data-hit]")
+      if (hit && tool === "move" && !space && e.button === 0) return
+      drag = { x: e.clientX, y: e.clientY, vx: viewport.x, vy: viewport.y, hit }
+      el.setPointerCapture(e.pointerId)
+      setGrabbing(true)
+    }
+    const move = (e: PointerEvent) => {
+      if (!drag) return
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y
+      if (Math.abs(dx) + Math.abs(dy) > 3) viewport.moved = true
+      viewport.x = drag.vx + dx
+      viewport.y = drag.vy + dy
+      apply()
+    }
+    const up = () => {
+      // The hand pans; a press that did not move still opens what it was on.
+      if (drag && !viewport.moved) drag.hit ? drag.hit.click() : live.current.tool === "move" && !live.current.space && live.current.onBackground()
+      drag = null
+      setGrabbing(false)
+    }
+    const typing = (e: KeyboardEvent) => e.target instanceof Element && e.target.closest("input, textarea, [role=dialog]")
+    const kd = (e: KeyboardEvent) => { if (e.code === "Space" && !e.repeat && !typing(e) && e.target === document.body) { e.preventDefault(); setSpace(true) } }
+    const ku = (e: KeyboardEvent) => { if (e.code === "Space") setSpace(false) }
+    el.addEventListener("wheel", wheel, { passive: false })
+    el.addEventListener("pointerdown", down)
+    el.addEventListener("pointermove", move)
+    el.addEventListener("pointerup", up)
+    el.addEventListener("pointercancel", up)
+    addEventListener("keydown", kd)
+    addEventListener("keyup", ku)
+    return () => {
+      el.removeEventListener("wheel", wheel)
+      el.removeEventListener("pointerdown", down)
+      el.removeEventListener("pointermove", move)
+      el.removeEventListener("pointerup", up)
+      el.removeEventListener("pointercancel", up)
+      removeEventListener("keydown", kd)
+      removeEventListener("keyup", ku)
+    }
+  }, [])
+
+  return (
+    <main
+      ref={ref}
+      aria-label="Canvas"
+      data-hand={tool === "hand" || space || undefined}
+      className={cn("absolute inset-0 touch-none overflow-hidden select-none", background === "dots" && "bg-dots", background === "noise" && "bg-noise", (tool === "hand" || space) && "cursor-grab", grabbing && "cursor-grabbing")}
+    >
+      {children}
+    </main>
+  )
+}
+
+// ── the world: phases, cards and the lines between them ──
+
+type Wire = { d: string; feed?: boolean; here?: boolean }
+
+// Phase to phase: right into the next column's first card; at the end of a
+// row, down and back round to the start of the next. The arrows into and out
+// of the project's own phase are marked, to move when Settings says so.
+function phaseWires(): Wire[] {
+  const bs = DATA.phases.map((p) => box(col(p.id)!)), out: Wire[] = []
+  const at = stage ? DATA.phases.indexOf(stage) : -1
+  for (let i = 0; i < bs.length - 1; i++) {
+    const a = bs[i], b = bs[i + 1], y = (r: Rect) => r.y + 18, here = i === at - 1 || i === at
+    if (Math.abs(a.y - b.y) < 1 && b.x > a.x) out.push({ here, d: `M${a.x + a.w + 8},${y(a)} L${b.x - 8},${y(b)}` })
+    // Moved, but still to the right: one curve across.
+    else if (b.x > a.x + a.w + 16) { const m = (a.x + a.w + b.x) / 2; out.push({ here, d: `M${a.x + a.w + 8},${y(a)} C${m},${y(a)} ${m},${y(b)} ${b.x - 8},${y(b)}` }) }
+    else {
+      const bottom = Math.max(...bs.filter((r) => Math.abs(r.y - a.y) < 1).map((r) => r.y + r.h)) + 24, cx = a.x + a.w / 2
+      out.push({ here, d: `M${cx},${a.y + a.h + 8} L${cx},${bottom} L${b.x - 32},${bottom} L${b.x - 32},${y(b)} L${b.x - 8},${y(b)}` })
+    }
+  }
+  return out
+}
+
+export const World = memo(function World({ selected, filter, onStep, onPhase }: {
+  selected: string | null
+  filter: Filter
+  onStep: (id: string) => void
+  onPhase: (id: string) => void
+  version?: string | null // only so the memo redraws when the shown version changes
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const lines = useRef<SVGSVGElement>(null)
+  const prefs = usePrefs()
+  const layout = useLayout()
+  const [flow, setFlow] = useState<Wire[]>([])
+  const [rels, setRels] = useState<Wire[]>([])
+  const sel = selected ? stepById.get(selected) : undefined
+  // Drag a phase by its label, as a frame in Figma. Moves the element while
+  // dragging; the lines redraw when it is dropped.
+  // Only the phase moves, outlined and above the rest; its arrows follow it.
+  const drag = (id: string) => (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 || viewport.hand) return
+    const el = col(id)!, start = { x: e.clientX, y: e.clientY }, o = offsets[id] ?? { x: 0, y: 0 }
+    let at = o, frame = 0
+    const follow = () => {
+      frame = 0
+      const ws = phaseWires()
+      lines.current?.querySelectorAll<SVGPathElement>("path.flow-line").forEach((p, i) => ws[i] && p.setAttribute("d", ws[i].d))
+    }
+    const move = (m: PointerEvent) => {
+      const dx = (m.clientX - start.x) / viewport.z, dy = (m.clientY - start.y) / viewport.z
+      if (!viewport.moved && Math.abs(dx) + Math.abs(dy) < 3 / viewport.z) return
+      viewport.moved = true
+      el.dataset.dragging = ""
+      at = { x: Math.round(o.x + dx), y: Math.round(o.y + dy) }
+      el.style.left = at.x + "px"
+      el.style.top = at.y + "px"
+      frame ||= requestAnimationFrame(follow)
+    }
+    const up = () => {
+      removeEventListener("pointermove", move)
+      removeEventListener("pointerup", up)
+      cancelAnimationFrame(frame)
+      delete el.dataset.dragging
+      if (at !== o) setOffsets({ ...offsets, [id]: at })
+    }
+    addEventListener("pointermove", move)
+    addEventListener("pointerup", up)
+  }
+  const related = new Set(sel ? links(sel).flatMap(([, ids]) => ids) : [])
+
+  useLayoutEffect(() => {
+    viewport.world = ref.current
+    const draw = () => setFlow(phaseWires())
+    draw()
+    document.fonts.ready.then(draw)
+  }, [layout])
+
+  useLayoutEffect(() => {
+    if (!sel) return setRels([])
+    const a = box(card(sel.id)!), ay = a.y + a.h / 2, out: Wire[] = []
+    for (const [, ids, feed] of links(sel)) for (const t of ids) {
+      const el = card(t)
+      if (!el) continue
+      const b = box(el), by = b.y + b.h / 2
+      const d = b.x > a.x + a.w ? `M${a.x + a.w},${ay} C${a.x + a.w + 80},${ay} ${b.x - 80},${by} ${b.x},${by}`
+        : b.x + b.w < a.x ? `M${a.x},${ay} C${a.x - 80},${ay} ${b.x + b.w + 80},${by} ${b.x + b.w},${by}`
+        : `M${a.x + a.w},${ay} C${a.x + a.w + 60},${ay} ${b.x + b.w + 60},${by} ${b.x + b.w},${by}`
+      out.push({ d, feed })
+    }
+    setRels(out)
+  }, [sel, layout])
+
+  return (
+    <div
+      ref={ref}
+      style={{ "--flow": TONES[prefs.flow], "--links": TONES[prefs.links] } as React.CSSProperties}
+      data-move={prefs.animate === "off" ? undefined : prefs.animate}
+      className="group/world absolute top-0 left-0 grid origin-top-left grid-cols-[repeat(7,--spacing(64))] items-start gap-x-28 gap-y-48 motion-safe:data-anim:transition-transform motion-safe:data-anim:duration-300 motion-safe:data-anim:ease-out"
+    >
+      <svg ref={lines} aria-hidden className="pointer-events-none absolute top-0 left-0 size-px overflow-visible">
+        <defs>
+          <marker id="flow-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 1L9 5L0 9z" className="fill-(--flow)" />
+          </marker>
+          <marker id="rel-head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 1L9 5L0 9z" className="fill-(--links)" />
+          </marker>
+        </defs>
+        {flow.map((w, i) => (
+          <path key={i} d={w.d} data-here={w.here || undefined} markerEnd="url(#flow-head)" vectorEffect="non-scaling-stroke" className="flow-line fill-none stroke-(--flow) stroke-[1.5]" />
+        ))}
+        {rels.map((w, i) => (
+          <path key={i} d={w.d} markerEnd="url(#rel-head)" vectorEffect="non-scaling-stroke" strokeDasharray={w.feed ? "6 5" : undefined} className="fill-none stroke-(--links) stroke-2" />
+        ))}
+      </svg>
+      {DATA.phases.map((ph) => {
+        const here = P && ph.num === P.stage
+        const { written, settled: n } = settled(ph)
+        return (
+          <section key={ph.id} id={"f:" + ph.id} aria-label={`${num(ph.num)} ${ph.title}`} style={{ left: layout[ph.id]?.x ?? 0, top: layout[ph.id]?.y ?? 0 }} className={cn("group/phase relative flex flex-col gap-2 rounded-xl data-dragging:z-10 data-dragging:outline-2 data-dragging:outline-offset-8 data-dragging:outline-ring", outOfScope(ph) && "hatched -m-3 p-3")}>
+            {/* Counter-scaled below 100%, so the label keeps its screen size as in Figma; above it, it grows with the cards. */}
+            <button
+              type="button"
+              data-hit
+              data-selected={selected === ph.id || undefined}
+              onClick={() => !viewport.moved && onPhase(ph.id)}
+              onPointerDown={drag(ph.id)}
+              className={cn("absolute bottom-full cursor-grab active:cursor-grabbing left-0 flex w-[calc(100%*min(var(--z,1),1))] group-data-far/world:w-[calc((100%+5rem)*min(var(--z,1),1))] origin-bottom-left scale-[calc(1/min(var(--z,1),1))] flex-col items-start gap-1.5 rounded-md pb-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50", outOfScope(ph) && "left-3")}
+            >
+              <span className="max-w-full text-sm font-medium text-pretty text-muted-foreground group-hover/phase:text-foreground group-data-far/world:line-clamp-3 group-data-far/world:text-[13px] group-data-far/world:leading-4 in-data-hover:text-foreground in-data-selected:text-foreground">
+                {num(ph.num)} {ph.title}
+              </span>
+              <span className="flex max-w-full items-center gap-2 group-data-far/world:hidden">
+                {here && <span className="pulse rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">You are here</span>}
+                {outOfScope(ph) ? <span className="text-xs text-muted-foreground">{ph.later ? "Not in v1" : "Skipped"}</span>
+                  : !written ? <span className="text-xs text-muted-foreground">No guidance yet</span>
+                  : <Progress items={ph.items} label={P ? `${n}/${written}` : `${written}/${ph.items.length}`} />}
+              </span>
+            </button>
+            {ph.items.map((s) => {
+              const faded = ph.skipped != null || filter === "open" ? !OPEN.has(s.status) : filter === "key" ? !s.key : false
+              const unwritten = s.status === "unwritten"
+              return (
+                <button
+                  key={s.id}
+                  id={"n:" + s.id}
+                  type="button"
+                  data-hit
+                  data-selected={selected === s.id || undefined}
+                  data-related={related.has(s.id) || undefined}
+                  aria-label={`${s.title}: ${STATUS[statusOf(s)]}${s.key ? ", key decision" : ""}`}
+                  onClick={() => !viewport.moved && onStep(s.id)}
+                  className={cn(
+                    "flex w-full items-start gap-2 rounded-lg border bg-card px-3 py-2 text-left text-sm text-card-foreground shadow-xs outline-none transition-[opacity,border-color,box-shadow] hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-hover:border-ring data-related:border-info/60 data-selected:border-ring data-selected:ring-3 data-selected:ring-ring/50",
+                    unwritten && "border-dashed bg-card/50 text-muted-foreground shadow-none",
+                    faded && "opacity-30",
+                  )}
+                >
+                  <StatusIcon status={statusOf(s)} className="mt-0.5" />
+                  <span className="min-w-0 flex-1 leading-5">
+                    {s.title}
+                    {s.stack.length > 0 && <StackIcons names={s.stack} />}
+                  </span>
+                  {s.key && <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />}
+                </button>
+              )
+            })}
+            {!outOfScope(ph) && <AddInline label="Add step" onAdd={(t) => canWrite && !ph.id.startsWith("mine-") ? write("step", { phase: ph.id, title: t }) : addStep(ph.id, t)} className="opacity-0 group-hover/phase:opacity-100 focus-within:opacity-100 has-[input]:opacity-100" />}
+          </section>
+        )
+      })}
+    </div>
+  )
+})
+
+// "Add step": a quiet row that turns into a text field. Yours only, in this browser.
+export function AddInline({ label, onAdd, className }: { label: string; onAdd: (title: string) => void; className?: string }) {
+  const [editing, setEditing] = useState(false)
+  if (!editing)
+    return (
+      <button type="button" data-hit onClick={() => !viewport.moved && setEditing(true)} className={cn("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition-opacity outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", className)}>
+        <Plus aria-hidden className="size-4" />{label}
+      </button>
+    )
+  return (
+    <input
+      data-hit
+      autoFocus
+      aria-label={label}
+      placeholder="Name, then Enter"
+      onBlur={() => setEditing(false)}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setEditing(false)
+        if (e.key === "Enter" && e.currentTarget.value.trim()) onAdd(e.currentTarget.value.trim())
+      }}
+      className="w-full rounded-lg border border-ring bg-card px-3 py-2 text-sm outline-none ring-3 ring-ring/50"
+    />
+  )
+}
+
+// A phase's steps as one thin bar, a segment per status, then the count settled.
+const ORDER: [Status, string][] = [["done", "bg-success"], ["in-progress", "bg-info"], ["missed", "bg-warning"], ["blocked", "bg-destructive"], ["deferred", "bg-muted-foreground/40"], ["n/a", "bg-muted-foreground/40"]]
+function Progress({ items, label }: { items: { status: Status }[]; label: string }) {
+  const w = items.filter((i) => i.status !== "unwritten")
+  return (
+    <span className="flex items-center gap-2" title={`${label} settled`}>
+      <span className="flex h-1.5 w-20 overflow-hidden rounded-full bg-muted-foreground/15">
+        {P && ORDER.map(([st, bg]) => { const n = w.filter((i) => i.status === st).length; return n ? <span key={st} className={bg} style={{ width: `${(n / w.length) * 100}%` }} /> : null })}
+      </span>
+      <span className="text-xs text-muted-foreground tabular-nums">{label}</span>
+    </span>
+  )
+}
+
+export const isPhase = (id: string | null) => !!id && phaseById.has(id)
+
+// The whole map small, bottom right, with the part on screen outlined. Click or
+// drag in it to move there.
+export function Minimap() {
+  useView()
+  useLayout()
+  const [ready, setReady] = useState(false)
+  useEffect(() => { document.fonts.ready.then(() => setReady(true)) }, [])
+  if (!ready || !viewport.canvas) return null
+  const c = all(), p = Math.max(c.w, c.h) * 0.05
+  const m = { x: c.x - p, y: c.y - p, w: c.w + 2 * p, h: c.h + 2 * p }
+  const k = Math.min(168 / m.w, 104 / m.h), W = m.w * k, H = m.h * k
+  const cards = DATA.phases.flatMap((ph) => ph.items.map((s) => box(card(s.id)!)))
+  const a = area(), z = viewport.z
+  // The part on screen, cut to the map's box so its outline is never clipped.
+  const inset = 1.5 / k, v0 = { x: (a.x - viewport.x) / z, y: (a.y - viewport.y) / z }, v1 = { x: v0.x + a.w / z, y: v0.y + a.h / z }
+  const cl = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
+  const x0 = cl(v0.x, m.x + inset, m.x + m.w - inset - 8 / k), y0 = cl(v0.y, m.y + inset, m.y + m.h - inset - 8 / k)
+  const v = { x: x0, y: y0, w: Math.max(8 / k, cl(v1.x, m.x + inset, m.x + m.w - inset) - x0), h: Math.max(8 / k, cl(v1.y, m.y + inset, m.y + m.h - inset) - y0) }
+  const go = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.type === "pointermove" && !e.buttons) return
+    const r = e.currentTarget.getBoundingClientRect()
+    const wx = m.x + (e.clientX - r.left) / k, wy = m.y + (e.clientY - r.top) / k
+    viewport.x = a.x + a.w / 2 - wx * z
+    viewport.y = a.y + a.h / 2 - wy * z
+    apply()
+  }
+  return (
+    <div className="absolute right-3 bottom-3 z-10 hidden rounded-xl border bg-sidebar p-1.5 shadow-md sm:block">
+      <svg width={W} height={H} viewBox={`${m.x} ${m.y} ${m.w} ${m.h}`} aria-label="Map overview" role="img"
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); go(e) }} onPointerMove={go} className="block cursor-pointer touch-none rounded-lg">
+        {cards.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} rx={6} className="fill-muted-foreground/25" />)}
+        <rect x={v.x} y={v.y} width={v.w} height={v.h} rx={4 / k} vectorEffect="non-scaling-stroke" className="fill-foreground/5 stroke-foreground/60" strokeWidth={1.5} />
+      </svg>
+    </div>
+  )
+}

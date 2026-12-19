@@ -8,52 +8,43 @@ feeds: [11-production-operations/alerting]
 concerns: [risk, privacy]
 ---
 
+## What breaks
+
+Mail the provider reports as sent lands in spam, and sign-up, resets and
+receipts fail without any error.
+
 ## Purpose
 
-Sending an email is one API call. Getting it into the inbox, not spam, is a
-separate job, and it fails quietly: the provider says "sent", the user never
-sees it, and sign-up or password reset is broken for them without any error.
+Sending is one call. Reaching the inbox is a separate job that fails quietly.
 
 ## Guidance
 
-- Send from your own domain, not the provider's shared one, and use a
-  subdomain for sending (for example `mail.example.com`) so its reputation is
-  kept apart from your main domain.
-- Set up SPF, DKIM and DMARC for the sending domain. Major inbox providers now
-  reject or junk mail without them. Start DMARC at `p=none` with reports, then
-  tighten.
-- Handle bounces and complaints: receive the provider's events (they are
-  webhooks), stop sending to addresses that hard-bounce or complain, and keep a
-  suppression list. Repeatedly sending to dead addresses damages your
-  reputation for everyone.
-- Keep transactional mail (receipts, resets, sign-in links) apart from
-  marketing: different streams or subdomains, so a marketing complaint spike
-  cannot block password resets.
-- Marketing mail needs consent and a working one-click unsubscribe.
-- Know the provider's limits: sends per second and per day, and what happens
-  when you hit them. Queue sends instead of firing them all at once.
-- Use a sandbox or test address in non-production environments, so tests
-  cannot email real people.
+- Send from your own domain, on a subdomain kept apart from the main one.
+- ==Set up SPF, DKIM and DMARC== for it. Start DMARC in report mode, then tighten.
+- Handle bounce and complaint events and keep a suppression list (see
+  08-implementation/webhooks).
+- Keep transactional and marketing mail on separate streams. Marketing needs
+  consent and one-click unsubscribe.
+- Know the provider's sending limits and queue sends.
+- Keep non-production environments from emailing real people.
 
 ## Risks
 
-- Missing DKIM or DMARC, so mail lands in spam and nobody notices.
-- A marketing send that triggers complaints and gets the shared domain
-  blocked, taking transactional mail with it.
-- Hitting a daily limit during a launch, so sign-up emails stop.
+- Missing authentication records, so mail lands in spam unnoticed.
+- A marketing send that gets the domain blocked, taking transactional mail
+  with it.
+- Hitting a sending limit during a launch.
 - Staging emailing real users from copied data.
 
 ## Deliverables
 
-- A sending domain with SPF, DKIM and DMARC records.
-- Bounce and complaint handling with a suppression list.
-- Separate streams for transactional and marketing mail.
-- Known provider limits, and queued sending.
+- An authenticated sending domain, bounce and complaint handling with a
+  suppression list, separate streams, and queued sending within known limits.
 
 ## Done when
 
-- A test email to Gmail and Outlook arrives in the inbox, and its headers show
-  SPF, DKIM and DMARC passing.
+- A test email to the major inbox providers arrives in the inbox, with SPF,
+  DKIM and DMARC passing in its headers.
 - A hard bounce adds the address to the suppression list.
 
 ## From experience

@@ -8,51 +8,42 @@ feeds: [11-production-operations/secret-rotation, 11-production-operations/incid
 concerns: [security, risk, knowledge-transfer]
 ---
 
+## What breaks
+
+When production accounts belong to one person, nobody else can fix or roll
+back production while that person is away.
+
 ## Purpose
 
-Production lives in other companies' dashboards: the registrar, DNS, host,
-database, payments, email, app stores, analytics. Whoever can log in can change,
-break or delete it; whoever cannot is locked out during an emergency. Accounts
-outlive the person who opened them, so who owns what has to be written down.
+Production lives in other companies' dashboards. Whoever can log in can change
+or break it, whoever cannot is locked out in an emergency, so who owns what is
+written down.
 
 ## Guidance
 
-- List every account production depends on: registrar, DNS, hosting, database,
-  file storage, payments, email, app stores, analytics, error tracking, CI and
-  the code host. For each: who owns it (an organisation or shared address, not
-  one person's private login), who else can log in, and with what role.
-- At least two people can get into each critical account, each with their own
-  login, not a shared password. One person holding the keys is a single point
-  of failure: holiday, illness, leaving.
-- The same goes for the code host. A deploy or migration workflow limited to one
-  user, or a CODEOWNERS file with one owner, means one absence blocks every
-  release. Give the right to a team, not a person.
-- Two-factor login on every account, with recovery codes stored where the second
-  person can reach them (a shared password manager vault). Losing one phone
-  should not lose the account.
-- When a tool can be logged in to several accounts (a CLI with a personal and a
-  work login), pin the account or project id in config, so a deploy cannot land
-  in the wrong one.
-- Billing: the card and billing email belong to whoever pays, so a failed
-  payment warning reaches someone before the service is suspended.
-- Write an offboarding list: accounts and roles to remove, tokens and keys the
-  person created, devices. Then rotate what they could see (see secret
-  rotation).
+- List every account production depends on, with its owner (an organisation or
+  shared address, not one person's login), who else can log in, and their role.
+- Give each critical account ==at least two people==, each with their own login,
+  never a shared password.
+- Give deploy, migration and review rights on the code host to a team, not one
+  person.
+- Turn on two-factor everywhere, with recovery codes the second person can reach.
+- Where a tool can be logged in to several accounts, pin the account or project
+  in config so a deploy cannot land in the wrong one.
+- Send billing warnings to whoever pays, before a service is suspended.
+- Keep an offboarding list: accounts, roles, tokens, devices, then rotate what
+  the person could see (see 11-production-operations/secret-rotation).
 
 ## Risks
 
-- The domain registered under a former contractor's personal email. Lose the
-  domain and you lose email, sign-in links and the app with it.
-- Shared logins: nobody can tell who did what, and removing one person means
-  changing the password for everyone.
-- Free-plan accounts under a personal name, paused or deleted when that person
-  stops logging in.
+- The domain or an account under a former member's personal email.
+- Shared logins: no audit trail, and removing one person changes it for all.
+- Accounts under a personal name, paused or deleted when that person leaves.
 
 ## Deliverables
 
-- An access list: each account, its owner, who can log in, their role, whether
-  two-factor is on, and where the recovery codes are.
-- An offboarding checklist.
+- An access list (account, owner, who can log in, role, two-factor, where the
+  recovery codes are) and an offboarding checklist.
 
 ## Done when
 

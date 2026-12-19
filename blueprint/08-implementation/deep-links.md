@@ -8,54 +8,48 @@ feeds: [09-quality/e2e-testing, 10-deployment/app-store]
 concerns: [security]
 ---
 
+## What breaks
+
+Links that are not verified or mapped open the browser, land on the wrong
+screen, or trigger actions nobody confirmed.
+
 ## Purpose
 
-A deep link opens a specific screen of a mobile app from outside it: an email,
-a push notification, a shared link. Done right, a web URL opens the app when
-it is installed and the website when it is not. Done wrong, links open the
-browser, land on the home screen, or crash. `n/a` without a mobile app.
+A deep link opens a specific app screen from outside: the app when installed,
+the website when not. `n/a` without a mobile app.
 
 ## Guidance
 
-- Use verified links (universal links on iOS, app links on Android), not only
-  a custom scheme like `myapp://`. Verified links work as normal URLs and
-  cannot be claimed by another app.
-- Serve the verification files from your domain:
-  `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`,
-  over HTTPS, with no redirect and the right content type, listing your app id
-  and signing certificate fingerprints (including the store's signing key on
-  Android). On Android, set `autoVerify` on the intent filter.
-- Map every link to a screen in one place, and decide what happens with links
-  the app does not know: open a sensible screen or the website, never crash or
-  show nothing.
-- Links into screens that need sign-in: send the user to sign in, then on to
-  where the link pointed. Check permission on that screen; a link is not proof
-  the user may see it.
-- Treat link parameters as user input. Validate ids and never let a link
-  trigger an action (a payment, a delete) without confirmation.
-- Links in emails and pushes should be the same web URLs, so they work on
-  desktop too.
+- Use each platform's verified links, not only a custom scheme.
+- Serve the verification files from every link domain, over HTTPS with no
+  redirect, listing ==the release signing certificate== as well as development
+  ones.
+- Map every link to a screen in one place, and send unknown links somewhere
+  sensible.
+- For screens behind sign-in, return to the linked screen after sign-in, and
+  check permission there.
+- Treat link parameters as user input. Opening a link never performs an
+  action without a confirmation.
+- Use the same web URLs in emails and notifications, so they work on desktop.
 
 ## Risks
 
-- A verification file served with a redirect or the wrong content type, so
-  links silently open the browser.
-- A missing release signing fingerprint, so links work in development builds
-  and fail in the store build.
-- A link to a protected screen that drops the user on the home screen after
-  sign-in.
-- A custom scheme another app also registers.
+- A verification file behind a redirect or with the wrong type, so links open
+  the browser.
+- A missing release signing fingerprint, so links fail only in the store
+  build.
+- A protected link that drops the user on the home screen after sign-in.
+- A custom scheme another app also claims.
 
 ## Deliverables
 
-- Both verification files served correctly from every domain used in links.
-- A route table for links, with handling for unknown ones.
-- Sign-in redirect that returns to the linked screen.
+- Verification files on every link domain, one route table with unknown-link
+  handling, and a sign-in redirect back to the linked screen.
 
 ## Done when
 
-- On a real iOS and Android device with the store build, tapping a link in an
-  email opens the right screen, both signed in and signed out.
+- On a real device on each platform with the store build, a link in an email
+  opens the right screen, signed in and signed out.
 - An unknown link opens a sensible screen.
 
 ## From experience

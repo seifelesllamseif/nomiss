@@ -1,6 +1,7 @@
 ---
 status: done
 key: true
+stack: [Next.js, Supabase, PostgreSQL, Resend, PostHog, Sentry]
 owner: you
 approval: none
 ---

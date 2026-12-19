@@ -1,0 +1,61 @@
+---
+title: Compatibility
+version: 1
+changeability: moderate
+ongoing: true
+depends_on: [03-product-definition/non-functional-requirements, 05-design/responsive-behavior, 08-implementation/localization]
+feeds: [08-implementation/frontend, 10-deployment/app-store, 14-maintenance/compatibility]
+concerns: [accessibility]
+---
+
+## What breaks
+
+A product checked only on the team's own devices fails on the older, cheaper
+or different devices real users have.
+
+## Purpose
+
+Decide which browsers, devices, OS versions and screen sizes you support,
+write it down, and check the product on them.
+
+## Guidance
+
+- Write a support matrix: browsers, OS versions, device types, screen sizes,
+  languages including right to left. Use usage data if you have it.
+- Make ==the build config match the matrix==: browser targets, minimum OS,
+  tablet support, and on phones the CPU architectures you build for.
+- If you declare tablet support, make the tablet layout usable; app review
+  may test on one.
+- Test each major browser engine on a real device, especially the one every
+  browser on a platform is forced to use.
+- Test on a low-end device with a throttled network, and on the oldest OS you
+  claim to support.
+- Check right-to-left layouts on each platform (08-implementation/localization),
+  forced dark mode and large system text.
+- Detect newer APIs before using them, and know what the build polyfills.
+
+## Risks
+
+- No agreed minimum, so every old-device report starts a debate.
+- A tablet layout rejected in review or stretched from the phone.
+- Engine-specific bugs found by customers.
+- Raising the minimum OS or dropping an architecture without knowing who it
+  cuts off.
+
+## Deliverables
+
+- A written support matrix, build config that matches it, and a record of
+  what each release was checked on.
+
+## Done when
+
+- The support matrix exists and the build config matches it.
+- The main flows have been checked on the oldest supported OS, on each
+  platform's forced browser engine, on a low-end device, and on a tablet if
+  tablets are supported.
+- Right-to-left layouts have been checked on each platform, if any locale
+  needs them.
+
+## From experience
+
+<!-- Your own incidents and near misses, first person. Agents never write here. -->

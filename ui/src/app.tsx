@@ -1,0 +1,433 @@
+// The page: the canvas, and the floating panels over it (Figma UI3).
+import type { Tab } from "@/dialogs"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import {
+  ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor, Moon,
+  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, Sun, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, SlidersHorizontal, LayoutDashboard } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Palette, type PaletteAction } from "@/palette"
+import { AddPhaseDialog } from "@/add-phase"
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
+  DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Kbd, KbdGroup } from "@/components/ui/kbd"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Separator } from "@/components/ui/separator"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Tip } from "@/tip"
+import { cn } from "@/lib/utils"
+import { StatusIcon } from "@/status"
+import { AddInline, Canvas, Minimap, World, autoLayout, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
+import { Details, Logo, type Open } from "@/dialogs"
+import { ExportDialog, quickExport, scopeName } from "@/export"
+import { SettingsDialog } from "@/settings"
+import { usePrefs } from "@/prefs"
+import { StatusLegend } from "@/legend"
+import { CURRENT, DATA, P, linkTo, num, outOfScope, phaseOf, stage, stepById, statusOf, versionsOf, steps, useViewing, viewAt } from "@/data"
+import { toggleTheme, useDark } from "@/theme"
+
+const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
+const SHIFT = MOD === "⌘" ? "⇧" : "Shift+"
+const OPEN_KEY = "nomiss-open:" + location.pathname
+const MIN_KEY = "nomiss-min"
+const known = (id: string) => stepById.has(id) || isPhase(id)
+const stageText = P ? (stage ? `Phase ${P.stage} of ${DATA.phases.length} · ${stage.title}` : "Not started") : "The blueprint"
+
+const savedOpen = (): Open => JSON.parse(sessionStorage.getItem(OPEN_KEY) ?? "null")
+// A link to something other than what was open wins over the saved state.
+const linked = (hash: string) => known(hash) && (savedOpen() as { id?: string } | null)?.id !== hash
+
+// What was open survives a live reload (same tab); a fresh deep link opens its step.
+function initialOpen(hash: string | null): Open {
+  const o = savedOpen()
+  if (o && !(hash && linked(hash))) return o.kind !== "overview" && !known(o.id) ? null : o
+  if (hash && stepById.has(hash)) return { kind: "step", id: hash, tab: P ? "decision" : "guidance" }
+  if (hash && isPhase(hash)) return { kind: "phase", id: hash }
+  return null
+}
+
+// The phase taking up the most of the visible canvas.
+function phaseInView() {
+  const { left, top, right, bottom } = viewport.inset
+  let best: string | null = null, most = 0
+  for (const ph of DATA.phases) {
+    const r = document.getElementById("f:" + ph.id)?.getBoundingClientRect()
+    if (!r) continue
+    const area = Math.max(0, Math.min(r.right, innerWidth - right) - Math.max(r.left, left)) * Math.max(0, Math.min(r.bottom, innerHeight - bottom) - Math.max(r.top, top))
+    if (area > most) { most = area; best = ph.id }
+  }
+  return best
+}
+
+export function App() {
+  const hash = decodeURIComponent(location.hash.slice(1))
+  const [selected, setSelected] = useState<string | null>(known(hash) ? hash : null)
+  const [open, setOpen] = useState<Open>(() => initialOpen(known(hash) ? hash : null))
+  const [cmd, setCmd] = useState(false)
+  const dark = useDark()
+  const [min, setMin] = useState(() => sessionStorage.getItem(MIN_KEY) === "1")
+  const [tool, setTool] = useState<Tool>("move")
+  const [filter, setFilter] = useState<Filter>("all")
+  const [copied, setCopied] = useState("")
+  const [exporting, setExporting] = useState(false)
+  const [settings, setSettings] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const viewing = useViewing()
+  const prefs = usePrefs()
+  const moved = Object.keys(useLayout()).length > 0
+  const scope = selected ?? (open && "id" in open ? open.id : null)
+  const settingsRef = useRef<HTMLButtonElement>(null)
+  const tab = useRef<Tab>(P ? "decision" : "guidance")
+  if (open?.kind === "step") tab.current = open.tab
+
+  useEffect(() => { sessionStorage.setItem(OPEN_KEY, JSON.stringify(open)) }, [open])
+  useEffect(() => { sessionStorage.setItem(MIN_KEY, min ? "1" : "0") }, [min])
+  useLayoutEffect(() => { viewport.inset = { left: min ? 0 : 312, top: 64, right: 0, bottom: 72 } }, [min])
+
+  // Start where you left off, else at the selection, else at the current phase.
+  useEffect(() => {
+    if (!linked(hash) && restoreView()) return
+    document.fonts.ready.then(() => (selected ? zoomTo(selected) : goHere()))
+  }, [])
+
+  const select = useCallback((id: string | null, pan = false) => {
+    setSelected(id)
+    history.replaceState(null, "", id ? "#" + id : location.pathname + location.search)
+    if (id && pan) requestAnimationFrame(() => reveal(id))
+  }, [])
+  const openStep = useCallback((id: string, pan = true) => {
+    select(id, pan)
+    setOpen(isPhase(id) ? { kind: "phase", id } : { kind: "step", id, tab: tab.current })
+  }, [select])
+  const onStep = useCallback((id: string) => openStep(id, false), [openStep])
+  const overview = () => setOpen({ kind: "overview" })
+  const toggleMin = () => setMin((m) => !m)
+  const flash = (t: string) => { setCopied(t); setTimeout(() => setCopied(""), 1200) }
+  const copy = async () => {
+    // The selection, else what is open, else the phase nearest the middle of the screen.
+    const id = selected ?? (open && "id" in open ? open.id : null) ?? phaseInView()
+    try { await navigator.clipboard.writeText(id ? linkTo(id) : location.href); setCopied("Copied") } catch { setCopied("Copy failed") }
+    setTimeout(() => setCopied(""), 1200)
+  }
+
+  // Shortcuts, as in Figma. Canvas ones stay quiet while a dialog is open.
+  const live = useRef({ open, cmd, selected })
+  live.current = { open, cmd, selected }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey
+      if (mod && (e.key === "k" || e.key === "f")) { e.preventDefault(); setCmd((c) => !c); return }
+      if (mod && e.shiftKey && e.code === "Backslash") { e.preventDefault(); toggleMin(); return }
+      const { open, cmd, selected } = live.current
+      if (open || cmd || mod || (e.target instanceof Element && e.target.closest("input, textarea"))) return
+      if (e.key === "Escape") select(null)
+      else if (e.shiftKey && e.code === "Digit1") fitAll()
+      else if (e.shiftKey && e.code === "Digit2") zoomTo(selected)
+      else if (e.shiftKey && e.code === "Digit0") zoomAt(1, undefined, undefined, true)
+      else if (e.key === "+" || e.key === "=") zoomAt(viewport.z * 2, undefined, undefined, true)
+      else if (e.key === "-") zoomAt(viewport.z / 2, undefined, undefined, true)
+      else if (e.key === "v") setTool("move")
+      else if (e.key === "h") setTool("hand")
+    }
+    const hashchange = () => { const id = decodeURIComponent(location.hash.slice(1)); if (known(id)) openStep(id) }
+    addEventListener("keydown", key)
+    addEventListener("hashchange", hashchange)
+    return () => { removeEventListener("keydown", key); removeEventListener("hashchange", hashchange) }
+  }, [select, openStep])
+
+  const places: PaletteAction[] = [
+    { id: "p:overview", label: "Overview", icon: FileText, keys: "project summary", run: overview },
+    { id: "p:here", label: stage ? `Phase ${stage.num}` : "Start", icon: Target, keys: "current here you are", run: () => goHere() },
+    { id: "p:fit", label: "Whole map", icon: Maximize, keys: "zoom fit all", shortcut: `${SHIFT}1`, run: fitAll },
+    { id: "p:open", label: "Still open", icon: CircleAlert, keys: "missed open filter", run: () => setFilter("open") },
+    { id: "p:key", label: "Key decisions", icon: Star, keys: "key filter", run: () => setFilter("key") },
+    { id: "p:export", label: "Export", icon: Download, keys: "pdf png svg markdown", run: () => setExporting(true) },
+    { id: "p:settings", label: "Settings", icon: Settings, keys: "preferences theme", run: () => setSettings(true) },
+    { id: "p:add", label: "Add a phase", icon: Plus, keys: "new phase", run: () => setAdding(true) },
+  ]
+  const actions: PaletteAction[] = [
+    { id: "a:theme", label: dark ? "Light theme" : "Dark theme", icon: SunMoon, keys: "theme mode toggle", run: () => toggleTheme() },
+    { id: "a:link", label: "Copy link", icon: Link, keys: "share url", run: copy },
+    { id: "a:md", label: "Copy as Markdown", icon: Copy, keys: "export", run: () => void quickExport("md", scope ?? "").then(() => flash("Copied")) },
+    { id: "a:min", label: min ? "Expand UI" : "Minimize UI", icon: Minimize2, shortcut: `${SHIFT}${MOD}\\`, run: toggleMin },
+    ...(moved ? [{ id: "a:layout", label: "Auto layout", icon: LayoutDashboard, keys: "reset moved phases", run: autoLayout }] : []),
+    { id: "a:all", label: "Show all steps", icon: LayoutGrid, keys: "filter clear", run: () => setFilter("all") },
+  ]
+  const goLabel = stage ? `Go to phase ${stage.num}` : "Zoom to fit"
+
+  return (
+    <div className="relative h-dvh overflow-hidden bg-muted text-sm dark:bg-background">
+      <Canvas tool={tool} onBackground={() => select(null)}>
+        <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={openStep} />
+      </Canvas>
+
+      <Sidebar min={min} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settingsRef={settingsRef} onSettings={() => setSettings(true)} onAddPhase={() => setAdding(true)} />
+
+      <div className="absolute top-3 right-3 z-10 flex h-12 items-center gap-1 rounded-xl border bg-sidebar ps-3 pe-2 text-sidebar-foreground shadow-md">
+        <span dir="auto" className="me-1 hidden max-w-72 truncate text-sm text-muted-foreground lg:block">{stageText}</span>
+        <ZoomMenu selected={selected} />
+        <DropdownMenu>
+          <Tip label="Export" side="bottom">
+            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Export" />}><Download /></DropdownMenuTrigger>
+          </Tip>
+          <DropdownMenuContent align="end" className="w-64">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="truncate">{scope ? scopeName(scope) : "Whole map"}</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => quickExport("md", scope ?? "").then(() => flash("Copied"))}><Copy />Copy as Markdown</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => quickExport("pdf", scope ?? "")}><FileDown />Save as PDF</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => quickExport("png", scope ?? "")}><ImageDown />Download as PNG</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => quickExport("svg", scope ?? "")}><ImageDown />Download as SVG</DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => setExporting(true)}><SlidersHorizontal />More options…</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Tip label={copied || "Copy link"} side="bottom">
+          <Button size="icon" onClick={copy} aria-label="Copy link">{copied === "Copied" ? <Check /> : <Link />}</Button>
+        </Tip>
+      </div>
+      {/* Keyed so it opens on what is selected now. */}
+      <ExportDialog key={String(exporting)} open={exporting} onClose={() => setExporting(false)} initial={scope} />
+      <SettingsDialog open={settings} onClose={() => setSettings(false)} />
+      {prefs.minimap && <Minimap />}
+
+      <div role="toolbar" aria-label="Tools" className="absolute bottom-3 left-1/2 z-10 flex h-12 -translate-x-1/2 items-center gap-2 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md">
+        <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1}>
+          <Tip label="Move" keys={["V"]}>
+            <ToggleGroupItem value="move" aria-label="Move" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><MousePointer2 /></ToggleGroupItem>
+          </Tip>
+          <Tip label="Hand tool" keys={["H"]}>
+            <ToggleGroupItem value="hand" aria-label="Hand tool" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><Hand /></ToggleGroupItem>
+          </Tip>
+        </ToggleGroup>
+        <Button onClick={() => goHere()} className="px-4"><Target />{goLabel}</Button>
+        <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
+        <ToggleGroup value={[filter]} onValueChange={(v) => v[0] && setFilter(v[0] as Filter)} aria-label="Show" spacing={0} className="rounded-lg bg-muted p-0.5">
+          {([["all", "All steps", LayoutGrid], ["open", "Still open", CircleAlert], ["key", "Key decisions", Star]] as const).map(([v, label, Icon]) => (
+            <Tip key={v} label={label}>
+              <ToggleGroupItem value={v} aria-label={label} size="sm" className="rounded-md! text-muted-foreground data-pressed:bg-background data-pressed:text-foreground data-pressed:shadow-xs dark:data-pressed:bg-input/50">
+                <Icon />
+              </ToggleGroupItem>
+            </Tip>
+          ))}
+        </ToggleGroup>
+        <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
+        <Versions />
+        <Tip label={moved ? "Auto layout: put the moved phases back in their grid" : "Auto layout puts moved phases back in their grid. Nothing is moved: drag a phase by its name."}>
+          <Button variant="ghost" size="icon" aria-label="Auto layout" aria-disabled={!moved} onClick={() => moved && autoLayout()} className={cn("text-muted-foreground", !moved && "opacity-50 hover:bg-transparent")}><LayoutDashboard /></Button>
+        </Tip>
+        <Help />
+      </div>
+
+
+      <Details
+        open={open}
+        onClose={() => setOpen(null)}
+        onOpen={openStep}
+        onTab={(t) => setOpen((o) => (o?.kind === "step" ? { ...o, tab: t } : o))}
+      />
+
+      <Palette open={cmd} onClose={() => setCmd(false)} places={places} actions={actions} onStep={openStep} onPhase={openStep} />
+      <AddPhaseDialog key={String(adding)} open={adding} onClose={() => setAdding(false)} />
+    </div>
+  )
+}
+
+// The whole map as it stood at a commit: every step shows the status its file
+// had then. Pick Now to come back.
+const VERSIONS = P ? versionsOf(steps) : [CURRENT]
+const day = (d: string) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" })
+function Versions() {
+  const viewing = useViewing()
+  if (VERSIONS.length < 2) return null
+  const i = Math.max(0, VERSIONS.findIndex((v) => v.rev === viewing.rev))
+  return (
+    <DropdownMenu>
+      <Tip label={viewing.rev ? `Showing the map on ${day(viewing.date!)}` : "Versions"}>
+        <DropdownMenuTrigger render={<Button variant={viewing.rev ? "secondary" : "ghost"} size={viewing.rev ? "default" : "icon"} aria-label="Versions" className={cn(!viewing.rev && "text-muted-foreground")} />}>
+          <History />{viewing.rev && day(viewing.date!)}
+        </DropdownMenuTrigger>
+      </Tip>
+      <DropdownMenuContent side="top" align="center" sideOffset={12} className="max-h-96 w-80">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Versions</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={String(i)} onValueChange={(v) => viewAt(VERSIONS[Number(v)])}>
+            {VERSIONS.map((v, n) => (
+              <DropdownMenuRadioItem key={v.rev ?? "now"} value={String(n)} closeOnClick className="items-start">
+                <span className="grid min-w-0">
+                  <span className="truncate">{v.rev ? v.subject : "Now"}</span>
+                  {v.rev && <span className="text-xs text-muted-foreground tabular-nums">{day(v.date!)} · {v.rev}</span>}
+                </span>
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function ZoomMenu({ selected }: { selected: string | null }) {
+  const pct = useZoom()
+  const at = (z: number) => () => zoomAt(z, undefined, undefined, true)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" aria-label={`Zoom, ${pct}%`} className="gap-1 px-2 tabular-nums" />}>
+        {pct}%<ChevronDown className="text-muted-foreground" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuItem onClick={() => zoomAt(viewport.z * 2, undefined, undefined, true)}>Zoom in<DropdownMenuShortcut>+</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem onClick={() => zoomAt(viewport.z / 2, undefined, undefined, true)}>Zoom out<DropdownMenuShortcut>−</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem onClick={fitAll}>Zoom to fit<DropdownMenuShortcut>{SHIFT}1</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem disabled={!selected} onClick={() => zoomTo(selected)}>Zoom to selection<DropdownMenuShortcut>{SHIFT}2</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={at(0.5)}>Zoom to 50%</DropdownMenuItem>
+        <DropdownMenuItem onClick={at(1)}>Zoom to 100%<DropdownMenuShortcut>{SHIFT}0</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem onClick={at(2)}>Zoom to 200%</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, settingsRef, onSettings, onAddPhase }: {
+  min: boolean
+  selected: string | null
+  onToggle: () => void
+  onOverview: () => void
+  onSearch: () => void
+  onSelect: (id: string) => void
+  settingsRef: React.RefObject<HTMLButtonElement | null>
+  onSettings: () => void
+  onAddPhase: () => void
+}) {
+  const [expanded, setExpanded] = useState(() => new Set(stage ? [stage.id] : []))
+  const current = selected ? phaseOf(selected).id : null
+  useEffect(() => {
+    if (current) setExpanded((s) => (s.has(current) ? s : new Set(s).add(current)))
+    if (selected) requestAnimationFrame(() => document.getElementById("l:" + selected)?.scrollIntoView({ block: "nearest" }))
+  }, [current, selected])
+  const hover = (id: string, on: boolean) => document.getElementById((isPhase(id) ? "f:" : "n:") + id)?.toggleAttribute("data-hover", on)
+  const label = min ? "Expand UI" : "Minimize UI"
+  const row = "flex min-h-8 py-1.5 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-selected:bg-sidebar-accent data-selected:font-medium data-selected:text-sidebar-accent-foreground"
+
+  return (
+    <aside aria-label="Layers" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80" : "bottom-3 w-72")}>
+      <header className={cn("flex h-12 shrink-0 items-center gap-1 px-2", !min && "border-b")}>
+        <span className="grid size-8 shrink-0 place-items-center"><Logo /></span>
+        <Button variant="ghost" onClick={onOverview} aria-label="Project overview" className={cn("min-w-0 justify-start px-2 text-sm font-semibold", !min && "flex-1")}>
+          <span dir="auto" className="truncate">{P?.name ?? "nomiss"}</span>
+        </Button>
+        <Tip label={label} keys={[SHIFT, MOD, "\\"]} side="bottom">
+          <Button variant="ghost" size="icon" aria-label={label} onClick={onToggle} className="text-muted-foreground"><PanelLeft /></Button>
+        </Tip>
+      </header>
+      {!min && (
+        <>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="flex flex-col gap-1 p-2">
+              <div className="flex h-8 items-center justify-between ps-2">
+                <h2 className="text-sm font-medium">Pages</h2>
+                <Tip label="Search" keys={[MOD, "K"]} side="bottom">
+                  <Button variant="ghost" size="icon-sm" aria-label="Search" onClick={onSearch} className="text-muted-foreground"><Search /></Button>
+                </Tip>
+              </div>
+              <div data-selected className={row} aria-current="page"><File className="size-4 text-muted-foreground" />Lifecycle</div>
+            </div>
+            <Separator />
+            <nav aria-label="Phases and steps" className="flex flex-col gap-0.5 p-2">
+              <h2 className="flex h-8 items-center ps-2 text-sm font-medium">Layers</h2>
+              {DATA.phases.map((ph) => {
+                const isOpen = expanded.has(ph.id)
+                const toggle = () => setExpanded((s) => { const n = new Set(s); if (n.has(ph.id)) n.delete(ph.id); else n.add(ph.id); return n })
+                return (
+                  <Collapsible key={ph.id} open={isOpen} onOpenChange={toggle}>
+                    <div className="flex items-center" onMouseEnter={() => hover(ph.id, true)} onMouseLeave={() => hover(ph.id, false)}>
+                      <CollapsibleTrigger
+                        aria-label={`${isOpen ? "Collapse" : "Expand"} ${ph.title}`}
+                        className="grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                      >
+                        <ChevronRight className={cn("size-4 transition-transform motion-reduce:transition-none", isOpen && "rotate-90")} />
+                      </CollapsibleTrigger>
+                      <button type="button" id={"l:" + ph.id} data-selected={selected === ph.id || undefined} onClick={() => { onSelect(ph.id); if (!isOpen) toggle() }} className={cn(row, "ps-1", outOfScope(ph) && "text-muted-foreground")}>
+                        <Frame className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 flex-1 text-pretty">{num(ph.num)} {ph.title}</span>
+                        {P && ph.num === P.stage && <Badge variant="secondary">Here</Badge>}
+                      </button>
+                    </div>
+                    <CollapsibleContent className="flex flex-col gap-0.5 py-0.5">
+                      {ph.items.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          id={"l:" + s.id}
+                          data-selected={selected === s.id || undefined}
+                          onClick={() => onSelect(s.id)}
+                          onMouseEnter={() => hover(s.id, true)}
+                          onMouseLeave={() => hover(s.id, false)}
+                          className={cn(row, "ps-12", s.status === "unwritten" && "text-muted-foreground")}
+                        >
+                          <StatusIcon status={statusOf(s)} />
+                          <span className="min-w-0 flex-1 text-pretty">{s.title}</span>
+                        </button>
+                      ))}
+                    </CollapsibleContent>
+                  </Collapsible>
+                )
+              })}
+              <button type="button" onClick={onAddPhase} className={cn(row, "ps-1 text-muted-foreground hover:text-foreground")}><Plus className="size-4" />Add phase</button>
+            </nav>
+          </div>
+          <footer className="shrink-0 border-t p-2">
+            <Button ref={settingsRef} variant="ghost" onClick={onSettings} className="w-full justify-start px-2 text-muted-foreground"><Settings />Settings</Button>
+          </footer>
+        </>
+      )}
+    </aside>
+  )
+}
+
+function Help() {
+  const rows: [string, string[][]][] = [
+    ["Search", [[MOD, "K"]]],
+    ["Move tool", [["V"]]],
+    ["Hand tool", [["H"], ["Space"]]],
+    ["Pan", [["Scroll"], ["Drag"]]],
+    ["Zoom", [[MOD, "Scroll"]]],
+    ["Zoom in, out", [["+"], ["−"]]],
+    ["Zoom to fit", [[SHIFT, "1"]]],
+    ["Zoom to selection", [[SHIFT, "2"]]],
+    ["Zoom to 100%", [[SHIFT, "0"]]],
+    ["Deselect, close", [["Esc"]]],
+    ["Minimize UI", [[SHIFT, MOD, "\\"]]],
+  ]
+  return (
+    <Popover>
+      <Tip label="What the icons mean, and shortcuts">
+        <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Help" className="text-muted-foreground" />}><CircleHelp /></PopoverTrigger>
+      </Tip>
+      <PopoverContent side="top" align="end" sideOffset={12} className="w-[25rem] max-w-[calc(100vw-2rem)] gap-3 p-3.5">
+        <StatusLegend />
+        <Separator />
+        <h2 className="text-xs font-medium text-muted-foreground">Keys</h2>
+        <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 text-[13px] [&_kbd]:h-5 [&_kbd]:min-w-5 [&_kbd]:text-[11px]">
+          {rows.map(([label, combos]) => (
+            <div key={label} className="contents">
+              <dt>{label}</dt>
+              <dd className="flex items-center gap-1.5 text-muted-foreground">
+                {combos.map((keys, i) => (
+                  <span key={i} className="contents">
+                    {i > 0 && "or"}
+                    <KbdGroup>{keys.map((k) => <Kbd key={k}>{k}</Kbd>)}</KbdGroup>
+                  </span>
+                ))}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </PopoverContent>
+    </Popover>
+  )
+}

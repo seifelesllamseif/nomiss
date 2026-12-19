@@ -8,53 +8,43 @@ feeds: [08-implementation/backend, 12-analytics-feedback/event-tracking, 11-prod
 concerns: [privacy, security]
 ---
 
+## What breaks
+
+Deleting, exporting or withholding tracking only does what it promises if the
+system knows every place personal data lives.
+
 ## Purpose
 
-Privacy law (GDPR in the EU, KVKK in Turkey, and similar laws elsewhere) and
-the app stores turn privacy into things the code must actually do: delete an
-account, export a user's data, not track people who said no. A privacy page
-promises them; this step makes sure the system keeps the promise. The legal
-side is out of scope here, so the engineering side has to be done on purpose.
+Make the code do what privacy law, the app stores and the privacy page
+promise: delete, export, and respect refused consent. The legal side is out of
+scope here.
 
 ## Guidance
 
-- Write a data inventory: every kind of personal data you store, where it lives
-  (tables, file storage, logs, analytics, third parties), why you keep it, and
-  for how long. You cannot delete or export what you have not listed.
-- List every processor that receives personal data (hosting, database, email,
-  analytics, error tracking, AI providers) and whether you have their data
-  processing agreement. Most offer one you only need to accept.
-- Account deletion works end to end, in production, from inside the app. App
-  Store and Play Store require an in-app path; "email us" is not enough. It
-  must reach every place in the inventory, or anonymize what you must keep
-  (invoices, for example).
-- Consent gates the tools, not just the banner. Analytics, tag managers,
-  session replay and ad pixels must not load until the user agrees. Check the
-  network tab after clicking "reject".
-- Decide retention: how long logs, inactive accounts, deleted-user backups and
-  support messages are kept, and make something actually enforce it.
-- Know your users: where they live decides which law applies, and if children
-  may use the product, stricter rules apply (parental consent, no profiling).
-- Collect less. A field you never store needs no deletion, export or breach
-  notice.
+- Keep a data inventory: each kind of personal data, where it lives (including
+  logs, queues, analytics and third parties), why, and for how long.
+- List every processor that receives personal data and whether its data
+  processing agreement is in place.
+- ==Make account deletion work in production== from inside the app, reaching every
+  place in the inventory or anonymizing what must be kept.
+- Let consent gate the tools, not just the banner: nothing non-essential loads
+  before the user agrees.
+- Decide retention periods and make something enforce them.
+- Know where users live and whether children may use the product; both change
+  the rules.
+- Collect less; what you never store needs no deletion or export.
 
 ## Risks
 
-- Deletion that never worked: the button calls a function that exists locally
-  but was never deployed, and nobody noticed because nobody tried it in prod.
-- A consent banner that changes nothing: analytics and session replay load on
-  every page view whatever the user chose.
-- Personal data copied into logs, error payloads or AI prompts, outside the
-  inventory, so deletion misses it.
-- Deleted data returning from a backup restore.
-- Retention never decided, so everything is kept forever by default.
+- A delete that never worked in production, because nobody tried it there.
+- A consent banner that changes nothing.
+- Personal data copied into logs, errors or prompts, outside the inventory.
+- Deleted data returning from a backup restore, or kept forever by default.
 
 ## Deliverables
 
-- A data inventory and a processor list, with agreements noted.
-- A working in-app account deletion, and a way to export a user's data.
-- Consent that blocks non-essential tracking until given.
-- Written retention periods, and what enforces each.
+- A data inventory and processor list with agreements, in-app deletion and
+  export, consent that blocks tracking, and enforced retention periods.
 
 ## Done when
 

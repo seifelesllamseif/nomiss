@@ -1,0 +1,59 @@
+---
+title: Authentication flows
+version: 1
+changeability: hard
+ongoing: true
+depends_on: [06-architecture/authentication, 06-architecture/authorization, 08-implementation/email-delivery]
+feeds: [09-quality/e2e-testing, 09-quality/security-testing]
+concerns: [security, privacy]
+---
+
+## What breaks
+
+With only sign-in tested, resets fail, sessions outlive sign-out, and
+redirects or email changes let attackers take accounts.
+
+## Purpose
+
+Wire every auth flow end to end, not just the sign-in form.
+
+## Guidance
+
+- Wire every flow: sign up, verification, sign in, sign out, reset, email and
+  password change, social sign-in, account deletion (see 06-architecture/personal-data).
+- Use a maintained auth library or provider, and verify sessions with its
+  server-side check, never by decoding what the client sent.
+- ==Sign-out revokes the session on the server==. A password reset or change ends
+  every other session.
+- Make reset and magic links single use, expiring and tied to one account.
+  Word responses so they do not reveal who has an account.
+- Rate limit sign-in, sign-up, reset and resends. Changing email or password
+  needs the current password or a fresh sign-in, and notifies the old address.
+- Redirect after sign-in only to your own paths. Keep each environment's
+  allowed redirect list free of development URLs.
+- Store sessions securely on every platform. If it ships to the app stores
+  with social sign-in, check the stores' sign-in rules.
+
+## Risks
+
+- Reset emails landing in spam (see 08-implementation/email-delivery).
+- A session that survives sign-out or a password change.
+- An open redirect used for phishing.
+- Account enumeration through sign-up or reset messages.
+
+## Deliverables
+
+- Every flow working against production's auth configuration, with
+  server-side session checks, rate limits and per-environment redirect lists.
+
+## Done when
+
+- Each flow has been completed end to end in production with a test account,
+  including receiving its emails.
+- After sign-out, the old session is refused by the API.
+- A reset link works once and is refused the second time.
+- A redirect target on another domain is ignored.
+
+## From experience
+
+<!-- Your own incidents and near misses, first person. Agents never write here. -->

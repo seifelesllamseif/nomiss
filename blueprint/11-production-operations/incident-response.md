@@ -8,37 +8,37 @@ feeds: [06-architecture/system-design, 09-quality/regression-testing]
 concerns: [risk, knowledge-transfer]
 ---
 
+## What breaks
+
+Without a runbook and a record of past incidents, each outage is handled from
+scratch, slowly, and the same one comes back.
+
 ## Purpose
 
-When production breaks, the first ten minutes decide how bad it gets. Having
-decided in advance what to do, where things are and how to roll back turns a
-panic into a procedure.
+Decide in advance what to do, where things are and how to roll back, so an
+incident is a procedure instead of a panic.
 
 ## Guidance
 
-- Write a one-page runbook per project: where logs, errors and metrics live, how
-  to roll back the last deploy, how to restore the database, who to contact at
-  each critical provider, how to put up a maintenance message.
-- First move is usually to stop the bleeding (roll back, turn off the feature,
-  scale up), not to find the root cause. Fix forward later.
-- Keep a short written record of every real incident: what users saw, how you
-  found out, what you did, the root cause, what changes so it does not repeat.
-  Blameless and factual.
-- Every incident record ends in work: a test, an alert, a fix, or a change to
-  another node in the map. That is how production teaches the rest of the
-  lifecycle.
+- Keep a one-page runbook: where logs, errors and metrics live, how to roll
+  back and restore, provider contacts, how to show a maintenance message.
+- ==Stop the harm first== (roll back, turn off, scale up); find the root cause
+  later.
+- Write a short blameless record of every real incident: what users saw, how
+  you found out, what you did, the cause, what changes.
+- End every record in follow-up work: a test, an alert, a fix, or a change to
+  another node in the map.
 
 ## Risks
 
-- A rollback that has never been tried. Database migrations that cannot be
-  undone make "roll back" mean "restore from backup".
-- Credentials for production access known only to one person.
-- Incidents fixed and forgotten, so the same one happens again.
+- A rollback never tried, or migrations that turn rollback into a restore.
+- Production access known to one person.
+- Incidents fixed and forgotten.
 
 ## Deliverables
 
-- A runbook in the project repo.
-- An incident record for every incident, linked from the nodes it changed.
+- A runbook in the repo, and an incident record for each incident linked from
+  the nodes it changed.
 
 ## Done when
 

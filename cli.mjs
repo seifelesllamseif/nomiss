@@ -2,22 +2,23 @@
 // nomiss <command> [project-dir]   (project-dir defaults to .)
 //   init    give a project a map/ and point its agents at the instructions
 //   check   what is missed, stale or missing evidence; exits 1 if any
-//   serve   the map on http://127.0.0.1:3005, live as files change
+//   serve   the map on http://127.0.0.1:6420, live (--port N or NOMISS_PORT to change)
 //   view    write the map once, as a static page
 //   path    where this tool and its blueprint live
 import { createServer } from "node:http";
-import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, symlinkSync, watch } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, symlinkSync, unlinkSync, watch } from "node:fs";
 import { join, resolve, dirname, basename, sep } from "node:path";
 import { tmpdir, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { BLUEPRINT, check, failing } from "./map.mjs";
+import { BLUEPRINT, addNote, check, failing, setTask } from "./map.mjs";
 import { execFileSync } from "node:child_process";
 import { render } from "./view.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(name); return i < 0 ? null : args.splice(i, 2)[1]; };
-const port = Number(flag("--port") ?? process.env.PORT ?? 3005);
+// 6420: rarely used by other dev tools. A taken port moves to the next free one.
+const port = Number(flag("--port") ?? process.env.NOMISS_PORT ?? 6420);
 const [cmd, dirArg] = args;
 // The project root: the given folder, else the nearest folder up from here
 // that has map/MAP.md, so commands work from inside apps/web of a monorepo.
@@ -97,13 +98,67 @@ if (cmd === "init") {
   const clients = new Set();
   // ponytail: a change reloads the page (the selected node survives in the
   // hash). Patch the DOM instead if reloads ever feel jumpy.
-  const live = `<script>new EventSource("/events").onmessage = () => location.reload();</script>`;
+  // NOMISS_WRITE: this page may tick tasks (the static `view` file may not).
+  const live = `<script>window.NOMISS_WRITE = true; new EventSource("/events").onmessage = () => location.reload();</script>`;
+  let wrote = 0; // our own write: the page already shows it, so no reload
+  const STEP = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/, BP_PHASE = /^\d\d-[a-z0-9-]+$/;
+  const isBp = (d) => typeof d === "string" && BP_PHASE.test(d) && existsSync(join(BLUEPRINT, d, "_phase.md"));
+  const text = (v, max) => { if (typeof v !== "string" || !v.trim() || v.length > max) throw new Error("bad request"); return v.replace(/\s+/g, " ").trim(); };
+  const slug = (t) => t.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "x-" + Date.now().toString(36);
+  const fresh = (file, body) => { if (existsSync(file)) throw new Error("already in the map"); mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, body); };
+  // What the page may change in the map: tick a task, add a note to a step,
+  // skip a blueprint phase, add the project's own phase or step. Nothing else.
+  function write(what, b) {
+    if (what === "task" || what === "note") {
+      if (typeof b.id !== "string" || !STEP.test(b.id)) throw new Error("bad request");
+      if (what === "task" && (!Number.isInteger(b.index) || typeof b.done !== "boolean")) throw new Error("bad request");
+      const file = join(mapDir, b.id + ".md"), t = readFileSync(file, "utf8"); // existing step files only
+      if (what === "task") wrote = Date.now(); // the page already shows the tick; the rest reload to show themselves
+      return writeFileSync(file, what === "task" ? setTask(t, b.index, b.done) : addNote(t, text(b.note, 4000)));
+    }
+    if (what === "skip") {
+      if (!isBp(b.phase)) throw new Error("bad request");
+      const file = join(mapDir, b.phase, "_phase.md");
+      if (b.reason === null) return existsSync(file) && unlinkSync(file);
+      mkdirSync(dirname(file), { recursive: true });
+      return writeFileSync(file, `---\nstatus: skipped\n---\n\n${text(b.reason, 500)}\n`);
+    }
+    if (what === "phase") {
+      const title = text(b.title, 80), id = slug(title);
+      if (!isBp(b.after) || BP_PHASE.test(id)) throw new Error("bad request");
+      const about = typeof b.about === "string" && b.about.trim() ? text(b.about, 2000) + "\n" : "";
+      return fresh(join(mapDir, id, "_phase.md"), `---\ntitle: ${title}\nafter: ${b.after}\n---\n\n${about}`);
+    }
+    // step: in a blueprint phase or one of the project's own
+    const title = text(b.title, 80);
+    if (typeof b.phase !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(b.phase) || !(isBp(b.phase) || existsSync(join(mapDir, b.phase, "_phase.md")))) throw new Error("bad request");
+    fresh(join(mapDir, b.phase, slug(title) + ".md"), `---\ntitle: ${title}\nstatus: not-started\n---\n\n## Decision\n\n`);
+  }
   const server = createServer((req, res) => {
     if (req.url === "/events") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
       res.write(": connected\n\n");
       clients.add(res);
       req.on("close", () => clients.delete(res));
+      return;
+    }
+    const what = req.method === "POST" && req.url.match(/^\/api\/(task|note|skip|phase|step)$/)?.[1];
+    if (what) {
+      // Only this page may write. A JSON body makes other sites' browsers ask
+      // first (a CORS preflight), which this server never answers; the Host and
+      // Origin checks stop a DNS-rebound page.
+      const host = req.headers.host ?? "", origin = req.headers.origin;
+      if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host) || (origin && origin !== `http://${host}`) || !req.headers["content-type"]?.startsWith("application/json")) {
+        res.writeHead(403).end(); return;
+      }
+      let body = "";
+      req.on("data", (c) => { body += c; if (body.length > 10_000) req.destroy(); });
+      req.on("end", () => {
+        try {
+          write(what, JSON.parse(body));
+          res.writeHead(204).end();
+        } catch (e) { res.writeHead(400, { "Content-Type": "text/plain" }).end(e.code === "ENOENT" ? "not in the map" : e.message); }
+      });
       return;
     }
     if (req.url !== "/" && !req.url.startsWith("/?")) { res.writeHead(404).end(); return; }
@@ -115,15 +170,15 @@ if (cmd === "init") {
     }
   });
   let timer;
-  const changed = () => { clearTimeout(timer); timer = setTimeout(() => { for (const c of clients) c.write("data: change\n\n"); }, 150); };
+  const changed = () => { if (Date.now() - wrote < 1000) return; clearTimeout(timer); timer = setTimeout(() => { for (const c of clients) c.write("data: change\n\n"); }, 150); };
   for (const d of [mapDir, BLUEPRINT]) watch(d, { recursive: true }, changed);
 
   let p = port;
   server.on("error", (e) => {
-    if (e.code === "EADDRINUSE" && p < port + 10) server.listen(++p, "127.0.0.1");
+    if (e.code === "EADDRINUSE") server.listen(p < port + 20 ? ++p : (p = 0), "127.0.0.1"); // 0: any free port
     else { console.error(e.message); process.exit(1); }
   });
-  server.on("listening", () => console.log(`nomiss map for ${basename(dir)}: http://127.0.0.1:${p}  (live)`));
+  server.on("listening", () => console.log(`nomiss map for ${basename(dir)}: http://127.0.0.1:${server.address().port}  (live)`));
   server.listen(p, "127.0.0.1");
 } else {
   console.error(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 7).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));

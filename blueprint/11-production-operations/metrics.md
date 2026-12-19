@@ -8,47 +8,44 @@ feeds: [06-architecture/database-design, 13-growth/performance-optimization]
 concerns: [cost]
 ---
 
+## What breaks
+
+Without the right metrics, slow decline and the slow tail stay hidden behind
+averages until users leave.
+
 ## Purpose
 
-Logs tell you about one request; metrics tell you about all of them. They are
-how you see that the app is getting slower, the database is filling up or
-errors are creeping up, before any single failure is dramatic enough to notice.
+Metrics show all requests at once, so slowdowns, filling storage and creeping
+errors are seen before any single failure is dramatic.
 
 ## Guidance
 
-- Start with the four that matter for any service: request rate, error rate,
-  latency (p50 and p95, not the average) and saturation (CPU, memory,
-  connections, whatever runs out first).
-- Database: connection count against the limit, slow queries, storage used
-  against the plan, and replication lag if there is a replica. Most hosted
-  databases expose these; turn on slow-query logging.
-- Storage: bucket size and growth, so a plan limit is a forecast, not a surprise.
-- Use what the platform already gives you before adding a tool. Hosting and
-  database dashboards cover most of a small app.
-- Distributed tracing only when a request crosses enough services that logs and
-  request ids stop answering "where did the time go". A modular monolith rarely
-  needs it.
+- Watch request rate, error rate, ==tail latency (not the average)== and
+  saturation.
+- For the database, watch connections against the limit, slow queries, storage
+  against the plan, and replica lag if any; turn on slow-query logging.
+- Watch file storage size and growth.
+- Use what the platform already gives you before adding a tool.
+- Add distributed tracing only when requests cross enough services that logs
+  stop answering where the time went.
+- Keep high-cardinality values out of metric labels.
 
 ## Risks
 
-- Averages hide the slow tail. One user in twenty waiting five seconds does not
-  move the mean.
-- High-cardinality labels (user id, URL with ids in it) blow up cost and
-  performance of metric stores.
-- Dashboards nobody looks at. A metric matters only if it feeds an alert or a
-  regular decision.
+- Averages hiding the slow tail.
+- High-cardinality labels blowing up cost.
+- Dashboards nobody looks at; a metric should feed an alert or a decision.
 
 ## Deliverables
 
-- Request rate, error rate, p95 latency and saturation visible for the app.
-- Database connections, slow queries and storage visible.
-- Slow-query logging on.
+- Request rate, errors, tail latency and saturation for the app; database
+  connections, slow queries and storage; slow-query logging on.
 
 ## Done when
 
-- You can say the app's current p95 latency and the database's storage headroom
-  without guessing.
-- The slowest three queries are known.
+- You can say the app's current tail latency and the database's storage
+  headroom without guessing.
+- The slowest queries are known.
 
 ## From experience
 

@@ -8,55 +8,40 @@ feeds: [08-implementation/auth, 08-implementation/payments, 06-architecture/pers
 concerns: [privacy, risk]
 ---
 
+## What breaks
+
+Store rules met for the first time at submission turn into rejections and
+missing features that delay the launch.
+
 ## Purpose
 
-On the web you decide when a release goes live. In a store, the store does.
-Review takes time, can reject, and asks for forms and rules that reach into the
-code: account deletion, permission texts, data disclosures. Teams that meet them
-at submission lose their launch to them. `n/a` without a mobile app.
+In an app store, the store decides when a release goes live, and its rules
+reach into the code. `n/a` without an app in a store.
 
 ## Guidance
 
-- Read the store rules before building, not at submission. Some are features:
-  - Account deletion: if users can sign up in the app, both stores require a way
-    to delete the account from inside it (Google also wants a web link). That
-    is backend work, not a settings link.
-  - iOS permission texts: every camera, photos, location or tracking access
-    needs a sentence saying why. Vague ones get rejected.
-  - Digital goods sold inside the app usually must use store billing (see
-    payments).
-- New personal Google Play accounts must run a closed test with at least 12
-  opted-in testers for 14 days in a row before they can apply for production.
-  Start it early; it is the longest wait in the process. Check the current
-  numbers, they change.
-- Fill the declarations from facts: Play's data safety form and Apple's privacy
-  labels (what is collected, why, shared with whom, including by your SDKs),
-  content rating, target audience, ads. They must match what the app and its
-  SDKs do. A mismatch is a policy breach that can get the app removed.
-- Review notes: a working demo account with data in it, and the steps to reach
-  features behind payment or an invitation. A reviewer who cannot sign in
-  rejects.
-- Store listing: name, description, screenshots per device size, icon, feature
-  graphic, privacy policy and support URLs. Keep the source files.
-- Keep a log of every rejection and information request, with the reply that got
-  it through. The next review often asks the same thing.
-- Keep the list of devices and OS versions tested before each submission.
-- Use the testing tracks, then a staged rollout to production. A staged rollout
-  you can halt is the closest thing to a rollback a store offers.
+- ==Read the store rules before building==; some are features, like in-app account
+  deletion, permission explanations, and store billing for digital goods.
+- Find out whether the store makes new accounts run a closed test before
+  production, and start it early.
+- Fill data, privacy, content and ads declarations from what the app and its
+  SDKs actually do, and update them when an SDK changes.
+- Give reviewers a working demo account with data, and the steps to reach gated
+  features.
+- Keep the listing's source assets, a log of rejections with the replies that
+  got through, and the devices tested per submission.
+- Release through testing tracks, then a staged rollout you can halt.
 
 ## Risks
 
-- Launch blocked by the 14-day test or a rejection nobody allowed for.
-- Disclosures left stale after an SDK is added.
+- Launch blocked by a required test period or a rejection nobody planned for.
+- Declarations left stale after an SDK is added.
 - The demo account expiring or losing its data between reviews.
 
 ## Deliverables
 
-- A complete listing on each store, with its source assets kept.
-- Data safety and privacy label answers, written down with what they are based
-  on.
-- Review notes and a demo account that works.
-- A log of rejections and replies, and a tested-devices list.
+- A complete listing per store with source assets, written declaration answers,
+  review notes with a demo account, a rejection log and a tested-devices list.
 
 ## Done when
 

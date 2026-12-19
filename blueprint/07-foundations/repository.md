@@ -1,0 +1,55 @@
+---
+title: Repository
+version: 1
+changeability: easy
+ongoing: false
+depends_on: [06-architecture/technology-selection]
+feeds: [07-foundations/branching, 07-foundations/project-structure, 10-deployment/accounts-and-access]
+concerns: [security, knowledge-transfer]
+---
+
+## What breaks
+
+A repository owned by one person, or with a secret in its history, passes
+that problem to the whole project.
+
+## Purpose
+
+The repository holds the code, its history, config and decisions. Setting it
+up well is cheap; fixing ownership or history later is disruptive.
+
+## Guidance
+
+- Put it under an organization or shared account, with at least two admins.
+- Start private unless there is a reason to be public. Anything pushed while
+  public has been copied.
+- Add an ignore file before the first commit: env files, build output,
+  dependencies, local data, keystores and signing files.
+- Commit the lockfile.
+- Scan the full history for secrets, and turn on push protection if the host
+  has it. ==Rotate any key found==; deleting it is not enough.
+- Write a README: what it is, how to run it, where the docs are.
+- Choose a license or state who owns the code. Decide one repo or several on
+  purpose.
+
+## Risks
+
+- The repo in a former contributor's personal account.
+- A secret committed early, still readable in history.
+- No lockfile, so CI and production install different versions.
+- A public repo with no license, or a client repo with no stated owner.
+
+## Deliverables
+
+- A shared-owned repository with two admins, an ignore file, a lockfile, a
+  README, a history scan with push protection, and a license or stated owner.
+
+## Done when
+
+- A secret scanner run over the full history finds nothing that is not
+  already rotated.
+- At least two people can administer the repository.
+
+## From experience
+
+<!-- Your own incidents and near misses, first person. Agents never write here. -->

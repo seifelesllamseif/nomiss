@@ -18,27 +18,27 @@ and ask the rest.
 - **target-audience**: Look: landing copy, onboarding. Ask: who exactly, and who is it not for?
 - **value-proposition**: Look: hero text. Ask: why would they switch from what they do now?
 - **initial-concept**: Ask: the shape of the solution in two sentences.
-- **existing-alternatives**: Ask: what do people use instead, including spreadsheets and doing nothing?
+- **existing-alternatives**: Ask: what do people use instead, including spreadsheets and doing nothing? Does anything already sell this exact thing?
 - **assumptions**: Ask: what must be true for this to work, and which is least proven?
 - **initial-feasibility**: Ask: is there anything you are not sure can be built, or built by you?
 - **opportunity-assessment**: Ask: why this, why now. For a client project: who asked and why.
 
 ## 02-discovery: Discovery and validation
 
-- **user-interviews**: Ask: how many real users or clients did you talk to, and what surprised you? Missed when the answer is none and phase 08 is under way.
+- **user-interviews**: Ask: how many real users or clients did you talk to, and what surprised you? Missed when the answer is none and phase 08 is under way, or only the buyer was asked, never the people who use it.
 - **market-research**: Ask: who else does this, and what did you learn from them?
 - **user-needs**: Ask: the three needs the first version must meet.
 - **user-workflows**: Look: route structure, main screens. Ask: the step-by-step of the main job a user does.
 - **validation-experiments**: Look: a waitlist form, a landing page, analytics on it. Ask: what did you test before building?
 - **technical-feasibility**: Look: spikes, prototype branches. Ask: what was the riskiest technical part and was it tried first?
-- **business-feasibility**: Phase 04 territory; usually `deferred` or `n/a` in v1.
+- **business-feasibility**: Ask: what does one active user cost to run, and where do free tiers and plan limits end? Store commissions and licences that allow commercial use. The business plan itself is phase 04: `deferred` in v1.
 - **risks**: Ask: what could kill it? Write each with what would show it early.
 - **unknowns**: Ask: what is still open? Each unknown becomes a Task somewhere.
 
 ## 03-product-definition: Product definition
 
-- **vision**: Look: README intro. Ask: what it is in a year, if it works.
-- **personas**: Look: user roles in the auth or database schema. Ask: who are the two or three kinds of user?
+- **vision**: Look: README intro. Ask: what it becomes if it works, and what it will never be.
+- **personas**: Ask: who are the two or three kinds of user, including people with no account (email recipients, shared-link viewers)? Check them against the roles in the auth or database schema; one persona can hold several roles.
 - **functional-requirements**: Look: routes, pages, API endpoints, feature flags. Write what exists; ask what is planned.
 - **non-functional-requirements**: Ask: languages and RTL, accessibility level, speed, uptime, privacy obligations, supported devices. Missed when nothing is written and the app has users.
 - **user-stories**: Look: issues, PR titles. Rarely worth its own file for a small project: link the tracker.
@@ -58,8 +58,8 @@ user asks; otherwise leave them unopened.
 - **user-flows**: Look: multi-step forms, onboarding, checkout. Ask: any flow drawn before it was built?
 - **wireframes**: Ask: link to Figma or sketches, or say there were none.
 - **prototypes**: Ask: link, or none.
-- **ui-design**: Look: Figma links in README, design tokens, the Tailwind theme.
-- **design-system**: Look: `components/ui`, shadcn config, a tokens file, Storybook.
+- **ui-design**: Look: Figma links in README, the token values (colour, type, spacing) in the Tailwind theme or a tokens file, and designed states (empty, loading, error).
+- **design-system**: Look: shared components in `components/ui` or a package, shadcn config, Storybook or another catalog. Tokens alone are ui-design, not a design system.
 - **responsive-behavior**: Look: breakpoints in CSS or Tailwind classes, mobile nav. Missed when pages only work wide.
 - **accessibility**: Look: semantic HTML, alt text, focus styles, `lang` and `dir`, contrast. Ask: target level (usually WCAG 2.2 AA).
 - **usability-testing**: Ask: did anyone outside the team try it? What broke?
@@ -67,7 +67,7 @@ user asks; otherwise leave them unopened.
 
 ## 06-architecture: Technical planning and architecture
 
-- **technology-selection**: Look: package.json (or the language's manifest), framework config, hosting config. One sentence of the stack, then why. `key: true`.
+- **technology-selection**: Look: package.json (or the language's manifest), framework config, hosting config. One sentence of the stack, then why. `key: true`. List the main tools in `stack:` (framework, language, styling, database, hosting), named as on simpleicons.org; the viewer shows their logos. Hosting and services can go in `stack:` on infrastructure and integrations instead.
 - **architecture-pattern**: Look: folder structure, number of deployables. Monolith, modular monolith, services, serverless. `key: true` when it shapes the rest.
 - **system-design**: Look: how the parts talk (API routes, queues, webhooks, CMS, third parties). Ask for a diagram link if one exists.
 - **database-design**: Look: migrations, schema files, ORM models, Supabase `supabase/migrations`; compare with the tables, functions and policies in production. Missed when there is a database and no one can name the main tables, or production has objects that exist in no migration.
@@ -79,7 +79,7 @@ user asks; otherwise leave them unopened.
 - **infrastructure**: Look: vercel.json, Dockerfile, Caddyfile or nginx config, fly.toml, terraform, deploy workflows, release docs, the hosting dashboard. Ask: where does each part run in production, today? Missed when the deploy workflow, the docs and the server config name different hosts.
 - **security-and-privacy**: Look: input validation, rate limiting, CAPTCHA, secrets handling, security headers, public endpoints with no auth. Personal data, consent, deletion and retention belong to personal-data: open that step too. Missed when a public write endpoint has no auth or rate limit.
 - **personal-data**: Look: tables with emails, names, phones, birth dates; the account deletion code path and whether its function exists in production; consent banner and whether analytics, tag manager, replay scripts load before consent (network tab after "reject"); privacy page's processor list. Ask: where do users live (EU, Turkey), can children use it, how long is each kind of data kept, which processors have a signed DPA? Missed when there is no in-app account deletion, or tracking loads whatever the banner says.
-- **scalability**: Ask: the expected size in a year. Usually `deferred` with the threshold that would change it.
+- **scalability**: Ask: the size you expect, in users, data and requests. Usually `deferred` with the threshold that would change it. Then go through `blueprint/_system-parts.md` part by part and suggest, for this project's size: now (a tool that fits the stack), later (the measured sign), or n/a (why). Write the list under **Decision**. Look: what the code already runs (a queue, a cache, a Dockerfile) counts as now; say whether it earns its place.
 - **decision-records**: Look: `docs/adr`, decision notes. The map's Decisions can serve as these; say so.
 
 ## 07-foundations: Development environment and foundations
@@ -94,7 +94,7 @@ user asks; otherwise leave them unopened.
 - **local-services**: Look: docker-compose, `supabase start`, seed scripts.
 - **ci-foundations**: Look: `.github/workflows`, other CI config, and the scripts they call: a lint or typecheck script that is `echo ... || exit 0` or always passes counts as nothing. Ask: what runs on every PR, and can it fail? Missed when nothing runs, or every check is a no-op.
 - **migrations**: Look: the migrations folder (only one per database?), version prefixes (unique, full timestamps), `supabase/config.toml` or the tool's config, a CI job that builds a fresh database from every migration. Ask: can a fresh database be built from the repo alone, and was anything created in production by hand? Missed when production has tables, functions or jobs no migration creates, or CI replays only some migrations.
-- **logging**: Look: a logger library or console use, structured or not.
+- **logging**: Look: a logger library or console use, structured or not, agreed field names, redaction of secrets and personal data inside the logger, and a lint rule against stray `console.log`.
 - **tooling**: Look: scripts in package.json, Makefile, git hooks.
 
 ## 08-implementation: Implementation
@@ -106,9 +106,9 @@ what is built, what is left as Tasks, and link the code.
 - **localization**: Look: i18n library and locale files, `lang` and `dir` on the document, logical CSS properties or RTL styles, `Intl` or date library formatting, hardcoded strings in components, where translated content lives (CMS, database). Ask: which locales, any right to left, and were screens checked in each? Missed when the app has more than one locale and strings or layouts were only checked in the default.
 - **deep-links**: Look: `apple-app-site-association` and `assetlinks.json` (served from `/.well-known`, no redirect), `associatedDomains` and intent filters with `autoVerify`, the linking config, handling of unknown links and of links into signed-in screens. `n/a` without a mobile app. Missed when links in emails or pushes open the browser or the home screen.
 - **backend**: Look: server code, route handlers, server actions.
-- **database**: Look: queries, migrations applied, seed data.
+- **database**: Look: queries, migrations applied, seed data, access rules (RLS) on every table a client can reach, and whether production matches the migrations.
 - **api**: Look: endpoints and their input validation.
-- **auth**: Look: sign-in, sign-up, reset, sign-out flows actually wired.
+- **auth**: Look: sign-in, sign-up, reset, sign-out flows actually wired, and that sign-out and password change end the session on the server.
 - **integrations**: Look: each third-party call and what happens when it fails or times out.
 - **payments**: Look: payment SDK, webhook handler, where access is granted (webhook or success redirect), event id deduplication, refund and dispute handlers, side effects run inline in the handler, which signing secret each environment uses, failures only in `console.error`. Ask: how do refunds and disputes change access, and is there a reconciliation with the provider? `n/a` with no payments. Missed when access is granted from the redirect, or refunds leave access in place.
 - **webhooks**: Look: every incoming webhook route; signature check on the raw body for each (Stripe, Meta, GitHub); event id storage; how fast it returns; signing secrets per environment. Ask: what happens when the sender retries, or gives up? Missed when any webhook accepts unsigned requests, or a duplicate event runs twice.
@@ -131,7 +131,7 @@ what is built, what is left as Tasks, and link the code.
 - **accessibility-testing**: Look: axe or Lighthouse runs, jsx-a11y lint. Ask: tested with a keyboard and a screen reader?
 - **compatibility**: Look: browserslist, minimum iOS and Android versions in the app config, `supportsTablet` and iPad layouts, Android architectures (32-bit devices). Ask: which browsers, OS versions and devices, and were they tried? RTL if the project has Arabic. Missed when nobody knows the minimum supported OS or browser.
 - **performance-testing**: Look: Lighthouse scores, bundle analysis, load tests.
-- **security-testing**: Look: dependency audit in CI, crosscheck or similar runs, a pentest report.
+- **security-testing**: Look: secret scanning, an access-control test with two accounts (crosscheck or similar), dependency audit in CI, a pentest report.
 - **acceptance-testing**: Ask: who accepts the release (you, a client), and against what?
 - **bug-triage**: Look: the issue tracker and its labels. Ask: where do bugs go?
 
@@ -149,7 +149,7 @@ each unopened step here is missed.
 - **migrations**: Look: the migrations folder, how and when they run against production, RPCs or endpoints the mobile app calls. Ask: how a schema change reaches production without breaking the running version, or app versions still installed in the field? Missed when a migration renames or drops something an older app build still calls.
 - **production-secrets**: Look: code fallbacks for missing secrets, keys committed by mistake. List every secret and where it is set.
 - **backups**: Look: database plan's backup setting, storage copies. Phase 11's backups-and-restore proves they restore.
-- **rollback**: Look: host rollback or promotion, migration down files, store staged rollout, over-the-air rollback. Ask: how do you undo a bad deploy of each deployable, and has it been tried? Missed when migrations are forward-only and land before the code, or nobody has said that a store binary cannot be rolled back and old binaries keep calling old APIs.
+- **rollback**: Look: host rollback or promotion, migration down files, store staged rollout, over-the-air rollback. Ask: how do you undo a bad deploy of each deployable, and has it been tried? Missed when a migration that breaks the previous code version (a drop or rename) lands before the code, or nobody has said that a store binary cannot be rolled back and old binaries keep calling old APIs.
 - **release-checklist**: The map itself can be the checklist: run `nomiss check` before release.
 - **app-versioning**: Look: `app.json` or `app.config` version, `versionCode` and `buildNumber`, `eas.json` `appVersionSource` and `autoIncrement`, git tags on builds, a minimum-version check on the server. `n/a` without an installed app. Ask: what bumps the build number, and can the server force an update? Missed when the number in config is stale because the build service keeps it remotely, builds are not tagged, or an in-app updater offers an APK to Play users.
 - **signing-keys**: Look: `credentials.json`, `.easignore`, CI secrets for the Play service account and App Store Connect `.p8` key, Play App Signing status. `n/a` without a store app. Ask: where do the upload key and store credentials live, who has them, how are they rotated? Missed when a key exists only on one laptop or in one build service with no backup, or key files sit in the folder sent to remote builders.
@@ -176,7 +176,7 @@ done means set up and proven, not finished.
 
 ## 12-analytics-feedback: Analytics and feedback
 
-- **event-tracking**: Look: analytics SDK, track calls, a consent banner if it tracks people.
+- **event-tracking**: Look: analytics SDK, track calls, and consent that actually gates the SDK (check the network after rejecting), not just a banner.
 - **activation**: Ask: the moment a new user gets value. Is it measured?
 - **funnels**: Look: dashboards. Ask: where do people drop off?
 - **engagement**: Ask: what does an active user do, and how often?
@@ -195,7 +195,7 @@ done means set up and proven, not finished.
 - **onboarding**: Look: first-run screens, empty states, welcome email.
 - **acquisition**: Look: SEO metadata, sitemap, robots, OG images, referral code. Ask: where do users come from?
 - **conversion**: Ask: the step from visitor to user, and its rate.
-- **performance-optimization**: Look: Core Web Vitals, image optimization, caching.
+- **performance-optimization**: Look: Core Web Vitals, image optimization, caching, the slow-query log and N+1 queries, mobile startup time and list rendering.
 - **cost-optimization**: Ask: the biggest line on the bill, and is it worth it?
 - **scaling**: Ask: what breaks first at ten times the users?
 - **experimentation**: Look: feature flags, A/B tooling.
@@ -207,11 +207,11 @@ done means set up and proven, not finished.
 - **security-patches**: Look: audit in CI, security advisories enabled.
 - **technical-debt**: Look: `TODO`, `FIXME`, `ponytail:` comments. Move them here as Tasks with where they are.
 - **database-maintenance**: Ask: indexes reviewed, old data cleaned, vacuum or plan limits.
-- **recovery-checks**: Ask: how often a restore is rehearsed (see 11 backups-and-restore).
+- **recovery-checks**: Ask: what triggers a restore rehearsal, and when did the last one pass (see 11 backups-and-restore).
 - **documentation**: Ask: is the README still true? Try the setup steps.
 - **bug-fixes**: Ask: how long bugs wait, and what is open.
 - **architecture-evolution**: Ask: what would you build differently now?
 - **refactoring**: Ask: the part everyone avoids touching.
-- **compatibility**: Look: framework and runtime versions against their end-of-life dates.
+- **compatibility**: (end of life, not 09's device testing) Look: framework, runtime and database versions against their end-of-life dates.
 - **migration-planning**: Ask: anything that must move (a deprecated service, a major version)?
 - **retirement**: Ask: if this shut down, what happens to the data and the users?

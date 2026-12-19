@@ -8,45 +8,41 @@ feeds: [08-implementation/error-handling]
 concerns: [privacy, security]
 ---
 
+## What breaks
+
+Without searchable, structured logs kept long enough, what happened to a
+specific request or user cannot be reconstructed.
+
 ## Purpose
 
-When something goes wrong, logs are how you reconstruct what happened to a
-specific request or user. Without them, every bug report becomes guesswork.
+Logs are how you trace one request or user when something goes wrong.
 
 ## Guidance
 
-- Log structured (JSON), not prose. A line you can filter by `user_id` or
-  `request_id` is worth ten you can only read.
-- Give every request an id and put it on every line that request produces,
-  including calls it makes to other services and background jobs it enqueues.
-- Log at the edges: incoming request (route, status, duration), outgoing calls
-  (provider, status, duration), and every decision that changes data.
-- Decide retention on purpose. Free tiers often keep one to seven days, which is
-  shorter than the time it takes a user to report a bug.
-- Ship logs somewhere searchable. Logs that only exist on a server or in a
-  function's console are gone when it restarts.
+- Log structured fields, not prose, with field names agreed across services.
+- ==Give every request an id== and carry it through outgoing calls and the jobs it
+  enqueues.
+- Log at the edges (incoming, outgoing) and every decision that changes data.
+- Ship logs somewhere searchable, with retention longer than users take to
+  report problems.
+- Redact secrets and personal data at the logger, not at each call.
 
 ## Risks
 
-- Logging secrets or personal data: tokens, passwords, full request bodies,
-  emails. This is the most common way logs become a breach. Redact at the logger,
-  not at each call site.
-- Too much noise hides the line you need and costs money per gigabyte.
-- Inconsistent fields across services make cross-cutting search impossible.
-  Agree the field names once.
+- Secrets or personal data in logs, the most common way logs become a breach.
+- Noise that hides the line you need and costs money.
+- Inconsistent fields that make cross-service search impossible.
 
 ## Deliverables
 
-- A structured logger used everywhere instead of `console.log`.
-- Request ids propagated through requests and jobs.
-- A searchable log destination with a known retention period.
-- A redaction list.
+- One structured logger used everywhere, request ids through requests and jobs,
+  a searchable destination with known retention, and a redaction list.
 
 ## Done when
 
-- Given a user's complaint and rough time, you can find their requests and what
-  happened to them in under five minutes.
-- Grepping a day of logs for known secret patterns and emails finds nothing.
+- Given a user's complaint and rough time, you can quickly find their requests
+  and what happened to them.
+- Searching a day of logs for known secret patterns and emails finds nothing.
 
 ## From experience
 

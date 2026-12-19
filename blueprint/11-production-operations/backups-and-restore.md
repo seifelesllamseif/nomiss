@@ -8,38 +8,35 @@ feeds: [06-architecture/database-design, 11-production-operations/incident-respo
 concerns: [risk, privacy]
 ---
 
+## What breaks
+
+A backup nobody has restored often turns out incomplete or unusable on the day
+it is needed.
+
 ## Purpose
 
-A backup you have never restored is a hope, not a backup. This node exists to
-prove you can get the data back, not just that something is being copied.
+Prove the data comes back, not just that something is copied.
 
 ## Guidance
 
-- Know exactly what is backed up and what is not: the database, but also file
-  storage, environment configuration and secrets. A database restore that points
-  at deleted files is half a restore.
-- Know your recovery point (how much data you can lose) and recovery time (how
-  long you can be down), even roughly. They decide whether daily backups are
-  enough or you need point-in-time recovery.
-- Restore to a separate environment and check the data, end to end: row counts,
-  a known record, the app actually running against it. Then write down how long
-  it took.
-- Keep at least one copy outside the primary provider's account. An account
-  problem takes the backups with it.
-- Repeat the restore test after any change to the schema, storage or provider.
+- Know what is and is not backed up: database, file storage, configuration,
+  secrets.
+- Know roughly how much data you can lose and how long you can be down.
+- ==Restore into a separate environment==, check the data end to end with the app
+  running on it, and record how long it took.
+- Keep one copy outside the primary provider's account.
+- Repeat the restore test after schema, storage or provider changes.
 
 ## Risks
 
-- Backups silently failing for months.
-- Restores that work but take far longer than anyone assumed.
-- Backups holding personal data that was deleted on request, which then comes
-  back on restore. Know how deletion and backups interact.
+- Backups failing silently for months.
+- Restores far slower than anyone assumed.
+- Data deleted on request coming back on restore.
 
 ## Deliverables
 
-- Backups of database and file storage, with one copy off-provider.
-- A written restore procedure, with how long it took.
-- A record of the last successful restore test.
+- Database and file storage backups with one copy off-provider, a written
+  restore procedure with its timing, and a record of the last restore test.
 
 ## Done when
 

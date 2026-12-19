@@ -9,9 +9,19 @@ map, keeping it current around every task, and what to check before a release.
 
 ## B. You are editing this repo (the blueprint)
 
+- **Rule 1: a step is a reminder for the reader's agent, not a tutorial.** The
+  agent already knows how to do the work; the step says what not to forget.
+  Short, plain, imperative lines that fit any product, whatever it is. No
+  examples tied to one kind of product, no named products, services, sites or
+  tools, no thresholds the agent should pick for its own project. If a line
+  only makes sense for some products, say when it applies, in general terms.
+  **What breaks** is one general sentence: what goes wrong when the step is
+  skipped. See `blueprint/08-implementation/payments.md`.
+- In **Guidance**, wrap the one phrase a reader skimming must not miss in
+  `==like this==`: a few words, at most one per step. The viewer draws a
+  highlighter over it. None is better than two.
 - One node per file, the format in `README.md`. Keep every section, even if
-  short. Plain language: a developer two years in should follow it and learn why
-  each step matters, not just what to tick.
+  short.
 - Bump `version` when guidance changes in a way that would change a decision
   already recorded in a project (a new requirement, a reversed recommendation).
   Do not bump for wording, typos or examples. A bump flags every project that
@@ -22,4 +32,5 @@ map, keeping it current around every task, and what to check before a release.
   section, bump `version` if it changes guidance, then remove the note from the
   project node.
 - No dates, schedules or time estimates in v1.
-- Run `npm test` after changing the code.
+- Run `npm test` after changing the code. The page `nomiss serve` shows is built
+  from `ui/`: after changing it, run `npm run build:ui` and commit `dist/view.html`.
