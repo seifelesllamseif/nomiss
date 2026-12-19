@@ -1,14 +1,42 @@
 {
   "name": "nomiss",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "An engineering lifecycle map kept in markdown: a reusable blueprint, a per-project map your AI agents keep current, and a live local view.",
   "type": "module",
-  "bin": { "nomiss": "cli.mjs" },
-  "files": ["cli.mjs", "map.mjs", "view.mjs", "view.html", "fonts/", "AGENTS.md", "skills/", "blueprint/", "examples/"],
-  "scripts": { "test": "node --test" },
-  "engines": { "node": ">=20" },
+  "bin": {
+    "nomiss": "cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "map.mjs",
+    "view.mjs",
+    "view.html",
+    "fonts/",
+    "AGENTS.md",
+    "skills/",
+    "blueprint/",
+    "examples/"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/seifelesllamseif/nomiss.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/seifelesllamseif/nomiss.git"
+  },
   "homepage": "https://github.com/seifelesllamseif/nomiss#readme",
-  "keywords": ["engineering", "lifecycle", "checklist", "ai-agents", "skill", "claude-code", "codex", "markdown"]
+  "keywords": [
+    "engineering",
+    "lifecycle",
+    "checklist",
+    "ai-agents",
+    "skill",
+    "claude-code",
+    "codex",
+    "markdown"
+  ]
 }
