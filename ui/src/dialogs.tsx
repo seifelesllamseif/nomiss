@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { annotate } from "rough-notation"
-import { ArrowRight, BookOpen, Check, ChevronRight, FileText, Frame, History as HistoryIcon, Info, Link, Mic, Network, SkipForward, Star, Trash2, Undo2 } from "lucide-react"
+import { ArrowRight, BookOpen, Check, ChevronRight, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Star, Trash2, Undo2 } from "lucide-react"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { diffWords } from "diff"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -15,7 +15,6 @@ import ReaderCard from "@/components/pinui/ReaderCard"
 import TaskCard from "@/components/pinui/TaskCard"
 import LiquidVoice from "@/components/pinui/LiquidVoice"
 import PromptComposer from "@/components/pinui/PromptComposer"
-import Chips from "@/components/pinui/Chips"
 import LiquidTabs from "@/components/pinui/LiquidTabs"
 import ChatRoom from "@/components/pinui/ChatRoom"
 import SelectionList from "@/components/pinui/SelectionList"
@@ -52,7 +51,8 @@ function Html({ html, className }: { html: string; className?: string }) {
     marks.forEach((m) => io.observe(m))
     return () => { io.disconnect(); drawn.forEach((a) => a.remove()) }
   }, [html])
-  return <div ref={ref} className={cn(prose, "[&_mark]:bg-transparent [&_mark]:text-inherit", className)} dangerouslySetInnerHTML={{ __html: html }} />
+  // relative: the highlighter positions its drawing against the nearest positioned box, which must scroll with the text
+  return <div ref={ref} className={cn(prose, "relative [&_mark]:bg-transparent [&_mark]:text-inherit", className)} dangerouslySetInnerHTML={{ __html: html }} />
 }
 function Section({ title, children, tone }: { title: string; children: React.ReactNode; tone?: string }) {
   return (
@@ -378,46 +378,52 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
 function PhaseView({ id, onOpen }: { id: string; onOpen: (id: string) => void }) {
   const ph = phaseById.get(id)!
   const { written: w, settled: n } = settled(ph)
-  const dark = useDark()
-  const [only, setOnly] = useState<string | null>(null)
-  const kinds = [...new Set(ph.items.map(statusOf))]
-  const shown = ph.items.filter((s) => !only || statusOf(s) === only)
+  const [tab, setTab] = useState("steps")
   return (
-    <>
-      <Head
-        icon={<Frame className="text-muted-foreground" />}
-        title={ph.title}
-      >
-        <span className="text-sm text-muted-foreground">
-          Phase {ph.num} of {DATA.phases.length} · {ph.skipped != null ? `Skipped${ph.skipped ? ": " + ph.skipped : ""}` : ph.later ? "Not in v1: the map is engineering only" : P ? `${n} of ${w} settled` : `${w} of ${ph.items.length} written`}
-          {P && ph.num === P.stage && <> · <span className="text-foreground">{P.name ? <bdi>{P.name}</bdi> : "The project"} is here</span></>}
-        </span>
-      </Head>
-      <Body id={id}>
-        <div className="grid gap-6">
-          <Section title={`Steps (${ph.items.length})`}>
-            {kinds.length > 1 && <div className="-ms-2"><Chips theme={dark ? "dark" : "light"} value={only} onChange={setOnly}
-              items={kinds.map((k) => ({ id: k, label: STATUS[k], icon: <StatusIcon status={k} />, count: ph.items.filter((s) => statusOf(s) === k).length }))} /></div>}
-            <div className="-mx-2 grid">{shown.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} />)}</div>
-          </Section>
-          <Section title="About this phase">{ph.body ? <Html html={ph.body} /> : <Empty>Not written yet.</Empty>}</Section>
-          <div className="flex flex-wrap items-center gap-1">
-            {canWrite && !ph.mine && !ph.later && <Skip id={ph.id} skipped={ph.skipped != null} />}
-            <Button variant="ghost" className="-ms-2.5 text-muted-foreground" onClick={() => removeLocal(ph.id)}>
-              <Trash2 />{local.phases.some((p) => p.id === ph.id) ? "Delete phase" : "Hide phase in this browser"}
-            </Button>
+    <Tabs value={tab} onValueChange={setTab} orientation="vertical" className="relative flex h-full min-h-0 flex-row gap-0">
+      <nav className="flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-e bg-popover px-4 pt-6 pb-4">
+        <DialogHeader className="gap-1 px-3">
+          <div className="flex items-start gap-2.5">
+            <Frame className="mt-1 size-5 shrink-0 text-muted-foreground" />
+            <DialogTitle className="text-lg leading-7 font-semibold wrap-anywhere">{ph.title}</DialogTitle>
           </div>
+          <DialogDescription render={<div />} className="ps-7.5 text-sm leading-6 text-muted-foreground">
+            Phase {ph.num} of {DATA.phases.length} · {ph.skipped != null ? `Skipped${ph.skipped ? ": " + ph.skipped : ""}` : ph.later ? "Not in v1: the map is engineering only" : P ? `${n} of ${w} settled` : `${w} of ${ph.items.length} written`}
+            {P && ph.num === P.stage && <> · <span className="text-foreground">{P.name ? <bdi>{P.name}</bdi> : "The project"} is here</span></>}
+          </DialogDescription>
+        </DialogHeader>
+        <TabsList className="h-auto w-full flex-col items-stretch gap-1 bg-transparent p-0">
+          <TabsTrigger value="steps" className={navItem}><ListChecks />Steps<span className="ms-auto text-xs text-muted-foreground tabular-nums">{ph.items.length}</span></TabsTrigger>
+          <TabsTrigger value="about" className={navItem}><BookOpen />About</TabsTrigger>
+        </TabsList>
+        <div className="mt-auto grid gap-1">
+          {canWrite && !ph.mine && !ph.later && <Skip id={ph.id} skipped={ph.skipped != null} />}
+          <button type="button" onClick={() => removeLocal(ph.id)} className={navItem}>
+            <Trash2 />{local.phases.some((p) => p.id === ph.id) ? "Delete phase" : "Hide in this browser"}
+          </button>
         </div>
-      </Body>
-    </>
+      </nav>
+      <div key={tab} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">
+        <TabsContent value="steps">
+          <Pane title="Steps">
+            <Row title="" stack><div className="-mx-2 grid">{ph.items.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} />)}</div></Row>
+          </Pane>
+        </TabsContent>
+        <TabsContent value="about">
+          <Pane title="About this phase">
+            <Row title="" stack>{ph.body ? <Html html={ph.body} /> : <Empty>Not written yet.</Empty>}</Row>
+          </Pane>
+        </TabsContent>
+      </div>
+    </Tabs>
   )
 }
 
 function Skip({ id, skipped }: { id: string; skipped: boolean }) {
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState("")
-  if (skipped) return <Button variant="ghost" className="-ms-2.5 text-muted-foreground" onClick={() => write("skip", { phase: id, reason: null })}><Undo2 />Bring back</Button>
-  if (!asking) return <Button variant="ghost" className="-ms-2.5 text-muted-foreground" onClick={() => setAsking(true)}><SkipForward />Skip this phase</Button>
+  if (skipped) return <button type="button" className={navItem} onClick={() => write("skip", { phase: id, reason: null })}><Undo2 />Bring back</button>
+  if (!asking) return <button type="button" className={navItem} onClick={() => setAsking(true)}><SkipForward />Skip this phase</button>
   return (
     <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) write("skip", { phase: id, reason: reason.trim() }) }}>
       <Input autoFocus aria-label="Why skip this phase" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why it does not matter here" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setAsking(false))} />
@@ -546,7 +552,7 @@ export function Details({ open, onClose, onOpen, onTab }: {
   const popup = useRef<HTMLDivElement>(null)
   return (
     <Dialog open={!!open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent ref={popup} initialFocus={popup} className={cn("flex h-[min(90vh,60rem)] flex-col gap-0 overflow-hidden p-0", "rounded-2xl", step ? "sm:max-w-[min(72rem,94vw)]" : "sm:max-w-[min(60rem,94vw)]")}>
+      <DialogContent ref={popup} initialFocus={popup} className={cn("flex h-[min(90vh,60rem)] flex-col gap-0 overflow-hidden p-0", "rounded-2xl", open?.kind !== "overview" ? "sm:max-w-[min(72rem,94vw)]" : "sm:max-w-[min(60rem,94vw)]")}>
         {step && open?.kind === "step" && <StepView step={step} tab={open.tab} onTab={onTab} onOpen={onOpen} />}
         {open?.kind === "phase" && <PhaseView id={open.id} onOpen={onOpen} />}
         {open?.kind === "overview" && <Overview onOpen={onOpen} />}
