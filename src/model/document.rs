@@ -56,7 +56,7 @@ impl Document {
 }
 
 pub fn body(text: &str) -> String {
-    let without_meta = re!(r"(?s)\A---[ \t]*\n(?:.*?\n)?---[ \t]*(?:\n|\z)").replace(text, "");
+    let without_meta = re!(r"(?s)\A---[ \t]*\r?\n(?:.*?\r?\n)?---[ \t]*(?:\r?\n|\z)").replace(text, "");
     re!(r"(?s)<!--.*?-->").replace_all(&without_meta, "").into_owned()
 }
 

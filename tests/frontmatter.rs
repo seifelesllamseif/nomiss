@@ -32,3 +32,9 @@ fn fences_may_carry_trailing_spaces_and_the_block_may_be_empty() {
 
     assert!(Document::parse("---\nstatus: done\nx---\n").problem.is_some());
 }
+
+#[test]
+fn body_drops_frontmatter_with_crlf_line_endings() {
+    let text = "---\r\nstage: 1\r\n---\r\n\r\n# Shop\r\n\r\nA small shop.\r\n";
+    assert_eq!(nomiss::model::document::body(text).trim(), "# Shop\r\n\r\nA small shop.");
+}

@@ -28,7 +28,7 @@ pub fn build(blueprint: &Blueprint, project: Option<&Project>) -> Value {
 fn about(project: &Project) -> Option<Value> {
     let head = project.head.as_ref()?;
     let text = body(&read(&project.map_dir().join("MAP.md")));
-    let name = name(project);
+    let name = name_in(&text, project);
     let stage = head.get("stage").map_or(0.0, |s| s.number());
     Some(json!({
         "name": name,
@@ -39,8 +39,11 @@ fn about(project: &Project) -> Option<Value> {
 }
 
 fn name(project: &Project) -> String {
-    let text = body(&read(&project.map_dir().join("MAP.md")));
-    re!(r"(?m)^# (.+)$").captures(&text).map(|c| c[1].trim().to_string()).unwrap_or_else(|| basename(&project.dir))
+    name_in(&body(&read(&project.map_dir().join("MAP.md"))), project)
+}
+
+fn name_in(text: &str, project: &Project) -> String {
+    re!(r"(?m)^# (.+)$").captures(text).map(|c| c[1].trim().to_string()).unwrap_or_else(|| basename(&project.dir))
 }
 
 fn summary(report: &Report) -> Value {
@@ -50,14 +53,15 @@ fn summary(report: &Report) -> Value {
 fn phases(blueprint: &Blueprint, project: Option<&Project>, steps: &Steps) -> Vec<Value> {
     let numbered = blueprint.numbered_phases();
     let mut out: Vec<Value> = numbered.iter().map(|name| blueprint_phase(blueprint, project, steps, name)).collect();
-    for (name, phase) in project.map(|p| &p.phases).into_iter().flatten() {
+    let Some(project) = project else { return out };
+    for (name, phase) in &project.phases {
         if numbered.contains(&name) || !phase.has("title") {
             continue;
         }
         let after = phase.text("after").and_then(|a| leading_int(&a)).filter(|&n| n != 0).unwrap_or(numbered.len() as i64);
         let at = out.iter().rposition(|p| p["num"].as_f64().is_some_and(|n| n.floor() <= after as f64)).map_or(0, |i| i + 1);
         let items: Vec<Value> = steps.own(name, &[]).iter().map(|slug| steps.json(name, slug)).collect();
-        let text = body(&read(&project.unwrap().map_dir().join(name).join("_phase.md")));
+        let text = body(&read(&project.map_dir().join(name).join("_phase.md")));
         out.insert(at, json!({
             "id": name, "num": after as f64 + 0.5, "title": phase.json("title"), "later": false, "mine": true,
             "skipped": null, "body": to_html(text.trim()), "items": items,

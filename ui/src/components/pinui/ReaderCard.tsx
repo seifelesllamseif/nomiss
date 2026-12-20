@@ -369,7 +369,7 @@ export default function ReaderCard({
       if (fromOpen) onOpenChangeRef.current?.(false);
 
       if (!still) {
-        run(animate(inner, { opacity: 0, transform: "translateY(8px)" }, { duration: 0.16, ease: "easeIn" }));
+        run(animate(inner, { opacity: 0, transform: "translateY(8px)" }, { duration: 0.16, ease: "easeOut" }));
         run(animate(shadow, { opacity: 0 }, { duration: 0.16 }));
         if (fromOpen) {
 

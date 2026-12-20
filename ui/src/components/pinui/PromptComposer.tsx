@@ -213,9 +213,9 @@ export default function PromptComposer({
                         className={`pcmp__chip pcmp__chip--${picked.skin}`}
                         onClick={clearAction}
                         aria-label={`Remove ${picked.label}`}
-                        initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.6, y: -10, filter: "blur(6px)" }}
+                        initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: -10, filter: "blur(6px)" }}
                         animate={{ opacity: 1, scale: 1, y: 0, filter: "blur(0px)" }}
-                        exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.7, filter: "blur(6px)" }}
+                        exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.95, filter: "blur(6px)" }}
                         transition={{
                           ...morph,
                           delay: reduced ? 0 : 0.12,

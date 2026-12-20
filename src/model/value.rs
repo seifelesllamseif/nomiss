@@ -7,8 +7,7 @@ pub enum Value {
 
 impl Value {
     pub fn parse(raw: &str) -> Self {
-        if raw.starts_with('[') {
-            let inner = raw.strip_prefix('[').unwrap_or(raw);
+        if let Some(inner) = raw.strip_prefix('[') {
             let inner = inner.strip_suffix(']').unwrap_or(inner);
             let items = split_outside_quotes(inner, |_, c| c == ',');
             Value::List(items.into_iter().map(|item| unquote(item.trim())).filter(|s| !s.is_empty()).map(String::from).collect())

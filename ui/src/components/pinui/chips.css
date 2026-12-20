@@ -84,7 +84,6 @@
   -webkit-user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  will-change: transform;
   box-shadow:
     inset 0 1px 0 var(--pchips-sheen),
     0 var(--lift) 0 0 var(--lip-color),

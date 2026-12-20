@@ -420,7 +420,7 @@ function Skip({ id, skipped }: { id: string; skipped: boolean }) {
   if (!asking) return <Button variant="ghost" className="-ms-2.5 text-muted-foreground" onClick={() => setAsking(true)}><SkipForward />Skip this phase</Button>
   return (
     <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) write("skip", { phase: id, reason: reason.trim() }) }}>
-      <Input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why it does not matter here" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setAsking(false))} />
+      <Input autoFocus aria-label="Why skip this phase" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why it does not matter here" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setAsking(false))} />
       <Button type="submit" disabled={!reason.trim()}>Skip</Button>
     </form>
   )

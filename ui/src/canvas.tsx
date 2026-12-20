@@ -363,11 +363,11 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
                   className={cn(
                     "flex w-full items-start gap-2 rounded-lg border bg-card px-3 py-2 text-left text-sm text-card-foreground shadow-xs outline-none transition-[opacity,border-color,box-shadow] hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-hover:border-ring data-related:border-info/60 data-selected:border-ring data-selected:ring-3 data-selected:ring-ring/50",
                     unwritten && "border-dashed bg-card/50 text-muted-foreground shadow-none",
-                    faded && "opacity-30",
+                    faded && "bg-transparent text-muted-foreground shadow-none",
                   )}
                 >
                   <StatusIcon status={statusOf(s)} className="mt-0.5" />
-                  <span className="min-w-0 flex-1 leading-5">
+                  <span className="min-w-0 flex-1 leading-5 wrap-anywhere">
                     {s.title}
                     {s.stack.length > 0 && <StackIcons names={s.stack} />}
                   </span>
@@ -375,7 +375,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
                 </button>
               )
             })}
-            {!outOfScope(ph) && <AddInline label="Add step" onAdd={(t) => canWrite && !ph.id.startsWith("mine-") ? write("step", { phase: ph.id, title: t }) : addStep(ph.id, t)} className="opacity-0 group-hover/phase:opacity-100 focus-within:opacity-100 has-[input]:opacity-100" />}
+            {!outOfScope(ph) && <AddInline label="Add step" onAdd={(t) => canWrite && !ph.id.startsWith("mine-") ? write("step", { phase: ph.id, title: t }) : addStep(ph.id, t)} className="opacity-0 pointer-coarse:opacity-100 group-hover/phase:opacity-100 focus-within:opacity-100 has-[input]:opacity-100" />}
           </section>
         )
       })}

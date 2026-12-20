@@ -121,7 +121,7 @@ export default function ChatRoom({ theme = "light", corner = 20, rows = 4, title
                   layoutId="badge"
                   transition={morph}
                   initial={{ opacity: 1, scale: 1 }}
-                  animate={{ opacity: 0, scale: 0.5, transition: { ...morph, opacity: fade() } }}
+                  animate={{ opacity: 0, scale: 0.95, transition: { ...morph, opacity: fade() } }}
                   className="pvc__badge pvc__badge--card"
                   style={{ borderRadius: 999 }}
                 >
@@ -227,7 +227,7 @@ export default function ChatRoom({ theme = "light", corner = 20, rows = 4, title
                 <motion.div
                   layoutId="badge"
                   transition={morph}
-                  initial={{ opacity: 0, scale: 0.5 }}
+                  initial={{ opacity: 0, scale: 0.95 }}
                   animate={{ opacity: 1, scale: 1, transition: { ...morph, opacity: fade(0.1) } }}
                   className="pvc__badge pvc__badge--pill"
                   style={{ borderRadius: 999 }}
@@ -298,8 +298,8 @@ function CardMember({
         <motion.div
           layoutId={`avatar-${person.id}`}
           transition={extra ? { ...morph, delay: 0.06 + order * 0.04 } : morph}
-          initial={extra ? { opacity: 0, scale: 0.6, y: 10 } : false}
-          animate={closing && extra ? { opacity: 0, scale: 0.7, y: 6, transition: out } : { opacity: 1, scale: 1, y: 0 }}
+          initial={extra ? { opacity: 0, scale: 0.95, y: 10 } : false}
+          animate={closing && extra ? { opacity: 0, scale: 0.95, y: 6, transition: out } : { opacity: 1, scale: 1, y: 0 }}
           className="pvc__seat"
           style={{ borderRadius: 999 }}
         >
@@ -308,10 +308,10 @@ function CardMember({
           </motion.div>
           {person.active && (
             <motion.span
-              initial={{ opacity: 0, scale: 0.4 }}
+              initial={{ opacity: 0, scale: 0.95 }}
               animate={
                 closing
-                  ? { opacity: 0, scale: 0.4, transition: out }
+                  ? { opacity: 0, scale: 0.95, transition: out }
                   : { opacity: 1, scale: 1, transition: { ...morph, delay: 0.16 } }
               }
               className="pvc__speaking"
@@ -341,8 +341,8 @@ function RestSeat({ count, order, closing }: { count: number; order: number; clo
   return (
     <li className="pvc__member">
       <motion.div
-        initial={{ opacity: 0, scale: 0.6, y: 10 }}
-        animate={closing ? { opacity: 0, scale: 0.7, y: 6, transition: out } : { opacity: 1, scale: 1, y: 0, transition: { ...morph, delay: 0.06 + order * 0.04 } }}
+        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        animate={closing ? { opacity: 0, scale: 0.95, y: 6, transition: out } : { opacity: 1, scale: 1, y: 0, transition: { ...morph, delay: 0.06 + order * 0.04 } }}
         className="pvc__rest"
       >
         +{count}

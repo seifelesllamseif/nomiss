@@ -40,8 +40,9 @@ const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 function lines(t: string, max: number) {
   if (t.length <= max) return [t]
-  const cut = t.lastIndexOf(" ", max)
-  const rest = t.slice(cut + 1)
+  const space = t.lastIndexOf(" ", max)
+  const cut = space > 0 ? space : max
+  const rest = t.slice(space > 0 ? cut + 1 : cut)
   return [t.slice(0, cut), rest.length > max ? rest.slice(0, max - 1) + "…" : rest]
 }
 const W = 220, GAP = 48, ROW = 8, FONT = `font-family="system-ui, -apple-system, Segoe UI, sans-serif"`
@@ -285,7 +286,7 @@ export function ExportDialog({ open, onClose, initial }: { open: boolean; onClos
         <div className="grid grid-cols-[6rem_1fr] items-center gap-x-4 gap-y-3 py-2">
           <span className="text-muted-foreground">What</span>
           <Select items={scopes} value={scope} onValueChange={(x) => pick(x as string)}>
-            <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="What" className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent className="max-h-80">
               <SelectItem value="">{scopes[0].label}</SelectItem>
               {DATA.phases.map((ph) => (
@@ -302,12 +303,12 @@ export function ExportDialog({ open, onClose, initial }: { open: boolean; onClos
             <>
               <span className="text-muted-foreground">Version</span>
               <Select items={vItems} value={String(vi)} onValueChange={(x) => { setVi(Number(x)); if (Number(x) === bi) setBi(-1) }}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Version" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>{vItems.map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}</SelectContent>
               </Select>
               <span className="text-muted-foreground">Compare with</span>
               <Select items={bItems} value={String(bi)} onValueChange={(x) => setBi(Number(x))} disabled={versions.length < 2}>
-                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Compare with" className="w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="-1">Nothing</SelectItem>
                   {bItems.length > 1 && <SelectLabel>Show what changed since</SelectLabel>}

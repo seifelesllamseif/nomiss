@@ -362,7 +362,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
                       </CollapsibleTrigger>
                       <button type="button" id={"l:" + ph.id} data-selected={selected === ph.id || undefined} onClick={() => { onSelect(ph.id); if (!isOpen) toggle() }} className={cn(row, "ps-1", outOfScope(ph) && "text-muted-foreground")}>
                         <Frame className="size-4 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 text-pretty">{num(ph.num)} {ph.title}</span>
+                        <span className="min-w-0 flex-1 text-pretty wrap-anywhere">{num(ph.num)} {ph.title}</span>
                         {P && ph.num === P.stage && <Badge variant="secondary">Here</Badge>}
                       </button>
                     </div>
@@ -379,7 +379,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
                           className={cn(row, "ps-12", s.status === "unwritten" && "text-muted-foreground")}
                         >
                           <StatusIcon status={statusOf(s)} />
-                          <span className="min-w-0 flex-1 text-pretty">{s.title}</span>
+                          <span className="min-w-0 flex-1 text-pretty wrap-anywhere">{s.title}</span>
                         </button>
                       ))}
                     </CollapsibleContent>

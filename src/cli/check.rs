@@ -20,10 +20,10 @@ pub fn run(dir: &Path, as_json: bool) -> i32 {
         for (_, label, list) in sections(&report).into_iter().filter(|(_, _, list)| !list.is_empty()) {
             println!("\n{label} ({})\n  {}", list.len(), list.join("\n  "));
         }
-        match next {
-            _ if report.is_clean() => println!("map is current"),
-            Some(next) => println!("\nNEXT: {}\n  {}", next.step, next.action),
-            None => {}
+        if report.is_clean() {
+            println!("map is current");
+        } else if let Some(next) = next {
+            println!("\nNEXT: {}\n  {}", next.step, next.action);
         }
     }
     if report.failing() { 1 } else { 0 }

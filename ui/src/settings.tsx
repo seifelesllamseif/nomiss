@@ -132,7 +132,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
             <Button variant="outline" size="sm" disabled={!moved} onClick={autoLayout}>Auto layout</Button>
           </Line>
           <Line name={mine ? `${local.steps.length + local.phases.length} added, ${local.hidden.length} hidden` : "Nothing added or hidden"}>
-            <Button variant="outline" size="sm" disabled={!mine} onClick={() => saveLocal({ hidden: [], steps: [], phases: [] })}>Undo all</Button>
+            <Button variant="outline" size="sm" disabled={!mine} onClick={() => confirm(`Remove the ${local.steps.length + local.phases.length} steps and phases you added, and show the ${local.hidden.length} you hid, in this browser?`) && saveLocal({ hidden: [], steps: [], phases: [] })}>Undo all</Button>
           </Line>
         </Group>
       </DialogContent>

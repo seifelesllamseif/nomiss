@@ -10,7 +10,7 @@ pub struct Next {
 impl Report {
     pub fn next(&self, blueprint: &Blueprint) -> Option<Next> {
         let first = |list: &[String]| list.first().cloned();
-        let id_before = |entry: &str, sep: &str| entry.split(sep).next().unwrap_or(entry).to_string();
+        let id_before = |entry: &str, sep: &str| entry.split_once(sep).map_or(entry, |(id, _)| id).to_string();
 
         if let Some(entry) = first(&self.invalid) {
             let file = id_before(&entry, ": ");

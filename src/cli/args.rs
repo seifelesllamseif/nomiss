@@ -21,8 +21,10 @@ impl Args {
     pub fn parse(mut raw: Vec<String>) -> Args {
         let port = take_flag(&mut raw, "--port").or_else(|| env::var("NOMISS_PORT").ok()).and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_PORT);
         let json = take_switch(&mut raw, "--json");
-        let help = take_switch(&mut raw, "--help") | take_switch(&mut raw, "-h");
-        let version = take_switch(&mut raw, "--version") | take_switch(&mut raw, "-V");
+        let help = take_switch(&mut raw, "--help");
+        let help = take_switch(&mut raw, "-h") || help;
+        let version = take_switch(&mut raw, "--version");
+        let version = take_switch(&mut raw, "-V") || version;
         let unknown_option = raw.iter().find(|a| a.starts_with('-')).cloned();
         if raw.len() > 1 && raw[0] == "self" {
             let joined = format!("self {}", raw[1]);

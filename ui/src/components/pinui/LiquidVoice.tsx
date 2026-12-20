@@ -530,7 +530,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
         return;
       }
 
-      track(animate(el, { opacity: on ? 1 : 0, filter: on ? "blur(0px)" : "blur(4px)" }, { duration: on ? 0.22 : 0.14, ease: on ? EASE : "easeIn", delay }));
+      track(animate(el, { opacity: on ? 1 : 0, filter: on ? "blur(0px)" : "blur(4px)" }, { duration: on ? 0.22 : 0.14, ease: on ? EASE : "easeOut", delay }));
       track(animate(el, { scale: on ? 1 : 0.6, ...extra }, opts));
     };
     const breathe = () => !reduced && track(animate(Y, [0, 2.5, 0], { duration: 0.45, ease: EASE }));
@@ -674,7 +674,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
       breathe();
 
       const max = (BARS - 1) / 2;
-      await Promise.all(barIn.map((mv, i) => track(animate(mv, 0, { duration: 0.22, ease: "easeIn", delay: (max - fromCentre(i)) * 0.012 }))));
+      await Promise.all(barIn.map((mv, i) => track(animate(mv, 0, { duration: 0.22, ease: "easeOut", delay: (max - fromCentre(i)) * 0.012 }))));
       if (t !== token) return;
       waveLive = false;
       show(dots, true, SOFT);

@@ -46,7 +46,7 @@ function Check({ done, delay, reduced }: { done: boolean; delay: number; reduced
         cy="10"
         initial={{ r: 0 }}
         animate={{ r: done ? FILL_R : 0 }}
-        transition={reduced ? { duration: 0 } : done ? { ...SPRING, delay } : { duration: 0.18, ease: "easeIn", delay: 0.05 }}
+        transition={reduced ? { duration: 0 } : done ? { ...SPRING, delay } : { duration: 0.18, ease: "easeOut", delay: 0.05 }}
       />
       <motion.path
         className="ptask__tick"
@@ -57,7 +57,7 @@ function Check({ done, delay, reduced }: { done: boolean; delay: number; reduced
         strokeLinejoin="round"
         initial={{ pathLength: 0 }}
         animate={{ pathLength: done ? 1 : 0 }}
-        transition={reduced ? { duration: 0 } : done ? { duration: 0.26, ease: "easeOut", delay: delay + 0.08 } : { duration: 0.12, ease: "easeIn" }}
+        transition={reduced ? { duration: 0 } : done ? { duration: 0.26, ease: "easeOut", delay: delay + 0.08 } : { duration: 0.12, ease: "easeOut" }}
       />
     </svg>
   );
@@ -295,7 +295,7 @@ export default function TaskCard({ theme = "light", title, subtasks, status, peo
                       key={status.name}
                       initial={reduced ? false : { y: 6, opacity: 0 }}
                       animate={{ y: 0, opacity: 1 }}
-                      exit={reduced ? { opacity: 0 } : { y: -6, opacity: 0, transition: { duration: 0.1, ease: "easeIn" } }}
+                      exit={reduced ? { opacity: 0 } : { y: -6, opacity: 0, transition: { duration: 0.1, ease: "easeOut" } }}
                       transition={SPRING}
                     >
                       {status.name}
