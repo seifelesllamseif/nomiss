@@ -12,12 +12,11 @@ import { Stack } from "@/stack"
 import { Tip } from "@/tip"
 import { useDark } from "@/theme"
 import ReaderCard from "@/components/pinui/ReaderCard"
-import TaskCard from "@/components/pinui/TaskCard"
 import LiquidVoice from "@/components/pinui/LiquidVoice"
 import LiquidTabs from "@/components/pinui/LiquidTabs"
 import ChatRoom from "@/components/pinui/ChatRoom"
 import SelectionList from "@/components/pinui/SelectionList"
-import { avatar, useFaces } from "@/avatar"
+import { useFaces } from "@/avatar"
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { DATA, P, STATUS, canWrite, write, linkTo, links, local, removeLocal, num, phaseById, phaseOf, settled, stage, stepById, statusOf, steps, written, type Status, type Step, type Version } from "@/data"
@@ -186,24 +185,28 @@ function History({ versions }: { versions: Version[] }) {
   )
 }
 
-const TONE_OF: Partial<Record<Status, "red" | "orange" | "blue" | "gray" | "amber" | "violet" | "green">> = {
-  done: "green", "in-progress": "blue", blocked: "red", missed: "orange", deferred: "violet", "not-started": "gray", "n/a": "gray",
-}
-
 function Tasks({ step }: { step: Step }) {
-  const dark = useDark()
-  const face = useFaces()
-  const people = [...new Set(step.history.map((v) => v.author).filter((a): a is string => !!a))].map((name) => ({ name, avatar: face(name), color: avatar(name).color }))
-  const status = statusOf(step)
+  const [done, setDone] = useState(() => step.tasks!.map((t) => t.done))
+  const readOnly = !canWrite || step.local
+  const toggle = (i: number, d: boolean) => {
+    setDone((all) => all.map((v, j) => (j === i ? d : v)))
+    step.tasks![i].done = d
+    write("task", { id: step.id, index: i, done: d }).catch(() => location.reload())
+  }
   return (
-    <TaskCard theme={dark ? "dark" : "light"} title="Tasks" people={people}
-      status={{ name: STATUS[status], tone: TONE_OF[status] ?? "gray" }}
-      subtasks={step.tasks!.map((t) => ({ label: t.text.replace(/\*\*|`/g, ""), done: t.done }))}
-      readOnly={!canWrite || step.local}
-      onToggle={(index, done) => {
-        step.tasks![index].done = done
-        write("task", { id: step.id, index, done }).catch(() => location.reload())
-      }} />
+    <div className="grid gap-2">
+      <p className="text-sm text-muted-foreground tabular-nums">{done.filter(Boolean).length} of {done.length} done</p>
+      <ul className="-mx-2 grid">
+        {step.tasks!.map((t, i) => (
+          <li key={i}>
+            <label className={cn("flex items-start gap-3 rounded-md px-2 py-1.5 text-[15px] leading-6", !readOnly && "cursor-pointer hover:bg-muted/60")}>
+              <input type="checkbox" checked={done[i]} disabled={readOnly} onChange={(e) => toggle(i, e.target.checked)} className="mt-1 size-4 shrink-0 accent-foreground" />
+              <span className={cn("min-w-0", done[i] && "text-muted-foreground line-through")}>{t.text.replace(/\*\*|`/g, "")}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -296,7 +299,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
               {linked}
               {step.stack.length > 0 && <Row title="Stack" stack><Stack names={step.stack} /></Row>}
               {p.sections.filter(([k]) => k !== "Decision").map(([k, v]) => k === "Tasks" && step.tasks?.length
-                ? <Row key={k} title="" stack><Tasks step={step} /></Row>
+                ? <Row key={k} title="Tasks" stack><Tasks step={step} /></Row>
                 : <Row key={k} title={k} stack><Html html={v} /></Row>)}
               {step.gaps.map((g) => <Row key={g} title="Evidence missing" hint={g}><span /></Row>)}
               {step.stale && (
