@@ -57,6 +57,8 @@ in answers is 13-growth/answer-engines.
   money or reaches real data.
 - An agent interface that skips the permission checks the app has.
 - Discovery files that point at endpoints that no longer exist.
+- An app that answers every unknown path, the well-known ones included, with
+  its page and a success code, so agents find a broken file, not a missing one.
 - A Markdown version that says something different from the page.
 
 ## Deliverables
