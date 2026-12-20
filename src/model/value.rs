@@ -8,10 +8,10 @@ pub enum Value {
 impl Value {
     pub fn parse(raw: &str) -> Self {
         if raw.starts_with('[') {
-            let mut chars = raw.chars();
-            chars.next();
-            chars.next_back();
-            Value::List(chars.as_str().split(',').map(str::trim).filter(|s| !s.is_empty()).map(String::from).collect())
+            let inner = raw.strip_prefix('[').unwrap_or(raw);
+            let inner = inner.strip_suffix(']').unwrap_or(inner);
+            let items = split_outside_quotes(inner, |_, c| c == ',');
+            Value::List(items.into_iter().map(|item| unquote(item.trim())).filter(|s| !s.is_empty()).map(String::from).collect())
         } else if !raw.is_empty() && raw.bytes().all(|b| b.is_ascii_digit()) {
             Value::Number(raw.parse().unwrap_or(f64::NAN))
         } else {
@@ -92,4 +92,33 @@ pub fn leading_int(text: &str) -> Option<i64> {
 fn text_number(text: &str) -> f64 {
     let text = text.trim();
     if text.is_empty() { 0.0 } else { text.parse().unwrap_or(f64::NAN) }
+}
+
+pub fn unquote(raw: &str) -> &str {
+    for quote in ['"', '\''] {
+        if raw.len() >= 2 && raw.starts_with(quote) && raw.ends_with(quote) {
+            return &raw[1..raw.len() - 1];
+        }
+    }
+    raw
+}
+
+pub fn split_outside_quotes(text: &str, is_split: impl Fn(char, char) -> bool) -> Vec<&str> {
+    let (mut parts, mut from, mut quote, mut item_start, mut previous) = (Vec::new(), 0, None, true, ' ');
+    for (at, c) in text.char_indices() {
+        if let Some(open) = quote {
+            if c == open {
+                quote = None;
+            }
+        } else if item_start && matches!(c, '"' | '\'') {
+            quote = Some(c);
+        } else if is_split(previous, c) {
+            parts.push(&text[from..at]);
+            from = at + c.len_utf8();
+        }
+        item_start = quote.is_none() && (matches!(c, '[' | ',') || (item_start && c.is_whitespace()));
+        previous = c;
+    }
+    parts.push(&text[from..]);
+    parts
 }

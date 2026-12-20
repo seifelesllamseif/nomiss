@@ -63,16 +63,41 @@ fn unpack(dir: &Path) -> io::Result<()> {
     if fs::read_to_string(dir.join(".stamp")).is_ok_and(|current| current == stamp) {
         return Ok(());
     }
+    let fresh = dir.join(format!(".unpack-{}", std::process::id()));
+    let old = dir.join(format!(".old-{}", std::process::id()));
+    let result = swap_in(dir, &fresh, &old, &stamp);
+    let _ = fs::remove_dir_all(&fresh);
+    let _ = fs::remove_dir_all(&old);
+    result
+}
+
+fn swap_in(dir: &Path, fresh: &Path, old: &Path, stamp: &str) -> io::Result<()> {
+    let _ = fs::remove_dir_all(fresh);
+    fs::create_dir_all(old)?;
     for (name, folder) in &FOLDERS {
-        let target = dir.join(name);
-        let _ = fs::remove_dir_all(&target);
-        fs::create_dir_all(&target)?;
-        folder.extract(&target)?;
+        fs::create_dir_all(fresh.join(name))?;
+        folder.extract(fresh.join(name))?;
     }
     for (name, bytes) in &FILES {
-        fs::write(dir.join(name), bytes)?;
+        fs::write(fresh.join(name), bytes)?;
     }
-    fs::write(dir.join(".stamp"), stamp)
+    fs::write(fresh.join(".stamp"), stamp)?;
+    for (name, _) in &FOLDERS {
+        let target = dir.join(name);
+        match fs::rename(&target, old.join(name)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        if let Err(error) = fs::rename(fresh.join(name), &target)
+            && !target.exists()
+        {
+            return Err(error);
+        }
+    }
+    for name in FILES.iter().map(|(name, _)| *name).chain([".stamp"]) {
+        fs::rename(fresh.join(name), dir.join(name))?;
+    }
+    Ok(())
 }
 
 fn fingerprint() -> u64 {

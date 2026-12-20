@@ -1,4 +1,5 @@
 use super::Value;
+use super::value::{split_outside_quotes, unquote};
 use crate::helpers::fs::read;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -19,10 +20,10 @@ impl Document {
 
     pub fn parse(text: &str) -> Self {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text).replace("\r\n", "\n").replace('\r', "\n");
-        let Some(parts) = re!(r"(?s)\A---\n(.*?)\n---\n?(.*)\z").captures(&text) else {
+        let Some(parts) = re!(r"(?s)\A---[ \t]*\n(?:(.*?)\n)?---[ \t]*(?:\n(.*))?\z").captures(&text) else {
             return Document { problem: Some("no frontmatter (the file must start with a --- block)".into()), ..Default::default() };
         };
-        Document { meta: parse_meta(&parts[1]), sections: parse_sections(&parts[2]), problem: None }
+        Document { meta: parse_meta(parts.get(1).map_or("", |m| m.as_str())), sections: parse_sections(parts.get(2).map_or("", |m| m.as_str())), problem: None }
     }
 
     pub fn get(&self, key: &str) -> Option<&Value> {
@@ -55,27 +56,18 @@ impl Document {
 }
 
 pub fn body(text: &str) -> String {
-    let without_meta = re!(r"(?s)\A---.*?\n---\n?").replace(text, "");
+    let without_meta = re!(r"(?s)\A---[ \t]*\n(?:.*?\n)?---[ \t]*(?:\n|\z)").replace(text, "");
     re!(r"(?s)<!--.*?-->").replace_all(&without_meta, "").into_owned()
 }
 
 fn parse_meta(block: &str) -> Meta {
     let mut meta = Meta::new();
     for line in block.split('\n') {
-        let line = re!(r"\s+#.*$").replace(line, "");
-        let Some(pair) = re!(r"^([0-9A-Za-z_]+):\s*(.*)$").captures(&line) else { continue };
-        meta.insert(pair[1].to_string(), Value::parse(unquote(pair[2].trim())));
+        let Some(pair) = re!(r"^([0-9A-Za-z_]+):\s*(.*)$").captures(line) else { continue };
+        let value = split_outside_quotes(&pair[2], |previous, c| c == '#' && previous.is_whitespace())[0];
+        meta.insert(pair[1].to_string(), Value::parse(unquote(value.trim())));
     }
     meta
-}
-
-fn unquote(raw: &str) -> &str {
-    for quote in ['"', '\''] {
-        if raw.len() >= 2 && raw.starts_with(quote) && raw.ends_with(quote) {
-            return &raw[1..raw.len() - 1];
-        }
-    }
-    raw
 }
 
 fn parse_sections(body: &str) -> BTreeMap<String, String> {
