@@ -49,7 +49,7 @@ Each one's own install steps, from its README on 2026-12-20.
 
 | Tool | Install | Then |
 |---|---|---|
-| Spec Kit | `uv tool install specify-cli` | `specify init my-project` (its README example adds `--integration copilot`) |
+| Spec Kit | `uv tool install specify-cli` (or try it once with `uvx --from specify-cli specify`) | `specify init my-project --integration claude` |
 | OpenSpec | `brew install openspec` or `npm install -g @fission-ai/openspec@latest` | `openspec init`, then `/openspec-explore` in your agent |
 | BMAD Method | `npx bmad-method install -m method -t claude-code -y` | follow its prompts in your agent |
 | Superpowers | in Claude Code: `/plugin install superpowers@claude-plugins-official` | ask the agent to plan something |
