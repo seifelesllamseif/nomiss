@@ -12,6 +12,9 @@ pub struct Args {
     pub port: u16,
     pub json: bool,
     pub help: bool,
+    pub version: bool,
+    /// The first option nomiss does not know, to report instead of reading it as a folder.
+    pub unknown_option: Option<String>,
 }
 
 impl Args {
@@ -19,8 +22,11 @@ impl Args {
         let port = take_flag(&mut raw, "--port").or_else(|| env::var("NOMISS_PORT").ok()).and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_PORT);
         let json = take_switch(&mut raw, "--json");
         let help = take_switch(&mut raw, "--help") | take_switch(&mut raw, "-h");
-        if raw.len() > 1 && raw[0] == "self" && raw[1] == "check" {
-            raw.splice(0..2, ["self check".to_string()]);
+        let version = take_switch(&mut raw, "--version") | take_switch(&mut raw, "-V");
+        let unknown_option = raw.iter().find(|a| a.starts_with('-')).cloned();
+        if raw.len() > 1 && raw[0] == "self" {
+            let joined = format!("self {}", raw[1]);
+            raw.splice(0..2, [joined]);
         }
         let command = raw.first().map(|c| match c.as_str() {
             "i" => "init".into(),
@@ -29,7 +35,7 @@ impl Args {
             _ => c.clone(),
         });
         let dir = project_dir(raw.get(1).map(String::as_str), command.as_deref() == Some("init"));
-        Args { command, dir, port, json, help }
+        Args { command, dir, port, json, help, version, unknown_option }
     }
 }
 

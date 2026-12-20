@@ -46,6 +46,13 @@ pub fn run(args: Vec<String>) -> i32 {
         println!("{}", help());
         return 0;
     }
+    if args.version {
+        println!("nomiss {}", env!("CARGO_PKG_VERSION"));
+        return 0;
+    }
+    if let Some(option) = &args.unknown_option {
+        return unknown("option", option, &["--json", "--port", "--help", "--version"]);
+    }
     let needs_map = matches!(args.command.as_deref(), Some("check" | "serve"));
     if needs_map && !Project::has_map(&args.dir) {
         let problem = format!("No map/MAP.md in {}", args.dir.display());
@@ -62,10 +69,6 @@ pub fn run(args: Vec<String>) -> i32 {
         Some("view") => view::page(&args.dir),
         Some("data") => view::data(&args.dir),
         Some("serve") => crate::server::serve(args.dir, args.port),
-        Some("--version" | "-V") => {
-            println!("nomiss {}", env!("CARGO_PKG_VERSION"));
-            0
-        }
         Some("self check") => self_check::run(args.json),
         Some("update") => update::run(),
         Some("path") => {
@@ -76,9 +79,31 @@ pub fn run(args: Vec<String>) -> i32 {
             println!("{}", help());
             0
         }
-        Some(other) => {
-            eprintln!("error: unknown command '{other}'\n\nRun 'nomiss --help' to see the commands.");
-            2
+        Some(other) => unknown("command", other, &["init", "check", "serve", "view", "data", "path", "self check", "update", "help"]),
+    }
+}
+
+fn unknown(kind: &str, given: &str, known: &[&str]) -> i32 {
+    eprintln!("error: unknown {kind} '{given}'");
+    if let Some(near) = known.iter().map(|k| (distance(given, k), k)).filter(|(d, _)| *d <= 2 && *d < given.len()).min_by_key(|(d, _)| *d) {
+        eprintln!("\n  Did you mean '{}'?", near.1);
+    }
+    eprintln!("\nRun 'nomiss --help' to see the commands and options.");
+    2
+}
+
+/// Edit distance where swapping two neighbouring letters counts as one edit.
+fn distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut d: Vec<Vec<usize>> = (0..=a.len()).map(|i| (0..=b.len()).map(|j| if i == 0 { j } else if j == 0 { i } else { 0 }).collect()).collect();
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            d[i][j] = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                d[i][j] = d[i][j].min(d[i - 2][j - 2] + 1);
+            }
         }
     }
+    d[a.len()][b.len()]
 }

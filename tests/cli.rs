@@ -15,14 +15,26 @@ fn help_is_a_success_anywhere_it_is_asked_for() {
 }
 
 #[test]
-fn an_unknown_command_is_an_error() {
-    assert_eq!(run(args(&["nope"])), 2);
-}
-
-#[test]
 fn short_aliases_run_their_command() {
     let dir = tree(&[("map/MAP.md", &fm("stage: 1\ntypes: [web]\nfeatures: []", "\n# demo\n"))]);
     let dir = dir.to_str().unwrap();
     assert_eq!(run(args(&["c", dir])), run(args(&["check", dir])));
     assert_ne!(run(args(&["c", dir])), 2);
+}
+
+#[test]
+fn a_typo_or_unknown_option_is_an_error_not_a_folder() {
+    for typo in [&["nope"][..], &["chcek"], &["self", "chek"], &["check", "--jsn"], &["--prot", "1"]] {
+        assert_eq!(run(args(typo)), 2, "{typo:?}");
+    }
+    assert_eq!(run(args(&["check", "-V"])), 0);
+}
+
+#[test]
+fn a_typo_suggests_the_command_or_option_meant() {
+    let stderr = |list: &[&str]| String::from_utf8(std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).args(list).output().unwrap().stderr).unwrap();
+    assert!(stderr(&["chcek"]).contains("Did you mean 'check'?"));
+    assert!(stderr(&["self", "chek"]).contains("Did you mean 'self check'?"));
+    assert!(stderr(&["check", "--jsn"]).contains("Did you mean '--json'?"));
+    assert!(!stderr(&["nope"]).contains("Did you mean"));
 }
