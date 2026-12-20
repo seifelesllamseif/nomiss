@@ -43,7 +43,8 @@ cannot.
    sentences under its heading: what the project is, who uses it, whether it is
    live. Then find what runs: the branch the deploy workflow ships from. If it
    is not the checkout (a stale `main`, production on `production`), survey
-   that branch with `git show <branch>:<file>`, cite it as `<branch>:<file>`,
+   that branch with `git show <branch>:<file>` without switching the checkout
+   (it may hold uncommitted work), cite it as `<branch>:<file>`,
    and keep the map on the branch the team merges into.
    One product in several repositories (a frontend and a backend): each gets
    its own map, and the product-level phases (01 to 04) live in one of them.
