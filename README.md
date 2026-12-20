@@ -16,6 +16,50 @@ maps show what it looked like when it was done.
 
 v1 is engineering only. No dates, timelines, budgets or reminders.
 
+## See it in action
+
+A shop that is live with paying customers:
+
+```text
+$ cd shop && nomiss init
+created map/MAP.md
+pointed AGENTS.md at the map
+
+You:   Fill in the nomiss map for this project.
+Agent: Read the code and history, and wrote a step file for each step
+       through phase 11, each with its decision and evidence.
+       Two things the code cannot tell me:
+       1. Has a restore from a backup ever been tested?
+       2. Who is told when the site goes down?
+
+$ nomiss check
+MISSED: not opened, in a phase this project has already reached (2)
+  11-production-operations/alerting
+  11-production-operations/backups-and-restore
+
+BEHIND: still not started, in a phase this project has moved past. Decide it, defer it with a reason, or mark it n/a (1)
+  10-deployment/rollback
+
+$ nomiss serve
+nomiss map for shop: http://127.0.0.1:6420  (live)
+```
+
+The shop shipped, and nobody had decided how to roll back, who hears about an
+outage, or whether a backup restores. From then on, the agent opens the steps
+a task touches before it starts, and records what it decided when it is done.
+
+## Install with your AI
+
+Paste this into Claude Code, Codex or any agent that can run commands:
+
+```text
+Install nomiss (https://github.com/seifelesllamseif/nomiss): on macOS run
+`brew install seifelesllamseif/tap/nomiss`, anywhere else `npm install -g nomiss`.
+Then run `nomiss init` in this repository, read the skill it points AGENTS.md
+(or CLAUDE.md) at, and fill in the map from the code and git history. Ask me
+only what the code cannot answer, in one batch. Finish with `nomiss check`.
+```
+
 ## Install
 
 On macOS or Linux:
