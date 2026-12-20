@@ -74,13 +74,17 @@ cannot.
    each answerable in a line. If your tool has a question prompt (choices the
    user clicks), use it, with likely answers as options; otherwise ask in one
    message. A subagent cannot ask: it returns the questions to its parent,
-   which asks. Write the answers into the steps.
+   which asks. Write the answers into the steps. A question that is skipped,
+   dismissed or comes back empty is not an answer: write nothing on it, and
+   leave the step `in-progress` with the question under **Tasks**.
 6. Mark `key: true` on the few decisions that shape everything else: the stack,
    the architecture, the MVP scope, the data model.
 7. Move what existing TODO or checklist files say into the steps they belong
    to, then tell the user which files are now redundant. Delete them only when
    asked.
-8. Run `nomiss check` and report the result.
+8. Run `nomiss check` and report the result, then say where the map came
+   from: the steps read from the code, the steps the user answered, and the
+   questions still open. Never write a guess as a decision.
 
 For a new idea with no code, walk phases 01 to 03 as an interview instead:
 one phase at a time, the questions from [phases.md](phases.md), the answers

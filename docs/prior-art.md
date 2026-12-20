@@ -29,7 +29,7 @@ has to offer.
 | [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD) | 57k | clarify, plan (PRD, UX, architecture), build, retro | epic closed | stories | yes | yes |
 | [Superpowers](https://github.com/obra/superpowers) | 341k | brainstorm, plan, test-first coding, review | merge | no | yes | yes |
 | [Task Master](https://github.com/eyaltoledano/claude-task-master) | 29k | tasks from a PRD | done tasks | tasks | yes | yes |
-| [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) | 44k | game studio roles, launch checklist | launch | partly | yes | games only |
+| [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) | 44k | one sentence to a playable, self-checked browser game, then grow, cut and launch | launch | partly | yes | games only |
 | [Shipyard](https://github.com/lgbarn/shipyard) | 67 | idea, plan, build, ship | "SHIPPED" | yes | Claude Code only | yes |
 | [Keel](https://github.com/joseconti/keel-skill) | 15 | 8 phases to first release, then maintenance (triage, hotfix, rollback, CVEs) | maintenance | yes | yes | yes |
 | [OpenSSF Best Practices Badge](https://github.com/ossf/best-practices-badge) | 1.4k | security and quality criteria | n/a | yes, with evidence links | no | yes |
@@ -55,7 +55,7 @@ Each one's own install steps, from its README on 2026-12-20.
 | BMAD Method | `npx bmad-method install -m method -t claude-code -y` | follow its prompts in your agent |
 | Superpowers | in Claude Code: `/plugin install superpowers@claude-plugins-official` | ask the agent to plan something |
 | Task Master | `npm install -g task-master-ai` | `task-master init`. Even with `--no-aliases`, 0.43.1 appended `tm` and `taskmaster` aliases and an `ENABLE_EXPERIMENTAL_MCP_CLI` export to `~/.zshrc`: check it afterwards |
-| Claude Code Game Studios | `git clone https://github.com/Donchitos/Claude-Code-Game-Studios.git my-game` | open Claude Code in `my-game` |
+| Claude Code Game Studios | `git clone https://github.com/Donchitos/Claude-Code-Game-Studios.git my-game` | open Claude Code in `my-game`, accept the trust prompt (its allow rules are ignored until you do), then `/prototype` and an idea |
 | Shipyard | `claude plugin marketplace add lgbarn/shipyard`, then `claude plugin install shipyard@shipyard` | `claude /shipyard:status` |
 | Keel | clone https://github.com/joseconti/keel-skill and copy its `keel/` folder to `~/.claude/skills/keel` | start a new project in Claude Code |
 
