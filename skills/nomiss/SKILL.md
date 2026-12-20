@@ -65,7 +65,10 @@ cannot.
    from the code: sign-in, a payment provider, a mail sender, calls to a model.
 4. Walk the phases from 01 up to `stage`. For each step in the phase's `nodes:`
    list, use [phases.md](phases.md) to find the evidence, then write the step's
-   file (`map/<phase>/<step>.md`):
+   file (`map/<phase>/<step>.md`). Writing many at once from a script?
+   `nomiss data` lists every step that applies, in order, with its `id`,
+   `version` (the step's `guidance`) and `status`; a phase with `skipped` set
+   is not counted.
    - Found it in the code: `status: done` or `in-progress`, the decision in one
      sentence, the files or commits as **Evidence**.
    - Clearly does not apply (no mobile app, so no app store): `status: n/a`,
