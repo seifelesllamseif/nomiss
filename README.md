@@ -16,6 +16,74 @@ maps show what it looked like when it was done.
 
 v1 is engineering only. No dates, timelines, budgets or reminders.
 
+## Install
+
+On macOS or Linux:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/packaging/install.sh | sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/packaging/install.ps1 | iex
+```
+
+Or with a package manager:
+
+| | |
+|---|---|
+| Homebrew | `brew install seifelesllamseif/tap/nomiss` |
+| npm | `npm install -g nomiss` |
+| pnpm | `pnpm add -g nomiss` |
+| bun | `bun add -g nomiss` |
+| Yarn 1.x | `yarn global add nomiss` |
+| Nix | `nix profile install github:seifelesllamseif/nomiss` |
+| Cargo | `cargo install --git https://github.com/seifelesllamseif/nomiss` |
+
+Every one of them installs the same single binary. The npm, pnpm, bun and Yarn
+packages start it through a small Node launcher, so those four need Node. To try
+it without installing: `npx nomiss check`, `bunx nomiss check`, or
+`nix run github:seifelesllamseif/nomiss -- check`.
+
+Then, in your project: `nomiss init`. On first run nomiss unpacks the blueprint
+and the skill to `~/.nomiss` (`nomiss path` prints it). Built in a clone with
+`cargo build --release`, it reads the clone instead, so blueprint edits show at
+once. The earlier Node version is archived at
+[nomiss-node](https://github.com/seifelesllamseif/nomiss-node).
+
+## How nomiss compares
+
+**vs. [Spec Kit](https://github.com/github/spec-kit), [OpenSpec](https://github.com/Fission-AI/OpenSpec) and [BMAD](https://github.com/bmad-code-org/BMAD-METHOD)**:
+they take one change from a spec to merged code, and stop at the merge. nomiss
+covers the life of the whole project, including the half after launch where
+projects lose data and users: restores that were never tested, alerts nobody
+gets, incidents, feedback, maintenance, retirement. Use one of them for each
+change, and nomiss for what the project as a whole has not decided yet.
+
+**vs. [Superpowers](https://github.com/obra/superpowers)**: a way for the agent
+to work (brainstorm, plan, test first, review). It keeps no record of what the
+project decided. nomiss keeps that record, with evidence, and checks it.
+
+**vs. [Task Master](https://github.com/eyaltoledano/claude-task-master)**: tasks
+from a PRD, finished when the tasks are. nomiss asks about what was never on the
+list.
+
+**vs. production readiness checklists** (Google SRE, Mercari): deeper on launch
+day, silent before and after it. nomiss goes less deep on the launch and covers
+the rest.
+
+**vs. [Keel](https://github.com/joseconti/keel-skill) and [Shipyard](https://github.com/lgbarn/shipyard)**:
+the closest idea, from idea to the first release. Keel's gates refuse to move on
+without proof, which nomiss does not do yet. Both end at the first release.
+
+**vs. nothing**: the steps that hurt later (no tested restore, no rollback, an
+admin route anyone can call) are the ones nobody thinks to ask about. nomiss
+asks every time, for any stack.
+
+The research behind this, with sources: [docs/prior-art.md](docs/prior-art.md).
+
 ## The blueprint
 
 ```
@@ -125,22 +193,6 @@ Folder names, which are also the first part of every node id:
 Renaming a node file changes its id; the check reports the old project files as
 unknown, so rename both sides together.
 
-## Install
-
-One binary, with the blueprint and the skill built in:
-
-```bash
-cargo install --git https://github.com/seifelesllamseif/nomiss
-```
-
-On first run it unpacks the blueprint and the skill to `~/.nomiss` (`nomiss path`
-prints it), and again whenever a new build changes them. Built in a clone
-(`cargo build --release`), it reads the clone instead, so blueprint edits show
-at once. Run each command from a project's root, or pass its path.
-
-The earlier Node version is archived at
-[nomiss-node](https://github.com/seifelesllamseif/nomiss-node).
-
 ## Code
 
 ```
@@ -154,6 +206,7 @@ src/
   helpers/    files, git, paths, text
   assets.rs   the files built into the binary
 tests/        one file per area
+packaging/    the installers, npm launcher and Homebrew formula the release uses
 ui/           the page (React), built into ui/dist/view.html
 ```
 

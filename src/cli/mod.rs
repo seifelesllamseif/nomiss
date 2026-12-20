@@ -13,7 +13,9 @@ const USAGE: &str = "nomiss <command> [project-dir]   (project-dir defaults to .
   serve   the map on http://127.0.0.1:6420, live (--port N or NOMISS_PORT to change)
   view    write the map once, as a static page
   data    print the map as JSON, as the page reads it
-  path    where this tool and its blueprint live";
+  path    where this tool and its blueprint live
+
+nomiss --version   which version this is";
 
 pub fn run(args: Vec<String>) -> i32 {
     let args = Args::parse(args);
@@ -28,6 +30,10 @@ pub fn run(args: Vec<String>) -> i32 {
         Some("view") => view::page(&args.dir),
         Some("data") => view::data(&args.dir),
         Some("serve") => crate::server::serve(args.dir, args.port),
+        Some("--version" | "-V") => {
+            println!("nomiss {}", env!("CARGO_PKG_VERSION"));
+            0
+        }
         Some("path") => {
             println!("{}", assets::home().display());
             0

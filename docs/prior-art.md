@@ -43,6 +43,24 @@ covers running software after launch: backups tested, alerts, incidents,
 feedback, growth, maintenance, retirement. That half is where real projects
 lose data and users (see the incidents below).
 
+## Try them yourself
+
+Each one's own install steps, from its README on 2026-12-20.
+
+| Tool | Install | Then |
+|---|---|---|
+| Spec Kit | `uv tool install specify-cli` | `specify init my-project` (its README example adds `--integration copilot`) |
+| OpenSpec | `brew install openspec` or `npm install -g @fission-ai/openspec@latest` | `openspec init`, then `/openspec-explore` in your agent |
+| BMAD Method | `npx bmad-method install -m method -t claude-code -y` | follow its prompts in your agent |
+| Superpowers | in Claude Code: `/plugin install superpowers@claude-plugins-official` | ask the agent to plan something |
+| Task Master | `npm install -g task-master-ai` | `task-master init` |
+| Claude Code Game Studios | `git clone https://github.com/Donchitos/Claude-Code-Game-Studios.git my-game` | open Claude Code in `my-game` |
+| Shipyard | `claude plugin marketplace add lgbarn/shipyard`, then `claude plugin install shipyard@shipyard` | `claude /shipyard:status` |
+| Keel | clone https://github.com/joseconti/keel-skill and copy its `keel/` folder to `~/.claude/skills/keel` | start a new project in Claude Code |
+
+Try each on the same small project, then ask the same questions of each: what
+does it do after launch, what does it record, what does it say you missed.
+
 ## Where others are better (be honest about these)
 
 - **Gates and proof.** Keel, Kairo and SDLC Playbook refuse to advance until
