@@ -1,5 +1,6 @@
 ---
 title: Planning and business
+level: product
 nodes: [business-model, budget, pricing, milestones, team, resources, estimates, dependencies, legal-and-compliance, client-expectations, delivery-agreement]
 ---
 

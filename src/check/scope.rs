@@ -27,6 +27,9 @@ impl<'a> Scope<'a> {
         }
         let mut out = blueprint.later_phases();
         out.extend(project.phases.keys().filter(|name| project.is_skipped(name)).cloned());
+        if project.product().is_some() {
+            out.extend(blueprint.product_phases());
+        }
         let stage = stage_of(project, report);
         Scope { blueprint, project, types, features, stage, out }
     }

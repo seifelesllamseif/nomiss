@@ -233,3 +233,44 @@ fn features_leave_out_steps_the_product_does_not_need() {
     assert_eq!(unset.gaps, ["MAP: features is not set; list what the product does, any of: payments, email, or features: [] for none"]);
     assert_eq!(check("stage: 8\ntypes: [cli]\nfeatures: [crypto]").invalid, ["map/MAP.md: feature \"crypto\" is not one of payments, email"]);
 }
+
+#[test]
+fn a_commit_or_branch_file_counts_only_when_git_has_it() {
+    let blueprint = tree(&[("08-implementation/_phase.md", &fm("title: x\nnodes: [auth, api, jobs, queue]", ""))]);
+    let done = |evidence: &str| fm("status: done", &format!("## Decision\nx\n## Evidence\n{evidence}"));
+    let project = tree(&[]);
+    let git = |args: &[&str]| assert!(std::process::Command::new("git").arg("-C").arg(&project).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap().status.success());
+    git(&["init", "-q", "-b", "main"]);
+    git(&["checkout", "-q", "-b", "production"]);
+    std::fs::write(project.join("deployed.ts"), "").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "x"]);
+    let real = String::from_utf8(std::process::Command::new("git").arg("-C").arg(&project).args(["rev-parse", "--short", "HEAD"]).output().unwrap().stdout).unwrap();
+    git(&["checkout", "-q", "-b", "work"]);
+    git(&["rm", "-q", "deployed.ts"]);
+    std::fs::create_dir_all(project.join("map/08-implementation")).unwrap();
+    for (step, evidence) in [("auth", format!("- {}: login", real.trim())), ("api", "- 1234abc: made up".into()), ("jobs", "- production:deployed.ts".into()), ("queue", "- staging:deployed.ts".into())] {
+        std::fs::write(project.join(format!("map/08-implementation/{step}.md")), done(&evidence)).unwrap();
+    }
+    std::fs::write(project.join("map/MAP.md"), fm("stage: 8", "")).unwrap();
+    assert_eq!(sorted(run_check(&project, &blueprint).gaps), [
+        "08-implementation/api: Evidence names no URL, commit, PR or existing file",
+        "08-implementation/queue: Evidence names no URL, commit, PR or existing file",
+    ]);
+}
+
+#[test]
+fn a_repo_that_is_part_of_a_product_leaves_product_phases_to_its_map() {
+    let blueprint = tree(&[
+        ("01-idea/_phase.md", &fm("title: x\nlevel: product\nnodes: [problem]", "")),
+        ("08-implementation/_phase.md", &fm("title: x\nnodes: [api]", "")),
+    ]);
+    let front = tree(&[("map/MAP.md", &fm("stage: 8", ""))]);
+    let name = front.file_name().unwrap().to_string_lossy().into_owned();
+    let check = |product: &str| run_check(&tree(&[("map/MAP.md", &fm(&format!("stage: 8\nproduct: ../{product}"), ""))]), &blueprint);
+    let linked = check(&name);
+    assert_eq!(linked.missed, ["08-implementation/api"]);
+    assert!(linked.gaps.is_empty());
+    assert_eq!(check("gone").gaps, ["MAP: product is ../gone, which has no map/MAP.md"]);
+    assert_eq!(run_check(&tree(&[("map/MAP.md", &fm("stage: 8", ""))]), &blueprint).missed, ["01-idea/problem", "08-implementation/api"]);
+}

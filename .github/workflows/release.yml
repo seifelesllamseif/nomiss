@@ -91,8 +91,57 @@ jobs:
           git commit -m "nomiss ${GITHUB_REF_NAME#v}"
           git push
 
+  bottle:
+    needs: homebrew
+    strategy:
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Build and upload the bottle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          brew tap seifelesllamseif/tap
+          brew install --build-bottle seifelesllamseif/tap/nomiss
+          brew bottle --json --root-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" seifelesllamseif/tap/nomiss
+          for json in *.bottle.json; do
+            remote=$(jq -r '.[].bottle.tags[].filename' "$json")
+            mv "$(jq -r '.[].bottle.tags[].local_filename' "$json")" "$remote"
+            gh release upload "$GITHUB_REF_NAME" "$remote" --repo "$GITHUB_REPOSITORY"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bottle-${{ matrix.os }}
+          path: "*.bottle.json"
+
+  bottle-formula:
+    needs: bottle
+    runs-on: macos-15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bottle-*
+          path: bottles
+          merge-multiple: true
+      - name: Add the bottles to the tap
+        env:
+          TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY }}
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/tap_key"
+          printf '%s\n' "$TAP_KEY" > "$RUNNER_TEMP/tap_key"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/tap_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          brew tap seifelesllamseif/tap
+          brew bottle --merge --write --no-commit bottles/*.json
+          cd "$(brew --repository seifelesllamseif/tap)"
+          git remote set-url origin git@github.com:seifelesllamseif/homebrew-tap.git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "nomiss ${GITHUB_REF_NAME#v}: bottles"
+          git push origin HEAD:main
+
   verify:
-    needs: [npm, homebrew]
+    needs: [npm, bottle-formula]
     strategy:
       fail-fast: false
       matrix:
@@ -111,4 +160,4 @@ jobs:
       - run: for i in $(seq 40); do rm -rf "$(npm config get cache)/_npx"; npx --yes --prefer-online "nomiss@${GITHUB_REF_NAME#v}" --version && exit; sleep 15; done; exit 1
         shell: bash
       - if: runner.os == 'macOS'
-        run: brew install seifelesllamseif/tap/nomiss && nomiss --version
+        run: brew install seifelesllamseif/tap/nomiss 2>&1 | tee brew.log && grep -q Pouring brew.log && nomiss --version

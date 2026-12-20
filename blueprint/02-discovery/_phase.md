@@ -1,5 +1,6 @@
 ---
 title: Discovery and validation
+level: product
 nodes: [user-interviews, market-research, user-needs, user-workflows, validation-experiments, technical-feasibility, business-feasibility, risks, unknowns, go-or-stop]
 ---
 

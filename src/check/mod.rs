@@ -43,6 +43,11 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     {
         report.gaps.push(format!("MAP: features is not set; list what the product does, any of: {}, or features: [] for none", known.join(", ")));
     }
+    if let Some(product) = project.product()
+        && !project.dir.join(&product).join("map").join("MAP.md").is_file()
+    {
+        report.gaps.push(format!("MAP: product is {product}, which has no map/MAP.md"));
+    }
     let Some(head) = &project.head else { return };
     for list in ["Rules", "Pitfalls"] {
         for named in re!(r"\(([0-9]{2}-[\w-]+/[\w-]+)\)").captures_iter(head.section(list)) {

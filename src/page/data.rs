@@ -71,7 +71,8 @@ fn blueprint_phase(blueprint: &Blueprint, project: Option<&Project>, steps: &Ste
         })
         .map(|slug| steps.json(name, &slug))
         .collect();
-    let skipped = project.filter(|p| p.is_skipped(name)).map(|p| body(&read(&p.map_dir().join(name).join("_phase.md"))).trim().to_string());
+    let kept_elsewhere = project.and_then(Project::product).filter(|_| phase.is("level", "product")).map(|product| format!("Kept in the product's map, {product}."));
+    let skipped = project.filter(|p| p.is_skipped(name)).map(|p| body(&read(&p.map_dir().join(name).join("_phase.md"))).trim().to_string()).or(kept_elsewhere);
     json!({
         "id": name,
         "num": leading_int(name),

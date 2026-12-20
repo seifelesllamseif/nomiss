@@ -35,6 +35,10 @@ impl Project {
         self.head.as_ref().filter(|head| head.has("features")).map(|head| head.list("features"))
     }
 
+    pub fn product(&self) -> Option<String> {
+        self.head.as_ref().and_then(|head| head.text("product")).filter(|p| !p.is_empty())
+    }
+
     pub fn is_skipped(&self, phase: &str) -> bool {
         self.phases.get(phase).is_some_and(|p| p.is("status", "skipped"))
     }

@@ -212,6 +212,12 @@ embedded, extension (`blueprint/_types.md`). A step with `for:` applies only to
 those types, so a library never sees app store steps and a web app never sees
 firmware updates. No `types` means every step applies.
 
+One product split across repositories (a frontend and a backend) keeps the
+product-level phases, 01 to 04 (`level: product` in their `_phase.md`), in one
+map. The others say `product: ../frontend` in `MAP.md`: those phases stop
+counting there, the viewer says where they are kept, and `check` flags the
+line if that folder has no `map/MAP.md`.
+
 `features` says what the product does: any of accounts, payments, email,
 notifications, llm, user-content, webhooks. A step with `needs:` applies only
 when the project has one of them, so a command-line tool with `features: []`
@@ -379,7 +385,8 @@ chosen before anyone writes "technology selection"): give it a file under
 - **gaps**: a `map/MAP.md` still holding what `init` wrote (the placeholder
   description, empty `types`), in progress with no decision, done with no
   evidence, or evidence that names no URL, commit, PR (`#142`) or file that
-  exists in the project.
+  exists in the project. Commits, and files on another branch written
+  `production:src/app.ts`, count only when git has them.
   A folder, or a file under `map/`, is not proof.
 - **invalid**: files check cannot trust: no frontmatter, a status that is not
   one of the six, a `stage` that is not a phase number.

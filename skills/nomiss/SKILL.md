@@ -41,7 +41,13 @@ cannot.
 
 1. If there is no `map/MAP.md`, run `nomiss init`. Write two or three
    sentences under its heading: what the project is, who uses it, whether it is
-   live.
+   live. Then find what runs: the branch the deploy workflow ships from. If it
+   is not the checkout (a stale `main`, production on `production`), survey
+   that branch with `git show <branch>:<file>`, cite it as `<branch>:<file>`,
+   and keep the map on the branch the team merges into.
+   One product in several repositories (a frontend and a backend): each gets
+   its own map, and the product-level phases (01 to 04) live in one of them.
+   The others point there with `product: ../<that repo>` in `map/MAP.md`.
 2. Set `stage` in `map/MAP.md` to the furthest phase reached. Signals: deployed
    to production → at least 10; real users → 11; analytics in place → 12. Code
    being written, not live → 8. Only an idea → 1. One map per repository, at
@@ -122,7 +128,9 @@ After:
 - `status` honestly: done means the blueprint's **Done when** holds, not that
   code was written. Unsure: `in-progress`, and say what is missing.
 - **Evidence** for done: commits, PRs, the files that do it (a folder or a map
-  file is not proof), dashboard links.
+  file is not proof), `<branch>:<file>` for a file on another branch,
+  dashboard links. Commits and branch files are checked with git: one that
+  does not exist is not evidence.
 - Updating a stale step: set `guidance` to the blueprint's current `version`.
 - A changed decision: rewrite **Decision** in place and say why under
   **Rationale**; never keep the old plan beside it. Commit the map with the

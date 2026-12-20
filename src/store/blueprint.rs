@@ -36,6 +36,10 @@ impl Blueprint {
         self.phases.iter().filter(|(_, phase)| phase.is("scope", "later")).map(|(name, _)| name.clone()).collect()
     }
 
+    pub fn product_phases(&self) -> BTreeSet<String> {
+        self.phases.iter().filter(|(_, phase)| phase.is("level", "product")).map(|(name, _)| name.clone()).collect()
+    }
+
     pub fn numbered_phases(&self) -> Vec<&String> {
         self.phases.keys().filter(|name| re!(r"^[0-9]{2}-").is_match(name)).collect()
     }

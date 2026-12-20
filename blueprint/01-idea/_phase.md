@@ -1,5 +1,6 @@
 ---
 title: Idea and opportunity
+level: product
 nodes: [problem, target-audience, value-proposition, initial-concept, existing-alternatives, assumptions, initial-feasibility, opportunity-assessment]
 ---
 

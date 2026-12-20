@@ -1,5 +1,6 @@
 ---
 title: Product definition
+level: product
 nodes: [vision, personas, functional-requirements, non-functional-requirements, user-stories, prioritization, mvp, scope-boundaries, acceptance-criteria]
 ---
 
