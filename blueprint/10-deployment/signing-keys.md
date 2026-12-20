@@ -1,6 +1,6 @@
 ---
 title: Signing keys and store credentials
-version: 1
+version: 2
 for: [mobile, desktop, game, extension]
 changeability: hard
 ongoing: true
@@ -17,7 +17,8 @@ app, or let someone else publish in its name.
 ## Purpose
 
 These are the hardest secrets to replace, so they get the most care about where
-they live and who holds them. `n/a` without a store app.
+they live and who holds them. `n/a` when nothing is signed or published to a
+store.
 
 ## Guidance
 
@@ -30,6 +31,11 @@ they live and who holds them. `n/a` without a store app.
   and lose cannot, and the app can never be updated.
 - On Apple, certificates and provisioning profiles can be regenerated, but
   track their expiry and the push notification keys the server depends on.
+- A desktop app installed from outside a store must still be signed for each
+  system: on macOS, sign and notarize every build with Apple, staple the
+  ticket, or the system refuses to open it; on Windows, a build that is
+  unsigned, or signed with a certificate the system does not know yet, warns
+  users away.
 - Record each publishing credential's location, creator, least role, and how to
   revoke and replace it.
 - Check what goes to remote builders, exclude key files, and never commit them.
@@ -41,6 +47,8 @@ they live and who holds them. `n/a` without a store app.
 - Losing a key that cannot be regenerated, so the app can never be updated.
 - An overpowered publishing credential leaked in a log or repo.
 - Certificates or push keys expiring and blocking a release.
+- A desktop build that is unsigned or not notarized, so the system blocks it or
+  warns users away.
 
 ## Deliverables
 
@@ -53,6 +61,8 @@ they live and who holds them. `n/a` without a store app.
 - A second person has produced and uploaded a store build from the documented
   credentials.
 - The remote build upload has been checked and contains no key files.
+- A desktop build, downloaded fresh, opens on each supported system without a
+  security warning.
 
 ## From experience
 
