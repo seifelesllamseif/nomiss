@@ -53,7 +53,7 @@ Each one's own install steps, from its README on 2026-12-20.
 | OpenSpec | `brew install openspec` or `npm install -g @fission-ai/openspec@latest` | `openspec init`, then `/openspec-explore` in your agent |
 | BMAD Method | `npx bmad-method install -m method -t claude-code -y` | follow its prompts in your agent |
 | Superpowers | in Claude Code: `/plugin install superpowers@claude-plugins-official` | ask the agent to plan something |
-| Task Master | `npm install -g task-master-ai` | `task-master init` |
+| Task Master | `npm install -g task-master-ai` | `task-master init`. Even with `--no-aliases`, 0.43.1 appended `tm` and `taskmaster` aliases and an `ENABLE_EXPERIMENTAL_MCP_CLI` export to `~/.zshrc`: check it afterwards |
 | Claude Code Game Studios | `git clone https://github.com/Donchitos/Claude-Code-Game-Studios.git my-game` | open Claude Code in `my-game` |
 | Shipyard | `claude plugin marketplace add lgbarn/shipyard`, then `claude plugin install shipyard@shipyard` | `claude /shipyard:status` |
 | Keel | clone https://github.com/joseconti/keel-skill and copy its `keel/` folder to `~/.claude/skills/keel` | start a new project in Claude Code |
