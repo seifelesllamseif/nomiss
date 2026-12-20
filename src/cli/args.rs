@@ -11,18 +11,25 @@ pub struct Args {
     pub dir: PathBuf,
     pub port: u16,
     pub json: bool,
+    pub help: bool,
 }
 
 impl Args {
     pub fn parse(mut raw: Vec<String>) -> Args {
         let port = take_flag(&mut raw, "--port").or_else(|| env::var("NOMISS_PORT").ok()).and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_PORT);
         let json = take_switch(&mut raw, "--json");
+        let help = take_switch(&mut raw, "--help") | take_switch(&mut raw, "-h");
         if raw.len() > 1 && raw[0] == "self" && raw[1] == "check" {
             raw.splice(0..2, ["self check".to_string()]);
         }
-        let command = raw.first().cloned();
+        let command = raw.first().map(|c| match c.as_str() {
+            "i" => "init".into(),
+            "c" => "check".into(),
+            "s" => "serve".into(),
+            _ => c.clone(),
+        });
         let dir = project_dir(raw.get(1).map(String::as_str), command.as_deref() == Some("init"));
-        Args { command, dir, port, json }
+        Args { command, dir, port, json, help }
     }
 }
 
