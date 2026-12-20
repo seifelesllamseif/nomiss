@@ -189,7 +189,6 @@ export function App() {
           <Button variant="ghost" size="icon" onClick={copy} aria-label="Copy link"><Swap shown={copied === "Copied" ? "check" : "link"}>{copied === "Copied" ? <Check /> : <Link />}</Swap></Button>
         </Tip>
         <Versions />
-        <Help />
         {canWrite && <Separator orientation="vertical" className="mx-1 h-6 self-center!" />}
         {canWrite && (
           <Tip label="Stop the server" side="bottom">
@@ -401,8 +400,10 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
               <button type="button" onClick={onAddPhase} className={cn(row, "ps-1 text-muted-foreground hover:text-foreground")}><Plus className="size-4" />Add phase</button>
             </nav>
           </div>
-          <footer className="shrink-0 border-t p-2">
-            <Button ref={settingsRef} variant="ghost" onClick={onSettings} className="w-full justify-start px-2 text-muted-foreground"><Settings />Settings</Button>
+          <footer className="flex shrink-0 items-center gap-1 border-t p-2">
+            <Button ref={settingsRef} variant="ghost" onClick={onSettings} className="flex-1 justify-start px-2 text-muted-foreground"><Settings />Settings</Button>
+            <Help />
+            <span className="px-2 text-xs text-muted-foreground tabular-nums">v{DATA.version}</span>
           </footer>
         </>
       )}
@@ -426,10 +427,10 @@ function Help() {
   ]
   return (
     <Popover>
-      <Tip label="What the icons mean, and shortcuts" side="bottom">
+      <Tip label="What the icons mean, and shortcuts" side="top">
         <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Help" className="text-muted-foreground" />}><CircleHelp /></PopoverTrigger>
       </Tip>
-      <PopoverContent side="bottom" align="end" sideOffset={12} className="w-[25rem] max-w-[calc(100vw-2rem)] gap-3 p-3.5">
+      <PopoverContent side="top" align="start" sideOffset={12} className="w-[25rem] max-w-[calc(100vw-2rem)] gap-3 p-3.5">
         <StatusLegend />
         <Separator />
         <h2 className="text-xs font-medium text-muted-foreground">Keys</h2>

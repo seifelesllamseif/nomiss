@@ -22,6 +22,7 @@ pub fn build(blueprint: &Blueprint, project: Option<&Project>) -> Value {
     data.insert("project".into(), project.and_then(about).unwrap_or(Value::Null));
     data.insert("summary".into(), report.as_ref().map_or(Value::Null, summary));
     data.insert("phases".into(), phases(blueprint, project, &steps).into());
+    data.insert("version".into(), env!("CARGO_PKG_VERSION").into());
     Value::Object(data)
 }
 

@@ -45,6 +45,7 @@ export interface Data {
   project: { name: string; stage: number; about: string; github: string | null } | null
   summary: { missed: number; stale: number; gaps: number; blocked: number } | null
   phases: Phase[]
+  version: string
 }
 
 declare global {
