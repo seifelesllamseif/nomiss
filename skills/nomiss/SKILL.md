@@ -136,6 +136,9 @@ After:
 
 - `status` honestly: done means the blueprint's **Done when** holds, not that
   code was written. Unsure: `in-progress`, and say what is missing.
+  Every step whose **Decision** you wrote or changed gets its `status` checked
+  in the same edit: work started but not live is `in-progress`, never
+  `not-started`.
 - **Evidence** for done: commits, PRs, the files that do it (a folder or a map
   file is not proof), `<branch>:<file>` for a file on another branch,
   dashboard links. Commits and branch files are checked with git: one that
