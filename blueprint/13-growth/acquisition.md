@@ -1,6 +1,6 @@
 ---
 title: Acquisition and discoverability
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
 depends_on: [08-implementation/frontend, 08-implementation/deep-links, 10-deployment/dns]
@@ -25,6 +25,16 @@ and referrals all depend on what the code renders and remembers.
   response; check with ==a plain request that runs no scripts==.
 - Give each public page its own title, description, canonical URL and preview
   tags, and redirect duplicate URLs to one.
+- Give each shared page a preview image at an absolute HTTPS address that
+  loads with no redirect, sign-in or crawler block; generate it per page where
+  pages are shared, with key text clear of the edges each platform crops.
+- Write the preview title and description to survive truncation and to say
+  different things, brand last unless it is what gets the click; add the card
+  tags some platforms read instead, and match the preview URL to the canonical.
+- Platforms cache previews: change an image's address only when the card should
+  change, then ask each platform to fetch it again.
+- Check preview tags and images in the pipeline, and in each platform's preview
+  tool before launch.
 - Generate the sitemap from data, allow indexing in production, and keep
   preview and staging out of search.
 - Choose URLs carefully; once indexed, every change needs permanent redirects.
@@ -40,6 +50,8 @@ and referrals all depend on what the code renders and remembers.
 - Indexing rules copied from staging, removing production from search.
 - Staging or preview pages indexed.
 - Client-only rendering that crawlers and previews see as empty.
+- A preview image behind a redirect, sign-in or crawler rule, so every shared
+  link shows no image.
 - Changed URLs without redirects, losing every inbound link.
 
 ## Deliverables
@@ -52,6 +64,8 @@ and referrals all depend on what the code renders and remembers.
 - A plain request for each public page type returns its real content and
   metadata.
 - Staging and preview deployments are not indexable.
+- A shared link to each public page type shows its own title, description and
+  image in the preview tools of the platforms it is shared on.
 - A test signup from a tagged link shows its source on the account.
 
 ## From experience

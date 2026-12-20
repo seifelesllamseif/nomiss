@@ -1,0 +1,10 @@
+# Acquisition and discoverability
+
+- **Next.js opengraph-image**: the App Router file convention for static or generated preview images, built on `next/og`. Fits when: the site is a Next.js app. https://nextjs.org/docs/app/api-reference/file-conventions/metadata/opengraph-image
+- **Satori**: turns HTML and CSS written as JSX into SVG; the engine behind most preview image generators. Fits when: generating preview images outside Next.js, or in a custom pipeline. https://github.com/vercel/satori
+- **Takumi**: renders JSX, HTML and CSS to PNG, SVG or PDF without a headless browser. Fits when: preview images on a runtime where a browser is not available. https://github.com/kane50613/takumi
+- **OpenGraph.to**: a free checker that shows how a link previews on Google, X, Facebook, LinkedIn, WhatsApp, Discord, Slack and Telegram, scores the tags and lists fixes. Fits when: a quick check of a public page. https://www.opengraph.to
+- **Link Preview Checker (construct.computer)**: previews a URL or pasted HTML on the main messaging and social apps, with an endpoint that returns the result as Markdown. Fits when: checking previews before a page is public, or from an agent. https://construct.computer/tools/link-preview-checker/
+- **Meta Tag Debugger**: fetches a page as each platform's crawler does and reports image sizes and corrected tags. Fits when: a preview looks different on one platform, or a script-rendered page shows nothing. https://metatag-debugger.goodcode.us
+- **proof-html**: a GitHub Action that validates HTML, links and images, and with `check_opengraph` the preview image URLs and sizes. Fits when: preview tags should be checked in CI. https://github.com/anishathalye/proof-html
+- **open-graph skill (kostja94/marketing-skills)**: an agent skill on the preview tags, common mistakes and how to test them, part of a larger set of marketing skills. Fits when: an agent writes the metadata. https://github.com/kostja94/marketing-skills/tree/main/skills/seo/on-page/open-graph

@@ -4,7 +4,7 @@ version: 1
 changeability: moderate
 ongoing: true
 depends_on: [13-growth/acquisition, 08-implementation/frontend, 06-architecture/security-and-privacy]
-feeds: [12-analytics-feedback/funnels, 13-growth/conversion]
+feeds: [12-analytics-feedback/funnels, 13-growth/conversion, 13-growth/agent-readiness]
 concerns: [privacy, risk]
 ---
 
@@ -41,8 +41,8 @@ web, the code repository included.
   path, with links to plain-text versions of the key pages.
 - Publish figures people will quote (prices, counts, versions) as data with a
   date, so answers cite the current ones.
-- If agents will act on it, publish a machine-readable description of the
-  public API, read-only where it can be.
+- Agents that act on the product, not only read it: see
+  13-growth/agent-readiness.
 - A public repository is a landing page too: a one-line description, topics,
   a link to the site, a social preview image, a licence, and a README whose
   first screen says what it is and how to start. Link the site back to it.
