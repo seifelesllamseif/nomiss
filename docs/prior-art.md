@@ -93,7 +93,7 @@ Each gap below had no step when this was written. Each now has one.
 | On-call and escalation | SRE launch checklist | `11-production-operations/on-call` |
 | Release notes and changelog | Keep a Changelog, GitLab | `10-deployment/release-notes` |
 | Public legal pages | r/androiddev, launch checklists | `10-deployment/legal-pages` |
-| Retrospectives | BMAD, Google SRE postmortems | `11-production-operations/incident-response` (a blameless review after every incident) |
+| Retrospectives | BMAD, Google SRE postmortems | `10-deployment/release-retrospective`, `11-production-operations/incident-response` |
 | Feature flag lifecycle | Fowler, LaunchDarkly | `08-implementation/feature-flags` |
 | Go or stop at the end of discovery | Spec Kit, Stage-Gate | `02-discovery/go-or-stop` |
 

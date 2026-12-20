@@ -1,6 +1,6 @@
 ---
 title: Deployment and release
-nodes: [deployables, production-infrastructure, dns, accounts-and-access, tls, environment-config, release-pipeline, release-integrity, migrations, production-secrets, backups, staged-rollout, rollback, release-notes, release-checklist, package-publishing, app-versioning, signing-keys, app-store, ota-updates, auto-update, firmware-updates, platform-certification, hardware-certification, legal-pages, vulnerability-reports, early-access, launch-approval]
+nodes: [deployables, production-infrastructure, dns, accounts-and-access, tls, environment-config, release-pipeline, release-integrity, migrations, production-secrets, backups, staged-rollout, rollback, release-notes, release-checklist, package-publishing, app-versioning, signing-keys, app-store, ota-updates, auto-update, firmware-updates, platform-certification, hardware-certification, legal-pages, vulnerability-reports, early-access, launch-approval, release-retrospective]
 ---
 
 ## Purpose
@@ -34,6 +34,8 @@ once.
 - **Ready for outsiders**: vulnerability reports, early access with a small
   group before going wide.
 - **Saying go**: legal pages, launch approval.
+- **After each release**: release retrospective, so what went wrong changes
+  how the next one goes out.
 
 ## Feeds back to
 
