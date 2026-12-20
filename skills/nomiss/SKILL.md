@@ -81,7 +81,9 @@ cannot.
    the architecture, the MVP scope, the data model.
 7. Move what existing TODO or checklist files say into the steps they belong
    to, then tell the user which files are now redundant. Delete them only when
-   asked.
+   asked. Conventions any change could break (money in cents, one source of
+   content) go under **Rules** in `map/MAP.md`, known traps under
+   **Pitfalls**, each ending with its step.
 8. Run `nomiss check` and report the result, then say where the map came
    from: the steps read from the code, the steps the user answered, and the
    questions still open. Never write a guess as a decision.
@@ -104,7 +106,9 @@ Before:
    alerting. Grep the blueprint for the task's nouns.
 2. Read the blueprint step (all of it, **Risks** and **Done when** too) and the
    project's file for it.
-3. Run `nomiss check`. Report anything **missed** before starting,
+3. Read **Rules** and **Pitfalls** in `map/MAP.md`. Every rule holds for this
+   task; say up front any pitfall it could hit.
+4. Run `nomiss check`. Report anything **missed** before starting,
    even if unrelated. If a step you touch is **stale**, re-read its guidance
    and say what changed.
 
@@ -124,6 +128,11 @@ After:
 - The first sentence of **Decision** is what the map shows: the decision itself.
 - A lesson the blueprint lacks goes under **For the blueprint** in the project
   step. Never edit the blueprint from project work.
+- A trap this task hit that the next task would hit too goes under
+  **Pitfalls** in `map/MAP.md`; a rule the user sets for all work ("always",
+  "never") goes under **Rules**. One line each, ending with the step it
+  belongs to in brackets, and that step's **Decision** says the same. How
+  agents should work belongs in AGENTS.md, not here.
 - Moved into a new phase (first deploy, launch, first users)? Raise `stage`
   and say so.
 - Run the check again and report it, including what is still not started in

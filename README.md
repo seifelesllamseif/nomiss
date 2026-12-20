@@ -208,6 +208,25 @@ embedded, extension (`blueprint/_types.md`). A step with `for:` applies only to
 those types, so a library never sees app store steps and a web app never sees
 firmware updates. No `types` means every step applies.
 
+Under its description, `MAP.md` can hold two short lists that every task
+reads first:
+
+```markdown
+## Rules
+
+- Prices are stored in cents, never as floats. (08-implementation/payments)
+
+## Pitfalls
+
+- The public key only sees published content: preview drafts through the
+  preview route. (06-architecture/integrations)
+```
+
+**Rules** are decisions that bind every change; **Pitfalls** are traps the
+project has already hit, with what to do instead. Each ends with the step it
+belongs to, where the full decision lives. How agents should work stays in
+`AGENTS.md`.
+
 A blueprint node with no file in `map/` is **not started**. That is how an
 unopened branch stays visible instead of silently skipped.
 
