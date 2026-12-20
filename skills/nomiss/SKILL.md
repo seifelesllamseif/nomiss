@@ -1,6 +1,6 @@
 ---
 name: nomiss
-description: Fill in and keep current a project's nomiss map (the map/ folder next to the code), so nothing in the lifecycle gets missed. Use in any project that has map/MAP.md, before and after work, when asked where the project stands or what is missing, to fill the map for an existing project, to walk a new idea through its phases, or before a merge, release or deploy. Also use when the user says "nomiss", "engineering map", "map", "check the map" or "what did we miss".
+description: Keep a project's nomiss map (map/MAP.md and the map/ folder next to the code) current, so nothing in its lifecycle gets missed. Use in a project that has map/MAP.md: before and after work, when asked where the project stands or what is missing, and before a merge, release or deploy. In a project without map/MAP.md, use it only when the user names nomiss, for example to set it up, fill a map for an existing project or walk a new idea through its phases.
 ---
 
 # nomiss
@@ -20,7 +20,11 @@ those. Remaining work goes under **Tasks** in the step it belongs to.
 
 ## Pick the job
 
-1. **Fill**: the project has no map, or a thin one. Go to "Filling the map".
+No `map/MAP.md` in the project and the user did not ask for nomiss: stop, do
+the request without this skill, and do not mention nomiss or run `nomiss init`.
+
+1. **Fill**: the user asked for a map and the project has none, or it has a
+   thin one. Go to "Filling the map".
 2. **Work**: you are about to change code. Go to "Around every task".
 3. **Status**: the user asks where things stand. Run `nomiss check --json`,
    then answer in three lines: the phase, what is missed, behind or stale, and

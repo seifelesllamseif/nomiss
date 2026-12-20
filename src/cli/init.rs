@@ -60,7 +60,8 @@ fn agent_files(dir: &Path) -> Vec<String> {
 fn point_at_map(dir: &Path, file: &str) -> io::Result<()> {
     let target = dir.join(file);
     let current = fs::read_to_string(&target).unwrap_or_default();
-    match current.split('\n').find(|l| re!(r"keeps an? (engineering|nomiss) map in map/").is_match(l)) {
+    let eol = if current.contains("\r\n") { "\r\n" } else { "\n" };
+    match current.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).find(|l| re!(r"keeps an? (engineering|nomiss) map in map/").is_match(l)) {
         Some(old) if old == POINTER => println!("{file} already points at the map"),
         Some(old) => {
             fs::write(&target, current.replacen(old, POINTER, 1))?;
@@ -68,11 +69,11 @@ fn point_at_map(dir: &Path, file: &str) -> io::Result<()> {
         }
         None => {
             let gap = match (current.is_empty(), current.ends_with('\n')) {
-                (true, _) => "",
-                (false, true) => "\n",
-                (false, false) => "\n\n",
+                (true, _) => String::new(),
+                (false, true) => eol.to_string(),
+                (false, false) => eol.repeat(2),
             };
-            fs::write(&target, format!("{current}{gap}{POINTER}\n"))?;
+            fs::write(&target, format!("{current}{gap}{POINTER}{eol}"))?;
             println!("pointed {file} at the map");
         }
     }
