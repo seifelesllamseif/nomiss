@@ -1,6 +1,7 @@
 mod common;
 
 use common::{fm, run_check, sorted, tree};
+use nomiss::store::Blueprint;
 
 #[test]
 fn reports_missed_stale_gaps_and_unknown() {
@@ -127,15 +128,35 @@ fn next_names_the_most_urgent_step() {
         ("map/10-deployment/rollback.md", &fm("status: done\nguidance: 1", "## Decision\nx\n## Evidence\nhttps://x.dev")),
         ("map/10-deployment/dns.md", &fm("status: done\nguidance: 1", "## Decision\nx\n## Evidence\nlooks fine")),
     ]);
-    let next = run_check(&stale, &blueprint).next(&blueprint).unwrap();
+    let next = run_check(&stale, &blueprint).next(&Blueprint::load(&blueprint)).unwrap();
     assert_eq!(next.step, "10-deployment/dns");
     assert!(next.action.starts_with("re-read ") && next.action.contains("10-deployment/dns.md"));
 
     let missed = tree(&[("map/MAP.md", &fm("stage: 10", ""))]);
-    let next = run_check(&missed, &blueprint).next(&blueprint).unwrap();
+    let next = run_check(&missed, &blueprint).next(&Blueprint::load(&blueprint)).unwrap();
     assert_eq!(next.step, "10-deployment/dns");
     assert!(next.action.contains("then write map/10-deployment/dns.md"));
 
     let invalid = tree(&[("map/MAP.md", &fm("stage: 10", "")), ("map/10-deployment/dns.md", &fm("status: maybe", ""))]);
-    assert_eq!(run_check(&invalid, &blueprint).next(&blueprint).unwrap().step, "10-deployment/dns");
+    assert_eq!(run_check(&invalid, &blueprint).next(&Blueprint::load(&blueprint)).unwrap().step, "10-deployment/dns");
+}
+
+#[test]
+fn next_decides_a_prerequisite_first() {
+    let blueprint = tree(&[
+        ("03-product-definition/_phase.md", &fm("title: x\nnodes: [user-stories, functional-requirements, mvp]", "")),
+        ("03-product-definition/functional-requirements.md", &fm("version: 1\ndepends_on: [03-product-definition/mvp, 03-product-definition/user-stories]", "")),
+        ("03-product-definition/user-stories.md", &fm("version: 1\ndepends_on: [03-product-definition/functional-requirements]", "")),
+        ("03-product-definition/mvp.md", &fm("version: 1", "")),
+    ]);
+    let next = |files: &[(&str, &str)]| run_check(&tree(files), &blueprint).next(&Blueprint::load(&blueprint)).unwrap();
+    let done = fm("status: done", "## Decision\nx\n## Evidence\nhttps://x.dev");
+
+    let first = next(&[("map/MAP.md", &fm("stage: 3", "")), ("map/03-product-definition/mvp.md", &done)]);
+    assert_eq!(first.step, "03-product-definition/user-stories");
+    assert!(first.action.ends_with("(03-product-definition/functional-requirements depends on it)"));
+
+    let then = next(&[("map/MAP.md", &fm("stage: 3", "")), ("map/03-product-definition/mvp.md", &done), ("map/03-product-definition/user-stories.md", &done)]);
+    assert_eq!(then.step, "03-product-definition/functional-requirements");
+    assert!(!then.action.contains("depends on it"));
 }

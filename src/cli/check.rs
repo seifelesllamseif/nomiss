@@ -6,7 +6,7 @@ use std::path::Path;
 pub fn run(dir: &Path, as_json: bool) -> i32 {
     let blueprint = Blueprint::installed();
     let report = check(&blueprint, &Project::load(dir));
-    let next = report.next(&blueprint.dir);
+    let next = report.next(&blueprint);
     if as_json {
         let mut out = Map::new();
         out.insert("project".into(), json!(dir.display().to_string()));

@@ -341,7 +341,8 @@ chosen before anyone writes "technology selection"): give it a file under
 
 Last comes **NEXT**: the one step to do now, and what to do with it. Invalid
 files come first, then missed, behind, stale, gaps, unknown, and only then the
-earliest step not started.
+earliest step not started. A step whose `depends_on` names a step the project
+has not decided yet gives way to that step first.
 
 `nomiss check --json` prints the same report as JSON for agents and scripts:
 every list by name, `failing`, and `next` as `{ "step", "action" }`. Without a

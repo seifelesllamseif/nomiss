@@ -1,5 +1,6 @@
 use super::Report;
-use std::path::Path;
+use crate::store::Blueprint;
+use std::collections::BTreeSet;
 
 pub struct Next {
     pub step: String,
@@ -7,8 +8,7 @@ pub struct Next {
 }
 
 impl Report {
-    pub fn next(&self, blueprint: &Path) -> Option<Next> {
-        let guidance = |id: &str| blueprint.join(format!("{id}.md")).display().to_string();
+    pub fn next(&self, blueprint: &Blueprint) -> Option<Next> {
         let first = |list: &[String]| list.first().cloned();
         let id_before = |entry: &str, sep: &str| entry.split(sep).next().unwrap_or(entry).to_string();
 
@@ -17,17 +17,12 @@ impl Report {
             let step = file.trim_start_matches("map/").trim_end_matches(".md").trim_end_matches("/_phase").to_string();
             return Some(Next { step, action: format!("fix {entry}") });
         }
-        if let Some(id) = first(&self.missed) {
-            let action = format!("read {}, then write map/{id}.md with what this project decided", guidance(&id));
-            return Some(Next { step: id, action });
-        }
-        if let Some(id) = first(&self.behind) {
-            let action = format!("decide map/{id}.md, defer it with a reason, or mark it n/a; guidance in {}", guidance(&id));
-            return Some(Next { step: id, action });
+        if let Some(id) = first(&self.missed).or_else(|| first(&self.behind)) {
+            return Some(self.undecided(blueprint, id));
         }
         if let Some(entry) = first(&self.stale) {
             let id = id_before(&entry, " (");
-            let action = format!("re-read {}, update map/{id}.md, then set its guidance to the blueprint's version", guidance(&id));
+            let action = format!("re-read {}, update map/{id}.md, then set its guidance to the blueprint's version", guidance(blueprint, &id));
             return Some(Next { step: id, action });
         }
         if let Some(entry) = first(&self.gaps) {
@@ -39,8 +34,33 @@ impl Report {
             let action = format!("rename map/{id}.md to a blueprint step, or give it a title to keep it as a project step");
             return Some(Next { step: id, action });
         }
-        let id = first(&self.not_started)?;
-        let action = format!("when the project gets there, read {} and write map/{id}.md", guidance(&id));
-        Some(Next { step: id, action })
+        first(&self.not_started).map(|id| self.undecided(blueprint, id))
     }
+
+    fn undecided(&self, blueprint: &Blueprint, wanted: String) -> Next {
+        let open: BTreeSet<&String> = self.missed.iter().chain(&self.behind).chain(&self.not_started).collect();
+        let mut id = wanted.clone();
+        let mut seen = BTreeSet::from([id.clone()]);
+        let depends_on = |id: &str| blueprint.step_meta(id).and_then(|meta| meta.get("depends_on")).map(|v| v.list()).unwrap_or_default();
+        while let Some(dep) = depends_on(&id).into_iter().find(|dep| open.contains(dep) && !seen.contains(dep)) {
+            seen.insert(dep.clone());
+            id = dep;
+        }
+        let read = guidance(blueprint, &id);
+        let mut action = if self.missed.contains(&id) {
+            format!("read {read}, then write map/{id}.md with what this project decided")
+        } else if self.behind.contains(&id) {
+            format!("decide map/{id}.md, defer it with a reason, or mark it n/a; guidance in {read}")
+        } else {
+            format!("when the project gets there, read {read} and write map/{id}.md")
+        };
+        if id != wanted {
+            action.push_str(&format!(" ({wanted} depends on it)"));
+        }
+        Next { step: id, action }
+    }
+}
+
+fn guidance(blueprint: &Blueprint, id: &str) -> String {
+    blueprint.dir.join(format!("{id}.md")).display().to_string()
 }
