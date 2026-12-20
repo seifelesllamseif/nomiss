@@ -32,24 +32,28 @@ pub fn run() -> i32 {
         Update::Run(words) => words,
     };
     println!("running: {}", words.join(" "));
-    match Command::new(&words[0]).args(&words[1..]).status() {
-        Ok(status) if status.success() => match on_path() {
-            Some(now) if now == latest => {
-                println!("updated to {latest}; the blueprint and skill follow on the next run. Check with: nomiss self check");
-                0
+    let status = match Command::new(&words[0]).args(&words[1..]).status() {
+        Ok(status) => status,
+        Err(error) => {
+            eprintln!("nomiss: could not run {}: {error}", words[0]);
+            return 1;
+        }
+    };
+    match on_path() {
+        Some(now) if now == latest => {
+            if !status.success() {
+                println!("{} reported an error above, but not in nomiss", words[0]);
             }
-            now => {
-                let now = now.unwrap_or_else(|| "not found".into());
-                eprintln!("nomiss: the update ran, but nomiss on PATH is {now}, not {latest}; a release takes a few minutes to build after it is tagged, so try again soon, and run nomiss self check for other copies");
-                1
-            }
-        },
-        Ok(status) => {
+            println!("updated to {latest}; the blueprint and skill follow on the next run. Check with: nomiss self check");
+            0
+        }
+        _ if !status.success() => {
             eprintln!("nomiss: the update command failed ({status}); nothing else was changed");
             1
         }
-        Err(error) => {
-            eprintln!("nomiss: could not run {}: {error}", words[0]);
+        now => {
+            let now = now.unwrap_or_else(|| "not found".into());
+            eprintln!("nomiss: the update ran, but nomiss on PATH is {now}, not {latest}; a release takes a few minutes to build after it is tagged, so try again soon, and run nomiss self check for other copies");
             1
         }
     }
