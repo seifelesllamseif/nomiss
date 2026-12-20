@@ -2,7 +2,7 @@ import type { Tab } from "@/dialogs"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor, Moon,
-  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, Sun, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, SlidersHorizontal, LayoutDashboard, Power } from "lucide-react"
+  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, Sun, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -141,7 +141,7 @@ export function App() {
     { id: "p:fit", label: "Whole map", icon: Maximize, keys: "zoom fit all", shortcut: `${SHIFT}1`, run: fitAll },
     { id: "p:open", label: "Still open", icon: CircleAlert, keys: "missed open filter", run: () => setFilter("open") },
     { id: "p:key", label: "Key decisions", icon: Star, keys: "key filter", run: () => setFilter("key") },
-    { id: "p:export", label: "Export", icon: Download, keys: "pdf png svg markdown", run: () => setExporting(true) },
+    { id: "p:export", label: "Export", icon: Download, keys: "pdf png svg html markdown", run: () => setExporting(true) },
     { id: "p:settings", label: "Settings", icon: Settings, keys: "preferences theme", run: () => setSettings(true) },
     { id: "p:add", label: "Add a phase", icon: Plus, keys: "new phase", run: () => setAdding(true) },
   ]
@@ -180,6 +180,7 @@ export function App() {
               <DropdownMenuItem onClick={() => quickExport("svg", scope ?? "")}><ImageDown />Download as SVG</DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => quickExport("html", "")}><FileCode />Download the page as HTML</DropdownMenuItem>
             <DropdownMenuItem onClick={() => setExporting(true)}><SlidersHorizontal />More options…</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

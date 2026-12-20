@@ -154,8 +154,9 @@ function markdown(scope: string) {
   if (one) out.push(`\n${STATUS[statusAt(one, CURRENT)]}\n`, body(at(one, CURRENT)?.text ?? one.guide.map(([h]) => h).join("\n")))
   return out.filter((l) => l.trim()).join("\n") + "\n"
 }
-export async function quickExport(kind: "md" | "png" | "svg" | "pdf", scope: string) {
+export async function quickExport(kind: "md" | "png" | "svg" | "pdf" | "html", scope: string) {
   const name = scopeName(scope)
+  if (kind === "html") return downloadHtml(scopeName(""))
   if (kind === "md") return navigator.clipboard.writeText(markdown(scope))
   if (kind === "pdf") return printDoc(scope, CURRENT, null)
   const svg = graphSvg(scope, CURRENT, null, pageDark())
@@ -220,6 +221,19 @@ function Doc({ scope, v, base }: { scope: string; v: Snap; base: Snap | null }) 
       })}
     </article>
   )
+}
+
+function downloadHtml(name: string) {
+  const page = document.documentElement.cloneNode(true) as HTMLElement
+  page.classList.remove("dark")
+  page.querySelector("link[rel=manifest]")?.remove()
+  for (const el of [...page.querySelector("body")!.children]) {
+    if (el.id === "root") el.replaceChildren()
+    else if (el.tagName !== "SCRIPT" || el.textContent?.includes("EventSource")) el.remove()
+  }
+  const url = URL.createObjectURL(new Blob(["<!DOCTYPE html>\n" + page.outerHTML], { type: "text/html" }))
+  save(url, name + ".html")
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function printDoc(scope: string, v: Snap, base: Snap | null) {
