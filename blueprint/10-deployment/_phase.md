@@ -1,6 +1,6 @@
 ---
 title: Deployment and release
-nodes: [deployables, production-infrastructure, dns, accounts-and-access, tls, environment-config, release-pipeline, migrations, production-secrets, backups, rollback, release-checklist, app-versioning, signing-keys, app-store, ota-updates, launch-approval]
+nodes: [deployables, production-infrastructure, dns, accounts-and-access, tls, environment-config, release-pipeline, release-integrity, migrations, production-secrets, backups, staged-rollout, rollback, release-notes, release-checklist, package-publishing, app-versioning, signing-keys, app-store, ota-updates, auto-update, firmware-updates, platform-certification, hardware-certification, legal-pages, launch-approval]
 ---
 
 ## Purpose
@@ -22,11 +22,16 @@ once.
   domain and DNS, accounts and access, TLS and HTTPS.
 - **Set up for production**: environment configuration, production secrets,
   backups.
-- **How a release goes out**: release pipeline, production migrations,
-  rollback, release checklist.
+- **How a release goes out**: release pipeline, release integrity, production
+  migrations, staged rollout, rollback, release notes, release checklist.
+- **Published packages**: package publishing, for a library or command-line
+  tool.
 - **Installed apps**: app versioning, signing keys and store credentials, app
-  store release, over-the-air updates; each is `n/a` without an app that uses it.
-- **Saying go**: launch approval.
+  store release, over-the-air updates, auto-update for desktop apps, firmware
+  updates for devices; each is `n/a` without an app that uses it.
+- **Approved to ship**: platform certification for games, hardware
+  certification for devices.
+- **Saying go**: legal pages, launch approval.
 
 ## Feeds back to
 

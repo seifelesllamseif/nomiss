@@ -1,6 +1,7 @@
 ---
 title: Frontend
 version: 1
+for: [web, mobile, desktop, game, extension]
 changeability: moderate
 ongoing: true
 depends_on: [05-design/design-system, 05-design/responsive-behavior, 06-architecture/technology-selection]

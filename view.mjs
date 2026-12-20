@@ -4,7 +4,7 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
-import { BLUEPRINT, nodes, parse, check, mapPhases, tasks } from "./map.mjs";
+import { BLUEPRINT, nodes, parse, check, mapPhases, tasks, typesOf, applies } from "./map.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -89,6 +89,7 @@ export function build(projectDir) {
   const pm = projectDir ? nodes(join(projectDir, "map")) : {};
   const head = projectDir && existsSync(join(projectDir, "map", "MAP.md")) ? parse(readFileSync(join(projectDir, "map", "MAP.md"), "utf8")) : null;
   const r = projectDir ? check(projectDir) : null;
+  const types = typesOf(head?.meta);
   const hist = projectDir ? history(projectDir, pm) : {};
   const idOf = (line) => line.split(/[ :]/)[0];
   const missed = new Set([...(r?.missed ?? []), ...(r?.behind ?? [])]); // behind: opened, but never started in a phase already passed
@@ -105,7 +106,8 @@ export function build(projectDir) {
     const ph = parse(readFileSync(join(BLUEPRINT, dir, "_phase.md"), "utf8"));
     const written = Object.keys(bp).filter((id) => id.startsWith(dir + "/")).map((id) => id.slice(dir.length + 1));
     const order = [...(ph.meta.nodes ?? []), ...written.filter((s) => !(ph.meta.nodes ?? []).includes(s))];
-    const items = [...order, ...extra(dir, order)].map(item(dir));
+    // A step for other kinds of project is left out, unless the project wrote it anyway.
+    const items = [...order, ...extra(dir, order)].filter((slug) => pm[`${dir}/${slug}`] || applies(bp[`${dir}/${slug}`]?.meta, types)).map(item(dir));
     return {
       id: dir, num: parseInt(dir, 10), title: ph.meta.title ?? titleize(dir.slice(3)), later: ph.meta.scope === "later",
       skipped: own[dir]?.meta.status === "skipped" ? body(join(projectDir, "map", dir, "_phase.md")).trim() : null, body: md(body(join(BLUEPRINT, dir, "_phase.md"))), items,

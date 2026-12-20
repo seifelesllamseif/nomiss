@@ -1,6 +1,6 @@
 ---
 title: Payments
-version: 1
+version: 2
 changeability: hard
 ongoing: true
 depends_on: [06-architecture/integrations, 07-foundations/environments, 08-implementation/webhooks]
@@ -26,6 +26,8 @@ work is everything after it.
   expired. Decide what each does to access.
 - Expect events twice and out of order: deduplicate, and decide from the
   payment's current state.
+- Take prices from your own catalogue on the server, never from the request,
+  and refuse quantities that make no sense.
 - Keep the event handler small; run side effects as background jobs.
 - Keep your own payment records keyed by the provider's ids, and reconcile
   them with the provider.

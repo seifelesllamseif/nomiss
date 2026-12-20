@@ -133,3 +133,35 @@ test("check: a skipped phase, the project's own steps and phases", () => {
     "map/nameless/_phase.md: a project phase needs a title",
   ].sort());
 });
+
+test("check: project types leave out the steps for other kinds of project", () => {
+  const bp = tree({
+    "_types.md": fm("types: [web, mobile, library]"),
+    "10-deployment/_phase.md": fm("title: x\nnodes: [rollback, app-store, package-publishing]"),
+    "10-deployment/rollback.md": fm("version: 1"),
+    "10-deployment/app-store.md": fm("version: 1\nfor: [mobile]"),
+    "10-deployment/package-publishing.md": fm("version: 1\nfor: [library]"),
+  });
+  const run = (meta) => check(tree({ "map/MAP.md": fm(meta) }), bp);
+  assert.deepEqual(run("stage: 10\ntypes: [web]").missed, ["10-deployment/rollback"]);
+  assert.deepEqual(run("stage: 10\ntypes: web").missed, ["10-deployment/rollback"]); // one name, no brackets
+  assert.deepEqual(run("stage: 10\ntypes: [web, mobile]").missed, ["10-deployment/app-store", "10-deployment/rollback"]);
+  assert.equal(run("stage: 10").missed.length, 3); // no types: every step, as before types
+  assert.deepEqual(run("stage: 10\ntypes: [web, tv]").invalid, ['map/MAP.md: type "tv" is not one of web, mobile, library']);
+});
+
+test("blueprint: steps name known types, listed steps exist, links point at real steps", async () => {
+  const { BLUEPRINT, nodes, parse, planned, typesOf } = await import("./map.mjs");
+  const { readFileSync, existsSync } = await import("node:fs");
+  const known = typesOf(parse(readFileSync(join(BLUEPRINT, "_types.md"), "utf8")).meta);
+  const bp = nodes(BLUEPRINT), ids = new Set(Object.keys(bp));
+  const later = (id) => parse(readFileSync(join(BLUEPRINT, id.split("/")[0], "_phase.md"), "utf8")).meta.scope === "later";
+  const bad = [];
+  for (const id of planned()) if (!ids.has(id) && !later(id)) bad.push(`${id}: listed, no file`);
+  for (const [id, { meta }] of Object.entries(bp)) {
+    for (const t of [meta.for ?? []].flat()) if (!known.includes(t)) bad.push(`${id}: for "${t}"`);
+    for (const l of [...[meta.depends_on ?? []].flat(), ...[meta.feeds ?? []].flat()]) if (!ids.has(l) && !planned().has(l)) bad.push(`${id}: links to ${l}`);
+    if (!existsSync(join(BLUEPRINT, id.split("/")[0], "_phase.md"))) bad.push(`${id}: no phase`);
+  }
+  assert.deepEqual(bad, []);
+});

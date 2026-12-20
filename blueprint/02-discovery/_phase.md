@@ -1,6 +1,6 @@
 ---
 title: Discovery and validation
-nodes: [user-interviews, market-research, user-needs, user-workflows, validation-experiments, technical-feasibility, business-feasibility, risks, unknowns]
+nodes: [user-interviews, market-research, user-needs, user-workflows, validation-experiments, technical-feasibility, business-feasibility, risks, unknowns, go-or-stop]
 ---
 
 ## Purpose
@@ -22,6 +22,7 @@ concept needs. By then they arrive as bug reports, rewrites and migrations.
 - **Test the weak spots**: validation experiments, technical feasibility,
   business feasibility.
 - **Track what is left**: risks, unknowns.
+- **Decide**: go or stop, with the reason written down.
 
 Business feasibility is usually `deferred` or `n/a`, because pricing and the
 business model are outside v1; its engineering share, what one user costs to

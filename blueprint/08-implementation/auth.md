@@ -1,6 +1,6 @@
 ---
 title: Authentication flows
-version: 1
+version: 2
 changeability: hard
 ongoing: true
 depends_on: [06-architecture/authentication, 06-architecture/authorization, 08-implementation/email-delivery]
@@ -25,7 +25,11 @@ Wire every auth flow end to end, not just the sign-in form.
   server-side check, never by decoding what the client sent.
 - ==Sign-out revokes the session on the server==. A password reset or change ends
   every other session.
+- Rotate refresh tokens on use, and revoke the whole session when a used one
+  comes back.
 - Make reset and magic links single use, expiring and tied to one account.
+  Build every emailed link from the configured public address, never from the
+  request's host.
   Word responses so they do not reveal who has an account.
 - Rate limit sign-in, sign-up, reset and resends. Changing email or password
   needs the current password or a fresh sign-in, and notifies the old address.

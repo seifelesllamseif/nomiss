@@ -1,6 +1,7 @@
 ---
 title: Signing keys and store credentials
 version: 1
+for: [mobile, desktop, game, extension]
 changeability: hard
 ongoing: true
 depends_on: [10-deployment/accounts-and-access, 10-deployment/production-secrets]
@@ -24,6 +25,11 @@ they live and who holds them. `n/a` without a store app.
   regenerated and which cannot.
 - Back up ==every key that cannot be regenerated== in the team's vault, even when
   the build service manages it.
+- On Google Play, know whether Google holds the app signing key and you hold
+  only the upload key; an upload key can be reset, an app signing key you hold
+  and lose cannot, and the app can never be updated.
+- On Apple, certificates and provisioning profiles can be regenerated, but
+  track their expiry and the push notification keys the server depends on.
 - Record each publishing credential's location, creator, least role, and how to
   revoke and replace it.
 - Check what goes to remote builders, exclude key files, and never commit them.

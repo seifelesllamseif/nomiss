@@ -10,9 +10,10 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync, appendFi
 import { join, resolve, dirname, basename, sep } from "node:path";
 import { tmpdir, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { BLUEPRINT, addNote, check, failing, setTask } from "./map.mjs";
+import { BLUEPRINT, addNote, check, failing, parse, setTask, typesOf } from "./map.mjs";
 import { execFileSync } from "node:child_process";
 import { render } from "./view.mjs";
+const TYPES = typesOf(parse(readFileSync(join(BLUEPRINT, "_types.md"), "utf8")).meta);
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -41,7 +42,7 @@ if (cmd === "init") {
   if (!existsSync(head)) {
     let name = basename(dir);
     try { name = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).name || name; } catch {}
-    writeFileSync(head, `---\nstage: 1   # the furthest phase reached; raise it as the project moves\n---\n\n# ${name}\n\nWhat this project is, in two or three sentences.\n`);
+    writeFileSync(head, `---\nstage: 1   # the furthest phase reached; raise it as the project moves\ntypes: []   # what it ships, any of: ${TYPES.join(", ")}\n---\n\n# ${name}\n\nWhat this project is, in two or three sentences.\n`);
     console.log(`created ${head}`);
   }
   // One pointer line, so improving the instructions improves every project. No

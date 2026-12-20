@@ -1,6 +1,6 @@
 ---
 title: UX and product design
-nodes: [information-architecture, user-flows, wireframes, prototypes, ui-design, design-system, responsive-behavior, accessibility, usability-testing, design-approval]
+nodes: [information-architecture, user-flows, wireframes, prototypes, vertical-slice, ui-design, design-system, responsive-behavior, accessibility, usability-testing, design-approval]
 ---
 
 ## Purpose
@@ -19,7 +19,8 @@ finally sees them and disagrees.
 ## How the nodes fit
 
 - **Structure**: information architecture, user flows.
-- **Shape and look**: wireframes, prototypes, UI design.
+- **Shape and look**: wireframes, prototypes, UI design. A game proves its
+  core loop with a vertical slice.
 - **Rules the code applies everywhere**: design system, responsive behavior,
   accessibility.
 - **Check and sign off**: usability testing, design approval.

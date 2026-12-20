@@ -1,6 +1,7 @@
 ---
 title: App versioning
 version: 1
+for: [mobile, desktop, game, extension, embedded]
 changeability: moderate
 ongoing: true
 depends_on: [10-deployment/deployables, 10-deployment/release-pipeline]

@@ -67,6 +67,12 @@ export function mapPhases(projectDir) {
   return out;
 }
 
+// What a project ships: `types:` in map/MAP.md, names from blueprint/_types.md.
+// A step with `for:` applies only to a project of one of those types. A
+// project with no types gets every step, as before types existed.
+export const typesOf = (meta) => [meta?.types ?? []].flat(); // a single name parses as a string
+export const applies = (meta, types) => !types.length || !meta?.for || [meta.for].flat().some((t) => types.includes(t));
+
 export const STATUSES = ["not-started", "in-progress", "done", "deferred", "n/a", "blocked"];
 
 // Evidence names something a reviewer can open: a URL, a commit, a PR, or a
@@ -104,7 +110,10 @@ export function check(projectDir, blueprintDir = BLUEPRINT) {
   // project has moved past, opening it is not enough either: not-started there
   // is a decision nobody made.
   const head = join(projectDir, "map", "MAP.md");
-  const rawStage = existsSync(head) ? parse(readFileSync(head, "utf8")).meta.stage : 0;
+  const headMeta = existsSync(head) ? parse(readFileSync(head, "utf8")).meta : {};
+  const rawStage = headMeta.stage ?? 0, types = typesOf(headMeta);
+  const known = existsSync(join(blueprintDir, "_types.md")) ? typesOf(parse(readFileSync(join(blueprintDir, "_types.md"), "utf8")).meta) : types;
+  for (const t of types) if (!known.includes(t)) r.invalid.push(`map/MAP.md: type "${t}" is not one of ${known.join(", ")}`);
   const stage = Number.isInteger(rawStage) && rawStage >= 0 ? rawStage : 0;
   if (stage !== rawStage) r.invalid.push(`map/MAP.md: stage "${rawStage}" is not a phase number (1 to 14)`);
   // A project phase counts as reached with the blueprint phase it follows.
@@ -115,7 +124,7 @@ export function check(projectDir, blueprintDir = BLUEPRINT) {
       r.invalid.push(`map/${d}/_phase.md: ${bpPhases.has(d) ? `status "${meta.status}" can only be skipped` : "a project phase needs a title"}`);
   }
   for (const id of [...new Set([...plan, ...Object.keys(bp)])].sort()) {
-    if (later.has(id.split("/")[0])) continue;
+    if (later.has(id.split("/")[0]) || (!pm[id] && !applies(bp[id]?.meta, types))) continue;
     const s = pm[id] ? pm[id].meta.status ?? "not-started" : null;
     if (s === null) (phaseOf(id) <= stage ? r.missed : r.notStarted).push(id);
     else if (s === "not-started") (phaseOf(id) < stage ? r.behind : r.notStarted).push(id);

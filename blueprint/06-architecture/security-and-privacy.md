@@ -1,6 +1,6 @@
 ---
 title: Security and privacy
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
 depends_on: [06-architecture/api-contracts, 06-architecture/authorization, 06-architecture/integrations]
@@ -29,7 +29,12 @@ they are built in. Personal data has its own step:
   hostile: check type and size, and never serve them as runnable content.
 - Escape output; never render user content as raw markup.
 - If the server fetches URLs users give, block internal addresses.
-- Keep secrets server-only, and search the built client for keys.
+- Keep secrets server-only, and search the built client for keys. Fail at
+  start when a secret is missing, never fall back to a default in code.
+- Mark every response that depends on who asks as private and uncacheable,
+  and keep shared caches and the CDN from caching them by address alone.
+- Serve API docs, debug pages and stack traces only outside production, or
+  behind the admin sign-in.
 - Set security headers and limit cross-origin access to your own origins.
 
 ## Risks

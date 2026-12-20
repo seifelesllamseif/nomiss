@@ -1,6 +1,6 @@
 ---
 title: Production operations and observability
-nodes: [availability, logs, metrics, error-tracking, background-jobs, alerting, incident-response, secret-rotation, backups-and-restore, cost]
+nodes: [availability, service-levels, logs, metrics, error-tracking, model-monitoring, background-jobs, alerting, on-call, incident-response, secret-rotation, backups-and-restore, cost]
 ---
 
 ## Purpose
@@ -16,8 +16,10 @@ weeks later, as a user reporting what your tools should have told you.
 
 ## How the nodes fit
 
-- **See it**: availability, logs, metrics, error tracking, background jobs.
-- **Get told**: alerting turns what you can see into what interrupts you.
+- **See it**: availability against service levels, logs, metrics, error
+  tracking, model monitoring, background jobs.
+- **Get told**: alerting turns what you can see into what interrupts you, and
+  on-call says who it interrupts.
 - **Act**: incident response, secret rotation, backups and restore.
 - **Pay for it**: cost.
 

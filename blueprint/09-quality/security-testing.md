@@ -1,6 +1,6 @@
 ---
 title: Security testing
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
 depends_on: [06-architecture/security-and-privacy, 06-architecture/authorization, 08-implementation/api, 08-implementation/auth]
@@ -20,11 +20,9 @@ Most breaches in small apps come from a few ordinary holes, each checkable.
 
 ## Guidance
 
-- ==Test access control first==: with two accounts, and two tenants if any, try
-  every endpoint that takes an id with the other's ids, and signed out. If
-  the client reaches the database directly, check every table's rules the
-  same way.
-- Check that sign-out and password changes end old sessions.
+- ==Test access control first==, automated in CI with two identities (see
+  09-quality/access-control-testing). If the client reaches the database
+  directly, check every table's rules with only the public key too.
 - Run a dependency audit and secret scan in CI and decide what blocks a merge.
   Rotate any secret found in history (11-production-operations/secret-rotation).
 - List public endpoints, and check each validates input and has a rate limit

@@ -15,6 +15,10 @@ map, keeping it current around every task, and what to check before a release.
   examples tied to one kind of product, no named products, services, sites or
   tools, no thresholds the agent should pick for its own project. If a line
   only makes sense for some products, say when it applies, in general terms.
+  One exception: name a platform when the step exists because of it and is
+  useless without its specifics. A mobile app ships through Apple's App Store
+  and Google Play, so the store steps name them and their differences. Leave
+  out their numbers and dates, which change; say "check the current ones".
   **What breaks** is one general sentence: what goes wrong when the step is
   skipped. See `blueprint/08-implementation/payments.md`.
 - In **Guidance**, wrap the one phrase a reader skimming must not miss in

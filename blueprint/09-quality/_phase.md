@@ -1,6 +1,6 @@
 ---
 title: Quality assurance
-nodes: [unit-testing, integration-testing, e2e-testing, functional-testing, regression-testing, accessibility-testing, compatibility, performance-testing, security-testing, acceptance-testing, bug-triage]
+nodes: [unit-testing, integration-testing, e2e-testing, functional-testing, regression-testing, accessibility-testing, compatibility, performance-testing, model-evaluation, access-control-testing, security-testing, acceptance-testing, bug-triage]
 ---
 
 ## Purpose
@@ -21,6 +21,9 @@ tried, and slow pages lose users who never report it.
 - **Keeping it fixed**: regression testing, bug triage.
 - **For everyone, on everything**: accessibility testing, compatibility,
   performance testing, security testing.
+- **Nobody reaches what is not theirs**: access control tests, automated with
+  two identities.
+- **Models**: model evaluation, for a project that trains its own.
 
 Every node is `ongoing`: the checks run on every change or every release, and
 the CI from foundations is what lets the automated ones block a bad change.

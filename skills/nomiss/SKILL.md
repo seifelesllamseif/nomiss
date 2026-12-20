@@ -44,7 +44,14 @@ cannot.
    its root, even in a monorepo: `stage` is the furthest phase any shipped part
    has reached, and a part that is behind (the mobile app still in store
    review) says so in each step's **Decision** ("web: done; iOS: in review").
-3. Walk the phases from 01 up to `stage`. For each step in the phase's `nodes:`
+3. Set `types` in `map/MAP.md` to what the repository ships, every one that
+   applies: `types: [web, service]`, `types: [mobile, service]`,
+   `types: [library]`. The names are in the blueprint's `_types.md`. Read
+   them from the code: what the build produces, what gets deployed or
+   published. Steps meant for other types drop out of the check and the view.
+   When the project starts shipping something new (a mobile app next to the
+   site), add its type and say so.
+4. Walk the phases from 01 up to `stage`. For each step in the phase's `nodes:`
    list, use [phases.md](phases.md) to find the evidence, then write the step's
    file (`map/<phase>/<step>.md`):
    - Found it in the code: `status: done` or `in-progress`, the decision in one
@@ -59,17 +66,17 @@ cannot.
      Leave it that way until it is really started or decided; that report is
      the point.
    - Cannot tell from the code: collect it as a question.
-4. Ask the collected questions in one batch, grouped by phase, at most ten,
+5. Ask the collected questions in one batch, grouped by phase, at most ten,
    each answerable in a line. If your tool has a question prompt (choices the
    user clicks), use it, with likely answers as options; otherwise ask in one
    message. A subagent cannot ask: it returns the questions to its parent,
    which asks. Write the answers into the steps.
-5. Mark `key: true` on the few decisions that shape everything else: the stack,
+6. Mark `key: true` on the few decisions that shape everything else: the stack,
    the architecture, the MVP scope, the data model.
-6. Move what existing TODO or checklist files say into the steps they belong
+7. Move what existing TODO or checklist files say into the steps they belong
    to, then tell the user which files are now redundant. Delete them only when
    asked.
-7. Run `nomiss check` and report the result.
+8. Run `nomiss check` and report the result.
 
 For a new idea with no code, walk phases 01 to 03 as an interview instead:
 one phase at a time, the questions from [phases.md](phases.md), the answers

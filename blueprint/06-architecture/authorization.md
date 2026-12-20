@@ -1,6 +1,6 @@
 ---
 title: Authorization
-version: 1
+version: 2
 changeability: hard
 ongoing: true
 depends_on: [06-architecture/authentication, 06-architecture/data-relationships]
@@ -28,11 +28,20 @@ enforce it. Hidden buttons are not a check; the endpoint stays open.
   and check the new value too.
 - Turn data-layer access rules on for every table clients can reach, and deny
   by default.
-- Keep roles where users cannot edit them.
+- Keep roles and memberships where users cannot edit them, and never read them
+  from profile fields or metadata users can change.
+- Treat a tenant the request names (a header, a parameter) as a choice to
+  check against the caller's memberships, never as proof.
+- Check membership and role on each request, not from a claim set at sign-in,
+  so a removed member or a lowered role loses access at once.
+- Take the owner and tenant of new records from the session, never from the
+  request body.
 - List every path that skips the rules (privileged keys, elevated functions,
   views, file storage, live channels, jobs), each with its own check.
-- Test with two accounts: as one, request the other's records by id through
-  every endpoint.
+- Apply the same scope to search, export, file links, caches and AI retrieval
+  as to reads; each is another way out for the same data.
+- Prove the rules with cross-account tests in CI (see
+  09-quality/access-control-testing).
 
 ## Risks
 

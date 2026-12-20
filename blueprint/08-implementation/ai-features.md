@@ -1,6 +1,6 @@
 ---
 title: AI features
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
 depends_on: [06-architecture/integrations, 06-architecture/authorization, 06-architecture/personal-data]
@@ -22,6 +22,8 @@ cost money on every call. Each of those needs handling.
 
 - Treat everything the model reads as untrusted. Give it no tools or data the
   current user could not reach themselves; ==the prompt is not a lock==.
+- Filter retrieval by the caller's access before anything reaches the model,
+  and run the model's tools with the user's own rights, not a service key.
 - Require authentication and an admin role on every write to the knowledge
   base: ingest, re-index, delete.
 - Limit cost per user (rate, input size, a budget) and alert on spend.

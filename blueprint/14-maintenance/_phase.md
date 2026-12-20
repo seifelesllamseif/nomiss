@@ -1,6 +1,6 @@
 ---
 title: Maintenance and evolution
-nodes: [dependency-updates, security-patches, technical-debt, database-maintenance, recovery-checks, documentation, bug-fixes, architecture-evolution, refactoring, compatibility, migration-planning, retirement]
+nodes: [dependency-updates, security-patches, technical-debt, database-maintenance, recovery-checks, documentation, bug-fixes, architecture-evolution, refactoring, compatibility, deprecation, migration-planning, retirement]
 ---
 
 ## Purpose
@@ -22,7 +22,7 @@ everyone avoided touching.
 - **Keep it healthy**: database maintenance, recovery checks, documentation
   upkeep, bug fixes.
 - **Keep it changeable**: technical debt, refactoring, architecture evolution.
-- **Move or end on purpose**: migration planning, retirement.
+- **Move or end on purpose**: deprecation, migration planning, retirement.
 
 Almost every node is `ongoing`: done means the upkeep is set up and happening,
 not that it happened once.

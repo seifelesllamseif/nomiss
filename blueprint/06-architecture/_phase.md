@@ -1,6 +1,6 @@
 ---
 title: Technical planning and architecture
-nodes: [technology-selection, architecture-pattern, system-design, database-design, data-relationships, api-contracts, authentication, authorization, integrations, infrastructure, security-and-privacy, personal-data, scalability, decision-records]
+nodes: [technology-selection, architecture-pattern, system-design, database-design, data-relationships, training-data, api-contracts, public-interface, authentication, authorization, integrations, infrastructure, security-and-privacy, threat-model, device-security, extension-permissions, personal-data, scalability, decision-records]
 ---
 
 ## Purpose
@@ -20,10 +20,13 @@ nobody able to say why the system is the way it is.
 
 - **The stack and its shape**: technology selection, architecture pattern,
   system design.
-- **The data**: database design, data relationships.
-- **The boundaries**: API contracts, authentication, authorization.
+- **The data**: database design, data relationships, training data for a
+  project with its own models.
+- **The boundaries**: API contracts, the public interface of a library or
+  command-line tool, authentication, authorization.
 - **What it depends on and where it runs**: integrations, infrastructure.
-- **Safe and sized**: security and privacy, personal data, scalability.
+- **Safe and sized**: security and privacy, threat model, personal data,
+  scalability; device security for hardware and permissions for an extension.
 - **Why**: decision records, written as each choice above is made.
 
 Most nodes are `ongoing`: the design is kept matched to what production

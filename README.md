@@ -69,6 +69,12 @@ my-project/
       error-tracking.md    only nodes the project has touched
 ```
 
+`MAP.md` holds `stage`, the furthest phase reached, and `types`, what the
+project ships: any of web, mobile, desktop, service, library, cli, game, ml,
+embedded, extension (`blueprint/_types.md`). A step with `for:` applies only to
+those types, so a library never sees app store steps and a web app never sees
+firmware updates. No `types` means every step applies.
+
 A blueprint node with no file in `map/` is **not started**. That is how an
 unopened branch stays visible instead of silently skipped.
 
