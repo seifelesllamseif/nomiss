@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { annotate } from "rough-notation"
-import { ArrowRight, BookOpen, Check, ChevronRight, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Star, Trash2, Undo2 } from "lucide-react"
+import { ArrowRight, BookOpen, Check, ChevronRight, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Trash2, Undo2 } from "lucide-react"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { diffWords } from "diff"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -287,7 +287,6 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
             <StatusIcon status={statusOf(step)} className="mt-1 size-5" />
             <DialogTitle className="text-lg leading-7 font-semibold">
               {step.title}
-              {step.key && <Star aria-label="Key decision" className="ms-1.5 inline size-4 fill-current align-[-2px] text-muted-foreground" />}
             </DialogTitle>
           </div>
           <DialogDescription render={<div />} className="grid justify-items-start ps-7.5 text-sm leading-6 text-muted-foreground">
