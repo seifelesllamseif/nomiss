@@ -111,7 +111,8 @@ After:
 
 - `status` honestly: done means the blueprint's **Done when** holds, not that
   code was written. Unsure: `in-progress`, and say what is missing.
-- **Evidence** for done: commits, PRs, file paths, dashboard links.
+- **Evidence** for done: commits, PRs, the files that do it (a folder or a map
+  file is not proof), dashboard links.
 - Updating a stale step: set `guidance` to the blueprint's current `version`.
 - A changed decision: rewrite **Decision** in place and say why under
   **Rationale**; never keep the old plan beside it. Commit the map with the

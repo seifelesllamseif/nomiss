@@ -50,7 +50,7 @@ fn catches_what_the_production_trials_found() {
         ("map/MAP.md", &fm("stage: \"8\"", "")),
         ("map/07-foundations/environments.md", &fm("status: not-started", "")),
         ("map/07-foundations/logging.md", &fm("status: Done", "## Decision\nx")),
-        ("map/07-foundations/tooling.md", "---\r\nstatus: done\r\n---\r\n## Decision\r\nx\r\n## Evidence\r\n`app`\r\n"),
+        ("map/07-foundations/tooling.md", "---\r\nstatus: done\r\n---\r\n## Decision\r\nx\r\n## Evidence\r\n`app/page.tsx`\r\n"),
         ("map/08-implementation/payments.md", &fm("status: not-started", "")),
         ("map/08-implementation/webhooks.md", &fm("status: done", "## Decision\nx\n## Evidence\nand/or main/staging")),
         ("map/08-implementation/paymnets.md", &fm("status: done", "")),
@@ -159,4 +159,21 @@ fn next_decides_a_prerequisite_first() {
     let then = next(&[("map/MAP.md", &fm("stage: 3", "")), ("map/03-product-definition/mvp.md", &done), ("map/03-product-definition/user-stories.md", &done)]);
     assert_eq!(then.step, "03-product-definition/functional-requirements");
     assert!(!then.action.contains("depends on it"));
+}
+
+#[test]
+fn a_folder_or_a_map_file_is_not_evidence() {
+    let blueprint = tree(&[("08-implementation/_phase.md", &fm("title: x\nnodes: [auth, api, jobs]", ""))]);
+    let done = |evidence: &str| fm("status: done", &format!("## Decision\nx\n## Evidence\n{evidence}"));
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 8", "")),
+        ("map/08-implementation/auth.md", &done("- src/")),
+        ("map/08-implementation/api.md", &done("- `map/08-implementation/api.md`")),
+        ("map/08-implementation/jobs.md", &done("- src/jobs/run.ts:12")),
+        ("src/jobs/run.ts", ""),
+    ]);
+    assert_eq!(sorted(run_check(&project, &blueprint).gaps), [
+        "08-implementation/api: Evidence names no URL, commit, PR or existing file",
+        "08-implementation/auth: Evidence names no URL, commit, PR or existing file",
+    ]);
 }

@@ -339,6 +339,7 @@ chosen before anyone writes "technology selection"): give it a file under
   (`guidance` < the node's `version`). Re-read it and update the node.
 - **gaps**: in progress with no decision, done with no evidence, or evidence
   that names no URL, commit, PR (`#142`) or file that exists in the project.
+  A folder, or a file under `map/`, is not proof.
 - **invalid**: files check cannot trust: no frontmatter, a status that is not
   one of the six, a `stage` that is not a phase number.
 - **unknown**: map files that match no step, written or planned (a typo, or a
