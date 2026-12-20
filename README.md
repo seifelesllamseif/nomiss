@@ -259,7 +259,7 @@ src/
   server/     the live page: HTTP, the writes it allows, file watching
   helpers/    files, git, paths, text
   assets.rs   the files built into the binary
-tests/        one file per area
+tests/        one file per area; tests/agent/ runs a real agent on the skill
 catalog/      tools and services to consider, one file per step
 packaging/    the installers, npm launcher and Homebrew formula the release uses
 ui/           the page (React), built into ui/dist/view.html

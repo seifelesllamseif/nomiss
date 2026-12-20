@@ -39,3 +39,7 @@ map, keeping it current around every task, and what to check before a release.
 - The tool is Rust, laid out in README.md under Code. Run `cargo test` after
   changing it. The page is built from `ui/`: after changing it, run
   `npm run build` in `ui/` and commit `ui/dist/view.html`.
+- After changing the skill's wording (`skills/nomiss/`), run
+  `tests/agent/run.sh`: a real agent on small projects, checking the skill
+  fires where a map exists or nomiss is asked for, and stays out otherwise.
+  Each case is a model call, so it is not part of `cargo test`.
