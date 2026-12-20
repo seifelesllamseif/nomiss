@@ -108,9 +108,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: |
-          for i in $(seq 20); do npm view "nomiss@${GITHUB_REF_NAME#v}" version && break; sleep 15; done
-          npx --yes "nomiss@${GITHUB_REF_NAME#v}" --version
+      - run: for i in $(seq 20); do npx --yes --prefer-online "nomiss@${GITHUB_REF_NAME#v}" --version && exit; sleep 15; done; exit 1
         shell: bash
       - if: runner.os == 'macOS'
         run: brew install seifelesllamseif/tap/nomiss && nomiss --version
