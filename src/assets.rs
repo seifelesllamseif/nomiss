@@ -7,11 +7,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-static FOLDERS: [(&str, Dir); 4] = [
+static FOLDERS: [(&str, Dir); 3] = [
     ("blueprint", include_dir!("$CARGO_MANIFEST_DIR/blueprint")),
     ("catalog", include_dir!("$CARGO_MANIFEST_DIR/catalog")),
     ("skills", include_dir!("$CARGO_MANIFEST_DIR/skills")),
-    ("examples", include_dir!("$CARGO_MANIFEST_DIR/examples")),
 ];
 static FILES: [(&str, &[u8]); 3] = [
     ("AGENTS.md", include_bytes!("../AGENTS.md")),

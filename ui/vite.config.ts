@@ -16,7 +16,7 @@ const sample = (): Plugin => ({
     server.middlewares.use((req, _res, next) => { if (req.url === "/") req.url = "/view.html"; next() })
   },
   transformIndexHtml(html) {
-    const project = path.resolve(process.env.NOMISS_PROJECT ?? path.join(repo, "examples/dotogether"))
+    const project = path.resolve(process.env.NOMISS_PROJECT ?? repo)
     const data = execFileSync("cargo", ["run", "--quiet", "--release", "--", "data", project], { cwd: repo, encoding: "utf8", maxBuffer: 256 << 20 })
     return html.replace("/*DATA*/null", () => data.trim().replace(/</g, "\\u003c"))
   },
