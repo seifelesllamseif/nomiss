@@ -43,3 +43,14 @@ map, keeping it current around every task, and what to check before a release.
   `tests/agent/run.sh`: a real agent on small projects, checking the skill
   fires where a map exists or nomiss is asked for, and stays out otherwise.
   Each case is a model call, so it is not part of `cargo test`.
+- Named tools and services go in `catalog/<phase>/<step>.md`, in its entry
+  format, never in a step. They are options for the reader, not advice.
+- Keep the skill a skill: no hooks (SessionStart or any other), no
+  `context: fork` or other harness settings. Those break per host, platform and
+  version; the pointer line and the skill are the whole integration. SKILL.md
+  stays under 20 KB (`tests/skill.rs`).
+- Never lose what a user wrote. A file nomiss edits keeps its encoding, line
+  endings and every line it does not own; one it cannot read is left alone.
+- Before opening a PR, `cargo test` and
+  `cargo clippy --all-targets -- -D warnings` pass. Say in the PR what you ran
+  and what it printed, and what you could not check.
