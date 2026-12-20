@@ -78,39 +78,41 @@ does it do after launch, what does it record, what does it say you missed.
 - **Exceptions on record.** SDLC Playbook and Kairo log who waived what and
   why; nomiss has `deferred` and `n/a`, with no "who approved this".
 
-## Gaps in the blueprint (checked by searching the blueprint)
+## Gaps this research found, and where they are now
+
+Each gap below had no step when this was written. Each now has one.
 
 ### Every project
 
-1. **Threat modelling**: no step. Source: Microsoft SDL, NIST SSDF PW.1.
-2. **Supply chain**: SBOM, build provenance, signed releases. No step. Source: NIST SSDF PS.2 and PS.3, OpenSSF.
-3. **Progressive delivery**: canary, staged rollout, bake time, automatic rollback rules. Not named. Source: Google SRE, Mercari, Fowler.
-4. **SLOs and error budgets**: availability exists, but no user-facing target. Source: Google SRE.
-5. **On-call and escalation**: incident response exists, but not who is paged and how. Source: SRE launch checklist.
-6. **Release notes and changelog**: nothing. Source: Keep a Changelog, GitLab.
-7. **Public legal pages**: privacy policy URL, terms, contact. Nothing, yet it's a common store rejection. Source: Reddit r/androiddev, launch checklists.
-8. **Retrospectives**: no learning loop after a release or incident. Source: BMAD, Google SRE postmortems.
-9. **Feature flag lifecycle**: only mentioned under experiments. Source: Fowler, LaunchDarkly.
-10. **Go or stop decision** at the end of discovery. Source: Spec Kit, Stage-Gate.
+| Gap | Source | Now in |
+|---|---|---|
+| Threat modelling | Microsoft SDL, NIST SSDF PW.1 | `06-architecture/threat-model` |
+| Supply chain: SBOM, provenance, signed releases | NIST SSDF PS.2, PS.3, OpenSSF | `10-deployment/release-integrity`, `10-deployment/package-publishing` |
+| Progressive delivery | Google SRE, Mercari, Fowler | `10-deployment/staged-rollout` |
+| SLOs and error budgets | Google SRE | `11-production-operations/service-levels` |
+| On-call and escalation | SRE launch checklist | `11-production-operations/on-call` |
+| Release notes and changelog | Keep a Changelog, GitLab | `10-deployment/release-notes` |
+| Public legal pages | r/androiddev, launch checklists | `10-deployment/legal-pages` |
+| Retrospectives | BMAD, Google SRE postmortems | `11-production-operations/incident-response` (a blameless review after every incident) |
+| Feature flag lifecycle | Fowler, LaunchDarkly | `08-implementation/feature-flags` |
+| Go or stop at the end of discovery | Spec Kit, Stage-Gate | `02-discovery/go-or-stop` |
 
-### By project type (the "works for anything" concern)
+### By project type
 
-- **Mobile**: there's no Google Play anywhere, only Apple. Also missing: symbol upload (dSYM, R8 mapping), device matrix, yearly platform deadlines (Play target API level, Xcode), staged rollout thresholds.
-- **Desktop**: code signing, notarization, auto-update feed signing. Nothing.
-- **Libraries and CLIs**: semver and a declared public API, changelog, package contents check, publishing from CI with provenance, deprecation windows. Nothing.
-- **Public APIs and SDKs**: deprecation and sunset (RFC 8594, RFC 9745), consumer inventory, migration guides. One paragraph only.
-- **Games**: vertical slice, feature and content lock, platform certification, day-one patch. Nothing.
-- **ML and data**: data contracts, training/serving skew, model registry, drift, model cards. `ai-features` covers LLM features only.
-- **Embedded and hardware**: firmware updates with rollback, secure boot, FCC/CE certification. Nothing.
-- **Browser extensions**: permission justification, store review rules. Nothing.
+The fix was one mechanism, not a step for everything: a project lists its
+`types:` in `MAP.md`, and a step with `for:` applies only to those types
+(`blueprint/_types.md`).
 
-The best fix is one mechanism, not 80 new steps: **project-type profiles**.
-`MAP.md` says `type: mobile` (or library, game, ...) and the profile adds that
-type's steps and marks the web-only ones n/a. This is the Game Studios pattern,
-and it answers "it must work with anything" without bloating every map.
+- **Mobile**: `10-deployment/app-store` (Apple and Google Play), `signing-keys`, `app-versioning`, `ota-updates`, symbols in `11-production-operations/error-tracking`, devices in `09-quality/compatibility`.
+- **Desktop**: `10-deployment/signing-keys`, `10-deployment/auto-update`.
+- **Libraries and CLIs**: `06-architecture/public-interface`, `10-deployment/package-publishing`, `10-deployment/release-notes`.
+- **Public APIs and SDKs**: `14-maintenance/deprecation`, `06-architecture/api-contracts`.
+- **Games**: `05-design/vertical-slice`, `10-deployment/platform-certification`.
+- **ML and data**: `06-architecture/training-data`, `09-quality/model-evaluation`, `11-production-operations/model-monitoring`.
+- **Embedded and hardware**: `10-deployment/firmware-updates`, `06-architecture/device-security`, `10-deployment/hardware-certification`.
+- **Browser extensions**: `06-architecture/extension-permissions`, `10-deployment/app-store`.
 
-Phase 04 (planning) is still empty by design; several sources (BMAD, SuperPM,
-Spec Kit) cover it, so it's the obvious next phase when v1 rules allow.
+Phase 04 (planning), empty when this was written, now has its steps.
 
 ## The pain is real (verified, usable in a reel)
 
@@ -122,9 +124,8 @@ Spec Kit) cover it, so it's the obvious next phase when v1 rules allow.
 - **Specs go stale**: a Carnegie Mellon and Google preprint studied 470,795 spec files from public repos and found specs cost effort, go stale as code changes, and are hard to trace to code. ([arXiv 2608.25202](https://arxiv.org/pdf/2608.25202))
 - **Developers say it themselves**: "I keep a release TODO list and about 50% of every release, I fuck up and need to add something to the list. It's about 40 items long now." ([Hacker News](https://news.ycombinator.com/item?id=21244594)); see also [How to fuck up software releases](https://news.ycombinator.com/item?id=26902422) and [Web App Pre-Launch Checklist: Lessons from my own mistakes](https://news.ycombinator.com/item?id=46086132).
 
-Every one of these is a step nomiss already names (backups on separate
-storage and tested restores, production access, authorization) or would name
-after the gaps above. None is a coding mistake a spec tool would catch.
+Every one of these is a step nomiss names: backups on separate storage and
+tested restores, production access, authorization. None is a coding mistake a spec tool would catch.
 
 ## Books worth citing
 
