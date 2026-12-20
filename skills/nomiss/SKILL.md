@@ -118,7 +118,8 @@ Before:
 
 1. Find the steps the task touches. Usually more than the obvious one: a
    payment webhook touches implementation, and also error tracking, logs and
-   alerting. Grep the blueprint for the task's nouns.
+   alerting. Grep the blueprint and `map/` for the task's nouns: every step
+   file that already mentions what you are changing gets updated with it.
 2. Read the blueprint step (all of it, **Risks** and **Done when** too) and the
    project's file for it.
 3. Read **Rules** and **Pitfalls** in `map/MAP.md`. Every rule holds for this
