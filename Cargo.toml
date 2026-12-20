@@ -1,6 +1,6 @@
 [package]
 name = "nomiss"
-version = "0.2.4"
+version = "0.2.5"
 edition = "2024"
 description = "An engineering lifecycle map kept in markdown: a reusable blueprint, a per-project map your AI agents keep current, and a live local view."
 license = "MIT"
