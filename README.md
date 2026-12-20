@@ -4,8 +4,9 @@ Everything a software project needs, from idea to retirement, written down once
 so it stops living in one head. Two halves:
 
 - **The blueprint** (`blueprint/`): general guidance, one markdown file per
-  node. What the activity is for, what to do, what goes wrong, how to know it is
-  done, and what experience taught about it. Written by hand, reused everywhere.
+  node. What the activity is for, what to do, what goes wrong, and how to know
+  it is done, with room for the real incidents projects record. Written by
+  hand, reused everywhere.
 - **A project map** (`map/` inside each project's repo): what *this* project
   decided for each node, and the evidence. Kept current by the AI agents that
   work on the project, instead of the TODO.md and CHECKLIST.md files they would
@@ -424,4 +425,5 @@ Every step of every phase has guidance written. The `From experience`
 sections fill from real projects: your agent records each incident or near
 miss under `## From experience` in that project's step file, the viewer shows
 it beside the guidance, and the ones worth sharing are promoted into the
-blueprint.
+blueprint. None has been promoted yet, so every blueprint step's From
+experience is still empty.
