@@ -170,6 +170,16 @@ containers and the rest), what each solves and the sign that it is needed.
 Agents use it at technology selection and scalability to say what a project
 needs now, later or never.
 
+## The catalog
+
+The blueprint names no products, so it stays true as tools come and go. The
+tools live in `catalog/` instead, one file per step: analytics, error
+tracking, payments, code review, agent skills and the rest, each with what it
+is and when it fits. When a step needs a tool picked, the agent reads the
+latest list from GitHub, starts from what the project already uses, suggests
+two or three, and records the pick in the step's Decision. Format:
+[catalog/README.md](catalog/README.md).
+
 ## A project map
 
 ```
@@ -250,6 +260,7 @@ src/
   helpers/    files, git, paths, text
   assets.rs   the files built into the binary
 tests/        one file per area
+catalog/      tools and services to consider, one file per step
 packaging/    the installers, npm launcher and Homebrew formula the release uses
 ui/           the page (React), built into ui/dist/view.html
 ```

@@ -7,8 +7,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-static FOLDERS: [(&str, Dir); 3] = [
+static FOLDERS: [(&str, Dir); 4] = [
     ("blueprint", include_dir!("$CARGO_MANIFEST_DIR/blueprint")),
+    ("catalog", include_dir!("$CARGO_MANIFEST_DIR/catalog")),
     ("skills", include_dir!("$CARGO_MANIFEST_DIR/skills")),
     ("examples", include_dir!("$CARGO_MANIFEST_DIR/examples")),
 ];

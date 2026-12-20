@@ -40,3 +40,27 @@ fn every_step_has_one_highlight_on_one_line() {
     }
     assert!(problems.is_empty(), "{problems:#?}");
 }
+
+#[test]
+fn every_catalog_file_is_a_step_and_every_entry_reads_the_same() {
+    let blueprint = Blueprint::installed();
+    let known = blueprint.known_types.clone().unwrap_or_default();
+    let root = blueprint.dir.parent().unwrap().join("catalog");
+    let entry = regex::Regex::new(r"^- \*\*[^*]+\*\*(?: \(([a-z, ]+)\))?: .+ Fits when: .+ https://\S+$").unwrap();
+    let mut problems = vec![];
+    for phase in std::fs::read_dir(&root).unwrap().flatten().filter(|e| e.path().is_dir()) {
+        for file in std::fs::read_dir(phase.path()).unwrap().flatten() {
+            let id = format!("{}/{}", phase.file_name().to_string_lossy(), file.file_name().to_string_lossy().trim_end_matches(".md"));
+            if !blueprint.steps.contains_key(&id) {
+                problems.push(format!("catalog/{id}.md: no such step"));
+            }
+            for line in std::fs::read_to_string(file.path()).unwrap().lines().filter(|l| l.starts_with("- ")) {
+                match entry.captures(line) {
+                    None => problems.push(format!("catalog/{id}.md: {line}")),
+                    Some(c) => problems.extend(c.get(1).into_iter().flat_map(|t| t.as_str().split(", ")).filter(|t| !known.iter().any(|k| k == t)).map(|t| format!("catalog/{id}.md: type {t}"))),
+                }
+            }
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
