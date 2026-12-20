@@ -199,9 +199,14 @@ function Tasks({ step }: { step: Step }) {
       <ul className="-mx-2 grid">
         {step.tasks!.map((t, i) => (
           <li key={i}>
-            <label className={cn("flex items-start gap-3 rounded-md px-2 py-1.5 text-[15px] leading-6", !readOnly && "cursor-pointer hover:bg-muted/60")}>
-              <input type="checkbox" checked={done[i]} disabled={readOnly} onChange={(e) => toggle(i, e.target.checked)} className="mt-1 size-4 shrink-0 accent-foreground" />
-              <span className={cn("min-w-0", done[i] && "text-muted-foreground line-through")}>{t.text.replace(/\*\*|`/g, "")}</span>
+            <label className={cn("flex items-start gap-3 rounded-lg px-2 py-2 text-[15px] leading-6 transition-colors", !readOnly && "cursor-pointer hover:bg-muted/60")}>
+              <input type="checkbox" checked={done[i]} disabled={readOnly} onChange={(e) => toggle(i, e.target.checked)} className="peer sr-only" />
+              {/* The tick draws itself: pathLength 1 makes the dash the whole stroke, and checked moves its offset to 0. */}
+              <span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] border-muted-foreground/50 text-white transition-[background-color,border-color] duration-200 peer-checked:border-success peer-checked:bg-success peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-checked:[&_path]:[stroke-dashoffset:0] motion-reduce:transition-none">
+                <svg viewBox="0 0 16 16" fill="none" className="size-3"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" pathLength={1} stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" className="transition-[stroke-dashoffset] delay-75 duration-200 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] motion-reduce:transition-none" /></svg>
+              </span>
+              {/* The strike is a 1px gradient that grows across each line; clone repeats it on every wrapped line. */}
+              <span className="min-w-0"><span className={cn("bg-linear-to-r from-current to-current bg-no-repeat transition-[background-size,color] duration-300 ease-out [background-position:0_55%] [box-decoration-break:clone] motion-reduce:transition-none", done[i] ? "bg-size-[100%_1px] text-muted-foreground" : "bg-size-[0%_1px]")}>{t.text.replace(/\*\*|`/g, "")}</span></span>
             </label>
           </li>
         ))}
