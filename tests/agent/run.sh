@@ -44,14 +44,16 @@ for entry in "${cases[@]}"; do
     --strict-mcp-config --no-session-persistence --output-format stream-json --verbose \
     --allowedTools "Skill" "Read" "Glob" "Grep" "Bash(nomiss:*)" >"$log" 2>&1)
 
+  ran=no
+  grep -qE '"skills":\[[^]]*"nomiss"' "$log" && grep -q '"type":"assistant"' "$log" && ran=yes
   used=no
   grep -qE '"name":"Skill","input":\{"skill":"nomiss' "$log" && used=yes
   inited=no
   grep -qE '"command":"[^"]*nomiss init' "$log" && inited=yes
-  if { [ "$expect" = use ] && [ "$used" = yes ]; } || { [ "$expect" = skip ] && [ "$used" = no ] && [ "$inited" = no ]; }; then
+  if [ "$ran" = yes ] && { { [ "$expect" = use ] && [ "$used" = yes ]; } || { [ "$expect" = skip ] && [ "$used" = no ] && [ "$inited" = no ]; }; }; then
     echo "pass  $name: skill used=$used"
   else
-    echo "FAIL  $name: expected $expect, skill used=$used, nomiss init run=$inited"
+    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited"
     cp "$log" "/tmp/nomiss-agent-$name.jsonl" && echo "      transcript: /tmp/nomiss-agent-$name.jsonl"
     failed=1
   fi
