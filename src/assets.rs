@@ -40,13 +40,26 @@ pub fn font() -> io::Result<Cow<'static, [u8]>> {
     }
 }
 
-fn checkout() -> Option<PathBuf> {
+pub fn checkout() -> Option<PathBuf> {
     let exe = env::current_exe().ok()?.canonicalize().ok()?;
     exe.ancestors().find(|dir| is_checkout(dir)).map(Path::to_path_buf)
 }
 
 fn is_checkout(dir: &Path) -> bool {
     dir.join("Cargo.toml").exists() && dir.join("blueprint/_types.md").exists()
+}
+
+pub fn edited(dir: &Path) -> Vec<String> {
+    let record = fs::read_to_string(dir.join(".files")).unwrap_or_default();
+    record
+        .lines()
+        .filter_map(|line| line.split_once('\t'))
+        .filter_map(|(hash, path)| match fs::read(dir.join(path)) {
+            Ok(bytes) if format!("{:016x}", hash_of(&bytes)) == hash => None,
+            Ok(_) => Some(path.to_string()),
+            Err(_) => Some(format!("{path} (deleted)")),
+        })
+        .collect()
 }
 
 fn installed() -> PathBuf {
@@ -69,7 +82,7 @@ fn unpack(dir: &Path) -> io::Result<()> {
     for _ in 0..400 {
         match fs::OpenOptions::new().write(true).create_new(true).open(&lock) {
             Ok(_) => {
-                let result = swap_in(dir, &stamp);
+                let result = keep_edits(dir).and_then(|()| swap_in(dir, &stamp));
                 let _ = fs::remove_dir_all(dir.join(".unpack"));
                 let _ = fs::remove_dir_all(dir.join(".old"));
                 let _ = fs::remove_file(&lock);
@@ -91,6 +104,46 @@ fn unpack(dir: &Path) -> io::Result<()> {
     Err(io::Error::other("another nomiss is still updating it"))
 }
 
+fn keep_edits(dir: &Path) -> io::Result<()> {
+    let kept: Vec<String> = edited(dir).into_iter().filter(|path| !path.ends_with(" (deleted)")).collect();
+    for path in &kept {
+        let copy = dir.join("edits").join(path);
+        fs::create_dir_all(copy.parent().unwrap_or(dir))?;
+        fs::copy(dir.join(path), copy)?;
+    }
+    if !kept.is_empty() {
+        eprintln!("nomiss: kept your edits to {} file(s) in {} before updating", kept.len(), dir.join("edits").display());
+    }
+    Ok(())
+}
+
+fn record() -> String {
+    let mut lines = Vec::new();
+    for (name, folder) in &FOLDERS {
+        record_folder(&mut lines, name, folder);
+    }
+    for (name, bytes) in &FILES {
+        lines.push(format!("{:016x}\t{name}", hash_of(bytes)));
+    }
+    lines.sort();
+    lines.join("\n") + "\n"
+}
+
+fn record_folder(lines: &mut Vec<String>, name: &str, folder: &Dir) {
+    for file in folder.files() {
+        lines.push(format!("{:016x}\t{name}/{}", hash_of(file.contents()), file.path().to_string_lossy().replace('\\', "/")));
+    }
+    for sub in folder.dirs() {
+        record_folder(lines, name, sub);
+    }
+}
+
+fn hash_of(bytes: &[u8]) -> u64 {
+    let mut hash = 0xcbf29ce484222325;
+    mix(&mut hash, bytes);
+    hash
+}
+
 fn swap_in(dir: &Path, stamp: &str) -> io::Result<()> {
     let (fresh, old) = (dir.join(".unpack"), dir.join(".old"));
     let _ = fs::remove_dir_all(&fresh);
@@ -103,6 +156,7 @@ fn swap_in(dir: &Path, stamp: &str) -> io::Result<()> {
     for (name, bytes) in &FILES {
         fs::write(fresh.join(name), bytes)?;
     }
+    fs::write(fresh.join(".files"), record())?;
     fs::write(fresh.join(".stamp"), stamp)?;
     for (name, _) in &FOLDERS {
         match fs::rename(dir.join(name), old.join(name)) {
@@ -110,7 +164,7 @@ fn swap_in(dir: &Path, stamp: &str) -> io::Result<()> {
             _ => fs::rename(fresh.join(name), dir.join(name))?,
         }
     }
-    for name in FILES.iter().map(|(name, _)| *name).chain([".stamp"]) {
+    for name in FILES.iter().map(|(name, _)| *name).chain([".files", ".stamp"]) {
         fs::rename(fresh.join(name), dir.join(name))?;
     }
     Ok(())

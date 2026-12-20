@@ -3,6 +3,7 @@ pub mod helpers;
 pub mod assets;
 pub mod check;
 pub mod cli;
+pub mod install;
 pub mod model;
 pub mod page;
 pub mod server;

@@ -97,6 +97,14 @@ and the skill to `~/.nomiss` (`nomiss path` prints it). Built in a clone with
 once. The earlier Node version is archived at
 [nomiss-node](https://github.com/seifelesllamseif/nomiss-node).
 
+To update, run `nomiss update`: it looks up the latest release and updates the
+way nomiss was installed (`brew upgrade`, `npm install -g nomiss@latest`, the
+install script, and so on). Where it cannot replace itself (Windows, Nix, a
+clone) it prints the command to run instead. `nomiss self check` says whether
+this install is current and whole: the version, other copies on `PATH`, files
+in `~/.nomiss` edited by hand, and the skill links. An update never drops
+those edits: it copies them to `~/.nomiss/edits/` first.
+
 ## How nomiss compares
 
 **vs. [Spec Kit](https://github.com/github/spec-kit), [OpenSpec](https://github.com/Fission-AI/OpenSpec) and [BMAD](https://github.com/bmad-code-org/BMAD-METHOD)**:
@@ -254,14 +262,15 @@ unknown, so rename both sides together.
 
 ```
 src/
-  cli/        the commands: init, check, view, data, serve, path
+  cli/        the commands: init, check, view, data, serve, path, self check, update
   model/      a markdown file: frontmatter values, sections, task and note edits
   store/      the blueprint and a project's map, loaded from disk
   check/      what is missed, behind, stale or unproven
   page/       the data the page shows, and the page itself
   server/     the live page: HTTP, the writes it allows, file watching
+  install/    how this copy was installed, how to update it, the latest release
   helpers/    files, git, paths, text
-  assets.rs   the files built into the binary
+  assets.rs   the files built into the binary, unpacked to ~/.nomiss with a record
 tests/        one file per area; tests/agent/ runs a real agent on the skill
 catalog/      tools and services to consider, one file per step
 packaging/    the installers, npm launcher and Homebrew formula the release uses

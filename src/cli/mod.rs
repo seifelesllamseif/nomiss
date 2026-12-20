@@ -1,6 +1,8 @@
 mod args;
 mod check;
 mod init;
+mod self_check;
+mod update;
 mod view;
 
 use crate::assets;
@@ -15,6 +17,10 @@ const USAGE: &str = "nomiss <command> [project-dir]   (project-dir defaults to .
   view    write the map once, as a static page
   data    print the map as JSON, as the page reads it
   path    where this tool and its blueprint live
+
+nomiss self check   is this install current and whole: version, copies on PATH,
+                    hand edits, skill links; exits 1 if anything needs fixing (--json)
+nomiss update       update to the latest release, the way it was installed
 
 nomiss --version   which version this is";
 
@@ -40,6 +46,8 @@ pub fn run(args: Vec<String>) -> i32 {
             println!("nomiss {}", env!("CARGO_PKG_VERSION"));
             0
         }
+        Some("self check") => self_check::run(args.json),
+        Some("update") => update::run(),
         Some("path") => {
             println!("{}", assets::home().display());
             0

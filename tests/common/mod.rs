@@ -8,6 +8,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub fn tree(files: &[(&str, &str)]) -> PathBuf {
     static NEXT: AtomicUsize = AtomicUsize::new(0);
+    static SWEEP: std::sync::Once = std::sync::Once::new();
+    SWEEP.call_once(sweep_old_trees);
     let root = std::env::temp_dir().join(format!("nomiss-test-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::SeqCst)));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
@@ -17,6 +19,16 @@ pub fn tree(files: &[(&str, &str)]) -> PathBuf {
         fs::write(file, body).unwrap();
     }
     root
+}
+
+fn sweep_old_trees() {
+    let hour = std::time::Duration::from_secs(3600);
+    for entry in fs::read_dir(std::env::temp_dir()).into_iter().flatten().flatten() {
+        let old = entry.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age > hour);
+        if old && entry.file_name().to_string_lossy().starts_with("nomiss-test-") {
+            let _ = fs::remove_dir_all(entry.path());
+        }
+    }
 }
 
 pub fn fm(meta: &str, body: &str) -> String {
