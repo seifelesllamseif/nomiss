@@ -107,6 +107,28 @@ this install is current and whole: the version, other copies on `PATH`, files
 in `~/.nomiss` edited by hand, and the skill links. An update never drops
 those edits: it copies them to `~/.nomiss/edits/` first.
 
+## Check every pull request
+
+nomiss is also a GitHub Action. It installs the binary and runs `nomiss check`,
+so a pull request fails while the map has anything missed, behind, stale or
+without evidence, and the report shows in the job summary:
+
+```yaml
+# .github/workflows/nomiss.yml
+name: nomiss
+on: pull_request
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: seifelesllamseif/nomiss@main
+```
+
+Pin a release tag instead of `main` (`@v<version>`) to pin the nomiss version
+too, or set `with: version:`. It fetches the full history itself, since
+evidence can name a commit or another branch. Linux and macOS runners.
+
 ## Uninstall
 
 nomiss writes only to the places below, so removing them removes it.

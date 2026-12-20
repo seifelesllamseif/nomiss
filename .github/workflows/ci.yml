@@ -32,3 +32,20 @@ jobs:
         env:
           NOMISS_INSTALL_DIR: ${{ runner.temp }}\nomiss
         run: $PSVersionTable.PSVersion.ToString(); ./packaging/install.ps1; & "$env:NOMISS_INSTALL_DIR\nomiss.exe" --version; exit $LASTEXITCODE
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: a fresh map, which check must fail
+        run: |
+          mkdir map
+          printf -- '---\nstage: 2\ntypes: [web]\nfeatures: []\n---\n\n# demo\n\nA demo.\n' > map/MAP.md
+      - id: check
+        uses: ./
+        continue-on-error: true
+      - name: the action failed the job and installed nomiss
+        run: |
+          test "${{ steps.check.outcome }}" = failure
+          nomiss --version
+          test "$(git rev-parse --is-shallow-repository)" = false

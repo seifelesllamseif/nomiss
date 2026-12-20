@@ -22,6 +22,7 @@ esac
 
 archive="nomiss-$arch-$os.tar.gz"
 url="https://github.com/$repo/releases/latest/download"
+[ -z "${NOMISS_VERSION:-}" ] || url="https://github.com/$repo/releases/download/v${NOMISS_VERSION#v}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
