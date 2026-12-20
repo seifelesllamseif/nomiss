@@ -33,10 +33,17 @@ pub fn run() -> i32 {
     };
     println!("running: {}", words.join(" "));
     match Command::new(&words[0]).args(&words[1..]).status() {
-        Ok(status) if status.success() => {
-            println!("updated to {latest}; the blueprint and skill follow on the next run. Check with: nomiss self check");
-            0
-        }
+        Ok(status) if status.success() => match on_path() {
+            Some(now) if now == latest => {
+                println!("updated to {latest}; the blueprint and skill follow on the next run. Check with: nomiss self check");
+                0
+            }
+            now => {
+                let now = now.unwrap_or_else(|| "not found".into());
+                eprintln!("nomiss: the update ran, but nomiss on PATH is {now}, not {latest}; a release takes a few minutes to build after it is tagged, so try again soon, and run nomiss self check for other copies");
+                1
+            }
+        },
         Ok(status) => {
             eprintln!("nomiss: the update command failed ({status}); nothing else was changed");
             1
@@ -46,4 +53,9 @@ pub fn run() -> i32 {
             1
         }
     }
+}
+
+fn on_path() -> Option<String> {
+    let out = Command::new("nomiss").arg("--version").output().ok()?;
+    String::from_utf8_lossy(&out.stdout).split_whitespace().nth(1).map(String::from)
 }
