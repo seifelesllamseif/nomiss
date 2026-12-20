@@ -78,7 +78,7 @@ Or with a package manager:
 
 | | |
 |---|---|
-| Homebrew | `brew install seifelesllamseif/tap/nomiss` |
+| Homebrew | `brew tap seifelesllamseif/tap`, then `brew install nomiss` |
 | npm | `npm install -g nomiss` |
 | pnpm | `pnpm add -g nomiss` |
 | bun | `bun add -g nomiss` |
