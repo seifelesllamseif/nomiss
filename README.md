@@ -127,15 +127,35 @@ unknown, so rename both sides together.
 
 ## Install
 
+One binary, with the blueprint and the skill built in:
+
 ```bash
-npm i -g nomiss
+cargo install --git https://github.com/seifelesllamseif/nomiss
 ```
 
-That puts `nomiss` on your PATH. `npx nomiss check` works too, but install it
-globally before `init`, so the skill link it makes does not point into npx's
-temporary cache. To edit the blueprint, run `npm link` in a clone of this repo
-instead: every project then sees your edits as you make them. Run each command from a
-project's root, or pass its path.
+On first run it unpacks the blueprint and the skill to `~/.nomiss` (`nomiss path`
+prints it), and again whenever a new build changes them. Built in a clone
+(`cargo build --release`), it reads the clone instead, so blueprint edits show
+at once. Run each command from a project's root, or pass its path.
+
+The earlier Node version is archived at
+[nomiss-node](https://github.com/seifelesllamseif/nomiss-node).
+
+## Code
+
+```
+src/
+  cli/        the commands: init, check, view, data, serve, path
+  model/      a markdown file: frontmatter values, sections, task and note edits
+  store/      the blueprint and a project's map, loaded from disk
+  check/      what is missed, behind, stale or unproven
+  page/       the data the page shows, and the page itself
+  server/     the live page: HTTP, the writes it allows, file watching
+  helpers/    files, git, paths, text
+  assets.rs   the files built into the binary
+tests/        one file per area
+ui/           the page (React), built into ui/dist/view.html
+```
 
 ## Using it in a project
 
@@ -166,7 +186,8 @@ Run `nomiss serve` next to your dev server and keep the tab open. It
 watches the project's `map/` and the blueprint, and the page reloads whenever an
 agent (or you) changes a node. The node you had open stays open. Port 6420, or
 the next free one. Choose another any time with `--port 7000`, or set
-`NOMISS_PORT` in your shell profile to change the default.
+`NOMISS_PORT` in your shell profile to change the default. Stop it with the power
+button at the top right of the page, or Ctrl-C.
 
 What is on it:
 

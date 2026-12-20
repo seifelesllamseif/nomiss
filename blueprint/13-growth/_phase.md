@@ -1,6 +1,6 @@
 ---
 title: Growth and optimization
-nodes: [iteration, onboarding, acquisition, conversion, performance-optimization, cost-optimization, scaling, experimentation, roadmap]
+nodes: [iteration, onboarding, acquisition, answer-engines, conversion, performance-optimization, cost-optimization, scaling, experimentation, roadmap]
 ---
 
 ## Purpose
@@ -17,7 +17,7 @@ under load, the biggest line on the bill) are found by users or by the invoice.
 ## How the nodes fit
 
 - **Learn and change**: iteration, experimentation, roadmap.
-- **Bring users in**: acquisition, onboarding, conversion.
+- **Bring users in**: acquisition, answer engines, onboarding, conversion.
 - **Keep it fast and affordable**: performance optimization, cost optimization,
   scaling.
 

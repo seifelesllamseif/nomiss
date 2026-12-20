@@ -1,10 +1,3 @@
-// A theme change as rain over the whole page: drops of the next theme's
-// background fall at terminal velocity, slanted by wind, near drops faster and
-// brighter. Every drop splashes; near drops leave a puddle that spreads like
-// liquid wetting a surface. The puddles merge, and the last merge is computed
-// rather than guessed: they are scaled by exactly what closes the largest dry
-// gap left. Under the full cover the theme flips, then the cover fades away.
-
 type Lobe = { dx: number; dy: number; s: number }
 type Spot = { x: number; y: number; born: number; r0: number; rmax: number; lobes: Lobe[] }
 type Drop = {
@@ -14,19 +7,19 @@ type Drop = {
 }
 
 const RAIN = {
-  spawnMs: 500, // how long new drops keep entering
-  windDeg: 9, // slant from vertical
-  puddleArea: 85 * 85, // about one wetting drop per this many px²
+  spawnMs: 500,
+  windDeg: 9,
+  puddleArea: 85 * 85,
   minPuddles: 30,
   maxPuddles: 170,
-  ambientRatio: 1.4, // far drops per wetting drop
+  ambientRatio: 1.4,
   spreadTauMs: 200,
   creepPxPerS: 14,
   mergeMs: 320,
   splashGravity: 2400,
   rippleMs: 380,
   fadeMs: 260,
-  watchdogMs: 3000, // a background tab stops rAF: finish anyway
+  watchdogMs: 3000,
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
@@ -39,13 +32,6 @@ const puddleBase = (p: Spot, t: number) => {
   return p.r0 + (p.rmax - p.r0) * (1 - Math.exp(-age / RAIN.spreadTauMs)) + (RAIN.creepPxPerS * age) / 1000
 }
 
-/*
- * The smallest uniform scale k at which the spots' main circles cover every
- * pixel. Cell centres are sampled with half a cell's diagonal added to each
- * distance, which makes it a bound for every pixel in the cell rather than an
- * estimate. Spots are bucketed and the search stops once no farther bucket
- * could do better, so it is exact without being slow.
- */
 function coverageScale(spots: Spot[], t: number, w: number, h: number) {
   const n = spots.length
   if (!n) return 1
@@ -88,7 +74,6 @@ function coverageScale(spots: Spot[], t: number, w: number, h: number) {
   return worst * 1.01
 }
 
-/* a jittered grid: random-looking, with no large dry holes */
 function stratified(n: number, w: number, h: number) {
   const cols = Math.max(1, Math.round(Math.sqrt((n * w) / h)))
   const rows = Math.max(1, Math.ceil(n / cols))
@@ -101,7 +86,6 @@ function stratified(n: number, w: number, h: number) {
   return cells.slice(0, n).map(([c, r]) => ({ x: ((c + Math.random()) * w) / cols, y: ((r + Math.random()) * h) / rows }))
 }
 
-/* a wet spot is not a perfect disc: bumps where the splash spread further, and specks flung past its edge */
 function makeSpot(d: Drop, scale: number, hero: boolean): Spot {
   const lobes: Lobe[] = []
   const lobe = (off: [number, number], s: [number, number]) => {
@@ -119,16 +103,16 @@ function plan(w: number, h: number, origin?: { x: number; y: number }) {
   const nP = clamp(Math.round((w * h) / RAIN.puddleArea), RAIN.minPuddles, RAIN.maxPuddles)
   const scale = clamp(Math.sqrt((w * h) / (1280 * 800)), 0.75, 1.35)
   const drop = (z: number, landX: number, landY: number, puddle: boolean, hero = false): Drop => {
-    const speed = 1800 + 1800 * z // terminal velocity: near drops read faster
+    const speed = 1800 + 1800 * z
     const len = (16 + 40 * z) * scale
     const y0 = -len - rand(0, 80)
-    const spawn = RAIN.spawnMs * Math.sqrt(Math.random()) // the shower builds
+    const spawn = RAIN.spawnMs * Math.sqrt(Math.random())
     const d: Drop = {
       z, speed, len, width: 0.8 + 1.4 * z, alpha: 0.3 + 0.6 * z,
       x0: landX - tan * (landY - y0), y0, landX, landY, spawn, land: spawn + ((landY - y0) / speed) * 1000, landed: false,
     }
     if (hero) {
-      /* lands on what was clicked mid-shower, so it changes with the rain */
+
       const travel = d.land - d.spawn
       d.land = Math.max(travel + 40, RAIN.spawnMs * 0.55 + travel * 0.5)
       d.spawn = d.land - travel
@@ -144,7 +128,6 @@ function plan(w: number, h: number, origin?: { x: number; y: number }) {
   return { drops, tan, scale, mergeStart, mergeK: Math.max(1, coverageScale(spots, mergeStart + RAIN.mergeMs, w, h)) }
 }
 
-/* the theme's --background, as rgb, by flipping .dark for one style read (no paint happens in between) */
 function background(theme: "light" | "dark") {
   const html = document.documentElement
   const was = html.classList.contains("dark")
@@ -159,7 +142,7 @@ function background(theme: "light" | "dark") {
 }
 
 let running: (() => void) | null = null
-/** Ends a running rain at once: its theme applied, its overlay gone. */
+
 export const finishRain = () => running?.()
 
 export function rainTo(next: "light" | "dark", apply: () => void, origin?: Element | null) {
@@ -178,13 +161,13 @@ export function rainTo(next: "light" | "dark", apply: () => void, origin?: Eleme
   canvas.setAttribute("aria-hidden", "true")
   canvas.width = Math.max(1, Math.round(w * dpr))
   canvas.height = Math.max(1, Math.round(h * dpr))
-  /* sized by CSS, so it covers the viewport even if it resizes mid-run */
+
   canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2147483647"
   document.body.appendChild(canvas)
   const ctx = canvas.getContext("2d")!
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-  const streak = ctx.createLinearGradient(0, -1, 0, 0) // unit space, placed per drop by a transform
+  const streak = ctx.createLinearGradient(0, -1, 0, 0)
   streak.addColorStop(0, `rgba(${rgb}, 0)`)
   streak.addColorStop(1, color)
   const tilt = -Math.atan(p.tan)
@@ -209,8 +192,8 @@ export function rainTo(next: "light" | "dark", apply: () => void, origin?: Eleme
 
   const land = (d: Drop) => {
     if (d.spot) puddles.push(d.spot)
-    else rings.push({ x: d.landX, y: d.landY, born: d.land, rmax: (5 + 16 * d.z) * p.scale, z: d.z }) // ripples only on dry ground
-    /* a crown splash: droplets thrown up and out, more for near drops */
+    else rings.push({ x: d.landX, y: d.landY, born: d.land, rmax: (5 + 16 * d.z) * p.scale, z: d.z })
+
     for (let j = Math.round(2 + d.z * 4); j > 0; j--) {
       const a = rand(-Math.PI * 0.92, -Math.PI * 0.08)
       const v = rand(60, 210) * (0.5 + d.z)
@@ -254,7 +237,7 @@ export function rainTo(next: "light" | "dark", apply: () => void, origin?: Eleme
       const rad = 1 + g.rmax * easeOutCubic(q)
       ctx.globalAlpha = (1 - q) * (0.3 + 0.4 * g.z)
       ctx.beginPath()
-      ctx.ellipse(g.x, g.y, rad, rad * 0.85, 0, 0, Math.PI * 2) // flattened, as seen at an angle
+      ctx.ellipse(g.x, g.y, rad, rad * 0.85, 0, 0, Math.PI * 2)
       ctx.stroke()
     }
     ctx.fillStyle = color
@@ -280,7 +263,7 @@ export function rainTo(next: "light" | "dark", apply: () => void, origin?: Eleme
       raf = requestAnimationFrame(frame)
       return
     }
-    /* covered: the merge closed every gap; paint it solid so no edge pixel is left, flip under it, fade it */
+
     ctx.globalAlpha = 1
     ctx.fillStyle = color
     ctx.fillRect(0, 0, w, h)

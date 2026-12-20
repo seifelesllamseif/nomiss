@@ -4,38 +4,24 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
 import { animate, stagger, useReducedMotion, type AnimationPlaybackControls } from "motion/react";
 import "./selection-list.css";
 
-/**
- * Selection List — a single-choice list whose halves snap together like magnets.
- *
- * Each row is a coloured swatch with a dot and a grey label, held a few pixels
- * apart. Pick one and the two halves accelerate into each other, recoil a hair
- * on contact and settle; the label's colour wipes in from the left the moment
- * they touch, the swatch darkens and its dot pops back in the accent. Pick
- * another and the old one's colour wipes out through the right before its
- * halves spring apart. Hovering a row teases the halves a little closer.
- *
- * Rows take the arrow keys, Home and End; Escape clears the choice. On arrival
- * the rows slide in one after another and the first one fills.
- */
-
 export type SelectionListItem = {
   label: string;
-  /** The swatch, and the label's fill once picked. */
+
   accent: string;
-  /** The dot at rest, and the swatch once picked. */
+
   dark: string;
-  /** The label's text once picked. */
+
   activeText: string;
 };
 
 export type SelectionListProps = {
   theme?: "light" | "dark";
   items?: SelectionListItem[];
-  /** Which row fills once the list has arrived; null leaves them all empty. */
+
   defaultValue?: number | null;
-  /** Called with the picked row's index, or null when the choice is cleared. */
+
   onChange?: (index: number | null) => void;
-  /** What the group is announced as. */
+
   label?: string;
 };
 
@@ -48,24 +34,19 @@ const DEFAULT_ITEMS: SelectionListItem[] = [
 
 const IDLE_TEXT = "#111111";
 
-/*
- * The magnet: the swatch and the label each travel half the gap (+0.5px of
- * overlap, so no hairline shows). They accelerate into each other, recoil a
- * hair on contact, then settle; letting go springs them apart.
- */
 const GAP = 4;
 const PULL = (GAP + 1) / 2;
 const RECOIL = 0.5;
 const SNAP = 0.32;
-/* the moment the two halves touch */
+
 const CONTACT = SNAP * 0.55;
-/* hovering pulls the halves slightly together */
+
 const TEASE = 0.75;
 
 type Row = {
   on: boolean;
   fillAnim: AnimationPlaybackControls | null;
-  /* the fill is clipped by two edges, left and right inset in % */
+
   clip: { l: number; r: number };
 };
 
@@ -98,7 +79,6 @@ export default function SelectionList({
     };
   };
 
-  /* runs one row to picked or not: snap, then the fill and colours land on contact */
   const render = (i: number, on: boolean) => {
     const state = (rows.current[i] ??= { on: false, fillAnim: null, clip: { l: 0, r: 100 } });
     const el = parts(i);
@@ -120,7 +100,6 @@ export default function SelectionList({
     const popT = t({ type: "spring" as const, stiffness: 600, damping: 18 });
     const fillT = t({ duration: 0.4, ease: [0.32, 0.72, 0, 1] as const });
 
-    /* selecting snaps the halves together first; deselecting lets the fill leave, then springs them apart */
     if (on) {
       animate(el.swatch, { x: [null, PULL, PULL - RECOIL, PULL] }, snapT);
       animate(el.label, { x: [null, -PULL, -PULL + RECOIL, -PULL] }, snapT);
@@ -130,7 +109,6 @@ export default function SelectionList({
     }
     const lead = on && !reduced ? CONTACT : 0;
 
-    /* selecting wipes in from the left, deselecting wipes out through the right; an interruption reverses from where the edges are */
     if (on && state.clip.l >= 100) state.clip = { l: 0, r: 100 };
     const from = { ...state.clip };
     const to = on ? { l: 0, r: 0 } : { l: 100, r: 0 };
@@ -150,13 +128,11 @@ export default function SelectionList({
     animate(el.dot, { scale: on ? [0.3, 1] : [0.7, 1] }, on ? { ...popT, delay: lead } : popT);
   };
 
-  /* every change of choice plays out on the rows themselves */
   useEffect(() => {
     items.forEach((_, i) => render(i, i === selected));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [selected]);
 
-  /* entrance: the rows slide in one after another, then the default fills */
   useEffect(() => {
     const els = rowEls.current.filter((r): r is HTMLButtonElement => !!r);
     const swatches = els.map((r) => r.querySelector<HTMLElement>(".psel__swatch")!);
@@ -172,7 +148,7 @@ export default function SelectionList({
       b.stop();
       window.clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
 
   const pick = (i: number) => {

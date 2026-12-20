@@ -36,5 +36,6 @@ map, keeping it current around every task, and what to check before a release.
   section, bump `version` if it changes guidance, then remove the note from the
   project node.
 - No dates, schedules or time estimates in v1.
-- Run `npm test` after changing the code. The page `nomiss serve` shows is built
-  from `ui/`: after changing it, run `npm run build:ui` and commit `dist/view.html`.
+- The tool is Rust, laid out in README.md under Code. Run `cargo test` after
+  changing it. The page is built from `ui/`: after changing it, run
+  `npm run build` in `ui/` and commit `ui/dist/view.html`.

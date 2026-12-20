@@ -1,12 +1,3 @@
-/* ===========================================================================
-   Liquid Tabs. Fills its container's width; its height follows the rows.
-
-   The card's body and its active tab are two shapes under one goo filter, so
-   the tab is part of the card; the grey strip behind the other tabs sits
-   outside the filter, under both. Everything is themed through the tokens
-   below, which cross-fade when the theme flips.
-=========================================================================== */
-
 .pltabs {
   --pltabs-card: #ffffff;
   --pltabs-strip: #dfdfe2;
@@ -56,7 +47,6 @@
   pointer-events: none;
 }
 
-/* surfaces cross-fade when the theme flips */
 .pltabs__strip,
 .pltabs__body,
 .pltabs__blob,
@@ -98,8 +88,6 @@
   left: 0;
   background: var(--pltabs-card);
 }
-
-/* ── tabs ── */
 
 .pltabs__bar {
   position: relative;
@@ -255,14 +243,11 @@
   display: grid;
 }
 
-/* ── rows ── */
-
 .pltabs__panel {
   position: relative;
   overflow: hidden;
 }
 
-/* past `rows` rows the list scrolls, with no scrollbar */
 .pltabs__list {
   position: relative;
   width: 100%;
@@ -382,12 +367,6 @@
   transition: color 0.3s ease;
 }
 
-/*
- * On the narrowest phones the card is under 300px wide, and three tabs at
- * their full 84px minimum plus the chevron no longer fit: the chevron was
- * pushed past the card's edge. The tabs tighten instead; the blob follows
- * them, since it is placed from their measured boxes.
- */
 @media (max-width: 400px) {
   .pltabs__tab {
     min-width: 0;

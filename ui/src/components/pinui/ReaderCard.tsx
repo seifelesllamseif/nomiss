@@ -5,55 +5,32 @@ import { animate, type AnimationPlaybackControlsWithThen } from "motion/react";
 import { glassSheet, liquidGlass, type Glass } from "./reader-card-glass";
 import "./reader-card.css";
 
-/**
- * Reader Card: a step's guidance as a small card that morphs into a
- * liquid-glass reader.
- *
- * The card shows the step title and a short excerpt you can scroll with the
- * wheel, under a progressive blur at both edges. Open it and the card's own
- * surface grows into the reader, which renders the full guidance from `html`
- * at the top. The reader is real liquid glass
- * over a drifting ambient light: the close button and the toolbar refract
- * what is behind them, and the panel itself is frosted with a baked rim
- * light. Type size steps up and down without losing your place, a bar keeps
- * your progress, and Escape, the scrim or the close button fold it back into
- * the card.
- *
- * The morph never relayouts: the reader always sits at its final size and only
- * a clip-path moves, between the card's box and the panel's, so the text never
- * re-wraps mid-flight and every frame stays on the compositor. The glass
- * filters are off while anything moves and are switched on only once it is
- * still, under an opaque sheet, so their first paint is never seen.
- */
-
 export type ReaderCardProps = {
   theme?: "light" | "dark";
-  /** Take the container's whole box. Without it the scene is 640px tall with rounded corners. */
+
   fill?: boolean;
-  /** The step title, on the card and at the head of the reader. */
+
   title: string;
-  /** A small line under the reader's title, e.g. "08 Implementation · Guidance v2". */
+
   kicker?: string;
-  /** Plain text on the closed card. */
+
   excerpt: string;
-  /** The full guidance as trusted HTML (h3, p, ul), rendered in the reader. */
+
   html: string;
-  /** Called when the reader has opened, and when it starts to close. */
+
   onOpenChange?: (open: boolean) => void;
 };
 
-/* ── motion ────────────────────────────────────────────────────────────── */
 const snappy = { type: "spring", stiffness: 520, damping: 32, mass: 0.7 } as const;
 const soft = { type: "spring", stiffness: 240, damping: 26, mass: 0.9 } as const;
 const bouncy = { type: "spring", stiffness: 420, damping: 18, mass: 0.8 } as const;
-/* visualDuration fixes the spring's perceived length; bounce adds the settle */
+
 const morphOpen = { type: "spring", visualDuration: 0.52, bounce: 0.16 } as const;
 const morphClose = { type: "spring", visualDuration: 0.4, bounce: 0 } as const;
 const outQuint = [0.22, 1, 0.36, 1] as const;
 
 const CARD_RADIUS = 40;
 
-/** the reader's type sizes, smallest to largest; it opens on the middle one */
 const SIZES = [16, 17.5, 19, 21, 23];
 const START_SIZE = 2;
 
@@ -129,10 +106,9 @@ export default function ReaderCard({
       cleanups.push(() => el.removeEventListener(type, fn, opts));
     };
 
-    /* ── liquid glass ──────────────────────────────────────────────────── */
     const glasses: Glass[] = [liquidGlass(openPill, { thickness: 14, refraction: 14, blur: 0.6, glareRange: 5 })];
     let panelGlass = false;
-    /* the reader's glass is baked while the page is idle, never on the click that opens it */
+
     function ensureReaderGlass() {
       if (panelGlass || disposed) return;
       panelGlass = true;
@@ -159,7 +135,6 @@ export default function ReaderCard({
       window.cancelIdleCallback ? window.cancelIdleCallback(idle) : window.clearTimeout(idle),
     );
 
-    /* ── a liquid press: the glass squashes, then springs back ─────────── */
     function liquidPress(el: HTMLElement) {
       let down = false;
       const release = () => {
@@ -177,7 +152,6 @@ export default function ReaderCard({
       listen(el, "pointercancel", release);
     }
 
-    /* ── entrance ──────────────────────────────────────────────────────── */
     const fontsReady = Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))]);
     fontsReady.then(() => {
       if (disposed) return;
@@ -190,17 +164,12 @@ export default function ReaderCard({
         { opacity: [0, 1], y: [16, 0], scale: [0.97, 1], filter: ["blur(8px)", "blur(0px)"] },
         soft,
       ).then(() => {
-        /* a resting filter, even blur(0), would make the card its own compositing layer for nothing */
+
         if (!disposed) card.style.filter = "";
       });
       animate(openPill, { opacity: [0, 1], scale: [0.6, 1] }, { ...bouncy, delay: 0.25 });
     });
 
-    /* ── geometry ──────────────────────────────────────────────────────
-       Everything is measured in the scene's own coordinates, so the reader
-       grows out of the card wherever the scene sits on the page. The panel's
-       room is drawn by .prc__bounds in CSS: a margin all round, more at the
-       foot when something floats there.                               */
     let rt: Panel = { left: 0, top: 0, width: 0, height: 0, radius: CARD_RADIUS };
     function local(r: DOMRect): Rect {
       const o = root!.getBoundingClientRect();
@@ -230,7 +199,6 @@ export default function ReaderCard({
     }
     layoutReader();
 
-    /* inset() of rect r inside the panel: p = 0 is r, p = 1 the whole panel */
     function clipAt(r: Rect, p: number) {
       const top = lerp(r.top - rt.top, 0, p);
       const left = lerp(r.left - rt.left, 0, p);
@@ -240,7 +208,6 @@ export default function ReaderCard({
       return `inset(${top}px ${right}px ${bottom}px ${left}px round ${radius}px)`;
     }
 
-    /* ── reading progress and type size ────────────────────────────────── */
     function updateProgress() {
       const max = scroller.scrollHeight - scroller.clientHeight;
       const p = max > 0 ? clamp01(scroller.scrollTop / max) : 0;
@@ -256,7 +223,7 @@ export default function ReaderCard({
       const max = scroller.scrollHeight - scroller.clientHeight;
       const ratio = max > 0 ? scroller.scrollTop / max : 0;
       prose.style.setProperty("--prc-size", `${SIZES[sizeIdx]}px`);
-      /* hold the reading position while the type size eases */
+
       const t0 = performance.now();
       cancelAnimationFrame(holdRaf);
       const hold = () => {
@@ -271,18 +238,16 @@ export default function ReaderCard({
     cleanups.push(() => cancelAnimationFrame(holdRaf));
     fontBtns.forEach((b) => listen(b, "click", () => setSize(sizeIdx + Number(b.dataset.font))));
 
-    /* ponytail: the reader always opens at the top of the guidance; the demo's card-to-passage sync needed hand-set text */
     function resetReader() {
       scroller.scrollTop = 0;
       updateProgress();
     }
 
-    /* the card's face, cloned into the panel so the morph starts from exactly what was on screen */
     function makePreview(r: Rect) {
       const preview = cardContent.cloneNode(true) as HTMLElement;
       preview.className = "prc__preview";
       preview.setAttribute("aria-hidden", "true");
-      preview.querySelectorAll(".prc__pblur").forEach((n) => n.remove()); // no backdrop filters mid-morph
+      preview.querySelectorAll(".prc__pblur").forEach((n) => n.remove());
       preview.querySelectorAll("[tabindex]").forEach((n) => n.removeAttribute("tabindex"));
       preview.style.left = `${r.left - rt.left}px`;
       preview.style.top = `${r.top - rt.top}px`;
@@ -291,11 +256,6 @@ export default function ReaderCard({
       return preview;
     }
 
-    /* ── open and close ────────────────────────────────────────────────
-       Everything that moves is clip-path, opacity or transform, which
-       Motion hands to the compositor, so the morph holds its frame rate
-       even while the main thread is busy. Open and close can interrupt
-       each other mid-flight.                                         */
     let state: State = "closed";
     let token = 0;
     let cardRect: Rect = { left: 0, top: 0, width: 0, height: 0 };
@@ -350,7 +310,7 @@ export default function ReaderCard({
         stage.inert = true;
         root!.dataset.open = "";
       } else {
-        /* reversing a close: it is already a solid, clipped sheet */
+
         reader.classList.add("is-morphing");
         ensurePreview(1);
       }
@@ -374,7 +334,7 @@ export default function ReaderCard({
       }
 
       dropPreview();
-      /* still now: switch the glass on under the opaque sheet, let it paint, then reveal it */
+
       reader.classList.remove("is-morphing");
       if (!still) {
         pblurs.forEach((p) => {
@@ -384,7 +344,7 @@ export default function ReaderCard({
         await nextFrame();
         if (t !== token) return;
         reader.style.clipPath = "";
-        /* the glass first; the blur bands sample what is behind them, so they join once the sheet has gone */
+
         run(animate(shadow, { opacity: 1 }, { duration: 0.25 }));
         await run(animate(solid, { opacity: 0 }, { duration: 0.26, ease: "easeOut" }));
         if (t !== token) return;
@@ -412,7 +372,7 @@ export default function ReaderCard({
         run(animate(inner, { opacity: 0, transform: "translateY(8px)" }, { duration: 0.16, ease: "easeIn" }));
         run(animate(shadow, { opacity: 0 }, { duration: 0.16 }));
         if (fromOpen) {
-          /* cover the glass before it is switched off */
+
           await run(animate(solid, { opacity: 1 }, { duration: 0.12, ease: "easeOut" }));
           if (t !== token) return;
         }
@@ -462,7 +422,7 @@ export default function ReaderCard({
         return;
       }
       if (e.key === "Tab" && state === "open") {
-        /* keep focus inside the dialog */
+
         const items: HTMLElement[] = [scroller, closeBtn, ...fontBtns.filter((b) => !b.disabled)];
         const i = items.indexOf(document.activeElement as HTMLElement);
         e.preventDefault();
@@ -470,7 +430,6 @@ export default function ReaderCard({
       }
     });
 
-    /* the scene can change size under it (a shrinking stage, a rotating phone): re-lay the panel when nothing moves */
     let resizeRaf = 0;
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(resizeRaf);
@@ -481,7 +440,7 @@ export default function ReaderCard({
       });
     });
     ro.observe(root);
-    /* new guidance (or a size change) alters the scroll length: keep the progress bar true */
+
     ro.observe(prose);
 
     return () => {
@@ -494,7 +453,7 @@ export default function ReaderCard({
       cleanups.forEach((fn) => fn());
       glasses.forEach((g) => g.destroy());
       dropPreview();
-      /* leave the markup as React rendered it, so a remount starts clean */
+
       reader.dataset.state = "closed";
       reader.inert = true;
       reader.classList.remove("is-morphing");
@@ -508,7 +467,6 @@ export default function ReaderCard({
 
   return (
     <div ref={rootRef} className="prc" data-theme={theme} data-fill={fill || undefined}>
-      {/* ambient light for the glass to bend */}
       <div className="prc__ambient" aria-hidden="true">
         <span className="prc__orb prc__orb--a" />
         <span className="prc__orb prc__orb--b" />
@@ -549,7 +507,6 @@ export default function ReaderCard({
         </article>
       </div>
 
-      {/* the room the open panel may take; drawn in CSS, measured when it opens */}
       <div className="prc__bounds" aria-hidden="true" />
 
       <div className="prc__scrim" hidden />

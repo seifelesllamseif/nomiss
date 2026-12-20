@@ -1,14 +1,3 @@
-/* ===========================================================================
-   Reader Card.
-
-   A scene: a drifting ambient light, the 289×290 guidance card in the middle of
-   it, and the reader that grows out of the card. The reader always sits at
-   its final size inside .prc__bounds and only its clip-path moves, so nothing
-   here re-lays out mid-morph. Every colour is a token; the dark set swaps in
-   on data-theme="dark". The glass itself is baked by reader-card-glass.ts and
-   styled here through .prc-lg and its sheen.
-=========================================================================== */
-
 .prc {
   --prc-page: #dcdcdc;
   --prc-card: #f7f7f7;
@@ -43,7 +32,7 @@
   overflow: hidden;
   isolation: isolate;
   border-radius: 28px;
-  /* the orbs are sized against the scene, not the window */
+
   container-type: size;
   background: var(--prc-page);
   color: var(--prc-ink);
@@ -83,7 +72,6 @@
   --prc-sheen: 0.55;
 }
 
-/* a reset of its own, at no specificity, so the component reads the same in any project */
 .prc *,
 .prc *::before,
 .prc *::after {
@@ -111,7 +99,6 @@
   display: block;
 }
 
-/* ── ambient light: soft pools drawn as gradients, cheap to move ───────── */
 .prc__ambient {
   position: absolute;
   inset: 0;
@@ -152,7 +139,6 @@
   animation-duration: 30s;
 }
 
-/* the light holds still while the reader is open: the glass then has nothing to re-filter */
 .prc[data-open] .prc__orb {
   animation-play-state: paused;
 }
@@ -183,7 +169,6 @@
   padding: 24px 16px;
 }
 
-/* ── liquid glass, filled in by reader-card-glass.ts ───────────────────── */
 .prc .prc-lg {
   isolation: isolate;
   background: var(--prc-glass-tint);
@@ -202,7 +187,6 @@
   transition: opacity 0.3s;
 }
 
-/* ── the card ──────────────────────────────────────────────────────────── */
 .prc__card {
   position: relative;
   width: 289px;
@@ -227,7 +211,7 @@
   left: 0;
   right: 0;
   z-index: 10;
-  /* step titles wrap on their own; two lines fit above the excerpt */
+
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -249,7 +233,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  /* the text starts clear of a two-line title, then scrolls up under it */
+
   padding: 100px 0 118px 23px;
   font-family: var(--prc-times);
   font-size: 15.9px;
@@ -277,7 +261,6 @@
   text-indent: 0;
 }
 
-/* progressive blur: stacked backdrop filters, each masked to its own band */
 .prc__pblur {
   position: absolute;
   left: 0;
@@ -380,7 +363,6 @@
   );
 }
 
-/* ── the glass pill on the card ────────────────────────────────────────── */
 .prc__open {
   position: absolute;
   z-index: 20;
@@ -422,13 +404,12 @@
   outline-offset: 3px;
 }
 
-/* ── the room the reader opens into ────────────────────────────────────── */
 .prc__bounds {
   position: absolute;
   top: 24px;
   left: 24px;
   right: 24px;
-  /* a host with something floating at the foot (a toolbar, a dock) raises this */
+
   bottom: var(--prc-inset-bottom, 24px);
   visibility: hidden;
   pointer-events: none;
@@ -443,7 +424,6 @@
   }
 }
 
-/* ── scrim and reader ──────────────────────────────────────────────────── */
 .prc__scrim {
   position: absolute;
   inset: 0;
@@ -473,7 +453,6 @@
   pointer-events: none;
 }
 
-/* while the box is moving every backdrop filter is off: the panel is a solid sheet, a cheap clip repaint */
 .prc__reader.is-morphing .prc__glass {
   display: none;
 }
@@ -661,7 +640,7 @@
 }
 
 .prc__rtitle {
-  /* two lines and the kicker fit above the text's top padding */
+
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -818,5 +797,4 @@
   }
 }
 
-/* nomiss: the one ==phrase== of a step, as the highlighter draws it elsewhere */
 .prc mark { background: var(--mark, #fcd34d99); color: inherit; border-radius: 3px; padding: 0 2px; }

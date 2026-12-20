@@ -5,19 +5,6 @@ import { animate, AnimatePresence, motion, useReducedMotion, type Transition } f
 import { avatar } from "../../avatar";
 import "./task-card.css";
 
-/**
- * Task Card: a step's Tasks, its progress, its status and the people who changed it.
- *
- * The tasks hang off one connector tree: a trunk that curves into the last
- * row and a branch to every checkbox, drawn as a single SVG whose strokes are
- * snapped to whole device pixels, so at 125% or 150% display scaling no
- * segment paints heavier than another. Ticking a task fills its ring on a
- * spring and draws the tick; the progress pill counts up, its bar fills, and
- * its icon turns green when everything is ticked. Status is shown as it is in
- * the step file and never follows the ticks: a step is done only when its
- * guidance's "Done when" holds.
- */
-
 type Tone = "red" | "orange" | "blue" | "gray" | "amber" | "violet" | "green";
 
 export type TaskCardSubtask = { label: string; done: boolean };
@@ -25,16 +12,16 @@ export type TaskCardPerson = { name: string; avatar?: string; color?: string };
 
 export type TaskCardProps = {
   theme?: "light" | "dark";
-  /** The step's title. */
+
   title: string;
   subtasks: TaskCardSubtask[];
-  /** The step's status, shown read-only. */
+
   status?: { name: string; tone: Tone };
-  /** Who changed this step in git. */
+
   people?: TaskCardPerson[];
-  /** Checkboxes show but cannot be toggled. */
+
   readOnly?: boolean;
-  /** Fired per tick or untick. */
+
   onToggle?: (index: number, done: boolean) => void;
 };
 
@@ -42,15 +29,12 @@ const SPRING: Transition = { type: "spring", stiffness: 500, damping: 36 };
 const SOFT: Transition = { type: "spring", stiffness: 260, damping: 30 };
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
-/* checkbox and row geometry, shared with the tree so each branch lands exactly on its ring */
 const CHECK = { size: 18, view: 20, r: 8.9, stroke: 1.4 };
 const ROW = { x: 22, pad: 2, h: 36 };
 const FILL_R = 9.6;
 const RING_EDGE = ROW.x + ROW.pad + CHECK.size / 2 - (CHECK.r + CHECK.stroke / 2) * (CHECK.size / CHECK.view);
-/* branches end half a pixel under the ring's stroke: the ring paints on top, so the join is seamless */
-const TREE = { radius: 8, reach: RING_EDGE + 0.5 };
 
-/* ------------------------------------------------------------------ */
+const TREE = { radius: 8, reach: RING_EDGE + 0.5 };
 
 function Check({ done, delay, reduced }: { done: boolean; delay: number; reduced: boolean | null }) {
   return (
@@ -79,13 +63,11 @@ function Check({ done, delay, reduced }: { done: boolean; delay: number; reduced
   );
 }
 
-/* ------------------------------------------------------------------ */
-
 export default function TaskCard({ theme = "light", title, subtasks, status, people = [], readOnly, onToggle }: TaskCardProps) {
   const reduced = useReducedMotion();
   const uid = useId();
   const [tasks, setTasks] = useState(subtasks);
-  /* a reload with new data replaces the ticks shown; compared by content so a fresh array of the same tasks keeps them */
+
   const sig = JSON.stringify(subtasks);
   const [seen, setSeen] = useState(sig);
   if (sig !== seen) {
@@ -93,7 +75,7 @@ export default function TaskCard({ theme = "light", title, subtasks, status, peo
     setTasks(subtasks);
   }
   const [failed, setFailed] = useState<Set<number>>(() => new Set());
-  /* the counters write their digits straight to the DOM: a count-up never re-renders the card */
+
   const shownRef = useRef({ done: 0, pct: 0 });
   const doneRef = useRef<HTMLSpanElement>(null);
   const pctRef = useRef<HTMLSpanElement>(null);
@@ -108,7 +90,6 @@ export default function TaskCard({ theme = "light", title, subtasks, status, peo
   const pct = total ? Math.round((done / total) * 100) : 0;
   const allDone = total > 0 && done === total;
 
-  /* the counters roll to their new values */
   useEffect(() => {
     const delay = first.current ? 0.25 : 0;
     first.current = false;
@@ -137,9 +118,6 @@ export default function TaskCard({ theme = "light", title, subtasks, status, peo
     onToggle?.(i, next);
   };
 
-  /* the tree, snapped to whole device pixels so every segment draws at the same weight.
-     Labels wrap, so each branch is placed from its row's measured top; the checkbox sits
-     on the row's first line, half a single-line row down. Ticking a box never re-lays it */
   const labels = tasks.map((t) => t.label).join("\n");
   const layoutTree = useCallback(() => {
     const svg = treeRef.current;
@@ -159,11 +137,11 @@ export default function TaskCard({ theme = "light", title, subtasks, status, peo
       branches: ys.slice(0, -1).map((y) => `M${x} ${y}H${TREE.reach}`),
       w,
     };
-    /* only commit when a path actually moved */
+
     setTree((prev) =>
       prev && prev.w === next.w && prev.trunk === next.trunk && prev.branches.join() === next.branches.join() ? prev : next,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [labels]);
 
   useLayoutEffect(() => {
@@ -186,7 +164,7 @@ export default function TaskCard({ theme = "light", title, subtasks, status, peo
       watch();
     };
     watch();
-    /* the card slides in; place the tree again where it lands */
+
     const t = setTimeout(layoutTree, 700);
     return () => {
       ro.disconnect();
@@ -212,7 +190,6 @@ export default function TaskCard({ theme = "light", title, subtasks, status, peo
         animate={{ opacity: 1, y: 0 }}
         transition={{ ...SOFT, opacity: { duration: 0.35, ease: EASE_OUT } }}
       >
-        {/* header */}
         <motion.header className="ptask__head" {...enter(0)}>
           <div className="ptask__brand">
             <span className="ptask__logo" aria-hidden>
@@ -225,7 +202,6 @@ export default function TaskCard({ theme = "light", title, subtasks, status, peo
           </div>
         </motion.header>
 
-        {/* progress */}
         <motion.div className="ptask__progressRow" {...enter(1)}>
           <div
             className="ptask__progress"
@@ -256,7 +232,6 @@ export default function TaskCard({ theme = "light", title, subtasks, status, peo
           </div>
         </motion.div>
 
-        {/* tasks, hung off one connector tree */}
         <ul ref={listRef} className="ptask__tasks" aria-label="Tasks">
           <svg ref={treeRef} className="ptask__tree" width={TREE.reach} aria-hidden>
             {tree && (
@@ -302,7 +277,6 @@ export default function TaskCard({ theme = "light", title, subtasks, status, peo
           ))}
         </ul>
 
-        {/* status, read-only */}
         {status && (
           <div className="ptask__props">
             <motion.div className="ptask__prop" {...enter(2 + tasks.length)}>
@@ -333,7 +307,6 @@ export default function TaskCard({ theme = "light", title, subtasks, status, peo
           </div>
         )}
 
-        {/* who changed this step */}
         {people.length > 0 && (
           <ul className="ptask__people" aria-label="Changed by">
             {people.map((p, i) => {

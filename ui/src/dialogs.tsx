@@ -1,4 +1,3 @@
-// What opens over the canvas: a step, a phase, the project overview.
 import { useEffect, useRef, useState } from "react"
 import { annotate } from "rough-notation"
 import { ArrowRight, BookOpen, Check, ChevronRight, FileText, Frame, History as HistoryIcon, Info, Link, Mic, Network, SkipForward, Star, Trash2, Undo2 } from "lucide-react"
@@ -32,13 +31,9 @@ export type Open =
   | { kind: "overview" }
   | null
 
-// The markdown view.mjs renders, styled from here: no stylesheet of its own.
-// Each paragraph takes its direction from its own text, for Arabic notes.
 const prose =
   "text-[15px] leading-7 text-foreground/90 *:[unicode-bidi:plaintext] [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:ps-6 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:ps-6 [&_li]:my-1 [&_li]:ps-1 [&_b]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:font-semibold [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-sm [&_code]:break-words [&_pre]:mb-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:font-mono [&_pre]:text-sm [&_a]:font-medium [&_a]:break-words [&_a]:text-info [&_a]:underline-offset-4 [&_a:hover]:underline"
 
-// ==phrase== in a step is the one thing a scanning reader must not miss: drawn
-// over by hand (rough-notation, as magicui's Highlighter) once it scrolls into view.
 function Html({ html, className }: { html: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -67,14 +62,13 @@ function Section({ title, children, tone }: { title: string; children: React.Rea
     </section>
   )
 }
-// Marker colours per guidance section, so risks and checks read at a glance.
+
 const TONE: Record<string, string> = {
   Risks: "[&_li]:marker:text-warning",
   "Done when": "[&_li]:marker:text-success",
 }
 const Empty = ({ children }: { children: React.ReactNode }) => <p className="text-sm leading-6 text-muted-foreground">{children}</p>
 
-// A step in a list: its status, phase number and title. Opens it.
 function StepLink({ id, onOpen, detail }: { id: string; onOpen: (id: string) => void; detail?: string }) {
   const s = stepById.get(id)
   return (
@@ -103,14 +97,12 @@ function Head({ icon, title, children }: { icon: React.ReactNode; title: React.R
     </DialogHeader>
   )
 }
-// A plain scrolling column: the dialog has a fixed height, so this one scrolls.
 const Body = ({ children, id }: { children: React.ReactNode; id: string }) => (
   <div key={id} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
     <div className="px-8 pt-6 pb-10">{children}</div>
   </div>
 )
 
-// A step opens like a settings dialog: side tabs on the left, one pane on the right.
 const TABS: [Tab, string, typeof FileText][] = [
   ["decision", "Decision", FileText],
   ["guidance", "Guidance", BookOpen],
@@ -120,7 +112,6 @@ const TABS: [Tab, string, typeof FileText][] = [
 ]
 const navItem = "flex h-auto w-full flex-none items-center justify-start gap-3 rounded-lg border-0 px-3 py-2.5 text-[15px] font-medium text-foreground/70 hover:bg-muted/60 hover:text-foreground data-active:bg-muted data-active:text-foreground data-active:shadow-none after:hidden [&_svg]:size-[18px]"
 
-// A pane: a large title, then rows divided by lines.
 function Pane({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="px-10 pt-12 pb-12">
@@ -132,7 +123,6 @@ function Pane({ title, action, children }: { title: string; action?: React.React
     </div>
   )
 }
-// One row: a title (and a line of what it means) on the left, the value on the right.
 function Row({ title, hint, children, stack }: { title: string; hint?: React.ReactNode; children: React.ReactNode; stack?: boolean }) {
   return (
     <section className={cn("py-6", stack ? "grid gap-3" : "flex flex-wrap items-start justify-between gap-x-10 gap-y-3")}>
@@ -151,7 +141,6 @@ const HINTS: Record<string, string> = {
   "Fed by": "Findings in these steps can send work back here.",
 }
 
-// Versions come from git: each commit that changed the step's file.
 const when = (v: Version) => (v.date ? new Date(v.date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "")
 const labelOf = (v: Version) => (v.rev ? `${when(v)} · ${v.subject}` : "Not committed yet")
 
@@ -166,7 +155,7 @@ function VersionPick({ versions, value, onChange, label }: { versions: Version[]
 }
 
 function History({ versions }: { versions: Version[] }) {
-  const [[a, b], setPair] = useState<[number, number]>([1, 0]) // [older, newer]; 0 is the newest
+  const [[a, b], setPair] = useState<[number, number]>([1, 0])
   if (versions.length < 2)
     return <Row title="One version so far" hint="Each committed change to this step's file shows here, so an old plan stays to compare against. Commit the map along with the work."><span /></Row>
   const parts = diffWords(versions[a].text, versions[b].text)
@@ -201,8 +190,7 @@ function History({ versions }: { versions: Version[] }) {
 const TONE_OF: Partial<Record<Status, "red" | "orange" | "blue" | "gray" | "amber" | "violet" | "green">> = {
   done: "green", "in-progress": "blue", blocked: "red", missed: "orange", deferred: "violet", "not-started": "gray", "n/a": "gray",
 }
-// The step's ## Tasks as a checklist. Under `nomiss serve` a tick is written
-// straight into the map file; elsewhere it is read-only.
+
 function Tasks({ step }: { step: Step }) {
   const dark = useDark()
   const people = [...new Set(step.history.map((v) => v.author).filter((a): a is string => !!a))].map((name) => ({ name }))
@@ -213,14 +201,12 @@ function Tasks({ step }: { step: Step }) {
       subtasks={step.tasks!.map((t) => ({ label: t.text.replace(/\*\*|`/g, ""), done: t.done }))}
       readOnly={!canWrite || step.local}
       onToggle={(index, done) => {
-        step.tasks![index].done = done // so the card reopens as ticked
-        write("task", { id: step.id, index, done }).catch(() => location.reload()) // the file wins
+        step.tasks![index].done = done
+        write("task", { id: step.id, index, done }).catch(() => location.reload())
       }} />
   )
 }
 
-// Speak a note; it is added under ## Notes in the step's map file, and the
-// page reloads with it (the dialog reopens where it was).
 function Dictate({ id, onClose }: { id: string; onClose: () => void }) {
   const dark = useDark()
   return (
@@ -232,7 +218,6 @@ function Dictate({ id, onClose }: { id: string; onClose: () => void }) {
   )
 }
 
-// A prompt for the user's own agent, which has the nomiss skill: copied, never sent.
 const ASKS = [
   { id: "decide", label: "Decide it", placeholder: "Anything the agent should know first", verb: "Decide" },
   { id: "tasks", label: "Do the tasks", placeholder: "Which tasks, or all of them", verb: "Work through the Tasks of" },
@@ -250,14 +235,13 @@ function Handoff({ step }: { step: Step }) {
   )
 }
 
-// The whole guidance as one page to read, over the body of the step dialog.
 function Reader({ step, onClose }: { step: Step; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const dark = useDark()
   const ph = phaseOf(step.id)
   const html = [["What breaks", step.story], ["Purpose", step.purpose], ...step.guide.filter(([k, v]) => v && k !== "From experience")]
     .map(([k, v]) => v && `<h3>${k}</h3>${v}`).join("")
-  // Straight into the reader: the card is only the doorway it grows from.
+
   useEffect(() => { box.current?.querySelector<HTMLButtonElement>(".prc__open")?.click() }, [])
   return (
     <div ref={box} className="absolute inset-y-0 start-72 end-0 z-20">
@@ -321,7 +305,6 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
         <TabsContent value="decision">
           <Pane title="Decision" action={canWrite && p && !step.local && <Tip label="Dictate a note"><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => setTalking(true)}><Mic /></Button></Tip>}>
             {p?.sections.length ? <>
-              {/* The decision itself leads, large: the rest is detail. */}
               {p.sections.filter(([k]) => k === "Decision").map(([k, v]) => (
                 <Row key={k} title="" stack><Html html={v} className="text-lg leading-8 text-foreground [&_p:first-child]:text-xl [&_p:first-child]:leading-9 [&_p:first-child]:font-medium" /></Row>
               ))}
@@ -330,7 +313,6 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
                 ? <Row key={k} title="" stack><Tasks step={step} /></Row>
                 : <Row key={k} title={k} stack><Html html={v} /></Row>)}
               {step.gaps.map((g) => <Row key={g} title="Evidence missing" hint={g}><span /></Row>)}
-              {/* Done or not, a decision made against older guidance is worth a second look. */}
               {step.stale && (
                 <Row title="" stack>
                   <p className="text-sm leading-6 text-muted-foreground">
@@ -425,7 +407,6 @@ function PhaseView({ id, onOpen }: { id: string; onOpen: (id: string) => void })
   )
 }
 
-// Skipping writes map/<phase>/_phase.md, so the check and the agent see it.
 function Skip({ id, skipped }: { id: string; skipped: boolean }) {
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState("")
@@ -448,7 +429,6 @@ const PARTS: [string, Status, Status[], string][] = [
   ["Not started", "not-started", ["not-started"], "bg-transparent"],
 ]
 
-// Everyone who changed a map file (git authors), busiest first.
 const WEEK = 7 * 24 * 3600e3
 function authors() {
   const by = new Map<string, { n: number; at: number; last: string }>()
@@ -461,7 +441,7 @@ function authors() {
     caption: `${a.n} change${a.n === 1 ? "" : "s"} · last: ${stepById.get(a.last)?.title}`,
   }))
 }
-// One colour per phase, round the hue wheel, as the list wants hex.
+
 const hex = (h: number, s: number, l: number) => {
   const f = (n: number) => { const k = (n + h / 30) % 12, c = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(c * 255).toString(16).padStart(2, "0") }
   return `#${f(0)}${f(8)}${f(4)}`
@@ -560,7 +540,6 @@ export function Details({ open, onClose, onOpen, onTab }: {
   const popup = useRef<HTMLDivElement>(null)
   return (
     <Dialog open={!!open} onOpenChange={(o) => !o && onClose()}>
-      {/* Focus the dialog itself, not its first link: Tab still walks in. */}
       <DialogContent ref={popup} initialFocus={popup} className={cn("flex h-[min(90vh,60rem)] flex-col gap-0 overflow-hidden p-0", "rounded-2xl", step ? "sm:max-w-[min(72rem,94vw)]" : "sm:max-w-[min(60rem,94vw)]")}>
         {step && open?.kind === "step" && <StepView step={step} tab={open.tab} onTab={onTab} onOpen={onOpen} />}
         {open?.kind === "phase" && <PhaseView id={open.id} onOpen={onOpen} />}

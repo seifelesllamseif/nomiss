@@ -4,47 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import { animate, cancelFrame, frame, motionValue } from "motion/react";
 import "./liquid-voice.css";
 
-/**
- * Dictate a note: a voice-input pill made of liquid glass. Press, speak, and
- * the words become a note on the step.
- *
- * A drop of glass forms on a moving sky. Tap the mic and it stretches into a
- * recording bar: cancel on the left, add on the right and a speech-shaped
- * waveform between them, with the words heard so far under it. Add gathers
- * the bars into the middle, a three-dot spinner takes over while the browser
- * finishes the transcript, a tick draws itself, and the pill melts back into
- * a drop.
- *
- * The glass is real refraction, drawn in WebGL 2 in two passes: the sky at a
- * quarter resolution into a texture (it is a soft gradient), then the glass at
- * full resolution: a rounded-box signed distance field with a circular bevel
- * that bends, blurs and splits that texture by channel, with a fresnel edge,
- * a two-sided glare, a hairline and a soft drop shadow. Its geometry comes from
- * the same Motion values that place the HTML controls on top of it, read in
- * Motion's render step, so the buttons and the glass never drift apart; while
- * the pill is changing width it trades a little height for width, like a
- * liquid. When the theme changes, night spreads across the sky from the pill.
- * Without WebGL 2 it falls back to a CSS gradient and backdrop-filter glass.
- *
- * The words come from the browser's Web Speech API (continuous, with interim
- * results); the microphone is only asked for when the mic is pressed. The
- * waveform is generated, not measured, so it never needs a second mic stream.
- * Without the API (Firefox) it renders one plain sentence and no button.
- */
-
 export type LiquidVoiceProps = {
   theme?: "light" | "dark";
-  /** Fill the container edge to edge; otherwise it is a 16:10 box. */
+
   fill?: boolean;
-  /** BCP 47 language for recognition; defaults to navigator.language. */
+
   lang?: string;
-  /** The final transcript, trimmed. Not called when nothing was heard. */
+
   onSend: (text: string) => void;
-  /** Called when a take is cancelled or stopped. */
+
   onCancel?: () => void;
 };
 
-/* the Web Speech API's recogniser; lib.dom has its events but not the class */
 type Recognizer = {
   continuous: boolean;
   interimResults: boolean;
@@ -62,7 +33,7 @@ const speechApi = () => {
   const w = window as unknown as { SpeechRecognition?: RecognizerCtor; webkitSpeechRecognition?: RecognizerCtor };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 };
-/* errors that end a take; the rest (no-speech, aborted) just restart listening */
+
 const FATAL: Record<string, string> = {
   "not-allowed": "Microphone access is blocked for this page.",
   "service-not-allowed": "Microphone access is blocked for this page.",
@@ -70,10 +41,9 @@ const FATAL: Record<string, string> = {
   network: "Dictation could not reach the speech service.",
   "language-not-supported": "Dictation does not support this language.",
 };
-/* how long to wait for the last words after stopping */
+
 const FINISH_MS = 3000;
 
-/* the liquid-glass preset, as exported from the tuning tool */
 const GLASS = {
   refThickness: 20,
   refDistance: 0.05,
@@ -98,7 +68,7 @@ const GLASS = {
 };
 
 const SIZE = { idle: [72, 72], open: [300, 84] } as const;
-/* the preset was tuned at 104px tall: its pixel ranges scale with the pill */
+
 const S = SIZE.open[1] / 104;
 const BARS = 15;
 const REVEAL_FEATHER = 90;
@@ -108,17 +78,12 @@ const SNAPPY = { type: "spring", stiffness: 420, damping: 30 } as const;
 const SOFT = { type: "spring", stiffness: 260, damping: 26 } as const;
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-/* ------------------------------------------------------------------------ */
-/* shaders                                                                   */
-/* ------------------------------------------------------------------------ */
-
 const VERT = `#version 300 es
 void main(){
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }`;
 
-/* the sky; night spreads out from uOrigin as uReveal grows */
 const SKY = `#version 300 es
 precision highp float;
 uniform vec2 uSize;
@@ -185,7 +150,6 @@ void main(){
   float d = shape(lp);
   vec3 col = sky(p);
 
-  // a soft drop shadow (the preset's y is "up", so flip it), deeper at night
   float ds = shape(lp - vec2(uShadowPos.x, -uShadowPos.y));
   float sh = 1.0 - smoothstep(-uShadowExpand * 0.35, uShadowExpand, ds);
   col *= 1.0 - sh * uShadowFactor * 0.01 * mix(1.0, 2.2, uDark) * step(0.0, d);
@@ -195,9 +159,9 @@ void main(){
     vec2 n = normalize(vec2(shape(lp + e.xy) - shape(lp - e.xy), shape(lp + e.yx) - shape(lp - e.yx)) + 1e-5);
 
     float x    = clamp(-d / uThick, 0.0, 1.0);
-    float rim  = 1.0 - sqrt(1.0 - (1.0 - x) * (1.0 - x));        // a circular bevel
-    vec2 base  = uRect.xy + lp * (1.0 - uRefDist);                // gentle magnification
-    vec2 off   = -n * rim * uThick * (uRefFactor - 1.0) * 2.2;     // the rim pulls the scene inward
+    float rim  = 1.0 - sqrt(1.0 - (1.0 - x) * (1.0 - x));
+    vec2 base  = uRect.xy + lp * (1.0 - uRefDist);
+    vec2 off   = -n * rim * uThick * (uRefFactor - 1.0) * 2.2;
     float disp = uDisp * 0.02;
     float rad  = uBlur * (1.0 + uBlurEdge * rim * 3.0) * 1.5;
 
@@ -206,7 +170,7 @@ void main(){
                   blurred(base + off * (1.0 + disp), rad).b);
 
     g = mix(g, uTint.rgb, uTint.a);
-    g = mix(g, mix(vec3(0.70, 0.88, 1.0), vec3(0.42, 0.58, 0.85), uDark), mix(0.30, 0.16, uDark)) * 1.02;   // frosted body
+    g = mix(g, mix(vec3(0.70, 0.88, 1.0), vec3(0.42, 0.58, 0.85), uDark), mix(0.30, 0.16, uDark)) * 1.02;
 
     float fe = pow(clamp(1.0 + d / uFresRange, 0.0, 1.0), 1.0 + uFresHard * 0.12);
     g += fe * uFresFactor * 0.01 * mix(0.85, 0.6, uDark);
@@ -218,20 +182,20 @@ void main(){
     float glare = pow(max(dot(n, L), 0.0), cv) + pow(max(dot(n, -L), 0.0), cv) * uGlareOpp * 0.01;
     g += glare * ge * uGlareFactor * 0.01 * mix(0.55, 0.45, uDark);
 
-    g = mix(g, vec3(1.0), smoothstep(1.6, 0.0, abs(d + 0.6)) * mix(0.22, 0.16, uDark));   // hairline
+    g = mix(g, vec3(1.0), smoothstep(1.6, 0.0, abs(d + 0.6)) * mix(0.22, 0.16, uDark));
     col = mix(col, g, clamp(0.5 - d, 0.0, 1.0));
   }
 
-  col += (hash(floor(gl_FragCoord.xy) + fract(uTime) * 17.0) - 0.5) * mix(0.035, 0.025, uDark);   // grain
+  col += (hash(floor(gl_FragCoord.xy) + fract(uTime) * 17.0) - 0.5) * mix(0.035, 0.025, uDark);
   o = vec4(col, 1.0);
 }`;
 
 type Frame = {
-  w: number; // the root's size, in CSS px
+  w: number;
   h: number;
   rect: { cx: number; cy: number; hw: number; hh: number };
   time: number;
-  /* the theme reveal: night (or day) spreads out from the pill */
+
   from: number;
   to: number;
   reveal: number;
@@ -273,7 +237,7 @@ function createRenderer(canvas: HTMLCanvasElement) {
 
   const sky = program(SKY);
   const glass = program(GLASS_FS);
-  gl.bindVertexArray(gl.createVertexArray()); // an attribute-less fullscreen triangle
+  gl.bindVertexArray(gl.createVertexArray());
 
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -302,7 +266,6 @@ function createRenderer(canvas: HTMLCanvasElement) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
 
-  /* the preset's uniforms never change: set them once */
   gl.useProgram(glass.p);
   const u = glass.u;
   gl.uniform1f(u("uThick"), GLASS.refThickness * S);
@@ -329,7 +292,7 @@ function createRenderer(canvas: HTMLCanvasElement) {
 
   const draw = (f: Frame) => {
     if (gl.isContextLost()) return;
-    /* pass 1: the sky, into the texture */
+
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.viewport(0, 0, skyW, skyH);
     gl.useProgram(sky.p);
@@ -343,7 +306,6 @@ function createRenderer(canvas: HTMLCanvasElement) {
     gl.uniform2f(sky.u("uOrigin"), f.rect.cx, f.rect.cy);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    /* pass 2: the glass, to the screen */
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.useProgram(glass.p);
@@ -367,12 +329,9 @@ function createRenderer(canvas: HTMLCanvasElement) {
   return { draw, resize, dispose };
 }
 
-/* ------------------------------------------------------------------------ */
-
-/* the waveform's envelope: louder in the middle */
 const ENVELOPE = Array.from({ length: BARS }, (_, i) => 0.45 + 0.55 * Math.sin((Math.PI * (i + 0.5)) / BARS));
 const fromCentre = (i: number) => Math.abs(i - (BARS - 1) / 2);
-/* the processing spinner: three dots on an arc */
+
 const DOTS = [
   [0, 4.4],
   [42, 3.7],
@@ -411,7 +370,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
   const live = useRef({ theme, lang, onSend, onCancel });
   live.current = { theme, lang, onSend, onCancel };
   const [status, setStatus] = useState("Ready to dictate a note");
-  /* the words heard so far while recording, or why the last take ended */
+
   const [heard, setHeard] = useState("");
   const [listening, setListening] = useState(false);
   const [gl, setGl] = useState<"pending" | "ready" | "none">("pending");
@@ -451,7 +410,6 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
         timers.add(t);
       });
 
-    /* ── geometry, as Motion values ── */
     const W = motionValue<number>(SIZE.idle[0]);
     const Hh = motionValue<number>(SIZE.idle[1]);
     const Y = motionValue(0);
@@ -461,7 +419,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
     let lastBox = "";
 
     const layout = () => {
-      /* jelly: trade a little height for width while the pill is changing size */
+
       const k = GLASS.springSizeFactor / 10;
       const squash = Math.max(-0.14, Math.min(0.14, (W.getVelocity() / 5200) * k));
       const w = W.get() * (1 + squash * 0.25);
@@ -476,7 +434,6 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
       pill.style.transform = `translate3d(${f.rect.cx - f.rect.hw}px, ${f.rect.cy - f.rect.hh}px, 0)`;
     };
 
-    /* ── the renderer ── */
     let renderer: ReturnType<typeof createRenderer> = null;
     const measure = () => {
       const r = root.getBoundingClientRect();
@@ -511,9 +468,6 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
     });
     ro.observe(root);
 
-    /* ── the frame loop: Motion's render step, after every value has updated, so the
-       HTML layer and the glass always draw the same geometry. It only runs while the
-       scene can be seen. ── */
     const t0 = performance.now();
     const BAR_LEVELS = new Float32Array(BARS);
     const barIn = Array.from({ length: BARS }, () => motionValue(0));
@@ -539,7 +493,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
       f.from = reveal.from;
       f.to = reveal.to;
       f.reveal = reveal.r.get();
-      /* the glass body follows the sky under it */
+
       f.glassDark = reveal.from + (reveal.to - reveal.from) * Math.min(1, Math.max(0, f.reveal / (REVEAL_FEATHER * 2)));
       renderer?.draw(f);
     };
@@ -561,7 +515,6 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
     document.addEventListener("visibilitychange", onVisibility);
     run();
 
-    /* ── the controls ── */
     const shown = new WeakSet<Element>([mic]);
     const show = (el: HTMLElement | SVGElement, on: boolean, opts: Record<string, unknown> = SNAPPY, extra: Record<string, unknown> = {}) => {
       if (on) shown.add(el);
@@ -576,8 +529,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
         track(animate(el, { opacity: on ? 1 : 0, scale: 1, x: 0 }, { duration: 0.12, delay }));
         return;
       }
-      /* springs overshoot; fine for scale and position, but a blur or an opacity
-         must never pass its target, so those get a clamped tween */
+
       track(animate(el, { opacity: on ? 1 : 0, filter: on ? "blur(0px)" : "blur(4px)" }, { duration: on ? 0.22 : 0.14, ease: on ? EASE : "easeIn", delay }));
       track(animate(el, { scale: on ? 1 : 0.6, ...extra }, opts));
     };
@@ -592,7 +544,6 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
     root.addEventListener("keydown", onKeyCapture, true);
     root.addEventListener("pointerdown", onPointerCapture, true);
 
-    /* ── speech: one recogniser per take, restarted when the browser stops on a silence ── */
     let rec: Recognizer | null = null;
     let committed = "";
     let session = { final: "", interim: "" };
@@ -624,14 +575,14 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
         if (rec !== r) return;
         committed = words();
         session = { final: "", interim: "" };
-        /* ponytail: a recogniser that ends within a second of starting is failing, so stop instead of looping */
+
         if (state === "recording" && !fatal && performance.now() - listenedAt > 1000) {
           listenedAt = performance.now();
           try {
             r.start();
             return;
           } catch {
-            /* fall through and end the take */
+
           }
         }
         rec = null;
@@ -658,7 +609,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
       fatal = "";
       setHeard("");
       try {
-        listen(); // the browser asks for the microphone here, on the press
+        listen();
       } catch {
         rec = null;
         setHeard("Dictation could not start.");
@@ -669,7 +620,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
       state = "recording";
       setStatus("Listening");
       show(mic, false, { duration: 0.16 });
-      /* on a narrow screen the bar gives up a little width, never below what its controls need */
+
       track(animate(W, Math.max(260, Math.min(SIZE.open[0], f.w - 24)), reduced ? { duration: 0 } : PILL));
       track(animate(Hh, SIZE.open[1], reduced ? { duration: 0 } : PILL));
       animate(icoSend, { opacity: 1, rotate: 0, scale: 1 }, { duration: 0 });
@@ -713,7 +664,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
       const t = ++token;
       state = "processing";
       setStatus("Writing the note");
-      /* stopping makes the browser finalise the last words, then end */
+
       const heardAll = new Promise<void>((res) => {
         if (!rec) return res();
         finished = res;
@@ -721,7 +672,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
         wait(FINISH_MS).then(res);
       });
       breathe();
-      /* the bars gather into the middle, then the dots take over */
+
       const max = (BARS - 1) / 2;
       await Promise.all(barIn.map((mv, i) => track(animate(mv, 0, { duration: 0.22, ease: "easeIn", delay: (max - fromCentre(i)) * 0.012 }))));
       if (t !== token) return;
@@ -767,7 +718,6 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
     action.addEventListener("click", onAction);
     root.addEventListener("keydown", onEscape);
 
-    /* a tactile press, only on a button that is showing */
     const pressOffs = [mic, cancel, action].map((b) => {
       const down = () => shown.has(b) && !reduced && track(animate(b, { scale: 0.92 }, { type: "spring", stiffness: 600, damping: 30 }));
       const up = () => shown.has(b) && !reduced && track(animate(b, { scale: 1 }, { type: "spring", stiffness: 500, damping: 18 }));
@@ -783,12 +733,11 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
       };
     });
 
-    /* ── the theme: night spreads out across the sky from the pill ── */
     apiRef.current = {
       setTheme: (isDark) => {
         const target = isDark ? 1 : 0;
         if (target === reveal.to) return;
-        /* a change mid-reveal starts from about where the last one had got to */
+
         const p = Math.min(1, reveal.r.get() / f.maxR);
         reveal.from = reveal.from + (reveal.to - reveal.from) * p;
         reveal.to = target;
@@ -802,7 +751,6 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
     };
     reveal.r.jump(1e6);
 
-    /* ── the entrance: the drop of glass forms and settles ── */
     layout();
     pill.style.opacity = "1";
     if (reduced) {
@@ -838,7 +786,6 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
     };
   }, []);
 
-  /* the theme drives the sky: night spreads out from the pill */
   useEffect(() => {
     apiRef.current?.setTheme(theme === "dark");
   }, [theme]);
@@ -847,7 +794,6 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
     <div ref={rootRef} className="plvoice" data-theme={theme} data-fill={fill || undefined} data-gl={gl}>
       <canvas ref={canvasRef} className="plvoice__gl" aria-hidden="true" />
 
-      {/* the interactive layer sits exactly on top of the glass the shader draws */}
       <div ref={pillRef} className="plvoice__pill" role="group" aria-label="Dictate a note">
         <div className="plvoice__clip">
           <button ref={micRef} type="button" className="plvoice__btn plvoice__x plvoice__mic" aria-label="Dictate a note">
@@ -900,7 +846,6 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
         </div>
       </div>
 
-      {/* the words heard so far, under the pill; the newest line stays in view */}
       <div className="plvoice__heard" data-on={heard ? "" : undefined}>
         <p>{heard}</p>
       </div>

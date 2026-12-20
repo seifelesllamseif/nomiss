@@ -1,14 +1,3 @@
-/* ===========================================================================
-   Prompt Composer.
-
-   A field with up to five action cards fanned out behind it. The fan is
-   drawn in container units of the field, so the cards keep their
-   proportions at any width, and it is clipped at the field's middle, so a
-   card rising or sinking seems to come out of the field itself. Send lives
-   inside the field. Everything is themed through the tokens below; the dark
-   set swaps in on data-theme="dark".
-=========================================================================== */
-
 .pcmp {
   --pcmp-ink: #141414;
   --pcmp-quiet: #a3a3a8;
@@ -31,7 +20,7 @@
   --pcmp-note: linear-gradient(180deg, #ffd978 0%, #f6c13c 100%);
   --pcmp-event: linear-gradient(180deg, #f48586 0%, #e6555a 100%);
   --pcmp-band-line: rgb(0 0 0 / 0.08);
-  /* the back of the folded page, darker at the crease */
+
   --pcmp-peel-back: linear-gradient(225deg, #d6d6db 0%, #eaeaee 40%, #fbfbfc 100%);
   --pcmp-peel-shade: rgb(0 0 0 / 0.08);
   --pcmp-send: #efeff1;
@@ -42,7 +31,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* fluid, never a set width: a fixed one would become its parent's minimum and push a phone's stage wide */
+
   width: 100%;
   max-width: 780px;
   margin: 0 auto;
@@ -116,8 +105,6 @@
   white-space: nowrap;
 }
 
-/* --- the row ------------------------------------------------------------------ */
-
 .pcmp__row {
   display: flex;
   width: 100%;
@@ -130,16 +117,14 @@
   container-type: inline-size;
 }
 
-/* --- the field, and the fan behind it ----------------------------------------- */
-
 .pcmp__field {
   --pcmp-card-w: 18.6cqw;
   --pcmp-card-h: 21cqw;
-  /* how much of each card hides behind the field */
+
   --pcmp-tuck: 4cqw;
 
   position: relative;
-  /* room above the field for the part of the fan that shows, and for the lift */
+
   padding-top: calc(var(--pcmp-card-h) - var(--pcmp-tuck) + 6px);
 }
 
@@ -149,15 +134,10 @@
   right: 0;
   left: 0;
   height: var(--pcmp-card-h);
-  /*
-   * Clipped at the field's middle: room above and to the sides for a card to
-   * lift and lean, nothing below. A card sunk past that line is out of sight
-   * inside the field, so rising, it comes up out of the field, not from under it.
-   */
+
   clip-path: inset(-90px -60px calc(var(--pcmp-tuck) - var(--pcmp-bar-h) / 2) -60px);
 }
 
-/* the card: the moving part, and its shadow */
 .pcmp .pcmp__card {
   position: absolute;
   top: 0;
@@ -176,7 +156,6 @@
   }
 }
 
-/* its face: the paper, clipped to the corners, with a hairline and a lit top edge */
 .pcmp__cardFace {
   position: absolute;
   inset: 0;
@@ -227,19 +206,16 @@
   white-space: nowrap;
 }
 
-/* below the coloured top */
 .pcmp__card--note .pcmp__label,
 .pcmp__card--event .pcmp__label {
   top: 22%;
 }
 
-/* clear of the folded corner, even when a hover folds it further */
 .pcmp__card--docs .pcmp__label {
   right: 25%;
   left: 5%;
 }
 
-/* the drawing: centred in the lower part of the card, running on behind the field */
 .pcmp__artBox {
   position: absolute;
   top: 34%;
@@ -262,7 +238,6 @@
   overflow: visible;
 }
 
-/* the note: ruled lines */
 .pcmp__lines {
   display: flex;
   flex-direction: column;
@@ -279,7 +254,6 @@
   transform-origin: 0 50%;
 }
 
-/* the event: the big date */
 .pcmp__date {
   display: block;
   color: var(--pcmp-art);
@@ -290,12 +264,6 @@
   letter-spacing: -0.045em;
 }
 
-/*
- * The documents card: its top-right corner folded down, a dog-ear. The face
- * is masked so the corner is gone, and the flap (the back of the page) lies
- * folded over the paper beneath, with a faint shade along it. The size is
- * --pcmp-peel times a fifth of the card, so a hover folds it further back.
- */
 .pcmp__card--docs .pcmp__cardFace {
   --pcmp-peel-size: calc(var(--pcmp-card-w) * 0.2 * var(--pcmp-peel, 1));
   -webkit-mask-image: linear-gradient(225deg, transparent calc(var(--pcmp-peel-size) * 0.7071), #000 calc(var(--pcmp-peel-size) * 0.7071 + 0.6px));
@@ -320,19 +288,15 @@
   clip-path: polygon(0 0, 0 100%, 100% 100%);
 }
 
-/* the shade the flap casts on the page */
 .pcmp__peel::before {
   background: var(--pcmp-peel-shade);
   transform: translate(-1.5px, 1.5px);
 }
 
-/* the flap */
 .pcmp__peel::after {
   border-bottom-left-radius: 28%;
   background: var(--pcmp-peel-back);
 }
-
-/* --- the bar ------------------------------------------------------------------------ */
 
 .pcmp__bar {
   position: relative;
@@ -504,8 +468,6 @@
   }
 }
 
-/* --- send, inside the field ----------------------------------------------------- */
-
 .pcmp .pcmp__send {
   position: relative;
   display: grid;
@@ -529,8 +491,6 @@
   height: 15px;
 }
 
-/* --- a narrow screen: a size down, and the chip keeps only its icon ------------- */
-
 @container pcmp (max-width: 560px) {
   .pcmp {
     --pcmp-bar-h: 46px;
@@ -550,7 +510,6 @@
     margin-left: 2px;
   }
 
-  /* the chip keeps its icon and its x; the name is still its accessible label */
   .pcmp .pcmp__chip > span {
     display: none;
   }
@@ -565,7 +524,6 @@
   }
 }
 
-/* small cards: the labels take two lines rather than clip */
 @container (max-width: 420px) {
   .pcmp__label {
     top: 7%;

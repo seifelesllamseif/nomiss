@@ -1,5 +1,3 @@
-// A face for someone from git: their initials on a colour picked from their
-// name, as an SVG data URL. Nothing is fetched, so the map works offline.
 const HUES = [210, 260, 330, 20, 45, 150, 185]
 export function avatar(name: string) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => [...w][0]).join("").toUpperCase() || "?"

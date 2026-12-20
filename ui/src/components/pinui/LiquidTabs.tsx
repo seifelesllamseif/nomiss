@@ -15,38 +15,24 @@ import {
 import { AnimatePresence, LayoutGroup, motion, type Transition, type Variants } from "motion/react";
 import "./liquid-tabs.css";
 
-/**
- * Liquid Tabs: what needs attention in a project, one tab per kind, each a list of steps.
- *
- * The card's body and the active tab are drawn as two shapes merged by a goo
- * filter, so the tab reads as part of the card, a folder tab, and when you
- * switch, it slides under the next label and flows into the body on the way.
- * The rows leave toward the side you came from and arrive from the side you
- * went to, through a blur. Up to three tabs show; with more, the chevron opens
- * the overflow: picking one replaces the third tab, its label rolling over as
- * the tab slides to it. Arrow keys move between tabs. A row opens its step.
- */
-
 export type LiquidTabsItem = { id: string; title: string; subtitle: string; time: string };
 export type LiquidTabsTab = { id: string; label: string; items: LiquidTabsItem[] };
 
 export type LiquidTabsProps = {
   theme?: "light" | "dark";
-  /** The card's corner radius, 0 to 40px. */
+
   corner?: number;
-  /** 1 to 5 tabs. Past three, tabs 3 and on share the third slot through the overflow menu. */
+
   tabs: LiquidTabsTab[];
-  /** Visible rows before the list scrolls. */
+
   rows?: number;
-  /** Shown for a tab with no items. */
+
   emptyText?: string;
-  /** Fired when a row is pressed, with its tab's id. */
+
   onSelect?: (item: LiquidTabsItem, tabId: string) => void;
 };
 
 type IconType = ComponentType<SVGProps<SVGSVGElement> & { size?: number | string; strokeWidth?: number | string }>;
-
-/* ── icons: Lucide's, inlined, so the component needs nothing but Motion ── */
 
 type IconNode = [string, Record<string, string>][];
 function lucide(node: IconNode): IconType {
@@ -73,15 +59,12 @@ function lucide(node: IconNode): IconType {
 
 const Check = lucide([["path", {"d": "M20 6 9 17l-5-5"}]]);
 const ChevronDown = lucide([["path", {"d": "m6 9 6 6 6-6"}]]);
-/* every row is a step file */
+
 const FileText = lucide([["path", {"d": "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"}], ["path", {"d": "M14 2v4a2 2 0 0 0 2 2h4"}], ["path", {"d": "M10 9H8"}], ["path", {"d": "M16 13H8"}], ["path", {"d": "M16 17H8"}]]);
 
-/* ── motion ── */
+const TAB_H = 52;
+const ROW_H = 72;
 
-const TAB_H = 52; // the tab strip
-const ROW_H = 72; // one row
-
-/* springs with no wobble, just a smooth settle */
 const blobSpring: Transition = { type: "spring", visualDuration: 0.55, bounce: 0.12 };
 const smooth: Transition = { type: "spring", visualDuration: 0.4, bounce: 0 };
 const glide: Transition = { type: "spring", visualDuration: 0.3, bounce: 0 };
@@ -108,11 +91,9 @@ const rowVariants: Variants = {
   }),
 };
 
-/* ── component ── */
-
 export default function LiquidTabs({ corner = 20, rows = 6, theme = "light", tabs, emptyText = "Nothing here.", onSelect }: LiquidTabsProps) {
   const radius = Math.min(40, Math.max(0, corner));
-  /* the card keeps one height across tabs: as tall as the longest list, up to `rows`, then the list scrolls */
+
   const rowCount = Math.max(1, Math.min(rows, Math.max(0, ...tabs.map((t) => t.items.length))));
 
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -124,14 +105,12 @@ export default function LiquidTabs({ corner = 20, rows = 6, theme = "light", tab
   const third = overflowTabs.find((t) => t.id === thirdId) ?? overflowTabs[0] ?? tabs[2];
   const visibleTabs = [tabs[0], tabs[1], third].filter((t): t is LiquidTabsTab => !!t);
 
-  /* a tab that drops out of new data falls back to the first */
   const [activeId, setActiveId] = useState<string>();
   const active = visibleTabs.find((t) => t.id === activeId) ?? visibleTabs[0];
   const [dir, setDir] = useState(1);
   const [hovered, setHovered] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  /* the active tab is measured, so the liquid tab can slide under it */
   const rootRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [blob, setBlob] = useState<{ x: number; w: number } | null>(null);
@@ -178,7 +157,6 @@ export default function LiquidTabs({ corner = 20, rows = 6, theme = "light", tab
     selectTab(tab);
   };
 
-  /* the menu closes on a press outside it, or Escape */
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!menuOpen) return;
@@ -200,7 +178,6 @@ export default function LiquidTabs({ corner = 20, rows = 6, theme = "light", tab
   return (
     <LayoutGroup id={uid}>
       <div ref={rootRef} className="pltabs" data-theme={theme} style={{ height: TAB_H + rowCount * ROW_H + 8 }}>
-        {/* the goo: blur, then pull the alpha back to a hard edge */}
         <svg aria-hidden="true" className="pltabs__defs">
           <defs>
             <filter id={gooId} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
@@ -210,14 +187,12 @@ export default function LiquidTabs({ corner = 20, rows = 6, theme = "light", tab
           </defs>
         </svg>
 
-        {/* the grey strip behind the inactive tabs */}
         <div
           aria-hidden="true"
           className="pltabs__strip"
           style={{ height: TAB_H + radius, borderTopLeftRadius: radius + 4, borderTopRightRadius: radius + 4 }}
         />
 
-        {/* the card: its body and the liquid tab, merged by the goo */}
         <div aria-hidden="true" className="pltabs__surface">
           <div className="pltabs__gooLayer" style={{ filter: `url(#${gooId})` }}>
             <div className="pltabs__body" style={{ top: TAB_H, borderRadius: radius + 2 }} />
@@ -233,7 +208,6 @@ export default function LiquidTabs({ corner = 20, rows = 6, theme = "light", tab
           </div>
         </div>
 
-        {/* ── tabs ── */}
         <div className="pltabs__bar" style={{ height: TAB_H }}>
           <div role="tablist" aria-label="Needs attention" className="pltabs__tabs">
             {visibleTabs.map((tab, i) => {
@@ -274,7 +248,6 @@ export default function LiquidTabs({ corner = 20, rows = 6, theme = "light", tab
             })}
           </div>
 
-          {/* the overflow: a chevron and its menu, only past three tabs */}
           {overflowTabs.length > 0 && (
             <div ref={menuRef} className="pltabs__more">
               <button
@@ -327,7 +300,6 @@ export default function LiquidTabs({ corner = 20, rows = 6, theme = "light", tab
           )}
         </div>
 
-        {/* ── rows ── */}
         <div
           role="tabpanel"
           aria-label={active.label}

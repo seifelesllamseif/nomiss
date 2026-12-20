@@ -1,0 +1,83 @@
+use super::history::history;
+use super::labels::titleize;
+use super::markdown::to_html;
+use super::step::Steps;
+use crate::check::{Report, check};
+use crate::helpers::fs::read;
+use crate::helpers::path::basename;
+use crate::model::document::body;
+use crate::model::value::{leading_int, number_json};
+use crate::store::blueprint::applies;
+use crate::store::{Blueprint, Project};
+use serde_json::{Map, Value, json};
+
+pub fn build(blueprint: &Blueprint, project: Option<&Project>) -> Value {
+    let report = project.map(|p| check(blueprint, p));
+    let steps = Steps::new(blueprint, project, report.as_ref(), project.map(history).unwrap_or_default());
+    let mut data = Map::new();
+    data.insert("project".into(), project.and_then(about).unwrap_or(Value::Null));
+    data.insert("summary".into(), report.as_ref().map_or(Value::Null, summary));
+    data.insert("phases".into(), phases(blueprint, project, &steps).into());
+    Value::Object(data)
+}
+
+fn about(project: &Project) -> Option<Value> {
+    let head = project.head.as_ref()?;
+    let text = body(&read(&project.map_dir().join("MAP.md")));
+    let name = re!(r"(?m)^# (.+)$").captures(&text).map(|c| c[1].trim().to_string()).unwrap_or_else(|| basename(&project.dir));
+    let stage = head.get("stage").map_or(0.0, |s| s.number());
+    Some(json!({
+        "name": name,
+        "stage": number_json(if stage.is_nan() { 0.0 } else { stage }),
+        "about": to_html(&re!(r"(?m)^# .*$").replace(&text, "")),
+    }))
+}
+
+fn summary(report: &Report) -> Value {
+    json!({ "missed": report.missed.len() + report.behind.len(), "stale": report.stale.len(), "gaps": report.gaps.len(), "blocked": report.blocked.len() })
+}
+
+fn phases(blueprint: &Blueprint, project: Option<&Project>, steps: &Steps) -> Vec<Value> {
+    let numbered = blueprint.numbered_phases();
+    let mut out: Vec<Value> = numbered.iter().map(|name| blueprint_phase(blueprint, project, steps, name)).collect();
+    for (name, phase) in project.map(|p| &p.phases).into_iter().flatten() {
+        if numbered.contains(&name) || !phase.has("title") {
+            continue;
+        }
+        let after = phase.text("after").and_then(|a| leading_int(&a)).filter(|&n| n != 0).unwrap_or(numbered.len() as i64);
+        let at = out.iter().rposition(|p| p["num"].as_f64().is_some_and(|n| n.floor() <= after as f64)).map_or(0, |i| i + 1);
+        let items: Vec<Value> = steps.own(name, &[]).iter().map(|slug| steps.json(name, slug)).collect();
+        let text = body(&read(&project.unwrap().map_dir().join(name).join("_phase.md")));
+        out.insert(at, json!({
+            "id": name, "num": after as f64 + 0.5, "title": phase.json("title"), "later": false, "mine": true,
+            "skipped": null, "body": to_html(text.trim()), "items": items,
+        }));
+    }
+    out
+}
+
+fn blueprint_phase(blueprint: &Blueprint, project: Option<&Project>, steps: &Steps, name: &str) -> Value {
+    let phase = &blueprint.phases[name];
+    let listed = phase.list("nodes");
+    let prefix = format!("{name}/");
+    let written = blueprint.steps.keys().filter_map(|id| id.strip_prefix(&prefix)).filter(|slug| !listed.iter().any(|l| l == slug)).map(String::from);
+    let order: Vec<String> = listed.iter().cloned().chain(written).collect();
+    let types = project.map(Project::types).unwrap_or_default();
+    let items: Vec<Value> = order.iter().cloned().chain(steps.own(name, &order))
+        .filter(|slug| {
+            let id = format!("{name}/{slug}");
+            steps.opened(&id).is_some() || applies(blueprint.step_meta(&id), &types)
+        })
+        .map(|slug| steps.json(name, &slug))
+        .collect();
+    let skipped = project.filter(|p| p.is_skipped(name)).map(|p| body(&read(&p.map_dir().join(name).join("_phase.md"))).trim().to_string());
+    json!({
+        "id": name,
+        "num": leading_int(name),
+        "title": phase.json("title").unwrap_or_else(|| titleize(name.get(3..).unwrap_or("")).into()),
+        "later": phase.is("scope", "later"),
+        "skipped": skipped,
+        "body": to_html(&body(&read(&blueprint.dir.join(name).join("_phase.md")))),
+        "items": items,
+    })
+}

@@ -1,0 +1,42 @@
+use nomiss::store::Blueprint;
+
+#[test]
+fn every_link_type_and_listed_step_is_real() {
+    let blueprint = Blueprint::installed();
+    let known = blueprint.known_types.clone().unwrap_or_default();
+    let later = blueprint.later_phases();
+    let mut problems = vec![];
+    for id in &blueprint.planned {
+        let phase = id.split('/').next().unwrap();
+        if !blueprint.steps.contains_key(id) && !later.contains(phase) {
+            problems.push(format!("{id}: listed, no file"));
+        }
+    }
+    for (id, step) in &blueprint.steps {
+        for name in step.list("for").iter().filter(|t| !known.contains(t)) {
+            problems.push(format!("{id}: for \"{name}\""));
+        }
+        for link in step.list("depends_on").iter().chain(&step.list("feeds")).filter(|l| !blueprint.knows(l)) {
+            problems.push(format!("{id}: links to {link}"));
+        }
+        if !blueprint.has_phase(id.split('/').next().unwrap()) {
+            problems.push(format!("{id}: no phase"));
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+#[test]
+fn every_step_has_one_highlight_on_one_line() {
+    let blueprint = Blueprint::installed();
+    let mut problems = vec![];
+    for id in blueprint.steps.keys().filter(|id| id.contains('/')) {
+        let text = std::fs::read_to_string(blueprint.dir.join(format!("{id}.md"))).unwrap();
+        let count = text.lines().map(|l| l.matches("==").count()).sum::<usize>();
+        let split = text.lines().any(|l| l.matches("==").count() % 2 == 1);
+        if count != 2 || split {
+            problems.push(id.clone());
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
+}

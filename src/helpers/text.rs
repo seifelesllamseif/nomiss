@@ -1,0 +1,40 @@
+use super::clock::now_ms;
+
+pub fn collapse(text: &str) -> String {
+    re!(r"\s+").replace_all(text, " ").trim().to_string()
+}
+
+pub fn utf16_len(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+pub fn slug(title: &str) -> String {
+    let dashed = re!(r"[^a-z0-9]+").replace_all(&title.to_lowercase(), "-").into_owned();
+    let trimmed = dashed.strip_prefix('-').unwrap_or(&dashed);
+    let slug: String = trimmed.strip_suffix('-').unwrap_or(trimmed).chars().take(48).collect();
+    if slug.is_empty() { format!("x-{}", base36(now_ms())) } else { slug }
+}
+
+pub fn base36(mut n: u64) -> String {
+    const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+    let mut out = vec![];
+    while n > 0 {
+        out.push(DIGITS[(n % 36) as usize]);
+        n /= 36;
+    }
+    out.reverse();
+    String::from_utf8(out).unwrap_or_default()
+}
+
+pub fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let byte = |i: usize| *chunk.get(i).unwrap_or(&0) as u32;
+        let n = byte(0) << 16 | byte(1) << 8 | byte(2);
+        for i in 0..4 {
+            out.push(if i <= chunk.len() { ALPHABET[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+        }
+    }
+    out
+}

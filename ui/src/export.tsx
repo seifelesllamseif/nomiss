@@ -1,5 +1,3 @@
-// Export: the whole map, one phase or one step; as it is now, as it was at a commit,
-// or the change between two. A PDF (graph, then the details) or the graph as an image.
 import { useMemo, useState } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
@@ -24,13 +22,11 @@ const when = (v: Snap) => (v.date ? new Date(v.date).toLocaleDateString(undefine
 const label = (v: Snap) => (v.rev ? `${when(v)} · ${v.subject}` : "Current")
 
 const body = (text: string) => text.replace(/^---\n[\s\S]*?\n---\n/, "").trim()
-// Compare reads older to newer, whichever order the two were picked in. Current is the newest.
+
 const newest = (a: Snap, b: Snap) => (a.rev === null ? a : b.rev === null ? b : Date.parse(a.date!) >= Date.parse(b.date!) ? a : b)
 const order = (v: Snap, base: Snap | null): [Snap, Snap] => (!base ? [v, v] : newest(v, base) === v ? [base, v] : [v, base])
 const changedIn = (list: Step[], older: Snap, newer: Snap) =>
   new Set(list.filter((s) => body(at(s, older)?.text ?? "") !== body(at(s, newer)?.text ?? "") || statusAt(s, older) !== statusAt(s, newer)).map((s) => s.id))
-
-// ---- The graph, as SVG. Paper colours for the PDF; an image follows the page's theme.
 
 const PAPER = { bg: "#fff", card: "#fff", ink: "#171717", muted: "#737373", line: "#d4d4d4", box: "#e5e5e5" }
 const NIGHT = { bg: "#0a0a0a", card: "#171717", ink: "#fafafa", muted: "#a3a3a3", line: "#525252", box: "#333333" }
@@ -41,7 +37,7 @@ const TONE: Record<Status, string> = {
   deferred: "#a3a3a3", "n/a": "#a3a3a3", "not-started": "#a3a3a3", unwritten: "#d4d4d4",
 }
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-// Two lines at most, broken at words; the SVG has no wrapping of its own.
+
 function lines(t: string, max: number) {
   if (t.length <= max) return [t]
   const cut = t.lastIndexOf(" ", max)
@@ -87,7 +83,7 @@ export function graphSvg(scope: string, v: Snap, changed: Set<string> | null, da
 
   const step = stepById.get(scope)
   if (step) {
-    // The step in the middle; what it needs on the left, what needs it on the right.
+
     const left = [...new Set([...step.dependsOn, ...(fedBy[step.id] ?? [])])].filter((id) => stepById.has(id))
     const right = [...new Set([...(neededBy[step.id] ?? []), ...step.feeds])].filter((id) => stepById.has(id))
     const col = (ids: string[], x: number) => {
@@ -108,7 +104,7 @@ export function graphSvg(scope: string, v: Snap, changed: Set<string> | null, da
     height = Math.max(tallest, c.y + c.h) + 20
     extra.push("Dashed: feeds back")
   } else {
-    // Phases as columns, as on the canvas.
+
     const phases = scope ? [phaseById.get(scope)!] : DATA.phases
     phases.forEach((ph, i) => {
       const x = i * (W + GAP)
@@ -148,7 +144,6 @@ async function downloadPng(svg: string, name: string) {
   save(c.toDataURL("image/png"), name + ".png")
 }
 
-// The menu's one-click exports: what is selected (or the whole map), as it is now.
 function markdown(scope: string) {
   const out = [`# ${scopeName(scope)}`]
   for (const ph of stepById.has(scope) ? [] : scope ? [phaseById.get(scope)!] : DATA.phases) {
@@ -168,8 +163,6 @@ export async function quickExport(kind: "md" | "png" | "svg" | "pdf", scope: str
   return downloadPng(svg, name)
 }
 export { scopeName }
-
-// ---- The PDF: rendered into its own root, printed, removed. The browser saves it as PDF.
 
 function Md({ text }: { text: string }) {
   const blocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)
@@ -236,17 +229,15 @@ function printDoc(scope: string, v: Snap, base: Snap | null) {
   const root = createRoot(el)
   flushSync(() => root.render(<Doc scope={scope} v={v} base={base} />))
   const title = document.title
-  document.title = scopeName(scope) // the file name the browser suggests
+  document.title = scopeName(scope)
   addEventListener("afterprint", () => { root.unmount(); el.remove(); document.title = title }, { once: true })
   print()
 }
 
-// ---- The dialog.
-
 export function ExportDialog({ open, onClose, initial }: { open: boolean; onClose: () => void; initial: string | null }) {
   const [scope, setScope] = useState(initial ?? "")
   const [vi, setVi] = useState(0)
-  const [bi, setBi] = useState(-1) // -1: no comparison
+  const [bi, setBi] = useState(-1)
   const [format, setFormat] = useState<Format>("pdf")
   const versions = useMemo(() => versionsOf(scopeSteps(scope)), [scope])
   const v = versions[vi] ?? CURRENT
@@ -267,7 +258,7 @@ export function ExportDialog({ open, onClose, initial }: { open: boolean; onClos
       const [older, newer] = order(v, base)
       await downloadPng(graphSvg(scope, newer, base ? changedIn(scopeSteps(scope), older, newer) : null, pageDark()), name)
     }
-    if (format !== "image") setTimeout(() => printDoc(scope, v, base), 150) // after the dialog has gone
+    if (format !== "image") setTimeout(() => printDoc(scope, v, base), 150)
   }
 
   return (

@@ -1,0 +1,50 @@
+pub fn escape(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
+}
+
+pub fn to_html(text: &str) -> String {
+    re!(r"\n{2,}").split(text.trim()).filter(|block| !block.is_empty()).map(block).collect()
+}
+
+fn block(text: &str) -> String {
+    let lines: Vec<&str> = text.split('\n').collect();
+    if lines.iter().all(|l| is_bullet(l) || re!(r"^\s{2,}\S").is_match(l)) {
+        return list(&lines);
+    }
+    if re!(r"^#{1,3} ").is_match(lines[0]) {
+        let rest = if lines.len() > 1 { to_html(&lines[1..].join("\n")) } else { String::new() };
+        return format!("<h3>{}</h3>{rest}", inline(&re!(r"^#+ ").replace(lines[0], "")));
+    }
+    if lines[0].starts_with("```") {
+        let code = &lines[1..lines.len().saturating_sub(1).max(1)];
+        return format!("<pre>{}</pre>", escape(&code.join("\n")));
+    }
+    format!("<p>{}</p>", inline(&lines.join(" ")))
+}
+
+fn is_bullet(line: &str) -> bool {
+    re!(r"^\s*(-|[0-9]+\.)\s").is_match(line)
+}
+
+fn list(lines: &[&str]) -> String {
+    let mut items: Vec<String> = vec![];
+    for line in lines {
+        if is_bullet(line) {
+            items.push(re!(r"^\s*(-|[0-9]+\.)\s").replace(line, "").into_owned());
+        } else if let Some(last) = items.last_mut() {
+            last.push(' ');
+            last.push_str(line.trim());
+        }
+    }
+    let tag = if re!(r"^\s*[0-9]").is_match(lines[0]) { "ol" } else { "ul" };
+    let items: String = items.iter().map(|item| format!("<li>{}</li>", inline(item))).collect();
+    format!("<{tag}>{items}</{tag}>")
+}
+
+fn inline(text: &str) -> String {
+    let html = escape(text);
+    let html = re!(r"`([^`]+)`").replace_all(&html, "<code>${1}</code>");
+    let html = re!(r"\*\*([^*]+)\*\*").replace_all(&html, "<b>${1}</b>");
+    let html = re!(r"==([^=]+)==").replace_all(&html, "<mark>${1}</mark>");
+    re!(r"(https?://[^\s<]+)").replace_all(&html, r#"<a href="${1}">${1}</a>"#).into_owned()
+}

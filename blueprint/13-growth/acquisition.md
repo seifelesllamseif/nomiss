@@ -4,7 +4,7 @@ version: 1
 changeability: moderate
 ongoing: true
 depends_on: [08-implementation/frontend, 08-implementation/deep-links, 10-deployment/dns]
-feeds: [12-analytics-feedback/funnels, 13-growth/conversion]
+feeds: [12-analytics-feedback/funnels, 13-growth/conversion, 13-growth/answer-engines]
 concerns: [privacy]
 ---
 
@@ -28,6 +28,7 @@ and referrals all depend on what the code renders and remembers.
 - Generate the sitemap from data, allow indexing in production, and keep
   preview and staging out of search.
 - Choose URLs carefully; once indexed, every change needs permanent redirects.
+- Being quoted by AI assistants is its own step: 13-growth/answer-engines.
 - Keep the visit's source through signup and store it on the account, after
   consent where required (see 06-architecture/personal-data); check referral
   programs for abuse.

@@ -1,0 +1,115 @@
+mod common;
+
+use common::{fm, run_check, sorted, tree};
+
+#[test]
+fn reports_missed_stale_gaps_and_unknown() {
+    let blueprint = tree(&[
+        ("10-deployment/_phase.md", &fm("title: x\nnodes: [rollback, dns]", "")),
+        ("10-deployment/rollback.md", &fm("version: 1", "")),
+        ("11-production-operations/logs.md", &fm("version: 2", "")),
+        ("11-production-operations/alerting.md", &fm("version: 1", "")),
+        ("11-production-operations/cost.md", &fm("version: 1", "")),
+        ("11-production-operations/metrics.md", &fm("version: 1", "")),
+        ("11-production-operations/uptime.md", &fm("version: 1", "")),
+        ("12-analytics-feedback/events.md", &fm("version: 1", "")),
+    ]);
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 11", "")),
+        ("map/11-production-operations/logs.md", &fm("status: done\nguidance: 1", "## Decision\nAxiom\n## Evidence\nhttps://x.dev/logs")),
+        ("map/11-production-operations/alerting.md", &fm("status: in-progress\nguidance: 1", "")),
+        ("map/11-production-operations/cost.md", &fm("status: done\nguidance: 1", "## Decision\ncaps\n## Evidence\nlooks fine")),
+        ("map/11-production-operations/metrics.md", &fm("status: done # comment\nguidance: 1", "## Decision\nvercel\n## Evidence\n<!-- todo -->")),
+        ("map/11-production-operations/gone.md", &fm("status: done", "")),
+        ("map/11-production-operations/uptime.md", &fm("status: done\nguidance: 1", "## Decision\nx\n## Evidence\ntsconfig.json")),
+        ("map/10-deployment/dns.md", &fm("status: done", "## Decision\nCloudflare\n## Evidence\nhttps://dash.cloudflare.com")),
+        ("tsconfig.json", "{}"),
+    ]);
+    let report = run_check(&project, &blueprint);
+    assert_eq!(report.missed, ["10-deployment/rollback"]);
+    assert_eq!(report.not_started, ["12-analytics-feedback/events"]);
+    assert_eq!(report.stale, ["11-production-operations/logs (decided on v1, blueprint is v2)"]);
+    assert_eq!(sorted(report.gaps), [
+        "11-production-operations/alerting: in-progress with no Decision",
+        "11-production-operations/cost: Evidence names no URL, commit, PR or existing file",
+        "11-production-operations/metrics: done with no Evidence",
+    ]);
+    assert_eq!(report.unknown, ["11-production-operations/gone"]);
+}
+
+#[test]
+fn catches_what_the_production_trials_found() {
+    let blueprint = tree(&[
+        ("04-planning/_phase.md", &fm("title: x\nscope: later\nnodes: [legal]", "")),
+        ("07-foundations/_phase.md", &fm("title: x\nnodes: [environments, migrations, logging, tooling]", "")),
+        ("08-implementation/_phase.md", &fm("title: x\nnodes: [payments, webhooks]", "")),
+        ("08-implementation/payments.md", &fm("version: 1", "")),
+    ]);
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: \"8\"", "")),
+        ("map/07-foundations/environments.md", &fm("status: not-started", "")),
+        ("map/07-foundations/logging.md", &fm("status: Done", "## Decision\nx")),
+        ("map/07-foundations/tooling.md", "---\r\nstatus: done\r\n---\r\n## Decision\r\nx\r\n## Evidence\r\n`app`\r\n"),
+        ("map/08-implementation/payments.md", &fm("status: not-started", "")),
+        ("map/08-implementation/webhooks.md", &fm("status: done", "## Decision\nx\n## Evidence\nand/or main/staging")),
+        ("map/08-implementation/paymnets.md", &fm("status: done", "")),
+        ("app/page.tsx", ""),
+    ]);
+    let report = run_check(&project, &blueprint);
+    assert_eq!(report.missed, ["07-foundations/migrations"]);
+    assert_eq!(report.behind, ["07-foundations/environments"]);
+    assert_eq!(report.invalid, ["map/07-foundations/logging.md: status \"Done\" is not one of not-started, in-progress, done, deferred, n/a, blocked"]);
+    assert_eq!(report.gaps, ["08-implementation/webhooks: Evidence names no URL, commit, PR or existing file"]);
+    assert_eq!(report.unknown, ["08-implementation/paymnets"]);
+    assert_eq!(report.not_started, ["08-implementation/payments"]);
+    assert!(report.failing());
+
+    let bad_stage = tree(&[("map/MAP.md", &fm("stage: 12-analytics", ""))]);
+    assert_eq!(run_check(&bad_stage, &blueprint).invalid, ["map/MAP.md: stage \"12-analytics\" is not a phase number (1 to 14)"]);
+}
+
+#[test]
+fn respects_skipped_phases_and_the_projects_own_steps() {
+    let blueprint = tree(&[
+        ("04-planning/_phase.md", &fm("title: Planning\nnodes: [budget]", "")),
+        ("04-planning/budget.md", &fm("version: 1", "")),
+        ("08-implementation/_phase.md", &fm("title: Implementation\nnodes: [backend]", "")),
+        ("08-implementation/backend.md", &fm("version: 1", "")),
+    ]);
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 9", "")),
+        ("map/04-planning/_phase.md", &fm("status: skipped", "No client, no budget.")),
+        ("map/08-implementation/backend.md", &fm("status: done", "## Decision\nx\n## Evidence\nhttps://x.dev")),
+        ("map/08-implementation/sync-worker.md", &fm("title: Sync worker\nstatus: not-started", "")),
+        ("map/08-implementation/typo.md", &fm("status: done", "")),
+        ("map/data-migration/_phase.md", &fm("title: Data migration\nafter: 08-implementation", "Moving the old system's data.")),
+        ("map/data-migration/import.md", &fm("title: Import\nstatus: in-progress", "## Decision\nnightly batches")),
+        ("map/10-deployment/_phase.md", &fm("status: done", "")),
+        ("map/nameless/_phase.md", &fm("after: 08", "")),
+    ]);
+    let report = run_check(&project, &blueprint);
+    assert!(report.missed.is_empty());
+    assert_eq!(report.behind, ["08-implementation/sync-worker"]);
+    assert_eq!(report.unknown, ["08-implementation/typo"]);
+    assert_eq!(sorted(report.invalid), [
+        "map/10-deployment/_phase.md: a project phase needs a title",
+        "map/nameless/_phase.md: a project phase needs a title",
+    ]);
+}
+
+#[test]
+fn leaves_out_steps_for_other_project_types() {
+    let blueprint = tree(&[
+        ("_types.md", &fm("types: [web, mobile, library]", "")),
+        ("10-deployment/_phase.md", &fm("title: x\nnodes: [rollback, app-store, package-publishing]", "")),
+        ("10-deployment/rollback.md", &fm("version: 1", "")),
+        ("10-deployment/app-store.md", &fm("version: 1\nfor: [mobile]", "")),
+        ("10-deployment/package-publishing.md", &fm("version: 1\nfor: [library]", "")),
+    ]);
+    let check = |meta: &str| run_check(&tree(&[("map/MAP.md", &fm(meta, ""))]), &blueprint);
+    assert_eq!(check("stage: 10\ntypes: [web]").missed, ["10-deployment/rollback"]);
+    assert_eq!(check("stage: 10\ntypes: web").missed, ["10-deployment/rollback"]);
+    assert_eq!(check("stage: 10\ntypes: [web, mobile]").missed, ["10-deployment/app-store", "10-deployment/rollback"]);
+    assert_eq!(check("stage: 10").missed.len(), 3);
+    assert_eq!(check("stage: 10\ntypes: [web, tv]").invalid, ["map/MAP.md: type \"tv\" is not one of web, mobile, library"]);
+}

@@ -1,10 +1,12 @@
 @import "tailwindcss" source("..");
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@source not "../dist";
+@source not "../package-lock.json";
+@source not "../package.json";
 
 @custom-variant dark (&:is(.dark *));
 
-/* Inter (OFL, fonts/Inter-OFL.txt): view.mjs inlines it, so the page needs no network. */
 @font-face {
   font-family: "Inter";
   src: url("/*FONT*/") format("woff2");
@@ -86,7 +88,7 @@
     --success: var(--color-green-600);
     --info: var(--color-blue-600);
     --warning: var(--color-amber-600);
-    --mark: #fcd34d99; /* a hex, not a var(): rough-notation writes it into an SVG attribute */
+    --mark: #fcd34d99;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
     --sidebar-primary: oklch(0.205 0 0);
@@ -146,7 +148,7 @@
     @apply font-sans;
     }
 }
-/* Export: the PDF is a print of #nomiss-print alone, in print colours whatever the theme. */
+
 #nomiss-print { display: none; }
 @media print {
   @page { margin: 14mm; }
@@ -168,32 +170,29 @@
   .nomiss-print .del { background: #fee2e2; color: #b91c1c; text-decoration: line-through; }
 }
 
-/* Canvas backgrounds, picked in Settings. The dots move and scale with the world (canvas.tsx apply). */
 .bg-dots { background-image: radial-gradient(circle, color-mix(in oklab, var(--foreground) 14%, transparent) 1px, transparent 1.3px); }
 .bg-noise::before {
   content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.08;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-/* A part of the lifecycle outside v1, striped like a no-go zone. */
+
 .hatched { background-image: repeating-linear-gradient(-45deg, color-mix(in oklab, var(--foreground) 6%, transparent) 0 1.5px, transparent 1.5px 9px); }
-/* "You are here": a slow ring that pulses out from the badge. */
+
 .pulse { animation: pulse-ring 2.2s ease-out infinite; }
 @keyframes pulse-ring {
   0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--primary) 45%, transparent); }
   70%, 100% { box-shadow: 0 0 0 8px transparent; }
 }
-/* Moving arrows (Settings): dashes travel the way the line points, at the project's phase or everywhere. The rest stay solid. */
+
 [data-move="all"] .flow-line, [data-move="here"] .flow-line[data-here] { stroke-dasharray: 6 5; animation: flow-dash 0.9s linear infinite; }
 @keyframes flow-dash { to { stroke-dashoffset: -11; } }
 @media (prefers-reduced-motion: reduce) { .pulse, [data-move] .flow-line { animation: none; } }
 
-/* Whatever can be pressed shows the hand; with the hand tool, the canvas keeps its grab. */
 @layer base {
   button:not(:disabled), [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="switch"], [role="checkbox"], [role="radio"], a[href], summary, label[for], select { cursor: pointer; }
   [aria-disabled="true"], button:disabled { cursor: not-allowed; }
   [data-hand] [data-hit] { cursor: inherit; }
 }
 
-/* No scrollbars anywhere; everything still scrolls. */
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }

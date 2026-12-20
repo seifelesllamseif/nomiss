@@ -1,0 +1,69 @@
+use super::actions::{Action, Target};
+use super::http::{Request, open_event_stream, respond};
+use super::watch::Clients;
+use crate::assets;
+use crate::page::{build, render};
+use crate::store::{Blueprint, Project};
+use serde_json::Value;
+use std::io::{self, Write};
+use std::net::TcpStream;
+use std::path::Path;
+
+const LIVE_RELOAD: &str = r#"<script>window.NOMISS_WRITE = true; new EventSource("/events").onmessage = () => location.reload();</script>"#;
+
+pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::Result<()> {
+    let Some(request) = Request::read(&mut stream)? else { return Ok(()) };
+    if request.url == "/events" {
+        open_event_stream(&mut stream)?;
+        clients.lock().unwrap().push(stream);
+        return Ok(());
+    }
+    if let Some(kind) = api_kind(&request) {
+        return write(stream, &request, &kind, project);
+    }
+    if request.url != "/" && !request.url.starts_with("/?") {
+        return respond(&mut stream, 404, None, "");
+    }
+    page(stream, project)
+}
+
+fn api_kind(request: &Request) -> Option<String> {
+    if request.method != "POST" {
+        return None;
+    }
+    re!(r"^/api/(task|note|skip|phase|step|stop)$").captures(&request.url).map(|c| c[1].to_string())
+}
+
+fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path) -> io::Result<()> {
+    if !request.is_from_this_page() {
+        return respond(&mut stream, 403, None, "");
+    }
+    let Some(body) = request.body(&mut stream)? else { return Ok(()) };
+    if kind == "stop" {
+        return stop(stream);
+    }
+    let target = Target { map: project.join("map"), blueprint: assets::home().join("blueprint") };
+    let result = serde_json::from_slice::<Value>(&body)
+        .map_err(|e| e.to_string())
+        .and_then(|json| Action::parse(kind, &json, &target))
+        .and_then(|action| action.apply(&target.map));
+    match result {
+        Ok(()) => respond(&mut stream, 204, None, ""),
+        Err(message) => respond(&mut stream, 400, Some("text/plain"), &message),
+    }
+}
+
+fn stop(mut stream: TcpStream) -> io::Result<()> {
+    respond(&mut stream, 204, None, "")?;
+    stream.flush()?;
+    println!("stopped from the page");
+    std::process::exit(0)
+}
+
+fn page(mut stream: TcpStream, project: &Path) -> io::Result<()> {
+    let data = build(&Blueprint::installed(), Some(&Project::load(project)));
+    match render(&data, LIVE_RELOAD) {
+        Ok(html) => respond(&mut stream, 200, Some("text/html; charset=utf-8"), &html),
+        Err(error) => respond(&mut stream, 500, Some("text/plain"), &format!("Could not read the map: {error}")),
+    }
+}

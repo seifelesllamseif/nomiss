@@ -1,9 +1,8 @@
-// The page: the canvas, and the floating panels over it (Figma UI3).
 import type { Tab } from "@/dialogs"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor, Moon,
-  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, Sun, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, SlidersHorizontal, LayoutDashboard } from "lucide-react"
+  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, Sun, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, SlidersHorizontal, LayoutDashboard, Power } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -26,7 +25,7 @@ import { ExportDialog, quickExport, scopeName } from "@/export"
 import { SettingsDialog } from "@/settings"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
-import { CURRENT, DATA, P, linkTo, num, outOfScope, phaseOf, stage, stepById, statusOf, versionsOf, steps, useViewing, viewAt } from "@/data"
+import { CURRENT, DATA, P, canWrite, linkTo, stopServer, num, outOfScope, phaseOf, stage, stepById, statusOf, versionsOf, steps, useViewing, viewAt } from "@/data"
 import { toggleTheme, useDark } from "@/theme"
 
 const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -37,10 +36,9 @@ const known = (id: string) => stepById.has(id) || isPhase(id)
 const stageText = P ? (stage ? `Phase ${P.stage} of ${DATA.phases.length} · ${stage.title}` : "Not started") : "The blueprint"
 
 const savedOpen = (): Open => JSON.parse(sessionStorage.getItem(OPEN_KEY) ?? "null")
-// A link to something other than what was open wins over the saved state.
+
 const linked = (hash: string) => known(hash) && (savedOpen() as { id?: string } | null)?.id !== hash
 
-// What was open survives a live reload (same tab); a fresh deep link opens its step.
 function initialOpen(hash: string | null): Open {
   const o = savedOpen()
   if (o && !(hash && linked(hash))) return o.kind !== "overview" && !known(o.id) ? null : o
@@ -49,7 +47,6 @@ function initialOpen(hash: string | null): Open {
   return null
 }
 
-// The phase taking up the most of the visible canvas.
 function phaseInView() {
   const { left, top, right, bottom } = viewport.inset
   let best: string | null = null, most = 0
@@ -75,6 +72,8 @@ export function App() {
   const [exporting, setExporting] = useState(false)
   const [settings, setSettings] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [stopped, setStopped] = useState(false)
+  const stop = () => void stopServer().then(() => setStopped(true))
   const viewing = useViewing()
   const prefs = usePrefs()
   const moved = Object.keys(useLayout()).length > 0
@@ -87,7 +86,6 @@ export function App() {
   useEffect(() => { sessionStorage.setItem(MIN_KEY, min ? "1" : "0") }, [min])
   useLayoutEffect(() => { viewport.inset = { left: min ? 0 : 312, top: 64, right: 0, bottom: 72 } }, [min])
 
-  // Start where you left off, else at the selection, else at the current phase.
   useEffect(() => {
     if (!linked(hash) && restoreView()) return
     document.fonts.ready.then(() => (selected ? zoomTo(selected) : goHere()))
@@ -107,13 +105,12 @@ export function App() {
   const toggleMin = () => setMin((m) => !m)
   const flash = (t: string) => { setCopied(t); setTimeout(() => setCopied(""), 1200) }
   const copy = async () => {
-    // The selection, else what is open, else the phase nearest the middle of the screen.
+
     const id = selected ?? (open && "id" in open ? open.id : null) ?? phaseInView()
     try { await navigator.clipboard.writeText(id ? linkTo(id) : location.href); setCopied("Copied") } catch { setCopied("Copy failed") }
     setTimeout(() => setCopied(""), 1200)
   }
 
-  // Shortcuts, as in Figma. Canvas ones stay quiet while a dialog is open.
   const live = useRef({ open, cmd, selected })
   live.current = { open, cmd, selected }
   useEffect(() => {
@@ -155,6 +152,7 @@ export function App() {
     { id: "a:min", label: min ? "Expand UI" : "Minimize UI", icon: Minimize2, shortcut: `${SHIFT}${MOD}\\`, run: toggleMin },
     ...(moved ? [{ id: "a:layout", label: "Auto layout", icon: LayoutDashboard, keys: "reset moved phases", run: autoLayout }] : []),
     { id: "a:all", label: "Show all steps", icon: LayoutGrid, keys: "filter clear", run: () => setFilter("all") },
+    ...(canWrite ? [{ id: "a:stop", label: "Stop the server", icon: Power, keys: "shut down quit close serve", run: stop }] : []),
   ]
   const goLabel = stage ? `Go to phase ${stage.num}` : "Zoom to fit"
 
@@ -188,11 +186,24 @@ export function App() {
         <Tip label={copied || "Copy link"} side="bottom">
           <Button size="icon" onClick={copy} aria-label="Copy link">{copied === "Copied" ? <Check /> : <Link />}</Button>
         </Tip>
+        {canWrite && (
+          <Tip label="Stop the server" side="bottom">
+            <Button variant="ghost" size="icon" onClick={stop} aria-label="Stop the server" className="text-muted-foreground"><Power /></Button>
+          </Tip>
+        )}
       </div>
-      {/* Keyed so it opens on what is selected now. */}
       <ExportDialog key={String(exporting)} open={exporting} onClose={() => setExporting(false)} initial={scope} />
       <SettingsDialog open={settings} onClose={() => setSettings(false)} />
       {prefs.minimap && <Minimap />}
+      {stopped && (
+        <div role="status" className="absolute inset-0 z-50 grid place-items-center bg-background/90 backdrop-blur-sm">
+          <div className="flex flex-col items-center gap-2 text-center">
+            <Power className="size-5 text-muted-foreground" />
+            <p className="text-base font-medium">The server is stopped</p>
+            <p className="text-muted-foreground">Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> to open the map again.</p>
+          </div>
+        </div>
+      )}
 
       <div role="toolbar" aria-label="Tools" className="absolute bottom-3 left-1/2 z-10 flex h-12 -translate-x-1/2 items-center gap-2 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md">
         <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1}>
@@ -222,7 +233,6 @@ export function App() {
         <Help />
       </div>
 
-
       <Details
         open={open}
         onClose={() => setOpen(null)}
@@ -236,8 +246,6 @@ export function App() {
   )
 }
 
-// The whole map as it stood at a commit: every step shows the status its file
-// had then. Pick Now to come back.
 const VERSIONS = P ? versionsOf(steps) : [CURRENT]
 const day = (d: string) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" })
 function Versions() {

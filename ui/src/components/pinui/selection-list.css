@@ -1,12 +1,3 @@
-/* ===========================================================================
-   Selection List.
-
-   32px rows, everything else derived from them: a square swatch and a grey
-   label held 4px apart, which a picked row closes with transforms. The
-   labels are pale chips on either field; the field and the hover tone are
-   tokens, and the dark set swaps in on data-theme="dark".
-=========================================================================== */
-
 .psel {
   --psel-h: 32px;
   --psel-gap: 4px;
@@ -54,7 +45,7 @@
   font: inherit;
   cursor: pointer;
   outline: none;
-  /* the entrance brings each row in; until then it waits unseen */
+
   opacity: 0;
   -webkit-appearance: none;
   appearance: none;
@@ -91,7 +82,7 @@
   display: flex;
   align-items: center;
   height: var(--psel-h);
-  /* the idle gap; a picked row closes it magnetically with transforms */
+
   margin-left: var(--psel-gap);
   padding: 0 12px 0 9px;
   overflow: hidden;
@@ -127,6 +118,5 @@
   }
 }
 
-/* nomiss: a list in a dialog section, at the section's start and text size */
 .psel { justify-content: flex-start; --psel-h: 28px; }
 .psel__label { font-size: 16px; }

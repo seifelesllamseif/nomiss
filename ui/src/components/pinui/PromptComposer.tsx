@@ -12,45 +12,30 @@ import {
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion, type Transition } from "motion/react";
 import "./prompt-composer.css";
 
-/**
- * Prompt Composer: hand a step to your coding agent.
- *
- * Up to five action cards stand up behind the field, each leaning its own way.
- * Hover one and it lifts and straightens while its neighbours lean out of the
- * way, and its little drawing comes to life. Pick it and the fan sinks back
- * behind the field while the action arrives inside it as a chip, and the
- * placeholder changes to suit. Send, and the composer starts over: the field
- * clears, shows the sent label for a moment, and the cards come up out of it
- * again. The app builds the prompt in `onSend`; nothing is run here.
- *
- * One spring drives every morph, so all the pieces land together.
- */
-
 export type ComposerAction = { id: string; label: string; placeholder: string };
 
 export type PromptComposerProps = {
   theme?: "light" | "dark";
-  /** Up to five; any past the fifth are not shown. */
+
   actions: ComposerAction[];
-  /** The action picked on first render. */
+
   defaultAction?: string;
-  /** The send button's accessible name. */
+
   sendLabel?: string;
-  /** Shown in the empty field for a moment after sending. */
+
   sentLabel?: string;
   onSend: (p: { text: string; action: string | null }) => void;
 };
 
-/* the five card faces, in the order they stand */
 type Skin = "image" | "note" | "event" | "voice" | "docs";
 
 type Slot = {
   skin: Skin;
-  /* the card's lean at rest, in degrees */
+
   tilt: number;
-  /* how high it stands, in px: the middle card a touch prouder */
+
   rise: number;
-  /* which card lies over which, where they overlap */
+
   layer: number;
 };
 
@@ -62,13 +47,11 @@ const SLOTS: Slot[] = [
   { skin: "docs", tilt: -4.5, rise: 0, layer: 4 },
 ];
 
-/* the same motion vocabulary as Bencho's SelectionList: one spring for every morph */
 const morph: Transition = { type: "spring", visualDuration: 0.42, bounce: 0.16 };
 const fade = (delay = 0): Transition => ({ duration: 0.22, ease: [0.25, 0.1, 0.25, 1], delay });
 const blurIn = { opacity: 0, filter: "blur(6px)" };
 const blurOut = { opacity: 1, filter: "blur(0px)" };
 
-/* card centres are 17.9% of the field apart; fewer cards stay centred */
 const GAP = 17.9;
 const PLACEHOLDER = "Pick a card, or tell your agent what to do";
 
@@ -86,7 +69,7 @@ export default function PromptComposer({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const shown = actions.slice(0, SLOTS.length);
-  /* fewer than five take the middle slots, so the fan keeps its shape */
+
   const first = Math.floor((SLOTS.length - shown.length) / 2);
   const cards = shown.map((a, i) => ({
     ...a,
@@ -100,7 +83,7 @@ export default function PromptComposer({
   const [hovered, setHovered] = useState<string | null>(null);
   const [spins, setSpins] = useState(0);
   const [sent, setSent] = useState(false);
-  /* bumps on every send, so the fan starts over and rises out of the field again */
+
   const [round, setRound] = useState(0);
 
   const picked = cards.find((a) => a.id === action) ?? null;
@@ -108,7 +91,6 @@ export default function PromptComposer({
   const canSend = text.trim().length > 0 || picked !== null;
   const placeholder = sent && sentLabel ? sentLabel : (picked?.placeholder ?? PLACEHOLDER);
 
-  /* the sent label shows for a moment, then the usual placeholder returns */
   useEffect(() => {
     if (!sent) return;
     const t = setTimeout(() => setSent(false), 1600);
@@ -134,7 +116,7 @@ export default function PromptComposer({
     e?.preventDefault();
     if (!canSend) return;
     onSend({ text: text.trim(), action: picked?.id ?? null });
-    /* back to where it started: an empty field, and the cards up out of it */
+
     setText("");
     setAction(null);
     setTrayOpen(true);
@@ -145,7 +127,7 @@ export default function PromptComposer({
 
   const onInputKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Escape" && picked) {
-      /* only the chip goes; the dialog around it stays open */
+
       e.preventDefault();
       e.stopPropagation();
       clearAction();
@@ -160,12 +142,11 @@ export default function PromptComposer({
         <form className="pcmp__row" onSubmit={send}>
           <div className="pcmp__fieldWrap">
             <div className="pcmp__field">
-              {/* the actions, fanned out behind the field */}
               <div className="pcmp__fan" key={round} onPointerLeave={() => setHovered(null)}>
                 {cards.map((a, i) => {
                   const lifted = hovered === a.id;
                   const h = hovered ? cards.findIndex((x) => x.id === hovered) : -1;
-                  /* neighbours lean away from the card being looked at */
+
                   const lean = h < 0 || h === i ? 0 : i < h ? -1 : 1;
                   const near = h >= 0 && Math.abs(h - i) === 1;
                   const sinking = a.id === action;
@@ -182,7 +163,7 @@ export default function PromptComposer({
                       onFocus={() => fanUp && setHovered(a.id)}
                       onBlur={() => setHovered(null)}
                       onClick={() => fanUp && pick(a.id)}
-                      /* below the field's middle the fan is clipped, so a card here is inside the field */
+
                       initial={reduced ? false : { y: "115%", rotate: 0, scale: 0.92 }}
                       animate={
                         fanUp
@@ -197,7 +178,7 @@ export default function PromptComposer({
                       }
                       transition={{
                         ...morph,
-                        /* rising, they come up one after another; sinking, the picked one goes last */
+
                         delay: reduced ? 0 : fanUp ? (hovered ? 0 : 0.05 + i * 0.045) : sinking ? 0.06 : 0,
                         opacity: fade(),
                       }}
@@ -205,7 +186,7 @@ export default function PromptComposer({
                     >
                       <motion.span
                         className="pcmp__cardFace"
-                        /* the documents card's dog-ear folds further back on hover */
+
                         initial={false}
                         animate={{ "--pcmp-peel": a.skin === "docs" && lifted && !reduced ? 1.2 : 1 } as Record<string, number>}
                         transition={morph}
@@ -222,7 +203,6 @@ export default function PromptComposer({
                 })}
               </div>
 
-              {/* the field itself */}
               <div className="pcmp__bar">
                 <div className="pcmp__typer">
                   <AnimatePresence mode="popLayout" initial={false}>
@@ -269,7 +249,6 @@ export default function PromptComposer({
                       onKeyDown={onInputKey}
                       autoComplete="off"
                     />
-                    {/* the placeholder, drawn so it can change through a blur */}
                     <AnimatePresence mode="popLayout" initial={false}>
                       {text === "" && (
                         <motion.span
@@ -316,7 +295,6 @@ export default function PromptComposer({
                       </motion.svg>
                     </motion.button>
 
-                    {/* send, inside the field: it fills once there is something to send */}
                     <motion.button
                       type="submit"
                       className="pcmp__send"
@@ -348,9 +326,6 @@ export default function PromptComposer({
   );
 }
 
-/* ------------------------------------------------------------- card art -- */
-
-/* each card's drawing, in the faint grey the reference draws them in; hovered, it comes to life */
 function CardArt({ id, live }: { id: Skin; live: boolean }) {
   const reduced = useReducedMotion();
   const go = live && !reduced;
@@ -413,7 +388,7 @@ function CardArt({ id, live }: { id: Skin; live: boolean }) {
   }
 
   if (id === "voice") {
-    /* a message bubble; hovered, its dots take turns, as if being typed */
+
     return (
       <svg className="pcmp__art" viewBox="0 0 80 64" fill="none" aria-hidden="true">
         <motion.g style={spin} animate={go ? { y: -2, rotate: 3 } : { y: 0, rotate: 0 }} transition={morph}>

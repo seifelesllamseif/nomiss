@@ -1,11 +1,3 @@
-/* ===========================================================================
-   Task Card.
-
-   A card that fills its container: header, progress pill, tasks on a
-   connector tree, a read-only Status pill, and the people who changed it. Every colour is a token, and
-   the dark set swaps in on data-theme="dark" with a short cross-fade.
-=========================================================================== */
-
 .ptask {
   --ptask-surface: #ffffff;
   --ptask-hover: #f4f4f5;
@@ -50,7 +42,7 @@
   --ptask-check-tick: #141416;
   --ptask-ring: rgb(244 244 245 / 0.3);
   --ptask-shadow-hair: 0 0 0 0 transparent;
-  /* on dark, depth comes from a top highlight and the border; shadows stay short */
+
   --ptask-shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 14px -8px rgb(0 0 0 / 0.45);
   --ptask-shadow-pop: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 2px 4px rgb(0 0 0 / 0.3), 0 12px 24px -10px rgb(0 0 0 / 0.6);
 }
@@ -69,8 +61,6 @@
   appearance: none;
 }
 
-/* the theme cross-fade, on every surface that takes a colour. Shadows are left out on purpose:
-   repainting a blurred shadow on every frame of a fade is what makes a theme change stutter */
 .ptask__card,
 .ptask__card * {
   transition-property: background-color, border-color, color, fill, stroke;
@@ -78,7 +68,6 @@
   transition-timing-function: ease;
 }
 
-/* status tones */
 .ptask [data-tone="red"] { --t-bg: #fee2e2; --t-border: #fecaca; --t-text: #b91c1c; --t-dot: #ef4444; }
 .ptask [data-tone="orange"] { --t-bg: #ffedd5; --t-border: #fed7aa; --t-text: #c2410c; --t-dot: #f97316; }
 .ptask [data-tone="blue"] { --t-bg: #dbeafe; --t-border: #bfdbfe; --t-text: #1d4ed8; --t-dot: #3b82f6; }
@@ -93,8 +82,6 @@
 .ptask[data-theme="dark"] [data-tone="amber"] { --t-bg: rgb(245 158 11 / 0.14); --t-border: rgb(245 158 11 / 0.28); --t-text: #fcd34d; }
 .ptask[data-theme="dark"] [data-tone="violet"] { --t-bg: rgb(139 92 246 / 0.16); --t-border: rgb(139 92 246 / 0.3); --t-text: #c4b5fd; }
 .ptask[data-theme="dark"] [data-tone="green"] { --t-bg: rgb(34 197 94 / 0.14); --t-border: rgb(34 197 94 / 0.28); --t-text: #86efac; }
-
-/* ---------- card ---------- */
 
 .ptask__card {
   width: 100%;
@@ -147,8 +134,6 @@
 .ptask button:focus-visible {
   box-shadow: 0 0 0 2px var(--ptask-ring);
 }
-
-/* ---------- progress ---------- */
 
 .ptask__progressRow {
   margin-top: 12px;
@@ -204,8 +189,6 @@
   background: var(--ptask-bar);
 }
 
-/* ---------- subtasks ---------- */
-
 .ptask__tasks {
   position: relative;
   margin: 0 0 0 21px;
@@ -227,8 +210,6 @@
   stroke: var(--ptask-line);
 }
 
-/* a row is 36px on one line and grows as its label wraps; the checkbox stays on the first line,
-   18px down, where the tree's branch lands */
 .ptask__task {
   position: relative;
   padding: 3px 0;
@@ -284,8 +265,6 @@
   user-select: none;
 }
 
-/* ---------- properties ---------- */
-
 .ptask__props {
   margin-top: 8px;
 }
@@ -339,8 +318,6 @@
 .ptask__pillLabel > span {
   display: inline-block;
 }
-
-/* ---------- people ---------- */
 
 .ptask__people {
   display: flex;

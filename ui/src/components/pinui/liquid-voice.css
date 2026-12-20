@@ -1,14 +1,3 @@
-/* ===========================================================================
-   Liquid Voice.
-
-   A WebGL 2 sky with a liquid-glass pill on it, and the pill's controls laid
-   over the glass in HTML. The box is 16:10 (capped to the window's height),
-   or the whole container when it fills. The controls' colours are tokens that
-   swap on data-theme="dark"; the sky and the glass are lit by the theme in the
-   shader. Until the first GPU frame, and for good without WebGL 2, the sky
-   is a CSS gradient and the pill a backdrop-filter glass.
-=========================================================================== */
-
 .plvoice {
   --plvoice-bar: #050b14;
   --plvoice-x-bg: #060606;
@@ -54,7 +43,6 @@
   background-color: #060b1c;
 }
 
-/* filling its container: the sky is the whole box, edge to edge */
 .plvoice[data-fill] {
   height: 100%;
   aspect-ratio: auto;
@@ -82,7 +70,6 @@
   opacity: 1;
 }
 
-/* the pill: placed and sized by the frame loop, over the glass the shader draws */
 .plvoice__pill {
   position: absolute;
   left: 0;
@@ -238,7 +225,6 @@
   pointer-events: none;
 }
 
-/* the words heard so far, on the sky under the pill: three lines, the newest kept in view */
 .plvoice__heard {
   position: absolute;
   left: 16px;

@@ -1,6 +1,3 @@
-// Add a phase of the project's own: a name, where it sits, what it is for.
-// Under `nomiss serve` it is written into the map, so the agent sees it;
-// in a static page it stays in this browser.
 import { useState } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -9,7 +6,6 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DATA, addPhase, canWrite, num, stage, write } from "@/data"
 
-// After a blueprint phase only: the map places its own phases by those.
 const AFTER = DATA.phases.filter((p) => !p.mine)
 
 export function AddPhaseDialog({ open, onClose }: { open: boolean; onClose: () => void }) {

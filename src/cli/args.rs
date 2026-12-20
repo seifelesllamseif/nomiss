@@ -1,0 +1,44 @@
+use crate::helpers::git;
+use crate::helpers::path::absolute;
+use crate::store::Project;
+use std::env;
+use std::path::{Path, PathBuf};
+
+const DEFAULT_PORT: u16 = 6420;
+
+pub struct Args {
+    pub command: Option<String>,
+    pub dir: PathBuf,
+    pub port: u16,
+}
+
+impl Args {
+    pub fn parse(mut raw: Vec<String>) -> Args {
+        let port = take_flag(&mut raw, "--port").or_else(|| env::var("NOMISS_PORT").ok()).and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_PORT);
+        let command = raw.first().cloned();
+        let dir = project_dir(raw.get(1).map(String::as_str), command.as_deref() == Some("init"));
+        Args { command, dir, port }
+    }
+}
+
+fn take_flag(raw: &mut Vec<String>, name: &str) -> Option<String> {
+    let at = raw.iter().position(|a| a == name)?;
+    let value = raw.get(at + 1).cloned();
+    raw.drain(at..(at + 2).min(raw.len()));
+    value
+}
+
+fn project_dir(given: Option<&str>, init: bool) -> PathBuf {
+    let start = absolute(Path::new(given.unwrap_or(".")));
+    if given.is_some() {
+        return start;
+    }
+    if let Some(root) = start.ancestors().find(|dir| Project::has_map(dir)) {
+        return root.to_path_buf();
+    }
+    let repo_root = || git::output(&start, &["rev-parse", "--show-toplevel"]).map(|s| PathBuf::from(s.trim())).filter(|p| !p.as_os_str().is_empty());
+    if init && let Some(root) = repo_root() {
+        return root;
+    }
+    start
+}

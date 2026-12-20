@@ -1,4 +1,3 @@
-// What the marks on the canvas mean. Shown on request (the help button), never always on.
 import { StatusIcon } from "@/status"
 import { STATUS, type Status } from "@/data"
 

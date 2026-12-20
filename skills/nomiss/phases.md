@@ -218,6 +218,7 @@ done means set up and proven, not finished.
 - **iteration**: Ask: how a learning becomes a change (the loop from 12 to 08).
 - **onboarding**: Look: first-run screens, empty states, welcome email.
 - **acquisition**: Look: SEO metadata, sitemap, robots, OG images, referral code. Ask: where do users come from?
+- **answer-engines**: Look: per-bot groups in `robots.txt` (search, live answers, training), `llms.txt` and Markdown page versions, JSON-LD with `@id` and `sameAs`, dated public figures, an OpenAPI file or MCP server for agents, the repo's description, topics, homepage link and README. Ask: what do assistants say about the product now? Should AI training be allowed?
 - **conversion**: Ask: the step from visitor to user, and its rate.
 - **performance-optimization**: Look: Core Web Vitals, image optimization, caching, the slow-query log and N+1 queries, mobile startup time and list rendering.
 - **cost-optimization**: Ask: the biggest line on the bill, and is it worth it?

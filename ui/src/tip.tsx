@@ -1,4 +1,3 @@
-// A label on hover for an icon-only button, with its keys when it has some.
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 

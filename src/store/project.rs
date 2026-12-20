@@ -1,0 +1,35 @@
+use super::{Steps, load_phases, load_steps};
+use crate::model::Document;
+use std::path::{Path, PathBuf};
+
+pub struct Project {
+    pub dir: PathBuf,
+    pub head: Option<Document>,
+    pub steps: Steps,
+    pub phases: Steps,
+}
+
+impl Project {
+    pub fn load(dir: &Path) -> Self {
+        let map = dir.join("map");
+        let head_file = map.join("MAP.md");
+        let head = head_file.exists().then(|| Document::load(&head_file));
+        Project { dir: dir.to_path_buf(), head, steps: load_steps(&map), phases: load_phases(&map) }
+    }
+
+    pub fn has_map(dir: &Path) -> bool {
+        dir.join("map").join("MAP.md").exists()
+    }
+
+    pub fn map_dir(&self) -> PathBuf {
+        self.dir.join("map")
+    }
+
+    pub fn types(&self) -> Vec<String> {
+        self.head.as_ref().map(|head| head.list("types")).unwrap_or_default()
+    }
+
+    pub fn is_skipped(&self, phase: &str) -> bool {
+        self.phases.get(phase).is_some_and(|p| p.is("status", "skipped"))
+    }
+}

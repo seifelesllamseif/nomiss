@@ -1,38 +1,20 @@
-/**
- * Liquid glass for the Reader Card.
- *
- * The optical model follows liquid-glass-studio (iyinchao/liquid-glass-studio):
- *   – a Snell's-law bevel: depth inside the edge → incidence angle → refracted
- *     angle (IOR) → displacement, strongest at the rim and fading inward
- *   – chromatic dispersion: R, G and B sampled with slightly different offsets
- *   – a fresnel rim light and an angled glare with a weaker opposite highlight
- *
- * Instead of a WebGL pass, the bevel is baked into a displacement map that an
- * SVG filter applies to the element's backdrop (`backdrop-filter: url(#…)`),
- * and the light (fresnel + glare) is baked into a transparent overlay image.
- * Chromium renders the full effect; other engines get a frosted fallback with
- * the same baked light. Every instance can be destroyed, leaving the element
- * exactly as it was found.
- */
-
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/* the classes the stylesheet styles the glass and its light by */
 const GLASS_CLASS = "prc-lg";
 const SHEEN_CLASS = "prc-lg__sheen";
 
 export type GlassOptions = {
-  /** px; null reads the element's own border-radius */
+
   radius: number | null;
-  /** refraction bevel depth, px */
+
   thickness: number;
-  /** refraction factor */
+
   ior: number;
-  /** maximum displacement at the rim, px */
+
   refraction: number;
-  /** R and B channel offset spread */
+
   dispersion: number;
-  /** backdrop blur, px */
+
   blur: number;
   saturate: number;
   fresnel: number;
@@ -41,7 +23,7 @@ export type GlassOptions = {
   glare: number;
   glareRange: number;
   glareHardness: number;
-  /** degrees; -135 is light from the top left */
+
   glareAngle: number;
   glareConvergence: number;
   glareOpposite: number;
@@ -68,7 +50,6 @@ const DEFAULTS: GlassOptions = {
   glareOpposite: 0.55,
 };
 
-/* read lazily: this module is imported on the server too, where there is no navigator */
 let svgBackdrop: boolean | null = null;
 function supportsSvgBackdrop(): boolean {
   if (svgBackdrop !== null) return svgBackdrop;
@@ -81,7 +62,6 @@ function supportsSvgBackdrop(): boolean {
   return svgBackdrop;
 }
 
-/* one hidden <svg> holds every instance's filter; it goes when the last one does */
 let defs: SVGDefsElement | null = null;
 let users = 0;
 function acquireDefs(): SVGDefsElement {
@@ -106,7 +86,6 @@ function releaseDefs() {
   }
 }
 
-/* signed distance and outward normal for a rounded rectangle centred at 0 */
 function roundedRect(px: number, py: number, hw: number, hh: number, r: number) {
   const qx = Math.abs(px) - (hw - r);
   const qy = Math.abs(py) - (hh - r);
@@ -122,7 +101,6 @@ function roundedRect(px: number, py: number, hw: number, hh: number, r: number) 
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
-/* the Snell bevel as an edge factor: 0 at depth ≥ thickness, ~1 at the rim */
 function edgeFactor(depth: number, thickness: number, ior: number) {
   if (depth >= thickness) return 0;
   const x = 1 - depth / thickness;
@@ -131,7 +109,6 @@ function edgeFactor(depth: number, thickness: number, ior: number) {
   return -Math.tan(thetaT - thetaI);
 }
 
-/* bake the displacement map (optional) and the light overlay, in CSS px */
 function bake(w: number, h: number, radius: number, o: GlassOptions, withMap: boolean) {
   const W = Math.max(2, Math.round(w));
   const H = Math.max(2, Math.round(h));
@@ -154,17 +131,17 @@ function bake(w: number, h: number, radius: number, o: GlassOptions, withMap: bo
 
   const maxEF = edgeFactor(0, o.thickness, o.ior) || 1;
   const glareA = (o.glareAngle * Math.PI) / 180;
-  /* the light only lives near the rim: skip the deep interior entirely */
+
   const reach = Math.max(o.fresnelRange, o.glareRange, withMap ? o.thickness : 0) + 1;
 
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4;
       const { d, nx, ny } = roundedRect(x + 0.5 - W / 2, y + 0.5 - H / 2, W / 2, H / 2, r);
-      const depth = -d; // > 0 inside
+      const depth = -d;
 
       if (D) {
-        /* sample inward along the normal, like a convex lens */
+
         const ef = depth > 0 ? edgeFactor(depth, o.thickness, o.ior) / maxEF : 0;
         D.data[i] = 128 + Math.round(-nx * ef * 127);
         D.data[i + 1] = 128 + Math.round(-ny * ef * 127);
@@ -173,10 +150,10 @@ function bake(w: number, h: number, radius: number, o: GlassOptions, withMap: bo
       }
 
       if (depth > -1 && depth < reach) {
-        const aa = clamp01(depth + 0.5); // anti-aliased coverage
+        const aa = clamp01(depth + 0.5);
         const fres = Math.pow(clamp01(1 - depth / o.fresnelRange), o.fresnelHardness);
         const geo = Math.pow(clamp01(1 - depth / o.glareRange), o.glareHardness);
-        const facing = Math.cos(Math.atan2(ny, nx) - glareA); // 1 faces the light
+        const facing = Math.cos(Math.atan2(ny, nx) - glareA);
         const side = facing >= 0 ? 1 : o.glareOpposite;
         const g = Math.pow(Math.abs(facing), o.glareConvergence) * side;
         const alpha = clamp01(fres * o.fresnel + geo * g * o.glare) * aa;
@@ -211,10 +188,6 @@ function readRadius(el: HTMLElement, o: GlassOptions) {
   return o.radius ?? (parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0);
 }
 
-/**
- * Turn a small floating control into refracting liquid glass. The element
- * needs a position other than static and a border-radius.
- */
 export function liquidGlass(el: HTMLElement, options: Partial<GlassOptions> = {}): Glass {
   const o = { ...DEFAULTS, ...options };
   const sheen = addSheen(el);
@@ -257,7 +230,7 @@ export function liquidGlass(el: HTMLElement, options: Partial<GlassOptions> = {}
     const h = el.offsetHeight;
     if (!w || !h) return;
     const radius = readRadius(el, o);
-    /* a press squashes the element with a transform, which leaves its box alone; only a real resize re-bakes */
+
     const key = `${w}x${h}r${radius}`;
     if (key === lastKey) return;
     lastKey = key;
@@ -304,16 +277,6 @@ export function liquidGlass(el: HTMLElement, options: Partial<GlassOptions> = {}
   };
 }
 
-/**
- * Glass for a large reading surface.
- *
- * Over a big panel the backdrop is already heavily blurred, so bevel
- * refraction is imperceptible there while costing a full-panel SVG filter on
- * every scroll frame. The sheet uses the browser's own GPU blur and saturation
- * instead, and keeps the same baked light, the fresnel rim and the angled
- * glare, which is what reads as glass. Its light is re-baked a beat after a
- * resize settles rather than on every frame of it.
- */
 export function glassSheet(el: HTMLElement, options: Partial<GlassOptions> = {}): Glass {
   const o = { ...DEFAULTS, ...options };
   const sheen = addSheen(el);

@@ -1,6 +1,3 @@
-// The canvas: every phase a column of step cards, seven to a row, panned and
-// zoomed by a transform on one element. Positions come from CSS grid layout;
-// only the transform and the wires are computed here.
 import { StackIcons } from "@/stack"
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn } from "@/lib/utils"
@@ -16,26 +13,24 @@ const PER_ROW = 7
 const SPOT = "nomiss-view:" + location.pathname
 const listeners = new Set<() => void>()
 
-// One canvas per page, so its view lives here, outside React: a wheel event
-// moves the world without re-rendering a hundred cards.
 export const viewport = {
   x: 0, y: 0, z: 1,
   canvas: null as HTMLElement | null,
   world: null as HTMLElement | null,
-  // Screen space the floating panels cover, kept clear when fitting.
+
   inset: { left: 0, top: 0, right: 0, bottom: 0 },
-  moved: false, // the last pointer gesture panned, so it was not a click
-  hand: false, // the hand tool, or Space held: everything pans, nothing is dragged
+  moved: false,
+  hand: false,
 }
 
 function apply(anim = false) {
   const { world, canvas, x, y, z } = viewport
   if (!world) return
   world.toggleAttribute("data-anim", anim)
-  world.toggleAttribute("data-far", z < 0.6) // labels drop to one line, as Figma's do
+  world.toggleAttribute("data-far", z < 0.6)
   world.style.transform = `translate(${x}px, ${y}px) scale(${z})`
   world.style.setProperty("--z", String(z))
-  // The dot grid moves with the world; below 50% it would turn to grey mush.
+
   if (canvas) { const g = 24 * (z < 0.5 ? z * 2 : z); canvas.style.backgroundSize = `${g}px ${g}px`; canvas.style.backgroundPosition = `${x}px ${y}px` }
   sessionStorage.setItem(SPOT, JSON.stringify({ x, y, z }))
   tick++
@@ -46,7 +41,6 @@ const subscribe = (l: () => void) => (listeners.add(l), () => { listeners.delete
 export const useZoom = () => useSyncExternalStore(subscribe, () => Math.round(viewport.z * 100))
 const useView = () => useSyncExternalStore(subscribe, () => tick)
 
-// No further out than a little past the whole map fitting the screen.
 const clamp = (z: number) => Math.min(4, Math.max(viewport.world ? fitZoom() * 0.8 : 0.05, 0.05, z))
 const area = () => {
   const c = viewport.canvas!, i = viewport.inset
@@ -64,8 +58,7 @@ export function zoomAt(z: number, px?: number, py?: number, anim = false) {
   if (preset) keepInView()
   apply(anim)
 }
-// After a zoom from a button or a key: a map smaller than the screen sits in
-// its middle; a larger one leaves no empty band at an edge.
+
 function keepInView() {
   const a = area(), m = all(), z = viewport.z, pad = 48
   const axis = (pos: number, start: number, size: number, from: number, len: number) =>
@@ -75,7 +68,7 @@ function keepInView() {
   viewport.y = axis(viewport.y, m.y - 56, m.h + 56, a.y, a.h)
 }
 type Rect = { x: number; y: number; w: number; h: number }
-// World coordinates from layout, so they hold while a zoom animates.
+
 function box(el: HTMLElement): Rect {
   let x = 0, y = 0
   for (let e: HTMLElement | null = el; e && e !== viewport.world; e = e.offsetParent as HTMLElement | null) { x += e.offsetLeft; y += e.offsetTop }
@@ -84,9 +77,6 @@ function box(el: HTMLElement): Rect {
 const col = (id: string) => document.getElementById("f:" + id)
 const card = (id: string) => document.getElementById("n:" + id)
 
-// Fit a world rect in the clear area. `label` keeps screen room above it for
-// the phase labels, which keep their screen size at any zoom. `top`: fit the
-// width only and start at the top, for columns taller than the window.
 function fit(r: Rect, maxZ = 1, top = false) {
   const a = area(), pad = 48, label = 56
   const z = clamp(Math.min((a.w - pad * 2) / r.w, top ? maxZ : (a.h - pad * 2 - label) / r.h, maxZ))
@@ -110,7 +100,7 @@ export function zoomTo(id: string | null) {
   if (c) { const b = box(c); fit({ x: fb.x - 40, y: b.y - 140, w: fb.w + 80, h: 280 }, 1) }
   else fit(fb, 1.5)
 }
-// Pan, without zooming, when the element is out of the clear area.
+
 export function reveal(id: string) {
   const el = card(id) ?? col(id)
   if (!el || !viewport.canvas) return
@@ -121,7 +111,7 @@ export function reveal(id: string) {
   viewport.y += a.y + a.h / 2 - (r.top + Math.min(r.height, a.h - 2 * m) / 2)
   apply(true)
 }
-// The current phase with its neighbours on either side.
+
 export function goHere() {
   if (!stage) return fitAll()
   const i = DATA.phases.indexOf(stage), rs = i - (i % PER_ROW)
@@ -137,8 +127,6 @@ export function restoreView() {
   return true
 }
 
-// ── where you dragged phases to: this browser's own, per map ──
-
 type Offsets = Record<string, { x: number; y: number }>
 const LAYOUT = "nomiss-layout:" + location.pathname
 const layoutListeners = new Set<() => void>()
@@ -150,8 +138,6 @@ const setOffsets = (o: Offsets) => {
 }
 export const useLayout = () => useSyncExternalStore((l) => (layoutListeners.add(l), () => { layoutListeners.delete(l) }), () => offsets)
 export const autoLayout = () => setOffsets({})
-
-// ── the canvas element: pan and zoom gestures ──
 
 export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackground: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -168,7 +154,7 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       const r = el.getBoundingClientRect()
-      // A pinch arrives as ctrl + wheel, in larger steps than a mouse wheel with cmd.
+
       if (e.ctrlKey || e.metaKey) zoomAt(viewport.z * Math.exp(-e.deltaY * (e.ctrlKey && !e.metaKey ? 0.01 : 0.002)), e.clientX - r.left, e.clientY - r.top)
       else { viewport.x -= e.deltaX; viewport.y -= e.deltaY; apply() }
     }
@@ -191,7 +177,7 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
       apply()
     }
     const up = () => {
-      // The hand pans; a press that did not move still opens what it was on.
+
       if (drag && !viewport.moved) drag.hit ? drag.hit.click() : live.current.tool === "move" && !live.current.space && live.current.onBackground()
       drag = null
       setGrabbing(false)
@@ -229,20 +215,15 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
   )
 }
 
-// ── the world: phases, cards and the lines between them ──
-
 type Wire = { d: string; feed?: boolean; here?: boolean }
 
-// Phase to phase: right into the next column's first card; at the end of a
-// row, down and back round to the start of the next. The arrows into and out
-// of the project's own phase are marked, to move when Settings says so.
 function phaseWires(): Wire[] {
   const bs = DATA.phases.map((p) => box(col(p.id)!)), out: Wire[] = []
   const at = stage ? DATA.phases.indexOf(stage) : -1
   for (let i = 0; i < bs.length - 1; i++) {
     const a = bs[i], b = bs[i + 1], y = (r: Rect) => r.y + 18, here = i === at - 1 || i === at
     if (Math.abs(a.y - b.y) < 1 && b.x > a.x) out.push({ here, d: `M${a.x + a.w + 8},${y(a)} L${b.x - 8},${y(b)}` })
-    // Moved, but still to the right: one curve across.
+
     else if (b.x > a.x + a.w + 16) { const m = (a.x + a.w + b.x) / 2; out.push({ here, d: `M${a.x + a.w + 8},${y(a)} C${m},${y(a)} ${m},${y(b)} ${b.x - 8},${y(b)}` }) }
     else {
       const bottom = Math.max(...bs.filter((r) => Math.abs(r.y - a.y) < 1).map((r) => r.y + r.h)) + 24, cx = a.x + a.w / 2
@@ -257,7 +238,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
   filter: Filter
   onStep: (id: string) => void
   onPhase: (id: string) => void
-  version?: string | null // only so the memo redraws when the shown version changes
+  version?: string | null
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const lines = useRef<SVGSVGElement>(null)
@@ -266,9 +247,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
   const [flow, setFlow] = useState<Wire[]>([])
   const [rels, setRels] = useState<Wire[]>([])
   const sel = selected ? stepById.get(selected) : undefined
-  // Drag a phase by its label, as a frame in Figma. Moves the element while
-  // dragging; the lines redraw when it is dropped.
-  // Only the phase moves, outlined and above the rest; its arrows follow it.
+
   const drag = (id: string) => (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 || viewport.hand) return
     const el = col(id)!, start = { x: e.clientX, y: e.clientY }, o = offsets[id] ?? { x: 0, y: 0 }
@@ -350,7 +329,6 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
         const { written, settled: n } = settled(ph)
         return (
           <section key={ph.id} id={"f:" + ph.id} aria-label={`${num(ph.num)} ${ph.title}`} style={{ left: layout[ph.id]?.x ?? 0, top: layout[ph.id]?.y ?? 0 }} className={cn("group/phase relative flex flex-col gap-2 rounded-xl data-dragging:z-10 data-dragging:outline-2 data-dragging:outline-offset-8 data-dragging:outline-ring", outOfScope(ph) && "hatched -m-3 p-3")}>
-            {/* Counter-scaled below 100%, so the label keeps its screen size as in Figma; above it, it grows with the cards. */}
             <button
               type="button"
               data-hit
@@ -405,7 +383,6 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
   )
 })
 
-// "Add step": a quiet row that turns into a text field. Yours only, in this browser.
 export function AddInline({ label, onAdd, className }: { label: string; onAdd: (title: string) => void; className?: string }) {
   const [editing, setEditing] = useState(false)
   if (!editing)
@@ -430,7 +407,6 @@ export function AddInline({ label, onAdd, className }: { label: string; onAdd: (
   )
 }
 
-// A phase's steps as one thin bar, a segment per status, then the count settled.
 const ORDER: [Status, string][] = [["done", "bg-success"], ["in-progress", "bg-info"], ["missed", "bg-warning"], ["blocked", "bg-destructive"], ["deferred", "bg-muted-foreground/40"], ["n/a", "bg-muted-foreground/40"]]
 function Progress({ items, label }: { items: { status: Status }[]; label: string }) {
   const w = items.filter((i) => i.status !== "unwritten")
@@ -446,8 +422,6 @@ function Progress({ items, label }: { items: { status: Status }[]; label: string
 
 export const isPhase = (id: string | null) => !!id && phaseById.has(id)
 
-// The whole map small, bottom right, with the part on screen outlined. Click or
-// drag in it to move there.
 export function Minimap() {
   useView()
   useLayout()
@@ -459,7 +433,7 @@ export function Minimap() {
   const k = Math.min(168 / m.w, 104 / m.h), W = m.w * k, H = m.h * k
   const cards = DATA.phases.flatMap((ph) => ph.items.map((s) => box(card(s.id)!)))
   const a = area(), z = viewport.z
-  // The part on screen, cut to the map's box so its outline is never clipped.
+
   const inset = 1.5 / k, v0 = { x: (a.x - viewport.x) / z, y: (a.y - viewport.y) / z }, v1 = { x: v0.x + a.w / z, y: v0.y + a.h / z }
   const cl = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
   const x0 = cl(v0.x, m.x + inset, m.x + m.w - inset - 8 / k), y0 = cl(v0.y, m.y + inset, m.y + m.h - inset - 8 / k)

@@ -1,5 +1,3 @@
-// Settings: one quiet page of choices, each shown as what it looks like.
-// Everything here is this browser's own (prefs.ts, theme.ts).
 import { useId } from "react"
 import { motion } from "motion/react"
 import { Check } from "lucide-react"
@@ -14,7 +12,6 @@ import { cn } from "@/lib/utils"
 
 const spring = { type: "spring", visualDuration: 0.3, bounce: 0.15 } as const
 
-// A small picture of the canvas: page, a few cards, a line between.
 function Mini({ dark, pattern }: { dark?: boolean; pattern?: Background }) {
   const bg = dark ? "#0a0a0a" : "#fafafa", card = dark ? "#1c1c1c" : "#fff", edge = dark ? "#2e2e2e" : "#e5e5e5", ink = dark ? "#3a3a3a" : "#d4d4d4"
   const id = useId()
@@ -50,7 +47,6 @@ function Tiles<T extends string>({ label, value, onChange, options }: { label: s
   )
 }
 
-// A few words to pick from; the thumb slides to the one picked.
 function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: [T, string][] }) {
   const id = useId()
   return (

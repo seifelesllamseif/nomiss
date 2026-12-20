@@ -5,47 +5,34 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { animate } from "motion/react";
 import "./chips.css";
 
-/* ------------------------------------------------------------------ props -- */
-
 export type ChipItem = { id: string; label: string; icon?: React.ReactNode; count?: number };
 
 export type ChipsProps = {
-  /** "light" chips on paper, or "dark" chips on graphite. */
+
   theme?: "light" | "dark";
-  /** Chip radius, clamped to 0 to 40px. */
+
   corner?: number;
-  /** How far the cast shadow is thrown, 0 to 100. */
+
   shadow?: number;
-  /** 2 to 8 chips, laid out in rows of up to four. */
+
   items: ChipItem[];
-  /** The selected chip's id, or `null` for none. */
+
   value: string | null;
-  /** Fired with the picked chip's id, or `null` when the selected chip is picked again. */
+
   onChange: (value: string | null) => void;
-  /** Synthesised press, release, select and hover cues. */
+
   sound?: boolean;
 };
-
-/* ---------------------------------------------------------------- springs -- */
 
 const SOFT = { type: "spring", stiffness: 420, damping: 30, mass: 0.7 } as const;
 const SNAP = { type: "spring", stiffness: 900, damping: 26, mass: 0.5 } as const;
 const POP = { type: "spring", stiffness: 700, damping: 18, mass: 0.6 } as const;
 const ENTRY = { type: "spring", stiffness: 260, damping: 22, mass: 0.9 } as const;
 
-/** How far a chip is still lifted while held down, in px. */
 const DOWN = 1;
 const PER_ROW = 4;
 const MAX = 8;
 
-/* ------------------------------------------------------------------ sound -- */
-
-/**
- * Synthesised, so nothing has to be downloaded. A click is a noise transient
- * through a bandpass (the plastic) plus a pitched body that drops fast (the
- * travel); that is what reads as tactile rather than as a beep. Kept quiet:
- * it should sit under the interaction.
- */
 function useChipSound(enabled: boolean) {
   const engine = useRef<{ ctx: AudioContext; master: GainNode; noise: AudioBuffer } | null>(null);
   const on = useRef(enabled);
@@ -96,7 +83,7 @@ function useChipSound(enabled: boolean) {
       if (noise > 0) {
         const src = ctx.createBufferSource();
         src.buffer = e.noise;
-        /* never twice the same */
+
         src.playbackRate.value = 0.8 + Math.random() * 0.5;
         const bp = ctx.createBiquadFilter();
         bp.type = "bandpass";
@@ -130,11 +117,11 @@ function useChipSound(enabled: boolean) {
     unlock: () => {
       if (on.current) ensure();
     },
-    /* a chip going down onto its edge */
+
     press: () => voice({ f: 240, f2: 110, dur: 0.055, g: 0.26, noise: 0.8, nf: 3100, q: 1.1 }),
-    /* it coming back up; lighter, brighter */
+
     release: () => voice({ f: 330, f2: 220, dur: 0.034, g: 0.11, noise: 0.55, nf: 5400, q: 1.5 }),
-    /* the chip that just became the selected one */
+
     select: () => {
       voice({ f: 250, f2: 105, dur: 0.06, g: 0.27, noise: 0.78, nf: 2900, q: 1.1 });
       voice({ f: 560, f2: 300, dur: 0.13, g: 0.08, noise: 0.12, nf: 2200, type: "sine", delay: 0.014 });
@@ -148,20 +135,6 @@ function useChipSound(enabled: boolean) {
   }).current;
 }
 
-/* -------------------------------------------------------------- component -- */
-
-/**
- * A list of 3D chips with a real press.
- *
- * Each chip is extruded: its lip is a hard box-shadow `--lift` px deep, and
- * pressing it drives the chip down by exactly that much while the lip shrinks
- * to match, so it travels onto its own edge rather than just shrinking. The
- * soft ground shadow squashes as it goes down. The selected chip stays pressed
- * in, inverted, one pixel proud of the surface.
- *
- * Here it filters steps by status: pick a chip to show only those steps, pick
- * it again to clear. Every transform is Motion's; the parent owns the value.
- */
 export default function Chips({
   corner = 20,
   shadow = 50,
@@ -174,15 +147,14 @@ export default function Chips({
   const sfx = useChipSound(sound);
   const rootRef = useRef<HTMLDivElement>(null);
   const chipRefs = useRef(new Map<string, HTMLButtonElement>());
-  /* what the chips show right now; it runs ahead of `value` between a press and the parent's answer */
+
   const shownRef = useRef(value);
 
   const visible = items.slice(0, MAX);
   const ids = visible.map((item) => item.id).join("\n");
 
-  /* the press travel, from the stylesheet; it is smaller at phone width */
   const edge = useCallback(() => {
-    /* declared on the list, which is inside the container its size is queried from */
+
     const list = rootRef.current?.querySelector(".pchips__list");
     if (!list) return 7;
     return parseFloat(getComputedStyle(list).getPropertyValue("--pchips-edge")) || 7;
@@ -208,7 +180,6 @@ export default function Chips({
     [edge],
   );
 
-  /* every chip straight to its resting state, no animation */
   const settle = useCallback(() => {
     const full = edge();
     chipRefs.current.forEach((el) => {
@@ -220,7 +191,6 @@ export default function Chips({
     });
   }, [edge]);
 
-  /* entrance: the rows drop in, chip by chip, and again whenever the set of chips changes */
   useLayoutEffect(() => {
     settle();
     const chips = visible.map((item) => chipRefs.current.get(item.id)).filter(Boolean) as HTMLButtonElement[];
@@ -229,17 +199,16 @@ export default function Chips({
       animate(el, { opacity: [0, 1] }, { duration: 0.22, delay: i * 0.055, ease: "easeOut" });
       animate(el, { y: [restY(el) - 28, restY(el)], scale: [0.9, 1] }, { ...ENTRY, delay: i * 0.055 });
     });
-    /* a hidden tab never runs those frames; never leave a chip stranded */
+
     const rescue = window.setTimeout(() => {
       chips.forEach((el) => {
         if (el.style.opacity === "0") el.style.opacity = "";
       });
     }, 1400);
     return () => window.clearTimeout(rescue);
-    /* the entrance belongs to the set of chips, not to every render */
+
   }, [ids]);
 
-  /* keep the press depth right when the chips change size */
   useEffect(() => {
     const root = rootRef.current;
     if (!root || typeof ResizeObserver === "undefined") return;
@@ -255,13 +224,12 @@ export default function Chips({
     return () => observer.disconnect();
   }, [edge, settle]);
 
-  /* move the chips from what they show to `next` */
   function apply(next: string | null) {
     const prev = shownRef.current;
     shownRef.current = next;
     chipRefs.current.forEach((el, chipId) => {
       const icon = el.querySelector<HTMLElement>(".pchips__icon");
-      /* written now rather than on the next render, so `depth` reads the new state */
+
       el.dataset.selected = String(chipId === next);
       if (chipId === next) {
         depth(el, DOWN);
@@ -283,7 +251,6 @@ export default function Chips({
     onChange(next);
   }
 
-  /* the value changed from outside (a reset, another control): follow it */
   useLayoutEffect(() => {
     if (value !== shownRef.current) apply(value);
   });
@@ -319,7 +286,7 @@ export default function Chips({
         try {
           chip.setPointerCapture(event.pointerId);
         } catch {
-          /* capture is a nicety */
+
         }
         sfx.press();
         depth(chip, DOWN);
@@ -341,7 +308,6 @@ export default function Chips({
     };
   }
 
-  /* the handlers hold a little per-chip state, so they are made once per chip */
   const handlers = useRef(new Map<string, ReturnType<typeof wire>>());
   const handlersFor = (item: { id: string }) => {
     let h = handlers.current.get(item.id);

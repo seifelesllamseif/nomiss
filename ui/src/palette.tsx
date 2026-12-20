@@ -1,6 +1,3 @@
-// ⌘K: search the map and run anything, after reelhouse's palette. Empty, it's short: the steps last opened here, the
-// main places as tiles, a few actions. Typed, every step, phase, place, action and person is found, grouped, best
-// group first. A prefix narrows it: > steps, # phases, / go to, ! actions, @ people.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { CornerDownLeft, Layers2, Search, type LucideIcon } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
@@ -34,7 +31,7 @@ const byGroup = <T,>(items: T[], groupOf: (t: T) => Group): [Group, T[]][] => {
   for (const t of items) out.set(groupOf(t), [...(out.get(groupOf(t)) ?? []), t])
   return [...out]
 }
-// Every word must match: the start of the label beats a word in it, beats anywhere in it, beats the hint or keys.
+
 function scoreOf(label: string, more: string, query: string): number {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
   const l = label.toLocaleLowerCase()
@@ -52,17 +49,15 @@ const since = (ms: number) => {
   return m < 1 ? "now" : m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`
 }
 
-// Steps opened from here, newest first.
 const RECENT_KEY = "nomiss-recent"
 const recent = (): string[] => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") } catch { return [] } }
-const remember = (id: string) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 4))) } catch { /* private mode */ } }
+const remember = (id: string) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 4))) } catch {  } }
 
-// The newest dated change; an uncommitted edit has no date.
 const changed = (s: Step) => { const d = s.history.find((v) => v.date)?.date; return d ? Date.parse(d) : 0 }
 const TONE: Partial<Record<Status, string>> = { done: "bg-success", "in-progress": "bg-info", missed: "bg-warning", blocked: "bg-destructive" }
 const WORD: Partial<Record<Status, string>> = { done: "text-success", "in-progress": "text-info", missed: "text-warning", blocked: "text-destructive" }
 const BY_STATUS: Partial<Record<Status, number>> = { done: 4, "in-progress": 2, missed: 0, blocked: 0, "not-started": 0 }
-// Tasks done out of four; with no tasks, how far the status says it is (n/a, deferred, unwritten: no bars).
+
 const barsOf = (s: Step): Bars | undefined => {
   const st = statusOf(s)
   const n = s.tasks?.length ? Math.round((s.tasks.filter((t) => t.done).length / s.tasks.length) * 4) : BY_STATUS[st]
@@ -113,7 +108,6 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
       ]
     }
 
-    // who changed what: their count, and the step they last touched
     const people = new Map<string, { n: number; at: number; step: string }>()
     for (const s of steps) for (const v of s.history) {
       if (!v.author) continue
@@ -139,7 +133,7 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
       .filter((r) => r.score > 0)
     const groups = byGroup(found, (r) => r.group).map(([g, items]) => [g, [...items].sort((a, b) => b.score - a.score)] as const)
     groups.sort(([ga, a], [gb, b]) => b[0].score - a[0].score || ORDER.indexOf(ga) - ORDER.indexOf(gb))
-    // unscoped, each group shows its best few and a way to see the rest under its prefix
+
     return groups.flatMap(([g, items]) => {
       if (scope !== "all" || items.length <= CAP) return items
       return [...items.slice(0, CAP), { id: `more:${g}`, label: `Show all ${items.length}`, icon: Search, group: g, scope: items[0].scope, more: items[0].scope, run: () => {} } satisfies Row]
@@ -158,7 +152,7 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
     onClose()
     r.run()
   }
-  // the first screen's tiles move as a grid with the arrows
+
   const tiles = rows.flatMap((r, i) => (r.group === "Places" ? [i] : []))
   const [first, last] = [tiles[0] ?? -1, tiles[tiles.length - 1] ?? -1]
   const inTiles = first >= 0 && active >= first && active <= last
@@ -182,12 +176,10 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent showCloseButton={false} aria-describedby={undefined} className="top-[10vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogTitle className="sr-only">Search and run</DialogTitle>
-        {/* its own layer: on the panel, cn would take bg-noise for a colour and drop bg-popover */}
         <span aria-hidden className="bg-noise pointer-events-none absolute inset-0 before:opacity-[0.035]!" />
         <div className="flex items-center gap-2.5 border-b px-4">
           <Search className="size-[18px] shrink-0 text-muted-foreground" />
           {label && <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">{label}</span>}
-          {/* scoped, the box holds the words only; the prefix shows as the chip */}
           <input autoFocus value={label ? query.trimStart().slice(1).trimStart() : query} onChange={(e) => setQuery(label ? `${prefixOf(scope)} ${e.target.value}` : e.target.value)} onKeyDown={keys} dir="auto"
             role="combobox" aria-expanded aria-controls="palette-list" aria-activedescendant={rows[active] ? `palette-${active}` : undefined} aria-label="Search and run"
             placeholder={label ? `Search ${label}…` : "Search steps, or run…"}
