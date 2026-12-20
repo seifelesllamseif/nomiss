@@ -17,6 +17,9 @@ impl Report {
             let step = file.trim_start_matches("map/").trim_end_matches(".md").trim_end_matches("/_phase").to_string();
             return Some(Next { step, action: format!("fix {entry}") });
         }
+        if let Some(entry) = self.gaps.iter().find(|gap| gap.starts_with("MAP: ")) {
+            return Some(Next { step: "MAP".into(), action: format!("fix map/MAP.md: {}", &entry[5..]) });
+        }
         if let Some(id) = first(&self.missed).or_else(|| first(&self.behind)) {
             return Some(self.undecided(blueprint, id));
         }

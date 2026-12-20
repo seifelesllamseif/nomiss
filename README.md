@@ -337,8 +337,10 @@ chosen before anyone writes "technology selection"): give it a file under
   (a phase before `stage`). Opening a file is not a decision.
 - **stale**: the blueprint guidance changed since the node was decided
   (`guidance` < the node's `version`). Re-read it and update the node.
-- **gaps**: in progress with no decision, done with no evidence, or evidence
-  that names no URL, commit, PR (`#142`) or file that exists in the project.
+- **gaps**: a `map/MAP.md` still holding what `init` wrote (the placeholder
+  description, empty `types`), in progress with no decision, done with no
+  evidence, or evidence that names no URL, commit, PR (`#142`) or file that
+  exists in the project.
   A folder, or a file under `map/`, is not proof.
 - **invalid**: files check cannot trust: no frontmatter, a status that is not
   one of the six, a `stage` that is not a phase number.
@@ -349,9 +351,10 @@ chosen before anyone writes "technology selection"): give it a file under
   marked `scope: later` (04 in v1) are never reported.
 
 Last comes **NEXT**: the one step to do now, and what to do with it. Invalid
-files come first, then missed, behind, stale, gaps, unknown, and only then the
-earliest step not started. A step whose `depends_on` names a step the project
-has not decided yet gives way to that step first.
+files come first, then an unfinished `map/MAP.md` (no description yet, or no
+`types`, which decide what counts), then missed, behind, stale, gaps, unknown,
+and only then the earliest step not started. A step whose `depends_on` names a
+step the project has not decided yet gives way to that step first.
 
 `nomiss check --json` prints the same report as JSON for agents and scripts:
 every list by name, `failing`, and `next` as `{ "step", "action" }`. Without a

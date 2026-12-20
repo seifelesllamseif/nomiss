@@ -9,7 +9,8 @@ pub use report::Report;
 
 use crate::model::{Document, Value};
 use crate::store::blueprint::applies;
-use crate::store::{Blueprint, Project};
+use crate::helpers::fs::read;
+use crate::store::{Blueprint, DESCRIBE_ME, Project};
 use scope::Scope;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -19,10 +20,23 @@ pub const STATUSES: [&str; 6] = ["not-started", "in-progress", "done", "deferred
 pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     let mut report = Report::default();
     let scope = Scope::new(blueprint, project, &mut report);
+    check_head(blueprint, project, &mut report);
     check_phase_files(blueprint, project, &mut report);
     check_unopened(&scope, &mut report);
     check_step_files(&scope, &mut report);
     report
+}
+
+fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
+    if read(&project.map_dir().join("MAP.md")).contains(DESCRIBE_ME) {
+        report.gaps.push("MAP: still says \"What this project is\"; write what it is, who uses it, whether it is live".into());
+    }
+    if let Some(known) = &blueprint.known_types
+        && project.head.is_some()
+        && project.types().is_empty()
+    {
+        report.gaps.push(format!("MAP: types is empty; list what it ships, any of: {}", known.join(", ")));
+    }
 }
 
 fn check_phase_files(blueprint: &Blueprint, project: &Project, report: &mut Report) {

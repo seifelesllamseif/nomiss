@@ -2,7 +2,7 @@ use crate::assets;
 use crate::helpers::fs::link_dir;
 use crate::helpers::git;
 use crate::helpers::path::{basename, user_home};
-use crate::store::Blueprint;
+use crate::store::{Blueprint, DESCRIBE_ME};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -36,7 +36,7 @@ fn write_head(dir: &Path) -> io::Result<()> {
     }
     let types = Blueprint::installed().known_types.unwrap_or_default().join(", ");
     let name = package_name(dir).unwrap_or_else(|| basename(dir));
-    fs::write(&head, format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\ntypes: []   # what it ships, any of: {types}\n---\n\n# {name}\n\nWhat this project is, in two or three sentences.\n"))?;
+    fs::write(&head, format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\ntypes: []   # what it ships, any of: {types}\n---\n\n# {name}\n\n{DESCRIBE_ME}\n"))?;
     println!("created {}", head.display());
     Ok(())
 }

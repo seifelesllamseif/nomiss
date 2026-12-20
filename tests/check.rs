@@ -177,3 +177,18 @@ fn a_folder_or_a_map_file_is_not_evidence() {
         "08-implementation/auth: Evidence names no URL, commit, PR or existing file",
     ]);
 }
+
+#[test]
+fn an_unfinished_map_head_is_a_gap() {
+    let blueprint = tree(&[("_types.md", &fm("types: [web, library]", "")), ("01-idea/_phase.md", &fm("title: x\nnodes: []", ""))]);
+    let fresh = tree(&[("map/MAP.md", &fm("stage: 1\ntypes: []", "\n# shop\n\nWhat this project is, in two or three sentences.\n"))]);
+    let report = run_check(&fresh, &blueprint);
+    assert_eq!(report.gaps, [
+        "MAP: still says \"What this project is\"; write what it is, who uses it, whether it is live",
+        "MAP: types is empty; list what it ships, any of: web, library",
+    ]);
+    assert!(report.next(&Blueprint::load(&blueprint)).unwrap().action.starts_with("fix map/MAP.md: still says"));
+
+    let filled = tree(&[("map/MAP.md", &fm("stage: 1\ntypes: [web]", "\n# shop\n\nA small online shop, not live yet.\n"))]);
+    assert!(run_check(&filled, &blueprint).gaps.is_empty());
+}

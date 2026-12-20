@@ -2,6 +2,8 @@ use super::{Steps, load_phases, load_steps};
 use crate::model::Document;
 use std::path::{Path, PathBuf};
 
+pub const DESCRIBE_ME: &str = "What this project is, in two or three sentences.";
+
 pub struct Project {
     pub dir: PathBuf,
     pub head: Option<Document>,
