@@ -63,8 +63,6 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - run: packaging/npm/publish.sh "${GITHUB_REF_NAME#v}" dist
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   homebrew:
     needs: release
@@ -110,7 +108,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npx --yes "nomiss@${GITHUB_REF_NAME#v}" --version
+      - run: |
+          for i in $(seq 20); do npm view "nomiss@${GITHUB_REF_NAME#v}" version && break; sleep 15; done
+          npx --yes "nomiss@${GITHUB_REF_NAME#v}" --version
         shell: bash
       - if: runner.os == 'macOS'
         run: brew install seifelesllamseif/tap/nomiss && nomiss --version
