@@ -113,3 +113,29 @@ fn leaves_out_steps_for_other_project_types() {
     assert_eq!(check("stage: 10").missed.len(), 3);
     assert_eq!(check("stage: 10\ntypes: [web, tv]").invalid, ["map/MAP.md: type \"tv\" is not one of web, mobile, library"]);
 }
+
+#[test]
+fn next_names_the_most_urgent_step() {
+    let blueprint = tree(&[
+        ("10-deployment/_phase.md", &fm("title: x\nnodes: [rollback, dns]", "")),
+        ("10-deployment/rollback.md", &fm("version: 1", "")),
+        ("10-deployment/dns.md", &fm("version: 2", "")),
+        ("12-analytics-feedback/events.md", &fm("version: 1", "")),
+    ]);
+    let stale = tree(&[
+        ("map/MAP.md", &fm("stage: 10", "")),
+        ("map/10-deployment/rollback.md", &fm("status: done\nguidance: 1", "## Decision\nx\n## Evidence\nhttps://x.dev")),
+        ("map/10-deployment/dns.md", &fm("status: done\nguidance: 1", "## Decision\nx\n## Evidence\nlooks fine")),
+    ]);
+    let next = run_check(&stale, &blueprint).next(&blueprint).unwrap();
+    assert_eq!(next.step, "10-deployment/dns");
+    assert!(next.action.starts_with("re-read ") && next.action.contains("10-deployment/dns.md"));
+
+    let missed = tree(&[("map/MAP.md", &fm("stage: 10", ""))]);
+    let next = run_check(&missed, &blueprint).next(&blueprint).unwrap();
+    assert_eq!(next.step, "10-deployment/dns");
+    assert!(next.action.contains("then write map/10-deployment/dns.md"));
+
+    let invalid = tree(&[("map/MAP.md", &fm("stage: 10", "")), ("map/10-deployment/dns.md", &fm("status: maybe", ""))]);
+    assert_eq!(run_check(&invalid, &blueprint).next(&blueprint).unwrap().step, "10-deployment/dns");
+}

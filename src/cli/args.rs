@@ -10,15 +10,23 @@ pub struct Args {
     pub command: Option<String>,
     pub dir: PathBuf,
     pub port: u16,
+    pub json: bool,
 }
 
 impl Args {
     pub fn parse(mut raw: Vec<String>) -> Args {
         let port = take_flag(&mut raw, "--port").or_else(|| env::var("NOMISS_PORT").ok()).and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_PORT);
+        let json = take_switch(&mut raw, "--json");
         let command = raw.first().cloned();
         let dir = project_dir(raw.get(1).map(String::as_str), command.as_deref() == Some("init"));
-        Args { command, dir, port }
+        Args { command, dir, port, json }
     }
+}
+
+fn take_switch(raw: &mut Vec<String>, name: &str) -> bool {
+    let before = raw.len();
+    raw.retain(|a| a != name);
+    raw.len() != before
 }
 
 fn take_flag(raw: &mut Vec<String>, name: &str) -> Option<String> {

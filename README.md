@@ -328,6 +328,14 @@ chosen before anyone writes "technology selection"): give it a file under
 - **not started**: steps ahead of the stage, or in the current phase. Phases
   marked `scope: later` (04 in v1) are never reported.
 
+Last comes **NEXT**: the one step to do now, and what to do with it. Invalid
+files come first, then missed, behind, stale, gaps, unknown, and only then the
+earliest step not started.
+
+`nomiss check --json` prints the same report as JSON for agents and scripts:
+every list by name, `failing`, and `next` as `{ "step", "action" }`. Without a
+map it prints `{ "error", "fix": "nomiss init", "recovery": "agent" }`.
+
 Exits 1 when anything is missed, behind, stale, invalid, unknown or has a gap,
 so an agent or CI can stop on it. Run it before every merge or deploy: that is
 the moment forgotten work should surface, and it needs no dates.

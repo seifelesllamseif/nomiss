@@ -22,9 +22,9 @@ those. Remaining work goes under **Tasks** in the step it belongs to.
 
 1. **Fill**: the project has no map, or a thin one. Go to "Filling the map".
 2. **Work**: you are about to change code. Go to "Around every task".
-3. **Status**: the user asks where things stand. Run `nomiss check`,
-   then answer in three lines: the phase, what is missed, behind or stale, what
-   is next.
+3. **Status**: the user asks where things stand. Run `nomiss check --json`,
+   then answer in three lines: the phase, what is missed, behind or stale, and
+   its `next`.
 4. **Release**: before a merge to main, a deploy or a launch, run the check and
    refuse to call it ready while it exits 1 (anything missed, behind, stale,
    invalid, unknown or with a gap).

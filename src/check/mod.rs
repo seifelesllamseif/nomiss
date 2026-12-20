@@ -1,8 +1,10 @@
 mod evidence;
+mod next;
 mod report;
 mod scope;
 
 pub use evidence::has_evidence;
+pub use next::Next;
 pub use report::Report;
 
 use crate::model::{Document, Value};
