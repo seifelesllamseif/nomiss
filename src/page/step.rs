@@ -21,10 +21,11 @@ pub struct Steps<'a> {
     stale: BTreeMap<String, String>,
     gaps: BTreeMap<String, Vec<String>>,
     github: Option<String>,
+    linked: Vec<(String, Project)>,
 }
 
 impl<'a> Steps<'a> {
-    pub fn new(blueprint: &'a Blueprint, project: Option<&'a Project>, report: Option<&Report>, history: History) -> Self {
+    pub fn new(blueprint: &'a Blueprint, project: Option<&'a Project>, report: Option<&Report>, history: History, linked: Vec<(String, Project)>) -> Self {
         let missed = report.iter().flat_map(|r| r.missed.iter().chain(&r.behind)).cloned().collect();
         let stale = report.iter().flat_map(|r| &r.stale).map(|line| {
             let id = id_of(line);
@@ -36,7 +37,7 @@ impl<'a> Steps<'a> {
             gaps.entry(id.to_string()).or_default().push(line.get(id.len() + 2..).unwrap_or("").to_string());
         }
         let github = project.and_then(|p| git::github(&p.dir));
-        Steps { blueprint, project, history, missed, stale, gaps, github }
+        Steps { blueprint, project, history, missed, stale, gaps, github, linked }
     }
 
     pub fn own(&self, phase: &str, listed: &[String]) -> Vec<String> {
@@ -84,6 +85,15 @@ impl<'a> Steps<'a> {
             "gaps": self.gaps.get(&id).cloned().unwrap_or_default(),
             "key": !decision.is_empty() && (decided.is_some_and(|d| d.is("key", "true")) || guide.is_some_and(|g| g.is("changeability", "hard"))),
             "gist": gist(decision),
+            "linked": self.linked.iter().filter_map(|(name, other)| {
+                let step = other.steps.get(&id)?;
+                let decision = step.section("Decision");
+                (!decision.is_empty()).then(|| json!({
+                    "name": name,
+                    "status": step.json("status").unwrap_or_else(|| "not-started".into()),
+                    "decision": to_html(decision),
+                }))
+            }).collect::<Vec<_>>(),
         })
     }
 

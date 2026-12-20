@@ -13,7 +13,11 @@ use serde_json::{Map, Value, json};
 
 pub fn build(blueprint: &Blueprint, project: Option<&Project>) -> Value {
     let report = project.map(|p| check(blueprint, p));
-    let steps = Steps::new(blueprint, project, report.as_ref(), project.map(history).unwrap_or_default());
+    let linked = project.map(|p| p.linked().iter().map(|rel| p.dir.join(rel)).filter(|dir| Project::has_map(dir)).map(|dir| {
+        let other = Project::load(&dir);
+        (name(&other), other)
+    }).collect()).unwrap_or_default();
+    let steps = Steps::new(blueprint, project, report.as_ref(), project.map(history).unwrap_or_default(), linked);
     let mut data = Map::new();
     data.insert("project".into(), project.and_then(about).unwrap_or(Value::Null));
     data.insert("summary".into(), report.as_ref().map_or(Value::Null, summary));
@@ -24,7 +28,7 @@ pub fn build(blueprint: &Blueprint, project: Option<&Project>) -> Value {
 fn about(project: &Project) -> Option<Value> {
     let head = project.head.as_ref()?;
     let text = body(&read(&project.map_dir().join("MAP.md")));
-    let name = re!(r"(?m)^# (.+)$").captures(&text).map(|c| c[1].trim().to_string()).unwrap_or_else(|| basename(&project.dir));
+    let name = name(project);
     let stage = head.get("stage").map_or(0.0, |s| s.number());
     Some(json!({
         "name": name,
@@ -32,6 +36,11 @@ fn about(project: &Project) -> Option<Value> {
         "about": to_html(&re!(r"(?m)^# .*$").replace(&text, "")),
         "github": crate::helpers::git::github(&project.dir),
     }))
+}
+
+fn name(project: &Project) -> String {
+    let text = body(&read(&project.map_dir().join("MAP.md")));
+    re!(r"(?m)^# (.+)$").captures(&text).map(|c| c[1].trim().to_string()).unwrap_or_else(|| basename(&project.dir))
 }
 
 fn summary(report: &Report) -> Value {

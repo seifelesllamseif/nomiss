@@ -39,6 +39,12 @@ impl Project {
         self.head.as_ref().and_then(|head| head.text("product")).filter(|p| !p.is_empty())
     }
 
+    /// `product` and every `parts` entry: maps whose decisions show beside this one's.
+    pub fn linked(&self) -> Vec<String> {
+        let parts = self.head.as_ref().map(|head| head.list("parts")).unwrap_or_default();
+        self.product().into_iter().chain(parts).filter(|p| !p.is_empty()).collect()
+    }
+
     pub fn is_skipped(&self, phase: &str) -> bool {
         self.phases.get(phase).is_some_and(|p| p.is("status", "skipped"))
     }

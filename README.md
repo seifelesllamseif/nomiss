@@ -217,6 +217,9 @@ product-level phases, 01 to 04 (`level: product` in their `_phase.md`), in one
 map. The others say `product: ../frontend` in `MAP.md`: those phases stop
 counting there, the viewer says where they are kept, and `check` flags the
 line if that folder has no `map/MAP.md`.
+The product map can list the others back with `parts: [../backend]`. Either
+way, the viewer shows the linked map's decision and status for the same step
+under this one's, so one map reads as the whole product.
 
 `features` says what the product does: any of accounts, payments, email,
 notifications, llm, user-content, webhooks. A step with `needs:` applies only

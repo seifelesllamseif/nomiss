@@ -43,10 +43,12 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     {
         report.gaps.push(format!("MAP: features is not set; list what the product does, any of: {}, or features: [] for none", known.join(", ")));
     }
-    if let Some(product) = project.product()
-        && !project.dir.join(&product).join("map").join("MAP.md").is_file()
-    {
-        report.gaps.push(format!("MAP: product is {product}, which has no map/MAP.md"));
+    let product = project.product();
+    for linked in project.linked() {
+        if !Project::has_map(&project.dir.join(&linked)) {
+            let key = if product.as_ref() == Some(&linked) { "product is" } else { "parts lists" };
+            report.gaps.push(format!("MAP: {key} {linked}, which has no map/MAP.md"));
+        }
     }
     let Some(head) = &project.head else { return };
     for list in ["Rules", "Pitfalls"] {

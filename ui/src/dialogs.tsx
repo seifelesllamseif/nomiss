@@ -256,6 +256,9 @@ function Reader({ step, onClose }: { step: Step; onClose: () => void }) {
 function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (t: Tab) => void; onOpen: (id: string) => void }) {
   const ph = phaseOf(step.id)
   const p = step.project
+  const linked = step.linked?.map((l) => (
+    <Row key={l.name} title={l.name} hint={<span className="inline-flex items-center gap-2"><StatusIcon status={l.status} />{STATUS[l.status]}</span>} stack><Html html={l.decision} /></Row>
+  ))
   const [copied, setCopied] = useState("")
   const copy = async () => {
     try { await navigator.clipboard.writeText(linkTo(step.id)); setCopied("Copied") } catch { setCopied("Copy failed") }
@@ -309,6 +312,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
               {p.sections.filter(([k]) => k === "Decision").map(([k, v]) => (
                 <Row key={k} title="" stack><Html html={v} className="text-lg leading-8 text-foreground [&_p:first-child]:text-xl [&_p:first-child]:leading-9 [&_p:first-child]:font-medium" /></Row>
               ))}
+              {linked}
               {step.stack.length > 0 && <Row title="Stack" stack><Stack names={step.stack} /></Row>}
               {p.sections.filter(([k]) => k !== "Decision").map(([k, v]) => k === "Tasks" && step.tasks?.length
                 ? <Row key={k} title="" stack><Tasks step={step} /></Row>
@@ -333,6 +337,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
                 {readGuide}
               </Row>
             )}
+            {!p?.sections.length && linked}
           </Pane>
         </TabsContent>
         <TabsContent value="guidance">

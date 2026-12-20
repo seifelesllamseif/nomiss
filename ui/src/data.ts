@@ -26,6 +26,7 @@ export interface Step {
   gaps: string[]
   key: boolean
   gist: string
+  linked?: { name: string; status: Status; decision: string }[]
   local?: boolean
 }
 

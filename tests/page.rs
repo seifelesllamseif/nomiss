@@ -45,3 +45,19 @@ fn evidence_reads_as_short_links_to_the_repo() {
     assert!(page.contains(">#7</a>"));
     assert!(page.contains(r#""github":"https://github.com/acme/shop""#));
 }
+
+#[test]
+fn shows_the_same_step_from_linked_maps() {
+    let root = tree(&[
+        ("web/map/MAP.md", &fm("stage: 10\nparts: [../api, ../gone]", "\n# shop\n\nA shop.\n")),
+        ("web/map/10-deployment/backups.md", &fm("status: n/a", "## Decision\nNo database here.\n")),
+        ("api/map/MAP.md", &fm("stage: 10\nproduct: ../web", "\n# shop-api\n\nIts API.\n")),
+        ("api/map/10-deployment/backups.md", &fm("status: in-progress", "## Decision\nDaily backups, kept 7 days.\n")),
+    ]);
+    let web = build(&Blueprint::installed(), Some(&Project::load(&root.join("web")))).to_string();
+    assert!(web.contains(r#""linked":[{"decision":"<p>Daily backups, kept 7 days.</p>","name":"shop-api","status":"in-progress"}]"#));
+    let api = build(&Blueprint::installed(), Some(&Project::load(&root.join("api")))).to_string();
+    assert!(api.contains(r#""name":"shop","status":"n/a""#));
+    let report = nomiss::check::check(&Blueprint::installed(), &Project::load(&root.join("web")));
+    assert!(report.gaps.contains(&"MAP: parts lists ../gone, which has no map/MAP.md".to_string()));
+}
