@@ -19,7 +19,7 @@ import Chips from "@/components/pinui/Chips"
 import LiquidTabs from "@/components/pinui/LiquidTabs"
 import ChatRoom from "@/components/pinui/ChatRoom"
 import SelectionList from "@/components/pinui/SelectionList"
-import { avatar } from "@/avatar"
+import { avatar, useFaces } from "@/avatar"
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { DATA, P, STATUS, canWrite, write, linkTo, links, local, removeLocal, num, phaseById, phaseOf, settled, stage, stepById, statusOf, steps, written, type Status, type Step, type Version } from "@/data"
@@ -193,7 +193,8 @@ const TONE_OF: Partial<Record<Status, "red" | "orange" | "blue" | "gray" | "ambe
 
 function Tasks({ step }: { step: Step }) {
   const dark = useDark()
-  const people = [...new Set(step.history.map((v) => v.author).filter((a): a is string => !!a))].map((name) => ({ name }))
+  const face = useFaces()
+  const people = [...new Set(step.history.map((v) => v.author).filter((a): a is string => !!a))].map((name) => ({ name, avatar: face(name), color: avatar(name).color }))
   const status = statusOf(step)
   return (
     <TaskCard theme={dark ? "dark" : "light"} title="Tasks" people={people}
@@ -430,14 +431,14 @@ const PARTS: [string, Status, Status[], string][] = [
 ]
 
 const WEEK = 7 * 24 * 3600e3
-function authors() {
+function authors(face: (name: string) => string) {
   const by = new Map<string, { n: number; at: number; last: string }>()
   for (const s of steps) for (const v of s.history) if (v.author) {
     const at = v.date ? Date.parse(v.date) : Date.now(), a = by.get(v.author) ?? { n: 0, at: 0, last: s.id }
     by.set(v.author, { n: a.n + 1, at: Math.max(a.at, at), last: at >= a.at ? s.id : a.last })
   }
   return [...by].sort((a, b) => b[1].n - a[1].n).map(([name, a]) => ({
-    id: name, name, src: avatar(name).src, last: a.last, active: Date.now() - a.at < WEEK,
+    id: name, name, src: face(name), last: a.last, active: Date.now() - a.at < WEEK,
     caption: `${a.n} change${a.n === 1 ? "" : "s"} · last: ${stepById.get(a.last)?.title}`,
   }))
 }
@@ -466,7 +467,7 @@ function Overview({ onOpen }: { onOpen: (id: string) => void }) {
     { id: "stale", label: `Changed ${stale.length}`, items: stale.map((s) => row(s, s.stale?.replace(/[()]/g, ""))) },
     { id: "gaps", label: `Gaps ${gaps.length}`, items: gaps.map((s) => row(s, s.gaps.join(" · "))) },
   ]
-  const people = authors()
+  const people = authors(useFaces())
   return (
     <>
       <Head icon={<Logo />} title={<bdi>{P?.name ?? "nomiss"}</bdi>}>

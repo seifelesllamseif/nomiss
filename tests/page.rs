@@ -24,3 +24,24 @@ fn shows_a_projects_own_experience_under_the_step() {
     let page = build(&Blueprint::installed(), Some(&project)).to_string();
     assert!(page.contains("Our first deploy wiped the sessions table."));
 }
+
+#[test]
+fn evidence_reads_as_short_links_to_the_repo() {
+    let dir = tree(&[("app.ts", "")]);
+    let git = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(&dir).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap();
+    git(&["init", "-q", "-b", "staging"]);
+    git(&["remote", "add", "origin", "git@github.com:acme/shop.git"]);
+    git(&["add", "."]);
+    git(&["commit", "-q", "-m", "x"]);
+    let sha = String::from_utf8(git(&["rev-parse", "--short", "HEAD"]).stdout).unwrap().trim().to_string();
+    let evidence = format!("## Decision\nx\n\n## Evidence\n\n- {sha}: login\n- staging:app.ts\n- https://github.com/acme/shop/blob/main/docs/plan.md\n- https://github.com/acme/shop/pull/7\n");
+    std::fs::create_dir_all(dir.join("map/08-implementation")).unwrap();
+    std::fs::write(dir.join("map/MAP.md"), fm("stage: 8", "\n# shop\n\nA shop.\n")).unwrap();
+    std::fs::write(dir.join("map/08-implementation/auth.md"), fm("status: done", &evidence)).unwrap();
+    let page = build(&Blueprint::installed(), Some(&Project::load(&dir))).to_string();
+    assert!(page.contains(&format!(r#"<a href=\"https://github.com/acme/shop/commit/{sha}\" title=\"https://github.com/acme/shop/commit/{sha}\">{sha}</a>"#)));
+    assert!(page.contains(">app.ts · staging</a>"));
+    assert!(page.contains(">plan.md · main</a>"));
+    assert!(page.contains(">#7</a>"));
+    assert!(page.contains(r#""github":"https://github.com/acme/shop""#));
+}

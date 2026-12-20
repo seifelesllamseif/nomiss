@@ -11,6 +11,7 @@ struct Version {
     date: String,
     subject: String,
     author: String,
+    email: String,
     path: String,
     text: Option<String>,
 }
@@ -30,7 +31,7 @@ pub fn history(project: &Project) -> History {
 }
 
 fn committed(project: &Project) -> BTreeMap<String, Vec<Version>> {
-    let log = git::output(&project.dir, &["log", "--relative", "--format=%x01%H%x00%aI%x00%s%x00%an", "--name-only", "--", "map"]).unwrap_or_default();
+    let log = git::output(&project.dir, &["log", "--relative", "--format=%x01%H%x00%aI%x00%s%x00%an%x00%ae", "--name-only", "--", "map"]).unwrap_or_default();
     let mut versions: BTreeMap<String, Vec<Version>> = BTreeMap::new();
     for entry in log.split('\x01').skip(1) {
         let mut lines = entry.split('\n');
@@ -38,7 +39,7 @@ fn committed(project: &Project) -> BTreeMap<String, Vec<Version>> {
         let field = |i: usize| head.get(i).copied().unwrap_or("").to_string();
         for path in lines {
             if let Some(id) = re!(r"^map/([^/]+/[^/_][^/]*)\.md$").captures(path) {
-                let version = Version { rev: field(0), date: field(1), subject: field(2), author: field(3), path: path.to_string(), text: None };
+                let version = Version { rev: field(0), date: field(1), subject: field(2), author: field(3), email: field(4), path: path.to_string(), text: None };
                 versions.entry(id[1].to_string()).or_default().push(version);
             }
         }
@@ -70,5 +71,5 @@ fn fill_texts(project: &Project, versions: &mut BTreeMap<String, Vec<Version>>) 
 
 fn to_json(version: Version) -> Option<Value> {
     let rev = version.rev.get(..7).unwrap_or(&version.rev).to_string();
-    version.text.map(|text| json!({ "rev": rev, "date": version.date, "subject": version.subject, "author": version.author, "text": text }))
+    version.text.map(|text| json!({ "rev": rev, "date": version.date, "subject": version.subject, "author": version.author, "email": version.email, "text": text }))
 }

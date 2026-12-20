@@ -30,6 +30,7 @@ fn about(project: &Project) -> Option<Value> {
         "name": name,
         "stage": number_json(if stage.is_nan() { 0.0 } else { stage }),
         "about": to_html(&re!(r"(?m)^# .*$").replace(&text, "")),
+        "github": crate::helpers::git::github(&project.dir),
     }))
 }
 

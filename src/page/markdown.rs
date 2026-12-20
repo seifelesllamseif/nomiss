@@ -46,5 +46,20 @@ fn inline(text: &str) -> String {
     let html = re!(r"`([^`]+)`").replace_all(&html, "<code>${1}</code>");
     let html = re!(r"\*\*([^*]+)\*\*").replace_all(&html, "<b>${1}</b>");
     let html = re!(r"==([^=]+)==").replace_all(&html, "<mark>${1}</mark>");
-    re!(r"(https?://[^\s<]+)").replace_all(&html, r#"<a href="${1}">${1}</a>"#).into_owned()
+    re!(r"https?://[^\s<]*[^\s<.,;:)]").replace_all(&html, |c: &regex::Captures| format!(r#"<a href="{0}" title="{0}">{1}</a>"#, &c[0], label(&c[0]))).into_owned()
+}
+
+fn label(url: &str) -> String {
+    let bare = re!(r"^https?://(www\.)?").replace(url, "");
+    let bare = bare.trim_end_matches('/');
+    if let Some(c) = re!(r"^github\.com/[^/]+/[^/]+/(?:blob|tree)/([^/]+)/(.+)$").captures(bare) {
+        return format!("{} · {}", c[2].rsplit('/').next().unwrap_or(&c[2]), &c[1]);
+    }
+    if let Some(c) = re!(r"^github\.com/[^/]+/[^/]+/commit/([0-9a-f]{7})").captures(bare) {
+        return c[1].to_string();
+    }
+    if let Some(c) = re!(r"^github\.com/[^/]+/[^/]+/(?:pull|issues)/([0-9]+)").captures(bare) {
+        return format!("#{}", &c[1]);
+    }
+    bare.to_string()
 }

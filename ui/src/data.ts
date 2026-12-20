@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react"
 export type Status = "done" | "in-progress" | "blocked" | "missed" | "deferred" | "n/a" | "not-started" | "unwritten"
 export type Section = [string, string]
 
-export interface Version { rev: string | null; date: string | null; subject: string; text: string; author?: string }
+export interface Version { rev: string | null; date: string | null; subject: string; text: string; author?: string; email?: string }
 
 export interface Step {
   id: string
@@ -41,7 +41,7 @@ export interface Phase {
 }
 
 export interface Data {
-  project: { name: string; stage: number; about: string } | null
+  project: { name: string; stage: number; about: string; github: string | null } | null
   summary: { missed: number; stale: number; gaps: number; blocked: number } | null
   phases: Phase[]
 }

@@ -84,8 +84,10 @@ cannot.
 5. Ask the collected questions, at most ten, in phase order, one at a time in
    your tool's question prompt (choices the user clicks): say "Question 2 of
    7 (Discovery)", give the two to four likely answers the code points to as
-   options, and let the user type their own. Write each answer into its step
-   before asking the next. Only without a question prompt, ask them all in
+   options, and let the user type their own. Each question asks one thing:
+   who it is for and who it is not for are two questions. Write each answer
+   into its step before asking the next; an answer that leaves part of its
+   question open gets a follow-up question, not a silent task. Only without a question prompt, ask them all in
    one message, grouped by phase, each answerable in a line. A subagent cannot
    ask: it returns the questions to its parent, which asks. A question that is skipped,
    dismissed or comes back empty is not an answer: write nothing on it, and

@@ -27,15 +27,11 @@ fn names_link(text: &str) -> bool {
 }
 
 fn is_commit(token: &str, project: &Path) -> bool {
-    re!(r"^[0-9a-f]{7,40}$").is_match(token) && git_has(project, &format!("{token}^{{commit}}"))
+    re!(r"^[0-9a-f]{7,40}$").is_match(token) && git::has(project, &format!("{token}^{{commit}}"))
 }
 
-fn on_branch(branch: &str, file: &str, project: &Path) -> bool {
-    !file.bytes().all(|b| b.is_ascii_digit()) && [branch.to_string(), format!("origin/{branch}")].iter().any(|b| git_has(project, &format!("{b}:{file}")))
-}
-
-fn git_has(project: &Path, object: &str) -> bool {
-    git::output(project, &["cat-file", "-e", object]).is_some()
+pub fn on_branch(branch: &str, file: &str, project: &Path) -> bool {
+    !file.bytes().all(|b| b.is_ascii_digit()) && [branch.to_string(), format!("origin/{branch}")].iter().any(|b| git::has(project, &format!("{b}:{file}")))
 }
 
 fn names_a_file(token: &str, project: &Path) -> bool {

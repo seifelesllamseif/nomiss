@@ -3,7 +3,7 @@ mod next;
 mod report;
 mod scope;
 
-pub use evidence::has_evidence;
+pub use evidence::{has_evidence, on_branch};
 pub use next::Next;
 pub use report::Report;
 

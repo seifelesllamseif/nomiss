@@ -2,11 +2,13 @@ use super::history::History;
 use super::labels::{gist, titleize};
 use super::markdown::to_html;
 use crate::check::Report;
+use crate::helpers::git;
 use crate::model::Document;
 use crate::model::step_file::tasks;
 use crate::store::{Blueprint, Project};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 const GUIDE_SECTIONS: [&str; 5] = ["Guidance", "Risks", "Deliverables", "Done when", "From experience"];
 const MAP_SECTIONS: [&str; 6] = ["Decision", "Rationale", "Tasks", "Evidence", "Notes", "For the blueprint"];
@@ -18,6 +20,7 @@ pub struct Steps<'a> {
     missed: BTreeSet<String>,
     stale: BTreeMap<String, String>,
     gaps: BTreeMap<String, Vec<String>>,
+    github: Option<String>,
 }
 
 impl<'a> Steps<'a> {
@@ -32,7 +35,8 @@ impl<'a> Steps<'a> {
             let id = id_of(line);
             gaps.entry(id.to_string()).or_default().push(line.get(id.len() + 2..).unwrap_or("").to_string());
         }
-        Steps { blueprint, project, history, missed, stale, gaps }
+        let github = project.and_then(|p| git::github(&p.dir));
+        Steps { blueprint, project, history, missed, stale, gaps, github }
     }
 
     pub fn own(&self, phase: &str, listed: &[String]) -> Vec<String> {
@@ -72,7 +76,7 @@ impl<'a> Steps<'a> {
             "story": section("What breaks"),
             "purpose": section("Purpose"),
             "guide": GUIDE_SECTIONS.iter().map(|name| json!([name, section(name)])).collect::<Vec<_>>(),
-            "project": decided.map(project_part),
+            "project": decided.map(|d| self.project_part(d)),
             "stack": decided.map(|d| d.list("stack")).unwrap_or_default(),
             "tasks": decided.map(|d| tasks(d.section("Tasks"))).unwrap_or_default().into_iter().map(|t| json!({ "text": t.text, "done": t.done })).collect::<Vec<_>>(),
             "history": self.history.get(&id).cloned().unwrap_or_default(),
@@ -95,17 +99,45 @@ impl<'a> Steps<'a> {
     }
 }
 
-fn project_part(decided: &Document) -> Value {
-    let sections: Vec<Value> = MAP_SECTIONS.iter().filter_map(|name| {
-        let html = to_html(decided.section(name));
-        (!html.is_empty()).then(|| json!([name, html]))
-    }).collect();
-    json!({
-        "owner": decided.json("owner").unwrap_or_else(|| "".into()),
-        "approval": decided.json("approval").unwrap_or_else(|| "none".into()),
-        "guidance": decided.json("guidance"),
-        "sections": sections,
-    })
+impl Steps<'_> {
+    fn project_part(&self, decided: &Document) -> Value {
+        let sections: Vec<Value> = MAP_SECTIONS.iter().filter_map(|name| {
+            let text = decided.section(name);
+            let text = match (&self.github, self.project) {
+                (Some(github), Some(project)) if *name == "Evidence" => linked(text, &project.dir, github),
+                _ => text.to_string(),
+            };
+            let html = to_html(&text);
+            (!html.is_empty()).then(|| json!([name, html]))
+        }).collect();
+        json!({
+            "owner": decided.json("owner").unwrap_or_else(|| "".into()),
+            "approval": decided.json("approval").unwrap_or_else(|| "none".into()),
+            "guidance": decided.json("guidance"),
+            "sections": sections,
+        })
+    }
+}
+
+fn linked(text: &str, dir: &Path, github: &str) -> String {
+    re!(r"[^\s`()<>]+").replace_all(text, |c: &regex::Captures| {
+        let token = &c[0];
+        let core = token.trim_end_matches([':', '.', ',', ';']);
+        let rest = &token[core.len()..];
+        if core.starts_with("http") {
+            return token.to_string();
+        }
+        if re!(r"^[0-9a-f]{7,40}$").is_match(core) && git::has(dir, &format!("{core}^{{commit}}")) {
+            return format!("{github}/commit/{core}{rest}");
+        }
+        if let Some((branch, file)) = core.split_once(':')
+            && !file.is_empty()
+            && crate::check::on_branch(branch, file, dir)
+        {
+            return format!("{github}/blob/{}/{file}{rest}", branch.trim_start_matches("origin/"));
+        }
+        token.to_string()
+    }).into_owned()
 }
 
 fn id_of(line: &str) -> &str {
