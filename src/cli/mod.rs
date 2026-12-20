@@ -29,12 +29,6 @@ Options:
   -h, --help     Print this help
   -V, --version  Print the version
 
-Examples:
-  nomiss init               Start a map in this repository
-  nomiss check              Before a merge or release; exits 1 if anything is missed
-  nomiss check --json       The same report, for an agent or CI
-  nomiss serve ../shop      The live map of another project
-
 project-dir defaults to the nearest folder up with map/MAP.md.";
 
 /// Headings bold on a terminal; plain when piped or NO_COLOR is set.
