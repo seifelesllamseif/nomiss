@@ -14,7 +14,6 @@ import { useDark } from "@/theme"
 import ReaderCard from "@/components/pinui/ReaderCard"
 import TaskCard from "@/components/pinui/TaskCard"
 import LiquidVoice from "@/components/pinui/LiquidVoice"
-import PromptComposer from "@/components/pinui/PromptComposer"
 import LiquidTabs from "@/components/pinui/LiquidTabs"
 import ChatRoom from "@/components/pinui/ChatRoom"
 import SelectionList from "@/components/pinui/SelectionList"
@@ -219,23 +218,6 @@ function Dictate({ id, onClose }: { id: string; onClose: () => void }) {
   )
 }
 
-const ASKS = [
-  { id: "decide", label: "Decide it", placeholder: "Anything the agent should know first", verb: "Decide" },
-  { id: "tasks", label: "Do the tasks", placeholder: "Which tasks, or all of them", verb: "Work through the Tasks of" },
-  { id: "review", label: "Check it", placeholder: "What looks wrong to you", verb: "Check the recorded decision and evidence of" },
-  { id: "done", label: "Is it done?", placeholder: "Anything you already know", verb: "Check against Done when, and set the status of" },
-]
-function Handoff({ step }: { step: Step }) {
-  const dark = useDark()
-  return (
-    <PromptComposer theme={dark ? "dark" : "light"} actions={ASKS} sendLabel="Copy the prompt" sentLabel="Copied. Paste it to your agent."
-      onSend={({ text, action }) => {
-        const ask = ASKS.find((a) => a.id === action)
-        navigator.clipboard.writeText([`Using nomiss: ${ask?.verb ?? "Look at"} the step "${step.title}" (${step.id}).`, "Read its blueprint step and map/" + step.id + ".md first.", text.trim()].filter(Boolean).join(" "))
-      }} />
-  )
-}
-
 function Reader({ step, onClose }: { step: Step; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null)
   const dark = useDark()
@@ -325,7 +307,6 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
                   </p>
                 </Row>
               )}
-              <Row title="Hand it to your agent" hint="Pick what to ask, add anything it should know, and the prompt is copied for your agent." stack><Handoff step={step} /></Row>
             </> : (
               step.local ? (
                 <Row title="Added by you" hint="This step lives in this browser only. To share it, write it into the map as a file, and the agent will keep it."><span /></Row>
