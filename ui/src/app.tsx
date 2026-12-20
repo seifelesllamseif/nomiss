@@ -1,5 +1,6 @@
 import type { Tab } from "@/dialogs"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
   ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor, Moon,
   MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, Sun, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power } from "lucide-react"
@@ -185,8 +186,11 @@ export function App() {
           </DropdownMenuContent>
         </DropdownMenu>
         <Tip label={copied || "Copy link"} side="bottom">
-          <Button size="icon" onClick={copy} aria-label="Copy link">{copied === "Copied" ? <Check /> : <Link />}</Button>
+          <Button variant="ghost" size="icon" onClick={copy} aria-label="Copy link"><Swap shown={copied === "Copied" ? "check" : "link"}>{copied === "Copied" ? <Check /> : <Link />}</Swap></Button>
         </Tip>
+        <Versions />
+        <Help />
+        {canWrite && <Separator orientation="vertical" className="mx-1 h-6 self-center!" />}
         {canWrite && (
           <Tip label="Stop the server" side="bottom">
             <Button variant="ghost" size="icon" onClick={stop} aria-label="Stop the server" className="text-muted-foreground"><Power /></Button>
@@ -215,6 +219,7 @@ export function App() {
             <ToggleGroupItem value="hand" aria-label="Hand tool" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><Hand /></ToggleGroupItem>
           </Tip>
         </ToggleGroup>
+        <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
         <Button onClick={() => goHere()} className="px-4"><Target />{goLabel}</Button>
         <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
         <ToggleGroup value={[filter]} onValueChange={(v) => v[0] && setFilter(v[0] as Filter)} aria-label="Show" spacing={0} className="rounded-lg bg-muted p-0.5">
@@ -226,12 +231,6 @@ export function App() {
             </Tip>
           ))}
         </ToggleGroup>
-        <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
-        <Versions />
-        <Tip label={moved ? "Auto layout: put the moved phases back in their grid" : "Auto layout puts moved phases back in their grid. Nothing is moved: drag a phase by its name."}>
-          <Button variant="ghost" size="icon" aria-label="Auto layout" aria-disabled={!moved} onClick={() => moved && autoLayout()} className={cn("text-muted-foreground", !moved && "opacity-50 hover:bg-transparent")}><LayoutDashboard /></Button>
-        </Tip>
-        <Help />
       </div>
 
       <Details
@@ -247,6 +246,19 @@ export function App() {
   )
 }
 
+/** Cross-fades an icon when `shown` changes: scale 0.25 to 1, blur 4px to 0, a 0.3s spring. */
+function Swap({ shown, children }: { shown: string; children: React.ReactNode }) {
+  const reduced = useReducedMotion()
+  const hidden = reduced ? { opacity: 0 } : { opacity: 0, scale: 0.25, filter: "blur(4px)" }
+  return (
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.span key={shown} className="grid place-items-center" initial={hidden} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} exit={hidden} transition={{ type: "spring", duration: 0.3, bounce: 0 }}>
+        {children}
+      </motion.span>
+    </AnimatePresence>
+  )
+}
+
 const VERSIONS = P ? versionsOf(steps) : [CURRENT]
 const day = (d: string) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" })
 function Versions() {
@@ -255,12 +267,12 @@ function Versions() {
   const i = Math.max(0, VERSIONS.findIndex((v) => v.rev === viewing.rev))
   return (
     <DropdownMenu>
-      <Tip label={viewing.rev ? `Showing the map on ${day(viewing.date!)}` : "Versions"}>
+      <Tip label={viewing.rev ? `Showing the map on ${day(viewing.date!)}` : "Versions"} side="bottom">
         <DropdownMenuTrigger render={<Button variant={viewing.rev ? "secondary" : "ghost"} size={viewing.rev ? "default" : "icon"} aria-label="Versions" className={cn(!viewing.rev && "text-muted-foreground")} />}>
           <History />{viewing.rev && day(viewing.date!)}
         </DropdownMenuTrigger>
       </Tip>
-      <DropdownMenuContent side="top" align="center" sideOffset={12} className="max-h-96 w-80">
+      <DropdownMenuContent side="bottom" align="end" sideOffset={12} className="max-h-96 w-80">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Versions</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={String(i)} onValueChange={(v) => viewAt(VERSIONS[Number(v)])}>
@@ -414,10 +426,10 @@ function Help() {
   ]
   return (
     <Popover>
-      <Tip label="What the icons mean, and shortcuts">
+      <Tip label="What the icons mean, and shortcuts" side="bottom">
         <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Help" className="text-muted-foreground" />}><CircleHelp /></PopoverTrigger>
       </Tip>
-      <PopoverContent side="top" align="end" sideOffset={12} className="w-[25rem] max-w-[calc(100vw-2rem)] gap-3 p-3.5">
+      <PopoverContent side="bottom" align="end" sideOffset={12} className="w-[25rem] max-w-[calc(100vw-2rem)] gap-3 p-3.5">
         <StatusLegend />
         <Separator />
         <h2 className="text-xs font-medium text-muted-foreground">Keys</h2>
