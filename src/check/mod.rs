@@ -37,6 +37,14 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     {
         report.gaps.push(format!("MAP: types is empty; list what it ships, any of: {}", known.join(", ")));
     }
+    let Some(head) = &project.head else { return };
+    for list in ["Rules", "Pitfalls"] {
+        for named in re!(r"\(([0-9]{2}-[\w-]+/[\w-]+)\)").captures_iter(head.section(list)) {
+            if !blueprint.knows(&named[1]) && !project.steps.contains_key(&named[1]) {
+                report.gaps.push(format!("MAP: {list} names {}, which is not a step", &named[1]));
+            }
+        }
+    }
 }
 
 fn check_phase_files(blueprint: &Blueprint, project: &Project, report: &mut Report) {

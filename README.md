@@ -224,8 +224,8 @@ reads first:
 
 **Rules** are decisions that bind every change; **Pitfalls** are traps the
 project has already hit, with what to do instead. Each ends with the step it
-belongs to, where the full decision lives. How agents should work stays in
-`AGENTS.md`.
+belongs to, where the full decision lives, and `check` flags a step that does
+not exist. How agents should work stays in `AGENTS.md`.
 
 A blueprint node with no file in `map/` is **not started**. That is how an
 unopened branch stays visible instead of silently skipped.

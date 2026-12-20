@@ -192,3 +192,14 @@ fn an_unfinished_map_head_is_a_gap() {
     let filled = tree(&[("map/MAP.md", &fm("stage: 1\ntypes: [web]", "\n# shop\n\nA small online shop, not live yet.\n"))]);
     assert!(run_check(&filled, &blueprint).gaps.is_empty());
 }
+
+#[test]
+fn rules_and_pitfalls_name_real_steps() {
+    let blueprint = tree(&[("08-implementation/_phase.md", &fm("title: x\nnodes: [payments]", ""))]);
+    let head = "\n# shop\n\nA shop.\n\n## Rules\n\n- Prices in cents. (08-implementation/payments)\n- Retry webhooks. (08-implementation/webhook)\n\n## Pitfalls\n\n- Drafts need the preview route. (06-architecture/integrations)\n";
+    let project = tree(&[("map/MAP.md", &fm("stage: 8", head))]);
+    assert_eq!(sorted(run_check(&project, &blueprint).gaps), [
+        "MAP: Pitfalls names 06-architecture/integrations, which is not a step",
+        "MAP: Rules names 08-implementation/webhook, which is not a step",
+    ]);
+}
