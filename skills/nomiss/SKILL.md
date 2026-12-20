@@ -81,11 +81,13 @@ cannot.
      Leave it that way until it is really started or decided; that report is
      the point.
    - Cannot tell from the code: collect it as a question.
-5. Ask the collected questions in one batch, grouped by phase, at most ten,
-   each answerable in a line. If your tool has a question prompt (choices the
-   user clicks), use it, with likely answers as options; otherwise ask in one
-   message. A subagent cannot ask: it returns the questions to its parent,
-   which asks. Write the answers into the steps. A question that is skipped,
+5. Ask the collected questions, at most ten, in phase order, one at a time in
+   your tool's question prompt (choices the user clicks): say "Question 2 of
+   7 (Discovery)", give the two to four likely answers the code points to as
+   options, and let the user type their own. Write each answer into its step
+   before asking the next. Only without a question prompt, ask them all in
+   one message, grouped by phase, each answerable in a line. A subagent cannot
+   ask: it returns the questions to its parent, which asks. A question that is skipped,
    dismissed or comes back empty is not an answer: write nothing on it, and
    leave the step `in-progress` with the question under **Tasks**.
 6. Mark `key: true` on the few decisions that shape everything else: the stack,

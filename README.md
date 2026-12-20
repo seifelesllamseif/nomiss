@@ -58,7 +58,7 @@ Install nomiss (https://github.com/seifelesllamseif/nomiss): on macOS run
 `brew install seifelesllamseif/tap/nomiss`, anywhere else `npm install -g nomiss`.
 Then run `nomiss init` in this repository, read the skill it points AGENTS.md
 (or CLAUDE.md) at, and fill in the map from the code and git history. Ask me
-only what the code cannot answer, in one batch. Finish with `nomiss check`.
+only what the code cannot answer, one question at a time. Finish with `nomiss check`.
 ```
 
 ## Install
@@ -338,7 +338,8 @@ repository root: a worktree or submodule without its own map has none.
 Then ask your agent to fill the map ("fill the nomiss map"). The skill has
 it set `stage`, walk each phase up to it, find the evidence in the code
 (`skills/nomiss/phases.md` says where to look for every step), and ask
-you only what the code cannot answer, in one batch. From there the agent keeps
+you only what the code cannot answer, one question at a time with likely
+answers to pick from. From there the agent keeps
 the map current around every task, and runs the check before a release.
 
 ## Seeing the map, live
