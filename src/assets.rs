@@ -60,20 +60,42 @@ fn installed() -> PathBuf {
 
 fn unpack(dir: &Path) -> io::Result<()> {
     let stamp = format!("{} {:016x}\n", env!("CARGO_PKG_VERSION"), fingerprint());
-    if fs::read_to_string(dir.join(".stamp")).is_ok_and(|current| current == stamp) {
+    let current = || fs::read_to_string(dir.join(".stamp")).is_ok_and(|have| have == stamp);
+    if current() {
         return Ok(());
     }
-    let fresh = dir.join(format!(".unpack-{}", std::process::id()));
-    let old = dir.join(format!(".old-{}", std::process::id()));
-    let result = swap_in(dir, &fresh, &old, &stamp);
-    let _ = fs::remove_dir_all(&fresh);
-    let _ = fs::remove_dir_all(&old);
-    result
+    fs::create_dir_all(dir)?;
+    let lock = dir.join(".lock");
+    for _ in 0..400 {
+        match fs::OpenOptions::new().write(true).create_new(true).open(&lock) {
+            Ok(_) => {
+                let result = swap_in(dir, &stamp);
+                let _ = fs::remove_dir_all(dir.join(".unpack"));
+                let _ = fs::remove_dir_all(dir.join(".old"));
+                let _ = fs::remove_file(&lock);
+                return result;
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+                if current() {
+                    return Ok(());
+                }
+                let age = fs::metadata(&lock).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+                if age.is_some_and(|age| age.as_secs() > 30) {
+                    let _ = fs::remove_file(&lock);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::Error::other("another nomiss is still updating it"))
 }
 
-fn swap_in(dir: &Path, fresh: &Path, old: &Path, stamp: &str) -> io::Result<()> {
-    let _ = fs::remove_dir_all(fresh);
-    fs::create_dir_all(old)?;
+fn swap_in(dir: &Path, stamp: &str) -> io::Result<()> {
+    let (fresh, old) = (dir.join(".unpack"), dir.join(".old"));
+    let _ = fs::remove_dir_all(&fresh);
+    let _ = fs::remove_dir_all(&old);
+    fs::create_dir_all(&old)?;
     for (name, folder) in &FOLDERS {
         fs::create_dir_all(fresh.join(name))?;
         folder.extract(fresh.join(name))?;
@@ -83,15 +105,9 @@ fn swap_in(dir: &Path, fresh: &Path, old: &Path, stamp: &str) -> io::Result<()> 
     }
     fs::write(fresh.join(".stamp"), stamp)?;
     for (name, _) in &FOLDERS {
-        let target = dir.join(name);
-        match fs::rename(&target, old.join(name)) {
+        match fs::rename(dir.join(name), old.join(name)) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
-        }
-        if let Err(error) = fs::rename(fresh.join(name), &target)
-            && !target.exists()
-        {
-            return Err(error);
+            _ => fs::rename(fresh.join(name), dir.join(name))?,
         }
     }
     for name in FILES.iter().map(|(name, _)| *name).chain([".stamp"]) {

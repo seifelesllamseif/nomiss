@@ -19,17 +19,16 @@ jobs:
       - run: cargo test --locked
 
   windows-installer:
-    strategy:
-      fail-fast: false
-      matrix:
-        shell: [pwsh, powershell]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - shell: ${{ matrix.shell }}
-        run: |
-          "PowerShell $($PSVersionTable.PSVersion)"
-          $env:NOMISS_INSTALL_DIR = "$env:RUNNER_TEMP\nomiss-${{ matrix.shell }}"
-          ./packaging/install.ps1
-          & "$env:NOMISS_INSTALL_DIR\nomiss.exe" --version
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: install.ps1 under PowerShell 7
+        shell: pwsh
+        env:
+          NOMISS_INSTALL_DIR: ${{ runner.temp }}\nomiss
+        run: ./packaging/install.ps1; & "$env:NOMISS_INSTALL_DIR\nomiss.exe" --version; exit $LASTEXITCODE
+      - name: install.ps1 under Windows PowerShell 5.1
+        shell: powershell
+        env:
+          NOMISS_INSTALL_DIR: ${{ runner.temp }}\nomiss
+        run: $PSVersionTable.PSVersion.ToString(); ./packaging/install.ps1; & "$env:NOMISS_INSTALL_DIR\nomiss.exe" --version; exit $LASTEXITCODE

@@ -31,5 +31,5 @@ fn an_update_replaces_the_installed_copy_whole_even_when_runs_overlap() {
     assert!(installed.join("skills/nomiss/SKILL.md").exists() && installed.join("blueprint/_types.md").exists());
     assert_ne!(fs::read_to_string(installed.join(".stamp")).unwrap(), "0.0.0 old\n");
     let names: Vec<String> = fs::read_dir(&installed).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
-    assert!(names.iter().all(|n| !n.starts_with(".unpack-") && !n.starts_with(".old-")), "{names:?}");
+    assert!(names.iter().all(|n| ![".unpack", ".old", ".lock"].contains(&n.as_str())), "{names:?}");
 }
