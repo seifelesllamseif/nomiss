@@ -122,11 +122,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: seifelesllamseif/nomiss@main
+      - uses: seifelesllamseif/nomiss@v0.2.10
 ```
 
-Pin a release tag instead of `main` (`@v<version>`) to pin the nomiss version
-too, or set `with: version:`. It fetches the full history itself, since
+The tag pins the nomiss version too; use a newer release tag to move up, or
+set `with: version:`. It fetches the full history itself, since
 evidence can name a commit or another branch. Linux and macOS runners.
 
 ## Uninstall
