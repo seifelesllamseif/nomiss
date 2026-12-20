@@ -41,7 +41,8 @@ fn project_dir(given: Option<&str>, init: bool) -> PathBuf {
     if given.is_some() {
         return start;
     }
-    if let Some(root) = start.ancestors().find(|dir| Project::has_map(dir)) {
+    let nearest = start.ancestors().find(|dir| Project::has_map(dir) || dir.join(".git").exists());
+    if let Some(root) = nearest.filter(|dir| Project::has_map(dir)) {
         return root.to_path_buf();
     }
     let repo_root = || git::output(&start, &["rev-parse", "--show-toplevel"]).map(|s| PathBuf::from(s.trim())).filter(|p| !p.as_os_str().is_empty());

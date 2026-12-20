@@ -13,13 +13,17 @@ pub fn run(dir: &Path) -> i32 {
         eprintln!("{error}");
         return 1;
     }
+    let mut code = 0;
     for file in agent_files(dir) {
         if let Err(error) = point_at_map(dir, &file) {
-            eprintln!("{file}: {error}");
+            eprintln!("{file} left as it was: {error}");
+            code = 1;
         }
     }
-    link_skill();
-    0
+    if !link_skill() {
+        code = 1;
+    }
+    code
 }
 
 fn write_head(dir: &Path) -> io::Result<()> {
@@ -59,7 +63,10 @@ fn agent_files(dir: &Path) -> Vec<String> {
 
 fn point_at_map(dir: &Path, file: &str) -> io::Result<()> {
     let target = dir.join(file);
-    let current = fs::read_to_string(&target).unwrap_or_default();
+    let current = match fs::read_to_string(&target) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+        read => read?,
+    };
     let eol = if current.contains("\r\n") { "\r\n" } else { "\n" };
     match current.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).find(|l| re!(r"keeps an? (engineering|nomiss) map in map/").is_match(l)) {
         Some(old) if old == POINTER => println!("{file} already points at the map"),
@@ -80,8 +87,9 @@ fn point_at_map(dir: &Path, file: &str) -> io::Result<()> {
     Ok(())
 }
 
-fn link_skill() {
+fn link_skill() -> bool {
     let skill = assets::home().join("skills").join("nomiss");
+    let mut linked = true;
     for dir in [user_home().join(".agents").join("skills"), user_home().join(".claude").join("skills")] {
         let link = dir.join("nomiss");
         if fs::symlink_metadata(&link).is_ok() || !dir.exists() {
@@ -89,9 +97,13 @@ fn link_skill() {
         }
         match symlink(&skill, &link) {
             Ok(()) => println!("linked the skill into {}", dir.display()),
-            Err(error) => eprintln!("could not link the skill into {}: {error}", dir.display()),
+            Err(error) => {
+                eprintln!("could not link the skill into {}: {error}", dir.display());
+                linked = false;
+            }
         }
     }
+    linked
 }
 
 #[cfg(unix)]

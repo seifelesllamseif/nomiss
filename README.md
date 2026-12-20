@@ -283,7 +283,12 @@ nomiss view       # the map once, as a static page in /tmp
 machine, so it works for teammates, CI and cloud agents. It also links that skill into `~/.agents/skills` and
 `~/.claude/skills`, so Claude Code and Codex load it on their own. The
 instructions live here, not in each project, so improving them improves every
-project at once. Run it twice and nothing changes.
+project at once. Run it twice and nothing changes. A file it cannot read as
+UTF-8 text is left as it was, and `init` then exits 1, as it does when a link
+fails.
+
+Every command finds the map by walking up from where it runs, and stops at the
+repository root: a worktree or submodule without its own map has none.
 
 Then ask your agent to fill the map ("fill the nomiss map"). The skill has
 it set `stage`, walk each phase up to it, find the evidence in the code

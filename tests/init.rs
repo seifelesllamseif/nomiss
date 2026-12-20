@@ -30,3 +30,24 @@ fn pointer_line_in_a_plain_file() {
     let text = fs::read_to_string(dir.join("CLAUDE.md")).unwrap();
     assert!(text.starts_with("# Claude\n\nThis project keeps a nomiss map") && text.ends_with(".\n") && !text.contains('\r'));
 }
+
+#[test]
+fn a_file_it_cannot_read_is_left_alone() {
+    let home = tree(&[]);
+    let dir = tree(&[]);
+    let utf16: Vec<u8> = "\u{feff}# Agents\n\nUse tabs.\n".encode_utf16().flat_map(u16::to_le_bytes).collect();
+    fs::write(dir.join("AGENTS.md"), &utf16).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_nomiss")).arg("init").arg(&dir).env("HOME", &home).output().unwrap();
+    assert!(!out.status.success());
+    assert_eq!(fs::read(dir.join("AGENTS.md")).unwrap(), utf16);
+}
+
+#[test]
+fn a_repo_inside_a_mapped_folder_gets_its_own_map() {
+    let home = tree(&[]);
+    let outer = tree(&[("map/MAP.md", "---\nstage: 1\n---\n"), ("inner/.git", "gitdir: elsewhere\n")]);
+    let inner = outer.join("inner");
+    let out = Command::new(env!("CARGO_BIN_EXE_nomiss")).arg("init").current_dir(&inner).env("HOME", &home).output().unwrap();
+    assert!(out.status.success());
+    assert!(inner.join("map/MAP.md").exists());
+}
