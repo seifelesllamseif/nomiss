@@ -107,6 +107,44 @@ this install is current and whole: the version, other copies on `PATH`, files
 in `~/.nomiss` edited by hand, and the skill links. An update never drops
 those edits: it copies them to `~/.nomiss/edits/` first.
 
+## Uninstall
+
+nomiss writes only to the places below, so removing them removes it.
+
+In each project:
+
+- Remove the pointer line from every `AGENTS.md` and `CLAUDE.md`: the one that
+  starts `This project keeps a nomiss map`. `git grep -l "keeps a nomiss map"`
+  lists them.
+- Delete `map/` only if you no longer want the record. It is plain markdown
+  and yours; it does no harm left in place.
+
+On the machine, in this order:
+
+1. Remove the skill links. They are links, so this removes only the links:
+
+   ```bash
+   rm -f ~/.agents/skills/nomiss ~/.claude/skills/nomiss
+   ```
+
+   On Windows: `cmd /c rmdir "%USERPROFILE%\.agents\skills\nomiss"` and the same for
+   `.claude`; `rmdir` removes the link without following it.
+2. Remove `~/.nomiss` (`nomiss path` prints it). Copy out anything you edited
+   there, and `~/.nomiss/edits/`, first.
+3. Remove the binary the way you installed it:
+
+   | | |
+   |---|---|
+   | Homebrew | `brew uninstall nomiss`, then `brew untap seifelesllamseif/tap` |
+   | npm | `npm uninstall -g nomiss` |
+   | pnpm | `pnpm remove -g nomiss` |
+   | bun | `bun remove -g nomiss` |
+   | Yarn 1.x | `yarn global remove nomiss` |
+   | Nix | `nix profile remove nomiss` |
+   | Cargo | `cargo uninstall nomiss` |
+   | Install script | `rm ~/.local/bin/nomiss` (or the `NOMISS_INSTALL_DIR` you set) |
+   | Windows script | delete `%LOCALAPPDATA%\nomiss` and remove its `bin` from your user `PATH` |
+
 ## How nomiss compares
 
 **vs. [Spec Kit](https://github.com/github/spec-kit), [OpenSpec](https://github.com/Fission-AI/OpenSpec) and [BMAD](https://github.com/bmad-code-org/BMAD-METHOD)**:
