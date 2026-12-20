@@ -30,3 +30,13 @@ fn puts_notes_under_notes() {
     assert_eq!(add_note(&one, "second"), one.replace("- first thought\n", "- first thought\n- second\n"));
     assert_eq!(add_note("---\nstatus: done\n---\n\n## Decision\n\nX.\n", "n"), "---\nstatus: done\n---\n\n## Decision\n\nX.\n\n## Notes\n\n- n\n");
 }
+
+#[test]
+fn notes_keep_crlf_line_endings() {
+    let crlf = |s: &str| s.replace('\n', "\r\n");
+    let base = crlf("---\nstatus: done\n---\n\n## Decision\n\nX.\n\n## Evidence\n\n- a.ts\n");
+    let one = add_note(&base, "first");
+    assert_eq!(one, crlf("---\nstatus: done\n---\n\n## Decision\n\nX.\n\n## Notes\n\n- first\n\n## Evidence\n\n- a.ts\n"));
+    assert_eq!(add_note(&one, "second"), one.replace("- first\r\n", "- first\r\n- second\r\n"));
+    assert_eq!(add_note(&crlf("## Decision\n\nX."), "n"), crlf("## Decision\n\nX.\n\n## Notes\n\n- n\n"));
+}

@@ -84,11 +84,13 @@ impl Action {
             }
             Action::Skip { phase, reason } => {
                 let file = map.join(&phase).join("_phase.md");
+                only_a_skip(&file)?;
                 fs::create_dir_all(map.join(&phase)).map_err(io_error)?;
                 fs::write(file, format!("---\nstatus: skipped\n---\n\n{reason}\n")).map_err(io_error)
             }
             Action::Unskip { phase } => {
                 let file = map.join(&phase).join("_phase.md");
+                only_a_skip(&file)?;
                 if file.exists() { fs::remove_file(file).map_err(io_error) } else { Ok(()) }
             }
             Action::Phase { title, after, about } => {
@@ -112,6 +114,16 @@ fn step_id(id: Option<&str>) -> Result<String, String> {
 fn line(value: Option<&Value>, max: usize) -> Result<String, String> {
     let text = value.and_then(Value::as_str).filter(|s| !s.trim().is_empty() && utf16_len(s) <= max).ok_or_else(bad_request)?;
     Ok(collapse(text))
+}
+
+/// The viewer owns a phase file only when it holds nothing but a skip and its reason.
+fn only_a_skip(file: &Path) -> Result<(), String> {
+    match fs::read(file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.to_string()),
+        Ok(bytes) if std::str::from_utf8(&bytes).is_ok_and(|text| re!(r"^---\r?\nstatus: skipped\r?\n---\r?\n").is_match(text)) => Ok(()),
+        Ok(_) => Err("this phase file holds more than a skip: edit it by hand".into()),
+    }
 }
 
 fn create_new(file: &Path, text: &str) -> Result<(), String> {

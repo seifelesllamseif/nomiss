@@ -44,20 +44,26 @@ pub fn set_task(text: &str, index: i64, done: bool) -> Result<String, String> {
 }
 
 pub fn add_note(text: &str, note: &str) -> String {
-    let bullet = format!("- {}", collapse(note));
+    // Lines keep their own endings; added lines take CRLF when the file has any.
+    let cr = if text.contains("\r\n") { "\r" } else { "" };
+    let line = |s: &str| format!("{s}{cr}");
+    let bullet = line(&format!("- {}", collapse(note)));
     let mut lines: Vec<String> = text.trim_end_matches('\n').split('\n').map(String::from).collect();
+    if let Some(last) = lines.last_mut().filter(|l| !l.ends_with('\r')) {
+        last.push_str(cr);
+    }
     let heading = |pattern: &regex::Regex| lines.iter().position(|l| pattern.is_match(l));
     if let Some(at) = heading(re!(r"^## Notes\s*$")) {
         let mut end = lines.iter().enumerate().skip(at + 1).find(|(_, l)| l.starts_with("## ")).map_or(lines.len(), |(i, _)| i);
         while end > at + 1 && lines[end - 1].trim().is_empty() {
             end -= 1;
         }
-        let added = if end == at + 1 { vec![String::new(), bullet] } else { vec![bullet] };
+        let added = if end == at + 1 { vec![line(""), bullet] } else { vec![bullet] };
         lines.splice(end..end, added);
     } else if let Some(at) = heading(re!(r"^## (Evidence|For the blueprint)\s*$")) {
-        lines.splice(at..at, ["## Notes".into(), String::new(), bullet, String::new()]);
+        lines.splice(at..at, [line("## Notes"), line(""), bullet, line("")]);
     } else {
-        lines.extend([String::new(), "## Notes".into(), String::new(), bullet]);
+        lines.extend([line(""), line("## Notes"), line(""), bullet]);
     }
     lines.join("\n") + "\n"
 }

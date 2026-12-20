@@ -1,4 +1,4 @@
-mod actions;
+pub mod actions;
 mod http;
 mod routes;
 mod watch;
