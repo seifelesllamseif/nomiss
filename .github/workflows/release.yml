@@ -132,6 +132,7 @@ jobs:
           printf '%s\n' "$TAP_KEY" > "$RUNNER_TEMP/tap_key"
           export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/tap_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           brew tap seifelesllamseif/tap
+          brew trust seifelesllamseif/tap
           brew bottle --merge --write --no-commit bottles/*.json
           cd "$(brew --repository seifelesllamseif/tap)"
           git remote set-url origin git@github.com:seifelesllamseif/homebrew-tap.git
