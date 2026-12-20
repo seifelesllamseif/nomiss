@@ -1,6 +1,6 @@
 ---
 title: Frontend
-version: 1
+version: 2
 for: [web, mobile, desktop, game, extension]
 changeability: moderate
 ongoing: true
@@ -33,6 +33,9 @@ design did not draw.
 - Build with the design system's components and tokens, and write accessible
   markup from the start.
 - Check every page at a phone width as you build it.
+- Where pages have addresses, an unknown one returns a not-found page with a
+  not-found status, not the app's first page with success. Check the host's
+  fallback rules do not send every address to the app.
 
 ## Risks
 
@@ -40,6 +43,8 @@ design did not draw.
 - A secret key shipped in the bundle under a public prefix.
 - Placeholders or dead buttons reaching production.
 - Double submissions creating duplicate records or charges.
+- Every address answering with the app's page and success, so search engines
+  index empty duplicates and missing files look present.
 
 ## Deliverables
 
@@ -54,6 +59,7 @@ design did not draw.
   and a retry.
 - The built bundle contains no secret key, searched for each one.
 - Every main page works at a phone width.
+- A request for a made-up address returns a not-found status.
 
 ## From experience
 

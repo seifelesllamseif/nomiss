@@ -48,6 +48,9 @@ in answers is 13-growth/answer-engines.
 - If agents may buy, decide which agent checkout and payment conventions to
   accept, under the same pricing, fraud and refund rules as people (see
   08-implementation/payments).
+- Agents that drive a browser read the page's accessibility tree: labelled
+  controls and real buttons and links serve them as they serve screen readers
+  (see 09-quality/accessibility-testing).
 - ==Run a real agent through the main task== and record where it got stuck; run
   an agent-readiness checker on each release.
 

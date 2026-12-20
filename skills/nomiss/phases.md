@@ -125,7 +125,7 @@ enough; a step with no money or no client is `n/a`, with why.
 Usually the phase the project is in. Each step is a part of the system; record
 what is built, what is left as Tasks, and link the code.
 
-- **frontend**: Look: pages and components. Tasks: unfinished pages, placeholders, hardcoded content.
+- **frontend**: Look: pages and components, the host's fallback rules, the status a made-up address returns. Tasks: unfinished pages, placeholders, hardcoded content, an unknown address that answers with the app's page and success.
 - **localization**: Look: i18n library and locale files, `lang` and `dir` on the document, logical CSS properties or RTL styles, `Intl` or date library formatting, hardcoded strings in components, where translated content lives (CMS, database). Ask: which locales, any right to left, and were screens checked in each? Missed when the app has more than one locale and strings or layouts were only checked in the default.
 - **deep-links**: Look: `apple-app-site-association` and `assetlinks.json` (served from `/.well-known`, no redirect), `associatedDomains` and intent filters with `autoVerify`, the linking config, handling of unknown links and of links into signed-in screens. `n/a` without a mobile app. Missed when links in emails or pushes open the browser or the home screen.
 - **installable-web-app**: (web) Look: the web app manifest (or the code that generates it) with `id`, `start_url`, `scope` and `display`, icon sizes and a maskable icon, `apple-touch-icon` and other platform tags, the service worker and its cache versioning, the offline page. `n/a` when it is not meant to be installed. Ask: on which platforms should it install, and what must work offline? Missed when an installed copy never picks up a release.
