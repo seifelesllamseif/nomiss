@@ -14,3 +14,15 @@ fn makes_slugs() {
     assert_eq!(slug("Data Migration!"), "data-migration");
     assert!(slug("سلام").starts_with("x-"));
 }
+
+#[cfg(windows)]
+#[test]
+fn a_junction_reads_like_the_folder_it_points_at() {
+    let root = std::env::temp_dir().join(format!("nomiss junction {}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("the skill")).unwrap();
+    std::fs::write(root.join("the skill/SKILL.md"), "x").unwrap();
+    nomiss::helpers::fs::junction(&root.join("the skill"), &root.join("linked skill")).unwrap();
+    assert_eq!(std::fs::read_to_string(root.join("linked skill/SKILL.md")).unwrap(), "x");
+    assert!(nomiss::helpers::fs::junction(&root.join("the skill"), &root.join("linked skill")).is_err());
+}

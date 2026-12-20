@@ -1,4 +1,5 @@
 use crate::assets;
+use crate::helpers::fs::link_dir;
 use crate::helpers::git;
 use crate::helpers::path::{basename, user_home};
 use crate::store::Blueprint;
@@ -95,7 +96,7 @@ fn link_skill() -> bool {
         if fs::symlink_metadata(&link).is_ok() || !dir.exists() {
             continue;
         }
-        match symlink(&skill, &link) {
+        match link_dir(&skill, &link) {
             Ok(()) => println!("linked the skill into {}", dir.display()),
             Err(error) => {
                 eprintln!("could not link the skill into {}: {error}", dir.display());
@@ -104,14 +105,4 @@ fn link_skill() -> bool {
         }
     }
     linked
-}
-
-#[cfg(unix)]
-fn symlink(from: &Path, to: &Path) -> io::Result<()> {
-    std::os::unix::fs::symlink(from, to)
-}
-
-#[cfg(windows)]
-fn symlink(from: &Path, to: &Path) -> io::Result<()> {
-    std::os::windows::fs::symlink_dir(from, to)
 }

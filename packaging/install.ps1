@@ -1,4 +1,6 @@
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $repo = "seifelesllamseif/nomiss"
 $dir = if ($env:NOMISS_INSTALL_DIR) { $env:NOMISS_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "nomiss\bin" }
@@ -7,8 +9,8 @@ $url = "https://github.com/$repo/releases/latest/download"
 $tmp = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid()))
 
 try {
-  Invoke-WebRequest "$url/$archive" -OutFile "$tmp\$archive"
-  Invoke-WebRequest "$url/checksums.txt" -OutFile "$tmp\checksums.txt"
+  Invoke-WebRequest -UseBasicParsing "$url/$archive" -OutFile "$tmp\$archive"
+  Invoke-WebRequest -UseBasicParsing "$url/checksums.txt" -OutFile "$tmp\checksums.txt"
   $expected = ((Get-Content "$tmp\checksums.txt") | Where-Object { $_ -like "* $archive" }).Split(" ")[0]
   $actual = (Get-FileHash "$tmp\$archive" -Algorithm SHA256).Hash.ToLower()
   if ($expected -ne $actual) { throw "nomiss: checksum mismatch for $archive" }

@@ -1,4 +1,5 @@
 use std::fs;
+use std::io;
 use std::path::Path;
 
 pub fn read(path: &Path) -> String {
@@ -27,5 +28,26 @@ fn collect(root: &Path, rel: &str, out: &mut Vec<String>) {
         } else {
             out.push(path);
         }
+    }
+}
+
+#[cfg(unix)]
+pub fn link_dir(from: &Path, to: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(from, to)
+}
+
+#[cfg(windows)]
+pub fn link_dir(from: &Path, to: &Path) -> io::Result<()> {
+    std::os::windows::fs::symlink_dir(from, to).or_else(|_| junction(from, to))
+}
+
+#[cfg(windows)]
+pub fn junction(from: &Path, to: &Path) -> io::Result<()> {
+    use std::os::windows::process::CommandExt;
+    let out = std::process::Command::new("cmd").raw_arg(format!("/C mklink /J \"{}\" \"{}\"", to.display(), from.display())).output()?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other(String::from_utf8_lossy(&out.stderr).trim().to_string()))
     }
 }
