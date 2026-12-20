@@ -57,4 +57,4 @@ Once other clients depend on it, it cannot change freely.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

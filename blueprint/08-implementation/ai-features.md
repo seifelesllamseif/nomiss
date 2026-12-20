@@ -1,8 +1,9 @@
 ---
 title: AI features
-version: 2
+version: 3
 changeability: moderate
 ongoing: true
+needs: [llm]
 depends_on: [06-architecture/integrations, 06-architecture/authorization, 06-architecture/personal-data]
 feeds: [11-production-operations/cost, 11-production-operations/logs, 09-quality/security-testing]
 concerns: [security, privacy, cost]
@@ -29,8 +30,12 @@ cost money on every call. Each of those needs handling.
 - Limit cost per user (rate, input size, a budget) and alert on spend.
 - Log ids and usage by default, full text only with a reason and a retention
   period. List the provider as a processor.
+- Pin the exact model version in production. Watch the provider's
+  deprecation notices and plan each switch before the old version is retired.
 - Keep a set of real questions with good answers, and rerun it whenever the
-  prompt, model or retrieval changes.
+  prompt or retrieval changes and before any model change goes live.
+- After launch, watch answer quality and cost per request over time, so drift
+  shows before users report it.
 - Offer a path to a human, mark answers as AI, and handle the provider being
   slow or down.
 
@@ -41,11 +46,13 @@ cost money on every call. Each of those needs handling.
 - One user running up the bill.
 - The model revealing its instructions, other users' data or its tools.
 - Confident wrong answers no one measured.
+- A model retired or changed under the feature without a rerun of the
+  evaluation set.
 
 ## Deliverables
 
 - Role-checked knowledge base writes, per-user limits, a spend alert, a
-  logging rule, an evaluation set with its last run, a human handoff and an
+  logging rule, a pinned model version, an evaluation set with its last run, a human handoff and an
   outage fallback.
 
 ## Done when
@@ -54,7 +61,10 @@ cost money on every call. Each of those needs handling.
   refused.
 - A user hitting the limit is stopped with a clear message.
 - The evaluation set has been run against the model and prompt in production.
+- Production calls a pinned model version, and someone receives the
+  provider's deprecation notices.
+- Answer quality and cost per request are tracked over time.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

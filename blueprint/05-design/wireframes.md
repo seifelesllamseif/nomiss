@@ -3,6 +3,7 @@ title: Wireframes
 version: 1
 changeability: easy
 ongoing: false
+for: [web, mobile, desktop, game, extension]
 depends_on: [05-design/user-flows, 05-design/information-architecture]
 feeds: [05-design/prototypes, 05-design/ui-design, 06-architecture/api-contracts]
 concerns: []
@@ -52,4 +53,4 @@ changing them still costs nothing.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

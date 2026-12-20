@@ -3,6 +3,7 @@ title: Access control tests
 version: 1
 changeability: easy
 ongoing: true
+needs: [accounts]
 depends_on: [06-architecture/authorization, 06-architecture/authentication, 08-implementation/api, 08-implementation/auth, 07-foundations/ci-foundations]
 feeds: [06-architecture/authorization, 08-implementation/api, 08-implementation/auth, 06-architecture/threat-model]
 concerns: [security, privacy]
@@ -58,4 +59,4 @@ keeps them holding. 09-quality/security-testing covers the rest.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

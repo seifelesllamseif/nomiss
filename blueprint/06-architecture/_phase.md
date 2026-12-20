@@ -1,6 +1,6 @@
 ---
 title: Technical planning and architecture
-nodes: [technology-selection, architecture-pattern, system-design, database-design, data-relationships, training-data, api-contracts, public-interface, authentication, authorization, integrations, infrastructure, security-and-privacy, threat-model, device-security, extension-permissions, personal-data, scalability, decision-records]
+nodes: [technology-selection, architecture-pattern, system-design, database-design, data-relationships, training-data, api-contracts, public-interface, authentication, authorization, regulations, integrations, infrastructure, security-and-privacy, threat-model, device-security, extension-permissions, personal-data, scalability, decision-records]
 ---
 
 ## Purpose
@@ -24,6 +24,8 @@ nobody able to say why the system is the way it is.
   project with its own models.
 - **The boundaries**: API contracts, the public interface of a library or
   command-line tool, authentication, authorization.
+- **The rules it must follow**: regulations, which drive data location,
+  retention, consent and launch markets.
 - **What it depends on and where it runs**: integrations, infrastructure.
 - **Safe and sized**: security and privacy, threat model, personal data,
   scalability; device security for hardware and permissions for an extension.

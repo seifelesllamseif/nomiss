@@ -1,6 +1,6 @@
 use super::{Steps, load_phases, load_steps};
 use crate::assets;
-use crate::model::{Document, Meta};
+use crate::model::{Document, Meta, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -10,6 +10,7 @@ pub struct Blueprint {
     pub phases: Steps,
     pub planned: BTreeSet<String>,
     pub known_types: Option<Vec<String>>,
+    pub known_features: Option<Vec<String>>,
 }
 
 impl Blueprint {
@@ -17,8 +18,10 @@ impl Blueprint {
         let phases = load_phases(dir);
         let planned = phases.iter().flat_map(|(name, phase)| phase.list("nodes").into_iter().map(move |step| format!("{name}/{step}"))).collect();
         let types_file = dir.join("_types.md");
-        let known_types = types_file.exists().then(|| Document::load(&types_file).list("types"));
-        Blueprint { dir: dir.to_path_buf(), steps: load_steps(dir), phases, planned, known_types }
+        let types_doc = types_file.exists().then(|| Document::load(&types_file));
+        let known_types = types_doc.as_ref().map(|doc| doc.list("types"));
+        let known_features = types_doc.map(|doc| doc.list("features")).filter(|features| !features.is_empty());
+        Blueprint { dir: dir.to_path_buf(), steps: load_steps(dir), phases, planned, known_types, known_features }
     }
 
     pub fn installed() -> Self {
@@ -46,7 +49,9 @@ impl Blueprint {
     }
 }
 
-pub fn applies(step: Option<&Meta>, types: &[String]) -> bool {
-    let target = step.and_then(|meta| meta.get("for")).filter(|v| v.truthy());
-    types.is_empty() || target.is_none_or(|t| t.list().iter().any(|name| types.contains(name)))
+pub fn applies(step: Option<&Meta>, types: &[String], features: Option<&[String]>) -> bool {
+    let wants = |key| step.and_then(|meta: &Meta| meta.get(key)).filter(|v| v.truthy()).map(Value::list);
+    let for_type = types.is_empty() || wants("for").is_none_or(|list| list.iter().any(|name| types.contains(name)));
+    let has_feature = features.is_none_or(|have| wants("needs").is_none_or(|list| list.iter().any(|name| have.contains(name))));
+    for_type && has_feature
 }

@@ -1,8 +1,9 @@
 ---
 title: Notifications
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
+needs: [notifications]
 depends_on: [08-implementation/background-jobs, 06-architecture/personal-data]
 feeds: [08-implementation/email-delivery, 11-production-operations/background-jobs]
 concerns: [privacy, risk]
@@ -28,6 +29,8 @@ they miss what matters; too many and they leave.
   current API.
 - ==Send from a job, never fire-and-forget== from a request or a database trigger,
   and record each send's status.
+- Start platform approvals early: push credentials, app review of how the app
+  notifies, and sender registration for text messages can take days to weeks.
 - Make sends idempotent. Respect quiet hours, and batch noisy events where it
   fits.
 
@@ -51,4 +54,4 @@ they miss what matters; too many and they leave.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

@@ -46,4 +46,4 @@ Decide the order and what is cut, and test the riskiest parts first.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

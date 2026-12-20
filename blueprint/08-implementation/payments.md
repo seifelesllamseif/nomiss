@@ -1,8 +1,9 @@
 ---
 title: Payments
-version: 2
+version: 3
 changeability: hard
 ongoing: true
+needs: [payments]
 depends_on: [06-architecture/integrations, 07-foundations/environments, 08-implementation/webhooks]
 feeds: [08-implementation/background-jobs, 11-production-operations/alerting, 09-quality/e2e-testing]
 concerns: [security, risk]
@@ -31,6 +32,9 @@ work is everything after it.
 - Keep the event handler small; run side effects as background jobs.
 - Keep your own payment records keyed by the provider's ids, and reconcile
   them with the provider.
+- Start the provider's account verification early: business and identity
+  checks and any review of what you sell can take days to weeks, and live
+  payments wait on them.
 - Keep test and live keys, endpoints and secrets apart in every environment.
 - Report payment failures to error tracking, not only to logs.
 
@@ -53,4 +57,4 @@ work is everything after it.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

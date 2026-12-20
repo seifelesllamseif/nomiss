@@ -3,6 +3,7 @@ title: Authentication flows
 version: 2
 changeability: hard
 ongoing: true
+needs: [accounts]
 depends_on: [06-architecture/authentication, 06-architecture/authorization, 08-implementation/email-delivery]
 feeds: [09-quality/e2e-testing, 09-quality/security-testing]
 concerns: [security, privacy]
@@ -60,4 +61,4 @@ Wire every auth flow end to end, not just the sign-in form.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

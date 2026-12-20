@@ -3,7 +3,7 @@ title: Roadmap
 version: 1
 changeability: easy
 ongoing: true
-depends_on: [13-growth/iteration, 12-analytics-feedback/feedback-triage, 14-maintenance/technical-debt, 14-maintenance/migration-planning]
+depends_on: [13-growth/iteration, 12-analytics-feedback/feedback-triage]
 feeds: [03-product-definition/prioritization, 06-architecture/decision-records]
 concerns: []
 ---
@@ -53,4 +53,4 @@ the order can be argued with and changed on purpose.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

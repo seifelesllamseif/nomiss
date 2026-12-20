@@ -3,7 +3,7 @@ title: Staged rollout
 version: 1
 changeability: easy
 ongoing: true
-depends_on: [10-deployment/release-pipeline, 10-deployment/rollback, 11-production-operations/metrics, 08-implementation/feature-flags]
+depends_on: [10-deployment/release-pipeline, 10-deployment/rollback, 11-production-operations/error-tracking, 08-implementation/feature-flags]
 feeds: [10-deployment/rollback, 11-production-operations/alerting, 11-production-operations/incident-response]
 concerns: [risk]
 ---
@@ -54,4 +54,4 @@ what counts as healthy and acts on it.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

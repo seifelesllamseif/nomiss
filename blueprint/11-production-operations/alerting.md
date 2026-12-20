@@ -4,7 +4,7 @@ version: 1
 required_from: 10
 changeability: easy
 ongoing: true
-depends_on: [11-production-operations/availability, 11-production-operations/error-tracking, 11-production-operations/metrics]
+depends_on: [11-production-operations/availability, 11-production-operations/error-tracking]
 feeds: [11-production-operations/incident-response]
 concerns: [risk]
 ---
@@ -47,4 +47,4 @@ monitoring and monitoring that works.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

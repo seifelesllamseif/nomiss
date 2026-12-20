@@ -54,7 +54,9 @@ cannot.
    them from the code: what the build produces, what gets deployed or
    published. Steps meant for other types drop out of the check and the view.
    When the project starts shipping something new (a mobile app next to the
-   site), add its type and say so.
+   site), add its type and say so. Set `features` the same way, to what the
+   product does (`features: [accounts, email]`, `features: []` for none), read
+   from the code: sign-in, a payment provider, a mail sender, calls to a model.
 4. Walk the phases from 01 up to `stage`. For each step in the phase's `nodes:`
    list, use [phases.md](phases.md) to find the evidence, then write the step's
    file (`map/<phase>/<step>.md`):
@@ -126,6 +128,12 @@ After:
   **Rationale**; never keep the old plan beside it. Commit the map with the
   work: the viewer's History tab shows each committed version, to compare.
 - The first sentence of **Decision** is what the map shows: the decision itself.
+- An incident or near miss in this project (an outage, a bad deploy, lost
+  data, a bug users hit, a scare caught in time) goes under **From experience**
+  in the project's step file, as the user would tell it, first person: what
+  happened, what it cost, what changed. Only what really happened here, with
+  the commit or PR; never invent or generalize one. The viewer shows it under
+  the blueprint's guidance for that step.
 - A lesson the blueprint lacks goes under **For the blueprint** in the project
   step. Never edit the blueprint from project work.
 - A trap this task hit that the next task would hit too goes under

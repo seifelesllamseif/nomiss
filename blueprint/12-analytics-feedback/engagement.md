@@ -49,4 +49,4 @@ growth numbers rest on it, so a loose definition inflates all of them.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

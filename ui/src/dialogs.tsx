@@ -341,7 +341,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
               {step.purpose && <Row title="Purpose" stack><Html html={step.purpose} /></Row>}
               {step.guide.map(([k, v]) => (v || k === "From experience") && (
                 <Row key={k} title={k} stack>
-                  {v ? <Html html={v} className={TONE[k]} /> : <Empty>Nothing yet. Real incidents and near misses go here, in your own words.</Empty>}
+                  {v ? <Html html={v} className={TONE[k]} /> : <Empty>Nothing yet. Your agent adds this project's incidents and near misses here, under From experience in its map step.</Empty>}
                 </Row>
               ))}
             </>}

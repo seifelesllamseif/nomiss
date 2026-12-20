@@ -63,10 +63,11 @@ fn blueprint_phase(blueprint: &Blueprint, project: Option<&Project>, steps: &Ste
     let written = blueprint.steps.keys().filter_map(|id| id.strip_prefix(&prefix)).filter(|slug| !listed.iter().any(|l| l == slug)).map(String::from);
     let order: Vec<String> = listed.iter().cloned().chain(written).collect();
     let types = project.map(Project::types).unwrap_or_default();
+    let features = project.and_then(Project::features);
     let items: Vec<Value> = order.iter().cloned().chain(steps.own(name, &order))
         .filter(|slug| {
             let id = format!("{name}/{slug}");
-            steps.opened(&id).is_some() || applies(blueprint.step_meta(&id), &types)
+            steps.opened(&id).is_some() || applies(blueprint.step_meta(&id), &types, features.as_deref())
         })
         .map(|slug| steps.json(name, &slug))
         .collect();

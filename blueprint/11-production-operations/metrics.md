@@ -4,7 +4,7 @@ version: 1
 changeability: moderate
 ongoing: true
 depends_on: [10-deployment/production-infrastructure]
-feeds: [06-architecture/database-design, 13-growth/performance-optimization]
+feeds: [06-architecture/database-design, 13-growth/performance-optimization, 11-production-operations/alerting]
 concerns: [cost]
 ---
 
@@ -49,4 +49,4 @@ errors are seen before any single failure is dramatic.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

@@ -55,4 +55,4 @@ proving they restore is 11-production-operations/backups-and-restore.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

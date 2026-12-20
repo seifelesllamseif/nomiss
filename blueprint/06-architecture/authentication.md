@@ -3,6 +3,7 @@ title: Authentication
 version: 1
 changeability: hard
 ongoing: true
+needs: [accounts]
 depends_on: [06-architecture/technology-selection, 03-product-definition/personas]
 feeds: [06-architecture/authorization, 08-implementation/auth, 10-deployment/app-store]
 concerns: [security, privacy]
@@ -56,4 +57,4 @@ trusts this answer, and it is hard to change later.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

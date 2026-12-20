@@ -3,7 +3,7 @@ title: Launch approval
 version: 2
 changeability: easy
 ongoing: false
-depends_on: [10-deployment/release-checklist, 09-quality/acceptance-testing, 11-production-operations/error-tracking, 11-production-operations/alerting, 11-production-operations/availability, 11-production-operations/logs, 11-production-operations/backups-and-restore, 12-analytics-feedback/event-tracking]
+depends_on: [10-deployment/release-checklist, 09-quality/acceptance-testing, 09-quality/access-control-testing, 11-production-operations/error-tracking, 11-production-operations/alerting, 11-production-operations/availability, 11-production-operations/logs, 11-production-operations/backups-and-restore, 12-analytics-feedback/event-tracking]
 feeds: [10-deployment/release-checklist, 11-production-operations/incident-response]
 concerns: [risk, knowledge-transfer]
 ---
@@ -55,4 +55,4 @@ is on record.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

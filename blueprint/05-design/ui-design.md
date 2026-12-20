@@ -3,6 +3,7 @@ title: UI design
 version: 1
 changeability: moderate
 ongoing: true
+for: [web, mobile, desktop, game, extension]
 depends_on: [05-design/wireframes, 05-design/prototypes, 03-product-definition/non-functional-requirements]
 feeds: [05-design/design-system, 05-design/responsive-behavior, 08-implementation/frontend]
 concerns: [accessibility]
@@ -52,4 +53,4 @@ tokens, component states and rules, not pictures to copy.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

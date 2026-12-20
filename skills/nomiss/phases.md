@@ -33,7 +33,7 @@ and ask the rest.
 - **user-workflows**: Look: route structure, main screens. Ask: the step-by-step of the main job a user does.
 - **validation-experiments**: Look: a waitlist form, a landing page, analytics on it. Ask: what did you test before building?
 - **technical-feasibility**: Look: spikes, prototype branches. Ask: what was the riskiest technical part and was it tried first?
-- **business-feasibility**: Ask: what does one active user cost to run, and where do free tiers and plan limits end? Store commissions and licences that allow commercial use. The business plan itself is phase 04: `deferred` in v1.
+- **business-feasibility**: Ask: what does one active user cost to run, and where do free tiers and plan limits end? Store commissions and licences that allow commercial use. The business plan itself is phase 04.
 - **risks**: Ask: what could kill it? Write each with what would show it early.
 - **unknowns**: Ask: what is still open? Each unknown becomes a Task somewhere.
 - **go-or-stop**: Ask: did you decide to build, change course or stop, and why? What finding would change it? Missed when phase 08 is under way and nobody can name the reason it went ahead.
@@ -52,8 +52,20 @@ and ask the rest.
 
 ## 04-planning: Planning and business
 
-Outside v1 (engineering only). Mark the phase's steps `deferred` only if the
-user asks; otherwise leave them unopened.
+Most of it is not in the code: ask. For a side project, one line each is
+enough; a step with no money or no client is `n/a`, with why.
+
+- **business-model**: Look: plans, paywalls, ads, a checkout. Ask: who pays, for what, and how does it cover running costs?
+- **budget**: Look: paid plans and invoices in the accounts list. Ask: what can it spend each month, and what happens at the limit? Missed when nobody knows what the bills add up to.
+- **pricing**: Look: a pricing page, plan limits in code or config. Ask: what are the plans, and where do prices live? Missed when prices are hard-coded in several places.
+- **milestones**: Look: releases, project board, tags. Ask: what is the next thing someone can try, and the one after?
+- **team**: Look: commit authors, code owners. Ask: who does what, and which gaps (design, security, support) nobody covers?
+- **resources**: Look: accounts, devices, test data, content sources. Ask: what does the work need that someone must provide?
+- **estimates**: Ask: how big is the next milestone, as a range, and what is it based on?
+- **dependencies**: Look: third-party sign-ups, store accounts, content or approvals from others. Ask: what are you waiting on, and who? Missed when a slow outside approval starts late.
+- **legal-and-compliance**: Look: a licence file, terms, company details on the site. Ask: who owns the code and content, and are the licences of what it uses compatible? Which laws apply is 06-architecture/regulations.
+- **client-expectations**: Ask: is this for a client? What do they assume is included? `n/a` for your own product.
+- **delivery-agreement**: Look: a contract, statement of work, change log. Ask: what is delivered, how is it accepted, how are changes agreed, and what support follows? `n/a` for your own product.
 
 ## 05-design: UX and product design
 
@@ -81,6 +93,7 @@ user asks; otherwise leave them unopened.
 - **public-interface**: (libraries, CLIs) Look: exports, `__all__` or public modules, CLI help and flags, an API report or snapshot in CI. Ask: what is public, and what counts as breaking? Missed when internals are importable and nothing fails the build on an accidental break.
 - **authentication**: Look: auth library, session config, middleware. Ask: who can sign in, how, and how sessions end.
 - **authorization**: Look: RLS policies, role checks inside each API route, server action and function, not only in middleware or a proxy. Ask: who sees whose data, and does every route check it itself? Missed when there are users and no rule says who sees whose data, or a route relies on middleware alone to block access.
+- **regulations**: Look: legal pages, consent banners, age gates, data-location settings, tax or payment rules in code. Ask: where are the users, what sector is it in, and which laws apply to the data and the money? Missed when nobody has said which laws apply.
 - **integrations**: Look: SDKs in dependencies, env var names (STRIPE_, RESEND_, MAILCHIMP_). One line each: what it does, what breaks if it is down.
 - **infrastructure**: Look: vercel.json, Dockerfile, Caddyfile or nginx config, fly.toml, terraform, deploy workflows, release docs, the hosting dashboard. Ask: where does each part run in production, today? Missed when the deploy workflow, the docs and the server config name different hosts.
 - **security-and-privacy**: Look: input validation, rate limiting, CAPTCHA, secrets handling, security headers, public endpoints with no auth. Personal data, consent, deletion and retention belong to personal-data: open that step too. Missed when a public write endpoint has no auth or rate limit.
@@ -102,6 +115,7 @@ user asks; otherwise leave them unopened.
 - **env-and-secrets**: Look: one `.env.example` per app (in a monorepo, each app's own), env var reads in code, Turborepo `globalEnv`/`env` in `turbo.json`, `.gitignore` for `.env*`, secrets kept in Supabase function secrets or Vault, variables nothing reads. Ask: where is each secret set, per environment? Missed when code reads a variable no `.env.example` lists, or a secret falls back to another secret (`A ?? B`).
 - **local-services**: Look: docker-compose, `supabase start`, seed scripts.
 - **ci-foundations**: Look: `.github/workflows`, other CI config, and the scripts they call: a lint or typecheck script that is `echo ... || exit 0` or always passes counts as nothing. Ask: what runs on every PR, and can it fail? Missed when nothing runs, or every check is a no-op.
+- **first-deploy**: Look: an early deploy in the history, a CI deploy job, a real domain with TLS. Ask: did something reach the real host early, through CI? Missed when the first real deploy is the launch.
 - **migrations**: Look: the migrations folder (only one per database?), version prefixes (unique, full timestamps), `supabase/config.toml` or the tool's config, a CI job that builds a fresh database from every migration. Ask: can a fresh database be built from the repo alone, and was anything created in production by hand? Missed when production has tables, functions or jobs no migration creates, or CI replays only some migrations.
 - **logging**: Look: a logger library or console use, structured or not, agreed field names, redaction of secrets and personal data inside the logger, and a lint rule against stray `console.log`.
 - **tooling**: Look: scripts in package.json, Makefile, git hooks.
@@ -126,6 +140,7 @@ what is built, what is left as Tasks, and link the code.
 - **notifications**: Look: email templates, push setup, in-app inbox, preference settings, push token storage and cleanup (Expo receipts, FCM HTTP v1), database triggers that send via `pg_net`, a sends table with status. Ask: which events notify whom, and can users turn each off? Missed when sends are fire-and-forget with no record of failure, or invalid tokens are never removed.
 - **email-delivery**: Look: email provider SDK, the sending domain, SPF, DKIM and DMARC DNS records, bounce and complaint webhooks, a suppression list, separate transactional and marketing streams, sandbox in non-production. Ask: what are the provider's limits, and what happens when they are hit? Missed when mail is sent from a domain without DKIM and DMARC, or bounces are ignored.
 - **admin**: Look: admin routes, a CMS, dashboard access. Ask: how does content or data get fixed by hand?
+- **abuse-prevention**: Look: rate limits, sign-up checks, CAPTCHA, report or block actions, a moderation queue. Ask: what stops spam, fake accounts and someone running up the bill? Missed when users can post, sign up or call paid features with no limit.
 - **feature-flags**: Look: a flags service or config, `if (flag)` checks, kill switches. Ask: who owns each flag and when does it go? Missed when flags nobody remembers outlive the feature, or unfinished work sits on long branches instead.
 - **error-handling**: Look: error boundaries, try/catch around I/O, error pages, user-facing messages. Missed when a failed fetch shows a blank page.
 - **documentation**: Look: README, docs folder, comments on the non-obvious.
@@ -165,6 +180,8 @@ event-tracking. Production needs them from the first user, not after.
 - **production-secrets**: Look: code fallbacks for missing secrets, keys committed by mistake. List every secret and where it is set.
 - **backups**: Look: database plan's backup setting, storage copies. Phase 11's backups-and-restore proves they restore.
 - **staged-rollout**: Look: canary or percentage rollout settings, store staged release, flags around new paths. Ask: who halts a release, on what signal? Missed when every release goes to all users at once.
+- **early-access**: Look: invite lists, beta flags, a pilot group, a feedback channel for it. Ask: who uses it before everyone, and what tells you it is ready to go wide?
+- **vulnerability-reports**: Look: a security contact, a `security.txt`, a security policy file. Ask: where does someone send a security problem, and who answers? Missed at launch when there is nowhere to report one.
 - **rollback**: Look: host rollback or promotion, migration down files, store staged rollout, over-the-air rollback. Ask: how do you undo a bad deploy of each deployable, and has it been tried? Missed when a migration that breaks the previous code version (a drop or rename) lands before the code, or nobody has said that a store binary cannot be rolled back and old binaries keep calling old APIs.
 - **release-notes**: Look: CHANGELOG, release pages, in-app "what's new". Ask: where do users learn what changed and what breaks? Missed when breaking changes ship with only commit messages.
 - **release-checklist**: The map itself can be the checklist: run `nomiss check` before release.
@@ -196,6 +213,7 @@ done means set up and proven, not finished.
 - **alerting**: Ask: what wakes you, and where does it go?
 - **on-call**: Look: paging schedule, escalation policy, alert routes. Ask: who gets woken, who is next, and can they roll back alone? Missed when alerts go to a channel nobody watches at night.
 - **incident-response**: Ask: when it breaks, what do you do first? Is it written down?
+- **security-incidents**: Ask: if data leaks, who leads, what is preserved, and who must be told by when? Missed when the only plan is the outage plan.
 - **secret-rotation**: Look: the secrets list, provider key pages for legacy keys still active, fallbacks between secrets in code. Ask: how is each secret rotated, by whom, and when was each last rotated? Missed when a server-only key ever reached a browser or repo and nobody can say it was rotated and the old one revoked.
 - **backups-and-restore**: Ask: when did you last restore a backup, and how long did it take? Never done without a tried restore.
 - **cost**: Look: plans in use. Ask: what is the monthly bill and what spikes it?

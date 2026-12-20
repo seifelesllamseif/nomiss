@@ -14,7 +14,8 @@ so it stops living in one head. Two halves:
 Anyone learning reads both: the blueprint says what and why, the real project
 maps show what it looked like when it was done.
 
-v1 is engineering only. No dates, timelines, budgets or reminders.
+Engineering first, with the planning and business steps a project needs. No
+dates, timelines or reminders.
 
 ## See it in action
 
@@ -161,6 +162,8 @@ version: 2              # bump when the guidance changes in a way that matters
 required_from: 10       # missed from this stage on, when earlier than its own phase
 changeability: easy     # easy | moderate | hard: how painful to change later
 ongoing: true           # set up once, then keeps running after it is "done"
+for: [web, mobile]      # optional: only for these project types
+needs: [accounts]       # optional: only when the product has one of these features
 depends_on: [10-deployment/release-pipeline]
 feeds: [08-implementation/error-handling]   # where its findings send work back to
 concerns: [security, privacy]               # cross-cutting concerns it carries
@@ -172,7 +175,7 @@ concerns: [security, privacy]               # cross-cutting concerns it carries
 ## Risks          what goes wrong, and the trade-offs
 ## Deliverables   what exists when it is complete
 ## Done when      acceptance criteria, checkable
-## From experience  real incidents and near misses, first person. Founder-written.
+## From experience  real incidents and near misses, promoted from projects' maps.
 ```
 
 Steps are short reminders for the reader's agent, written to fit any product;
@@ -208,6 +211,12 @@ project ships: any of web, mobile, desktop, service, library, cli, game, ml,
 embedded, extension (`blueprint/_types.md`). A step with `for:` applies only to
 those types, so a library never sees app store steps and a web app never sees
 firmware updates. No `types` means every step applies.
+
+`features` says what the product does: any of accounts, payments, email,
+notifications, llm, user-content, webhooks. A step with `needs:` applies only
+when the project has one of them, so a command-line tool with `features: []`
+never sees payments or email delivery. Until `features` is set every step
+applies, and `check` asks for it.
 
 Under its description, `MAP.md` can hold two short lists that every task
 reads first:
@@ -247,6 +256,7 @@ approval: none          # none | required | approved
 ## Tasks          what is left                         (optional)
 ## Notes          anything else                        (optional)
 ## For the blueprint  a lesson worth promoting into the blueprint (optional)
+## From experience  an incident or near miss here, first person (optional)
 ```
 
 Deferred and n/a are decisions, not misses: say why in **Decision**.
@@ -376,8 +386,8 @@ chosen before anyone writes "technology selection"): give it a file under
 - **unknown**: map files that match no step, written or planned (a typo, or a
   renamed step).
 - **blocked**, and **for the blueprint** notes waiting to be promoted.
-- **not started**: steps ahead of the stage, or in the current phase. Phases
-  marked `scope: later` (04 in v1) are never reported.
+- **not started**: steps ahead of the stage, or in the current phase. A phase
+  marked `scope: later` is never reported.
 
 Last comes **NEXT**: the one step to do now, and what to do with it. Invalid
 files come first, then an unfinished `map/MAP.md` (no description yet, or no
@@ -399,7 +409,8 @@ repository, monorepos included.
 
 ## Status
 
-Every step in phases 01-03 and 05-14 has guidance written. Phase 04 (planning
-and business) has its steps named but no guidance yet, and `check` does not
-report it. The `From experience` sections are empty on purpose: they are yours
-to fill.
+Every step of every phase has guidance written. The `From experience`
+sections fill from real projects: your agent records each incident or near
+miss under `## From experience` in that project's step file, the viewer shows
+it beside the guidance, and the ones worth sharing are promoted into the
+blueprint.

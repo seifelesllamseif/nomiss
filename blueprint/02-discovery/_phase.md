@@ -24,9 +24,8 @@ concept needs. By then they arrive as bug reports, rewrites and migrations.
 - **Track what is left**: risks, unknowns.
 - **Decide**: go or stop, with the reason written down.
 
-Business feasibility is usually `deferred` or `n/a`, because pricing and the
-business model are outside v1; its engineering share, what one user costs to
-serve, is still worth writing down. Interviews, market research, risks and
+Business feasibility is the engineering share of the business case, what one
+user costs to serve; the model and the prices are 04-planning. Interviews, market research, risks and
 unknowns are `ongoing`: they stay open as the project learns more.
 
 ## Feeds back to

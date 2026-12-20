@@ -3,7 +3,8 @@ title: Design system
 version: 1
 changeability: moderate
 ongoing: true
-depends_on: [05-design/ui-design, 07-foundations/project-structure]
+for: [web, mobile, desktop, game, extension]
+depends_on: [05-design/ui-design]
 feeds: [08-implementation/frontend, 05-design/accessibility, 09-quality/accessibility-testing]
 concerns: [accessibility]
 ---
@@ -55,4 +56,4 @@ and accessibility are solved once instead of on every page.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

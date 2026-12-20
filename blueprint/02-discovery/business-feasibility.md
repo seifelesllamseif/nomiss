@@ -16,7 +16,8 @@ costing more to serve than it earns.
 ## Purpose
 
 Know what one user costs to serve, because that number shapes the
-architecture. Pricing itself belongs to planning, which v1 does not cover.
+architecture. The business model and pricing are 04-planning/business-model
+and 04-planning/pricing.
 
 ## Guidance
 
@@ -51,4 +52,4 @@ architecture. Pricing itself belongs to planning, which v1 does not cover.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

@@ -1,9 +1,10 @@
 ---
 title: Email delivery
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
-depends_on: [08-implementation/notifications, 10-deployment/dns]
+needs: [email]
+depends_on: [08-implementation/notifications, 07-foundations/first-deploy]
 feeds: [11-production-operations/alerting]
 concerns: [risk, privacy]
 ---
@@ -25,6 +26,9 @@ Sending is one call. Reaching the inbox is a separate job that fails quietly.
   08-implementation/webhooks).
 - Keep transactional and marketing mail on separate streams. Marketing needs
   consent and one-click unsubscribe.
+- Start approvals early: domain verification, the provider's review before it
+  allows production sending, and any sender registration can take days to
+  weeks.
 - Know the provider's sending limits and queue sends.
 - Keep non-production environments from emailing real people.
 
@@ -49,4 +53,4 @@ Sending is one call. Reaching the inbox is a separate job that fails quietly.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

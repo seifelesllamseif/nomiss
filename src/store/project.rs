@@ -31,6 +31,10 @@ impl Project {
         self.head.as_ref().map(|head| head.list("types")).unwrap_or_default()
     }
 
+    pub fn features(&self) -> Option<Vec<String>> {
+        self.head.as_ref().filter(|head| head.has("features")).map(|head| head.list("features"))
+    }
+
     pub fn is_skipped(&self, phase: &str) -> bool {
         self.phases.get(phase).is_some_and(|p| p.is("status", "skipped"))
     }

@@ -8,6 +8,7 @@ pub struct Scope<'a> {
     pub blueprint: &'a Blueprint,
     pub project: &'a Project,
     pub types: Vec<String>,
+    pub features: Option<Vec<String>>,
     stage: i64,
     out: BTreeSet<String>,
 }
@@ -19,10 +20,15 @@ impl<'a> Scope<'a> {
         for name in types.iter().filter(|t| !known.contains(t)) {
             report.invalid.push(format!("map/MAP.md: type \"{name}\" is not one of {}", known.join(", ")));
         }
+        let features = project.features();
+        let known_features = blueprint.known_features.clone().unwrap_or_default();
+        for name in features.iter().flatten().filter(|f| !known_features.contains(f)) {
+            report.invalid.push(format!("map/MAP.md: feature \"{name}\" is not one of {}", known_features.join(", ")));
+        }
         let mut out = blueprint.later_phases();
         out.extend(project.phases.keys().filter(|name| project.is_skipped(name)).cloned());
         let stage = stage_of(project, report);
-        Scope { blueprint, project, types, stage, out }
+        Scope { blueprint, project, types, features, stage, out }
     }
 
     pub fn is_out(&self, id: &str) -> bool {

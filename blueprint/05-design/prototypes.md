@@ -3,6 +3,7 @@ title: Prototypes
 version: 1
 changeability: easy
 ongoing: false
+for: [web, mobile, desktop, game, extension]
 depends_on: [05-design/wireframes, 05-design/user-flows]
 feeds: [05-design/usability-testing, 05-design/ui-design, 06-architecture/technology-selection]
 concerns: []
@@ -53,4 +54,4 @@ real thing is built.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

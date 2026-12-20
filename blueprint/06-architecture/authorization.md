@@ -3,6 +3,7 @@ title: Authorization
 version: 2
 changeability: hard
 ongoing: true
+needs: [accounts]
 depends_on: [06-architecture/authentication, 06-architecture/data-relationships]
 feeds: [08-implementation/backend, 08-implementation/api, 09-quality/security-testing]
 concerns: [security, privacy]
@@ -64,4 +65,4 @@ enforce it. Hidden buttons are not a check; the endpoint stays open.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

@@ -30,12 +30,14 @@ map, keeping it current around every task, and what to check before a release.
   already recorded in a project (a new requirement, a reversed recommendation).
   Do not bump for wording, typos or examples. A bump flags every project that
   decided against the old version.
-- Never write in **From experience**. It holds the founder's own incidents in
-  their words. You may propose an entry; the founder writes it.
+- **From experience** in the blueprint holds real incidents, promoted from
+  projects' maps, where each project's agent records its own under the same
+  heading. Draft an entry only from one recorded there, with no client or
+  personal details, and add it once the founder approves the wording.
 - Promoting a project's **For the blueprint** note: put the lesson in the right
   section, bump `version` if it changes guidance, then remove the note from the
   project node.
-- No dates, schedules or time estimates in v1.
+- No dates, schedules or durations in a step: estimates and milestones are what a project writes, not numbers the blueprint gives.
 - The tool is Rust, laid out in README.md under Code. Run `cargo test` after
   changing it. The page is built from `ui/`: after changing it, run
   `npm run build` in `ui/` and commit `ui/dist/view.html`.

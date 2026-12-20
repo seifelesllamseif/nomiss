@@ -1,10 +1,10 @@
 ---
 title: Incident response
-version: 1
+version: 2
 changeability: easy
 ongoing: true
-depends_on: [11-production-operations/alerting, 10-deployment/rollback]
-feeds: [06-architecture/system-design, 09-quality/regression-testing]
+depends_on: [11-production-operations/alerting, 11-production-operations/on-call, 10-deployment/rollback]
+feeds: [06-architecture/system-design, 09-quality/regression-testing, 11-production-operations/security-incidents]
 concerns: [risk, knowledge-transfer]
 ---
 
@@ -22,29 +22,44 @@ incident is a procedure instead of a panic.
 
 - Keep a one-page runbook: where logs, errors and metrics live, how to roll
   back and restore, provider contacts, how to show a maintenance message.
+- Define severity levels by user impact, and what each triggers: who is
+  called, whether users are told, whether a review is required.
+- Name the roles in each incident: one person leads and decides, one
+  communicates with users and the team, the rest fix. One person may hold two
+  roles in a small team; say which.
 - ==Stop the harm first== (roll back, turn off, scale up); find the root cause
   later.
-- Write a short blameless record of every real incident: what users saw, how
-  you found out, what you did, the cause, what changes.
-- End every record in follow-up work: a test, an alert, a fix, or a change to
-  another node in the map.
+- Tell users while it lasts, on a status page or notice that stays up when the
+  product is down, and again when it is over.
+- Treat a suspected breach or data exposure as a security incident (see
+  11-production-operations/security-incidents).
+- After every real incident, write a short blameless review: what users saw,
+  how you found out, what you did, the cause, what changes.
+- End every review in follow-up work, tracked to done: a test, an alert, a
+  fix, or a change to another node in the map.
 
 ## Risks
 
 - A rollback never tried, or migrations that turn rollback into a restore.
 - Production access known to one person.
 - Incidents fixed and forgotten.
+- Users learning of an outage from each other instead of from you.
+- Nobody leading, so several people change production at once.
 
 ## Deliverables
 
-- A runbook in the repo, and an incident record for each incident linked from
-  the nodes it changed.
+- A runbook in the repo, written severity levels and roles, a place to tell
+  users, and a review for each incident linked from the nodes it changed.
 
 ## Done when
 
 - Someone other than the author can roll back a deploy using only the runbook.
-- Every incident record names the follow-up work and where it was recorded.
+- Each severity level says what it triggers, and each incident had a named
+  lead.
+- Users can see an incident's status somewhere that works while the product
+  is down.
+- Every incident review names the follow-up work and where it is tracked.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

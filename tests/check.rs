@@ -216,3 +216,20 @@ fn a_step_required_from_launch_is_missed_at_launch() {
     assert_eq!(sorted(report.missed), ["10-deployment/rollback", "11-production-operations/alerting"]);
     assert_eq!(report.not_started, ["11-production-operations/cost"]);
 }
+
+#[test]
+fn features_leave_out_steps_the_product_does_not_need() {
+    let blueprint = tree(&[
+        ("_types.md", &fm("types: [web, cli]\nfeatures: [payments, email]", "")),
+        ("08-implementation/_phase.md", &fm("title: x\nnodes: [api, payments, email-delivery]", "")),
+        ("08-implementation/payments.md", &fm("version: 1\nneeds: [payments]", "")),
+        ("08-implementation/email-delivery.md", &fm("version: 1\nneeds: [email]", "")),
+    ]);
+    let check = |meta: &str| run_check(&tree(&[("map/MAP.md", &fm(meta, "\n# x\n\nA thing.\n"))]), &blueprint);
+    assert_eq!(check("stage: 8\ntypes: [cli]\nfeatures: [email]").missed, ["08-implementation/api", "08-implementation/email-delivery"]);
+    assert_eq!(check("stage: 8\ntypes: [cli]\nfeatures: []").missed, ["08-implementation/api"]);
+    let unset = check("stage: 8\ntypes: [cli]");
+    assert_eq!(unset.missed.len(), 3);
+    assert_eq!(unset.gaps, ["MAP: features is not set; list what the product does, any of: payments, email, or features: [] for none"]);
+    assert_eq!(check("stage: 8\ntypes: [cli]\nfeatures: [crypto]").invalid, ["map/MAP.md: feature \"crypto\" is not one of payments, email"]);
+}

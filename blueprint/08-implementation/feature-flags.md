@@ -54,4 +54,4 @@ reason about. Experiments built on flags are in 13-growth/experimentation.
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

@@ -51,7 +51,11 @@ impl<'a> Steps<'a> {
         let guide = self.blueprint.steps.get(&id);
         let decided = self.opened(&id);
         let decision = decided.map_or("", |d| d.section("Decision"));
-        let section = |name: &str| to_html(guide.map_or("", |g| g.section(name)));
+        let section = |name: &str| {
+            let own = if name == "From experience" { decided.map_or("", |d| d.section(name)) } else { "" };
+            let parts: Vec<&str> = [guide.map_or("", |g| g.section(name)), own].into_iter().filter(|part| !part.is_empty()).collect();
+            to_html(&parts.join("\n\n"))
+        };
         let field = |key: &str| guide.and_then(|g| g.json(key));
         json!({
             "id": id,

@@ -1,6 +1,6 @@
 ---
 title: Development environment and foundations
-nodes: [repository, branching, conventions, project-structure, dev-environment, environments, env-and-secrets, local-services, ci-foundations, migrations, logging, tooling]
+nodes: [repository, branching, conventions, project-structure, dev-environment, environments, env-and-secrets, local-services, ci-foundations, first-deploy, migrations, logging, tooling]
 ---
 
 ## Purpose
@@ -23,6 +23,8 @@ the migrations, logs nobody can search during the first outage.
 - **Keeping environments apart**: environments, environment variables and
   secrets.
 - **Checks and history**: CI foundations, migrations, logging.
+- **Proving the road**: first deploy, a trivial version of the real app on the
+  real host and domain.
 
 Several nodes have a later counterpart: migrations become production
 migrations, logging becomes production logs, secrets become production secrets.

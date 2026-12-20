@@ -1,6 +1,6 @@
 ---
 title: Deployment and release
-nodes: [deployables, production-infrastructure, dns, accounts-and-access, tls, environment-config, release-pipeline, release-integrity, migrations, production-secrets, backups, staged-rollout, rollback, release-notes, release-checklist, package-publishing, app-versioning, signing-keys, app-store, ota-updates, auto-update, firmware-updates, platform-certification, hardware-certification, legal-pages, launch-approval]
+nodes: [deployables, production-infrastructure, dns, accounts-and-access, tls, environment-config, release-pipeline, release-integrity, migrations, production-secrets, backups, staged-rollout, rollback, release-notes, release-checklist, package-publishing, app-versioning, signing-keys, app-store, ota-updates, auto-update, firmware-updates, platform-certification, hardware-certification, legal-pages, vulnerability-reports, early-access, launch-approval]
 ---
 
 ## Purpose
@@ -31,6 +31,8 @@ once.
   updates for devices; each is `n/a` without an app that uses it.
 - **Approved to ship**: platform certification for games, hardware
   certification for devices.
+- **Ready for outsiders**: vulnerability reports, early access with a small
+  group before going wide.
 - **Saying go**: legal pages, launch approval.
 
 ## Feeds back to

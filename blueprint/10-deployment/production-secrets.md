@@ -52,4 +52,4 @@ Know every production secret, where it is set, and that none has leaked (see
 
 ## From experience
 
-<!-- Your own incidents and near misses, first person. Agents never write here. -->
+<!-- Real incidents and near misses, promoted from projects' maps. Each project's agent records its own under From experience in its map step. -->

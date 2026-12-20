@@ -37,6 +37,12 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     {
         report.gaps.push(format!("MAP: types is empty; list what it ships, any of: {}", known.join(", ")));
     }
+    if let Some(known) = &blueprint.known_features
+        && project.head.is_some()
+        && project.features().is_none()
+    {
+        report.gaps.push(format!("MAP: features is not set; list what the product does, any of: {}, or features: [] for none", known.join(", ")));
+    }
     let Some(head) = &project.head else { return };
     for list in ["Rules", "Pitfalls"] {
         for named in re!(r"\(([0-9]{2}-[\w-]+/[\w-]+)\)").captures_iter(head.section(list)) {
@@ -66,7 +72,7 @@ fn check_unopened(scope: &Scope, report: &mut Report) {
     let ids: BTreeSet<&String> = blueprint.planned.iter().chain(blueprint.steps.keys()).collect();
     for id in ids {
         let opened = project.steps.get(id);
-        if scope.is_out(id) || (opened.is_none() && !applies(blueprint.step_meta(id), &scope.types)) {
+        if scope.is_out(id) || (opened.is_none() && !applies(blueprint.step_meta(id), &scope.types, scope.features.as_deref())) {
             continue;
         }
         match opened {
