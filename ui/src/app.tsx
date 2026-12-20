@@ -74,6 +74,7 @@ export function App() {
   const [settings, setSettings] = useState(false)
   const [adding, setAdding] = useState(false)
   const [stopped, setStopped] = useState(false)
+  const [asking, setAsking] = useState(false)
   const stop = () => void stopServer().then(() => setStopped(true))
   const viewing = useViewing()
   const prefs = usePrefs()
@@ -191,9 +192,19 @@ export function App() {
         <Versions />
         {canWrite && <Separator orientation="vertical" className="mx-1 h-6 self-center!" />}
         {canWrite && (
-          <Tip label="Stop the server" side="bottom">
-            <Button variant="ghost" size="icon" onClick={stop} aria-label="Stop the server" className="text-muted-foreground"><Power /></Button>
-          </Tip>
+          <Popover open={asking} onOpenChange={setAsking}>
+            <Tip label="Stop the server" side="bottom">
+              <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Stop the server" className="text-muted-foreground" />}><Power /></PopoverTrigger>
+            </Tip>
+            <PopoverContent side="bottom" align="end" sideOffset={12} className="w-80 gap-3 p-4">
+              <p className="font-medium">Stop the server?</p>
+              <p className="text-sm text-muted-foreground">This page stops saving and updating. Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> to open the map again.</p>
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" size="sm" onClick={() => setAsking(false)}>Cancel</Button>
+                <Button variant="destructive" size="sm" onClick={stop}>Stop</Button>
+              </div>
+            </PopoverContent>
+          </Popover>
         )}
       </div>
       <ExportDialog key={String(exporting)} open={exporting} onClose={() => setExporting(false)} initial={scope} />
