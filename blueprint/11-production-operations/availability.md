@@ -1,6 +1,7 @@
 ---
 title: Availability and uptime
 version: 1
+required_from: 10
 changeability: easy
 ongoing: true
 depends_on: [10-deployment/production-infrastructure]

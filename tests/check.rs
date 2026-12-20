@@ -203,3 +203,16 @@ fn rules_and_pitfalls_name_real_steps() {
         "MAP: Rules names 08-implementation/webhook, which is not a step",
     ]);
 }
+
+#[test]
+fn a_step_required_from_launch_is_missed_at_launch() {
+    let blueprint = tree(&[
+        ("10-deployment/_phase.md", &fm("title: x\nnodes: [rollback]", "")),
+        ("11-production-operations/_phase.md", &fm("title: x\nnodes: [alerting, cost]", "")),
+        ("11-production-operations/alerting.md", &fm("version: 1\nrequired_from: 10", "")),
+        ("11-production-operations/cost.md", &fm("version: 1", "")),
+    ]);
+    let report = run_check(&tree(&[("map/MAP.md", &fm("stage: 10", ""))]), &blueprint);
+    assert_eq!(sorted(report.missed), ["10-deployment/rollback", "11-production-operations/alerting"]);
+    assert_eq!(report.not_started, ["11-production-operations/cost"]);
+}

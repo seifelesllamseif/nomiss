@@ -1,6 +1,7 @@
 ---
 title: Alerting
 version: 1
+required_from: 10
 changeability: easy
 ongoing: true
 depends_on: [11-production-operations/availability, 11-production-operations/error-tracking, 11-production-operations/metrics]

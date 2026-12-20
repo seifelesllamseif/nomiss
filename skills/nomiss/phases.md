@@ -150,7 +150,9 @@ what is built, what is left as Tasks, and link the code.
 ## 10-deployment: Deployment and release
 
 Every step is required before the first real user. When `stage` is 10 or more,
-each unopened step here is missed.
+each unopened step here is missed. So are the steps elsewhere marked `required_from: 10`:
+error-tracking, alerting, availability, logs, backups-and-restore and
+event-tracking. Production needs them from the first user, not after.
 
 - **production-infrastructure**: Look: hosting project, regions, database plan. Ask: which account owns it?
 - **dns**: Ask: where the domain is registered and who has access. Missed when only one person can log in.

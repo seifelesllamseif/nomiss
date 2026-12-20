@@ -1,6 +1,7 @@
 ---
 title: Application logs
 version: 1
+required_from: 10
 changeability: moderate
 ongoing: true
 depends_on: [07-foundations/logging]

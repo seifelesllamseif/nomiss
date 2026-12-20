@@ -1,9 +1,9 @@
 ---
 title: Launch approval
-version: 1
+version: 2
 changeability: easy
 ongoing: false
-depends_on: [10-deployment/release-checklist, 09-quality/acceptance-testing]
+depends_on: [10-deployment/release-checklist, 09-quality/acceptance-testing, 11-production-operations/error-tracking, 11-production-operations/alerting, 11-production-operations/availability, 11-production-operations/logs, 11-production-operations/backups-and-restore, 12-analytics-feedback/event-tracking]
 feeds: [10-deployment/release-checklist, 11-production-operations/incident-response]
 concerns: [risk, knowledge-transfer]
 ---
@@ -22,6 +22,9 @@ is on record.
 
 - Name who decides go or no-go; for a client, it is the client, in writing.
 - Agree ==the go criteria before the launch==, so the decision is a check.
+- The go criteria include what production needs from the first user on:
+  errors tracked, alerts that reach a person, uptime checked, logs kept, a
+  restore tested, and the success signal tracked.
 - Give the approver a short summary: what launches, checklist result, known
   issues and workarounds, what was deferred, how to roll back.
 - Decide who watches production after launch and who can roll back, and launch
@@ -45,6 +48,8 @@ is on record.
 ## Done when
 
 - The approver is named and the go criteria were agreed before the launch.
+- Error tracking, alerting, uptime checks, logs, a tested restore and event
+  tracking are in place, or the approver saw each gap and accepted it.
 - The decision, its conditions and the people watching after launch are
   recorded.
 

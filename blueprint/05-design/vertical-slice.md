@@ -2,6 +2,7 @@
 title: Vertical slice
 version: 1
 changeability: moderate
+ongoing: false
 for: [game]
 depends_on: [05-design/prototypes, 03-product-definition/mvp, 02-discovery/go-or-stop]
 feeds: [03-product-definition/scope-boundaries, 03-product-definition/prioritization, 06-architecture/technology-selection, 05-design/design-approval]

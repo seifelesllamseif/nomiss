@@ -158,6 +158,7 @@ A node's id is its path without `.md`: `11-production-operations/error-tracking`
 ---
 title: Error tracking
 version: 2              # bump when the guidance changes in a way that matters
+required_from: 10       # missed from this stage on, when earlier than its own phase
 changeability: easy     # easy | moderate | hard: how painful to change later
 ongoing: true           # set up once, then keeps running after it is "done"
 depends_on: [10-deployment/release-pipeline]
@@ -398,5 +399,7 @@ repository, monorepos included.
 
 ## Status
 
-Every step of every phase has guidance written, version 1. The `From
-experience` sections are empty on purpose: they are yours to fill.
+Every step in phases 01-03 and 05-14 has guidance written. Phase 04 (planning
+and business) has its steps named but no guidance yet, and `check` does not
+report it. The `From experience` sections are empty on purpose: they are yours
+to fill.

@@ -1,6 +1,7 @@
 ---
 title: Backups and restore
 version: 1
+required_from: 10
 changeability: hard
 ongoing: true
 depends_on: [10-deployment/backups]

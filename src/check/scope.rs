@@ -40,7 +40,8 @@ impl<'a> Scope<'a> {
     fn phase_number(&self, id: &str) -> Option<i64> {
         let phase = phase_of(id);
         if self.blueprint.has_phase(phase) {
-            return leading_int(phase);
+            let from = self.blueprint.step_meta(id).and_then(|meta| meta.get("required_from")).map(|n| n.number() as i64);
+            return leading_int(phase).map(|n| from.map_or(n, |from| from.min(n)));
         }
         let after = self.project.phases.get(phase).and_then(|p| p.text("after")).and_then(|a| leading_int(&a));
         Some(after.filter(|&n| n != 0).unwrap_or(99))

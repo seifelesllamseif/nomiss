@@ -2,6 +2,7 @@
 title: Go or stop
 version: 1
 changeability: easy
+ongoing: false
 depends_on: [02-discovery/validation-experiments, 02-discovery/technical-feasibility, 02-discovery/business-feasibility, 02-discovery/risks, 02-discovery/unknowns]
 feeds: [01-idea/initial-concept, 03-product-definition/mvp, 03-product-definition/scope-boundaries, 06-architecture/decision-records]
 concerns: [risk, cost]
