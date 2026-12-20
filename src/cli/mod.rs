@@ -85,7 +85,9 @@ pub fn run(args: Vec<String>) -> i32 {
 
 fn unknown(kind: &str, given: &str, known: &[&str]) -> i32 {
     eprintln!("error: unknown {kind} '{given}'");
-    if let Some(near) = known.iter().map(|k| (distance(given, k), k)).filter(|(d, _)| *d <= 2 && *d < given.len()).min_by_key(|(d, _)| *d) {
+    // One edit, or two for a long name: every one-edit typo, almost no real words.
+    let close = |d: usize, k: &str| d <= if k.len() >= 7 { 2 } else { 1 };
+    if let Some(near) = known.iter().map(|k| (distance(given, k), k)).filter(|(d, k)| close(*d, k)).min_by_key(|(d, _)| *d) {
         eprintln!("\n  Did you mean '{}'?", near.1);
     }
     eprintln!("\nRun 'nomiss --help' to see the commands and options.");

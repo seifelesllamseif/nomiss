@@ -36,5 +36,7 @@ fn a_typo_suggests_the_command_or_option_meant() {
     assert!(stderr(&["chcek"]).contains("Did you mean 'check'?"));
     assert!(stderr(&["self", "chek"]).contains("Did you mean 'self check'?"));
     assert!(stderr(&["check", "--jsn"]).contains("Did you mean '--json'?"));
-    assert!(!stderr(&["nope"]).contains("Did you mean"));
+    for word in ["nope", "git", "bit", "new", "day", "hello", "it", "go"] {
+        assert!(!stderr(&[word]).contains("Did you mean"), "{word}");
+    }
 }
