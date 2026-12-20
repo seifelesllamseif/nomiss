@@ -31,16 +31,17 @@ has to offer.
 | [Task Master](https://github.com/eyaltoledano/claude-task-master) | 29k | tasks from a PRD | done tasks | tasks | yes | yes |
 | [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) | 44k | game studio roles, launch checklist | launch | partly | yes | games only |
 | [Shipyard](https://github.com/lgbarn/shipyard) | 67 | idea, plan, build, ship | "SHIPPED" | yes | Claude Code only | yes |
-| [Keel](https://github.com/joseconti/keel-skill) | 15 | 8 phases to first release | first release | yes | yes | yes |
+| [Keel](https://github.com/joseconti/keel-skill) | 15 | 8 phases to first release, then maintenance (triage, hotfix, rollback, CVEs) | maintenance | yes | yes | yes |
 | [OpenSSF Best Practices Badge](https://github.com/ossf/best-practices-badge) | 1.4k | security and quality criteria | n/a | yes, with evidence links | no | yes |
 | [Mercari production readiness](https://github.com/mercari/production-readiness-checklist) | 950 | pre-production | launch | per service | no | microservices |
 | Google SRE launch checklist and PRR | book | launch, operations | operations | per launch | no | yes |
 | SDLC Playbook (sdlcplaybook.com) | paid | requirements to release, with gates and evidence | release | yes | audit only | yes |
 
 The pattern: the famous agent tools all end at merge. The few that claim "idea
-to production" (Shipyard, Keel) end at the first release and are tiny. Nobody
-covers running software after launch: backups tested, alerts, incidents,
-feedback, growth, maintenance, retirement. That half is where real projects
+to production" (Shipyard, Keel) are tiny; Shipyard ends at the first release,
+and Keel adds maintenance after it (triage, hotfixes, CVEs, and uptime and
+backups for its website). Nobody covers running the product after launch: backups tested, alerts, incidents, feedback,
+growth, retirement. That half is where real projects
 lose data and users (see the incidents below).
 
 ## Try them yourself

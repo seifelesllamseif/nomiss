@@ -120,7 +120,10 @@ the rest.
 
 **vs. [Keel](https://github.com/joseconti/keel-skill) and [Shipyard](https://github.com/lgbarn/shipyard)**:
 the closest idea, from idea to the first release. Keel's gates refuse to move on
-without proof, which nomiss does not do yet. Both end at the first release.
+without proof, which nomiss does not do yet. Shipyard ends at the first
+release; Keel adds maintenance after it, and uptime and backups for its project
+website, but no error tracking, incident response or growth for the product. Keel is also one 130 KB skill, past the 20 KB that
+survives compaction.
 
 **vs. nothing**: the steps that hurt later (no tested restore, no rollback, an
 admin route anyone can call) are the ones nobody thinks to ask about. nomiss
