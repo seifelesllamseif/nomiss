@@ -11,7 +11,7 @@ evidence. The general guidance for every step lives in the blueprint.
 
 - `blueprint/`: one folder per phase; `_phase.md` lists its steps in `nodes:`.
   A step with no file has no guidance written yet.
-- `README.md`: the file format.
+- `FORMAT.md`: the file format.
 - What to look for in the code, and what to ask, for every phase and step:
   [phases.md](phases.md). Read the part for the phase you are in.
 

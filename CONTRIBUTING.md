@@ -1,0 +1,23 @@
+# Contributing
+
+The rules for changing this repo, for people and agents alike, are in [AGENTS.md](AGENTS.md) (part B). Before a pull request, `cargo test` and `cargo clippy --all-targets -- -D warnings` pass; after changing the page in `ui/`, run `npm run build` there and commit `ui/dist/view.html`.
+
+## Code
+
+```
+src/
+  cli/        the commands: init, check, view, data, serve, working, name, path, self check, update
+  model/      a markdown file: frontmatter values, sections, task and note edits
+  store/      the blueprint and a project's map, loaded from disk
+  check/      what is missed, behind, stale or unproven
+  page/       the data the page shows, and the page itself
+  server/     the live page: HTTP, the writes it allows, file watching, updating from the page
+  install/    how this copy was installed, how to update it, the latest release
+  helpers/    files, git, paths, text
+  activity.rs what agents say they are on, kept in the temp folder, never in git
+  assets.rs   the files built into the binary, unpacked to ~/.nomiss with a record
+tests/        one file per area; tests/agent/ runs a real agent on the skill
+catalog/      tools and services to consider, one file per step
+packaging/    the installers, npm launcher and Homebrew formula the release uses
+ui/           the page (React), built into ui/dist/view.html
+```

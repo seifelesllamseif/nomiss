@@ -5,6 +5,7 @@ checks for updates, and each release on GitHub carries its section.
 
 ## 0.2.16 (2026-12-21)
 
+- **A new README.** A banner, a short film of the live map with agents and subagents at work, a quick start and a docs list. The reference moved out of it, nothing dropped: the file format is in `FORMAT.md` (which the skill now reads), the commands, live page and check in `docs/usage.md`, installing and removing in `docs/install.md`.
 - **Update from the map.** The version at the bottom of the sidebar checks for a new release, lists what changed, and updates when you hold the button. The map starts again on the new version by itself.
 - **Check the name before buying the domain.** Domain and DNS, and Legal and compliance, now ask your agent to check the name as social handles and in the app stores first, and to tell you what is taken with close alternatives. It warns and never blocks: a website-only product may not need the rest.
 - **`nomiss name`.** Looks a name up as a domain, in the App Store and Google Play, and as a handle on YouTube, TikTok, Instagram, Facebook and X, so your agent can tell you what is taken before you buy the domain. Pass close variants to check them too.

@@ -24,7 +24,7 @@ map, keeping it current around every task, and what to check before a release.
 - In **Guidance**, wrap the one phrase a reader skimming must not miss in
   `==like this==`: a few words, at most one per step. The viewer draws a
   highlighter over it. None is better than two.
-- One node per file, the format in `README.md`. Keep every section, even if
+- One node per file, the format in `FORMAT.md`. Keep every section, even if
   short.
 - Bump `version` when guidance changes in a way that would change a decision
   already recorded in a project (a new requirement, a reversed recommendation).
@@ -38,7 +38,7 @@ map, keeping it current around every task, and what to check before a release.
   section, bump `version` if it changes guidance, then remove the note from the
   project node.
 - No dates, schedules or durations in a step: estimates and milestones are what a project writes, not numbers the blueprint gives.
-- The tool is Rust, laid out in README.md under Code. Run `cargo test` after
+- The tool is Rust, laid out in CONTRIBUTING.md under Code. Run `cargo test` after
   changing it. The page is built from `ui/`: after changing it, run
   `npm run build` in `ui/` and commit `ui/dist/view.html`.
 - After changing the skill's wording (`skills/nomiss/`), run

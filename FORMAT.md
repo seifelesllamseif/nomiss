@@ -1,0 +1,160 @@
+# File format
+
+The blueprint, the catalog and a project map, file by file. Back to the [README](README.md).
+
+## The blueprint
+
+```
+blueprint/
+  11-production-operations/
+    _phase.md              the phase: what it covers, why it exists, and
+                           `nodes:` its nodes in reading order (a name with
+                           no file yet is planned)
+    error-tracking.md      a node
+    backups-and-restore.md
+    ...
+```
+
+A node's id is its path without `.md`: `11-production-operations/error-tracking`.
+
+```markdown
+---
+title: Error tracking
+version: 2              # bump when the guidance changes in a way that matters
+required_from: 10       # missed from this stage on, when earlier than its own phase
+changeability: easy     # easy | moderate | hard: how painful to change later
+ongoing: true           # set up once, then keeps running after it is "done"
+for: [web, mobile]      # optional: only for these project types
+needs: [accounts]       # optional: only when the product has one of these features
+depends_on: [10-deployment/release-pipeline]
+feeds: [08-implementation/error-handling]   # where its findings send work back to
+concerns: [security, privacy]               # cross-cutting concerns it carries
+---
+
+## What breaks    one sentence: what goes wrong when the step is skipped
+## Purpose        why this exists
+## Guidance       what normally gets considered or done
+## Risks          what goes wrong, and the trade-offs
+## Deliverables   what exists when it is complete
+## Done when      acceptance criteria, checkable
+## From experience  real incidents and near misses, promoted from projects' maps.
+```
+
+Steps are short reminders for the reader's agent, written to fit any product;
+the agent works out the details for its own project. `blueprint/_system-parts.md`
+is not a step: it lists the parts of a running system (cache, queue, CDN,
+containers and the rest), what each solves and the sign that it is needed.
+Agents use it at technology selection and scalability to say what a project
+needs now, later or never.
+
+## The catalog
+
+The blueprint names no products, so it stays true as tools come and go. The
+tools live in `catalog/` instead, one file per step: analytics, error
+tracking, payments, code review, agent skills and the rest, each with what it
+is and when it fits. When a step needs a tool picked, the agent reads the
+latest list from GitHub, starts from what the project already uses, suggests
+two or three, and records the pick in the step's Decision. Format:
+[catalog/README.md](catalog/README.md).
+
+## A project map
+
+```
+my-project/
+  AGENTS.md                one line pointing at this repo's skill
+  map/
+    MAP.md                 which blueprint, and what the project is
+    11-production-operations/
+      error-tracking.md    only nodes the project has touched
+```
+
+`MAP.md` holds `stage`, the furthest phase reached, and `types`, what the
+project ships: any of web, mobile, desktop, service, library, cli, game, ml,
+embedded, extension (`blueprint/_types.md`). A step with `for:` applies only to
+those types, so a library never sees app store steps and a web app never sees
+firmware updates. No `types` means every step applies.
+
+One product split across repositories (a frontend and a backend) keeps the
+product-level phases, 01 to 04 (`level: product` in their `_phase.md`), in one
+map. The others say `product: ../frontend` in `MAP.md`: those phases stop
+counting there, the viewer says where they are kept, and `check` flags the
+line if that folder has no `map/MAP.md`.
+The product map can list the others back with `parts: [../backend]`. Either
+way, the viewer shows the linked map's decision and status for the same step
+under this one's, so one map reads as the whole product.
+
+`features` says what the product does: any of accounts, payments, email,
+notifications, llm, user-content, webhooks. A step with `needs:` applies only
+when the project has one of them, so a command-line tool with `features: []`
+never sees payments or email delivery. Until `features` is set every step
+applies, and `check` asks for it.
+
+Under its description, `MAP.md` can hold two short lists that every task
+reads first:
+
+```markdown
+## Rules
+
+- Prices are stored in cents, never as floats. (08-implementation/payments)
+
+## Pitfalls
+
+- The public key only sees published content: preview drafts through the
+  preview route. (06-architecture/integrations)
+```
+
+**Rules** are decisions that bind every change; **Pitfalls** are traps the
+project has already hit, with what to do instead. Each ends with the step it
+belongs to, where the full decision lives, and `check` flags a step that does
+not exist. How agents should work stays in `AGENTS.md`.
+
+A blueprint node with no file in `map/` is **not started**. That is how an
+unopened branch stays visible instead of silently skipped.
+
+```markdown
+---
+status: done            # not-started | in-progress | done | deferred | n/a | blocked
+key: true               # optional: show it under Key decisions
+stack: [Next.js, React] # optional: tools this step chose; the viewer shows their logos
+guidance: 2             # the blueprint version this was decided against
+owner: you
+approval: none          # none | required | approved
+---
+
+## Decision       what this project decided            (required once in progress)
+## Evidence       links: commits, PRs, dashboards, docs (required once done)
+## Rationale      why                                  (optional)
+## Tasks          what is left                         (optional)
+## Notes          anything else                        (optional)
+## For the blueprint  a lesson worth promoting into the blueprint (optional)
+## From experience  an incident or near miss here, first person (optional)
+```
+
+Deferred and n/a are decisions, not misses: say why in **Decision**.
+
+A changed plan replaces the old one in the file. The old one stays in git: the
+viewer's **History** tab lists each commit that changed a step and compares
+any two versions word by word.
+
+When the blueprint does not fit the project:
+
+- **Skip a phase**: `map/<phase>/_phase.md` with `status: skipped` and the
+  reason as its body. Its steps stop counting. Delete the file to bring it back.
+- **Add a step**: a step file the blueprint lacks, with a `title:` line.
+- **Add a phase**: `map/<slug>/_phase.md` with `title:` and
+  `after: <blueprint phase>`. Its steps go in the same folder.
+
+Under `nomiss serve` the viewer writes all three for you.
+
+## Phases
+
+Folder names, which are also the first part of every node id:
+
+```
+01-idea  02-discovery  03-product-definition  04-planning  05-design
+06-architecture  07-foundations  08-implementation  09-quality  10-deployment
+11-production-operations  12-analytics-feedback  13-growth  14-maintenance
+```
+
+Renaming a node file changes its id; the check reports the old project files as
+unknown, so rename both sides together.

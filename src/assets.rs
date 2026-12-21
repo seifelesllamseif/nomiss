@@ -12,9 +12,10 @@ static FOLDERS: [(&str, Dir); 3] = [
     ("catalog", include_dir!("$CARGO_MANIFEST_DIR/catalog")),
     ("skills", include_dir!("$CARGO_MANIFEST_DIR/skills")),
 ];
-static FILES: [(&str, &[u8]); 3] = [
+static FILES: [(&str, &[u8]); 4] = [
     ("AGENTS.md", include_bytes!("../AGENTS.md")),
     ("README.md", include_bytes!("../README.md")),
+    ("FORMAT.md", include_bytes!("../FORMAT.md")),
     ("LICENSE", include_bytes!("../LICENSE")),
 ];
 const PAGE: &str = include_str!("../ui/dist/view.html");
