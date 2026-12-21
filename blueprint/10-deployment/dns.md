@@ -24,7 +24,8 @@ receive hangs off it.
   live: as handles on the social networks it will use, and as an app name in
   the app stores if a mobile app is possible later. Apple's App Store gives
   each name to one app only; Google Play allows repeats, so check it is not
-  already well known there.
+  already well known there. Look the name up yourself before the purchase,
+  in the store searches and on each network; do not leave it as a task.
 - If the name is taken somewhere, tell the founder what is taken and suggest
   close variants that still read as the name, such as a word for what it does
   or a natural prefix or suffix, never random digits. Do not block the
