@@ -1,6 +1,6 @@
 ---
 title: Documentation
-version: 1
+version: 2
 changeability: easy
 ongoing: true
 depends_on: [07-foundations/dev-environment, 07-foundations/project-structure, 07-foundations/env-and-secrets]
@@ -31,6 +31,8 @@ project. Wrong docs are worse than none.
   or the map's Decisions.
 - Keep docs next to the code so they change with it. Generate API references
   from the schema.
+- Decide where documents that are not code live (specs, designs, contracts,
+  meeting notes): one shared-owned place for each kind, linked from the README.
 - Put operational procedures in runbooks under phase 11.
 
 ## Risks
@@ -39,6 +41,8 @@ project. Wrong docs are worse than none.
 - Knowledge that lives in one person's head.
 - Comments that contradict the code.
 - Docs nobody opens while coding.
+- Specs and contracts spread across personal drives and chats, lost when
+  someone leaves.
 
 ## Deliverables
 
@@ -51,6 +55,7 @@ project. Wrong docs are worse than none.
   alone.
 - Every variable the code reads is in an example env file with a description.
 - The README's deploy section matches how production is actually deployed.
+- The README links the one place for each kind of document that is not code.
 
 ## From experience
 

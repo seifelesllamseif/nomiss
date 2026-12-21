@@ -106,7 +106,7 @@ enough; a step with no money or no client is `n/a`, with why.
 
 ## 07-foundations: Development environment and foundations
 
-- **repository**: Look: the git remote, README setup section, license.
+- **repository**: Look: the git remote and its host (hosted or self-hosted, where it keeps data), README setup section, license. Ask: why this host, and must the code stay in a region or on your own servers?
 - **branching**: Look: branch names, protected branches, PR history. Ask: how does work reach main?
 - **conventions**: Look: eslint, prettier or biome config, tsconfig `strict`, commit message style.
 - **project-structure**: Look: top-level folders. One line each for the non-obvious ones.
@@ -144,7 +144,7 @@ what is built, what is left as Tasks, and link the code.
 - **abuse-prevention**: Look: rate limits, sign-up checks, CAPTCHA, report or block actions, a moderation queue. Ask: what stops spam, fake accounts and someone running up the bill? Missed when users can post, sign up or call paid features with no limit.
 - **feature-flags**: Look: a flags service or config, `if (flag)` checks, kill switches. Ask: who owns each flag and when does it go? Missed when flags nobody remembers outlive the feature, or unfinished work sits on long branches instead.
 - **error-handling**: Look: error boundaries, try/catch around I/O, error pages, user-facing messages. Missed when a failed fetch shows a blank page.
-- **documentation**: Look: README, docs folder, comments on the non-obvious.
+- **documentation**: Look: README, docs folder, comments on the non-obvious, links from the README to where specs, designs and contracts live.
 - **code-review**: Look: PR reviews, required reviewers. Ask: who reviews, or is it solo?
 
 ## 09-quality: Quality assurance

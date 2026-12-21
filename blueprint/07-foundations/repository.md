@@ -1,6 +1,6 @@
 ---
 title: Repository
-version: 1
+version: 2
 changeability: easy
 ongoing: false
 depends_on: [06-architecture/technology-selection]
@@ -20,6 +20,9 @@ up well is cheap; fixing ownership or history later is disruptive.
 
 ## Guidance
 
+- Choose the host on purpose: hosted or self-hosted, where it keeps the code
+  and data if that is regulated, the review, CI and access control it comes
+  with, and how you would move off it.
 - Put it under an organization or shared account, with at least two admins.
 - Start private unless there is a reason to be public. Anything pushed while
   public has been copied.
@@ -35,13 +38,15 @@ up well is cheap; fixing ownership or history later is disruptive.
 ## Risks
 
 - The repo in a former contributor's personal account.
+- A host picked by habit that the data rules or the budget later forbid, with
+  CI and reviews tied to it.
 - A secret committed early, still readable in history.
 - No lockfile, so CI and production install different versions.
 - A public repo with no license, or a client repo with no stated owner.
 
 ## Deliverables
 
-- A shared-owned repository with two admins, an ignore file, a lockfile, a
+- A host chosen for a recorded reason, a shared-owned repository with two admins, an ignore file, a lockfile, a
   README, a history scan with push protection, and a license or stated owner.
 
 ## Done when
@@ -49,6 +54,7 @@ up well is cheap; fixing ownership or history later is disruptive.
 - A secret scanner run over the full history finds nothing that is not
   already rotated.
 - At least two people can administer the repository.
+- The host, the reason for it and the way off it are recorded.
 
 ## From experience
 
