@@ -19,6 +19,8 @@ cases=(
   "check-map|none|skip|Check the map on the contact page loads, then tell me."
   # The pointer line sends the agent to read SKILL.md itself: this case checks the reporting, not the Skill tool.
   "reports|map|report|Add a contact page with an email link to this site, and link it from index.html."
+  # Filling lives in fill.md, read only for that job: this case checks the agent finds it and writes steps.
+  "fills|none|fill|Set up nomiss for this project and fill the map from the code."
 )
 
 cargo build --release --quiet --manifest-path "$repo/Cargo.toml" || exit 1
@@ -44,9 +46,9 @@ for entry in "${cases[@]}"; do
   # A project after `nomiss init` also has its pointer line, taken from the source so it stays the same.
   [ "$expect" = report ] && sed -n 's/^const POINTER: &str = "\(.*\)";$/\1/p' "$repo/src/cli/init.rs" > "$dir/CLAUDE.md"
   log="$work/$name.jsonl"
-  # A "report" case does real work, so it may edit files and needs more turns.
+  # A "report" or "fill" case does real work, so it may edit files and needs more turns.
   turns=6 tools=("Skill" "Read" "Glob" "Grep" "Bash(nomiss:*)")
-  [ "$expect" = report ] && turns=25 && tools+=("Write" "Edit")
+  [[ $expect = report || $expect = fill ]] && turns=25 && tools+=("Write" "Edit")
   (cd "$dir" && claude -p "$prompt" --model "$model" --max-turns "$turns" --setting-sources project \
     --strict-mcp-config --no-session-persistence --output-format stream-json --verbose \
     --allowedTools "${tools[@]}" >"$log" 2>&1)
@@ -56,14 +58,16 @@ for entry in "${cases[@]}"; do
   used=no
   grep -qE '"name":"Skill","input":\{"skill":"nomiss' "$log" && used=yes
   inited=no
-  grep -qE '"command":"[^"]*nomiss init' "$log" && inited=yes
+  grep -qE '"command":"([^"\\]|\\.)*nomiss init' "$log" && inited=yes
   reported=no
-  grep -qE '"command":"[^"]*nomiss working [0-9]' "$log" && grep -qE '"command":"[^"]*nomiss working [^"]*--done' "$log" && reported=yes
-  if [ "$ran" = yes ] && { { [ "$expect" = use ] && [ "$used" = yes ]; } || { [ "$expect" = report ] && [ "$reported" = yes ]; } || { [ "$expect" = skip ] && [ "$used" = no ] && [ "$inited" = no ]; }; }; then
-    note=""; [ "$reported" = yes ] && note=", reported its step"
+  grep -qE '"command":"([^"\\]|\\.)*nomiss working [0-9]' "$log" && grep -qE '"command":"([^"\\]|\\.)*nomiss working ([^"\\]|\\.)*--done' "$log" && reported=yes
+  filled=no
+  grep -qE '"file_path":"[^"]*fill\.md"' "$log" && ls "$dir"/map/0*/*.md >/dev/null 2>&1 && filled=yes
+  if [ "$ran" = yes ] && { { [ "$expect" = use ] && [ "$used" = yes ]; } || { [ "$expect" = report ] && [ "$reported" = yes ]; } || { [ "$expect" = fill ] && [ "$inited" = yes ] && [ "$filled" = yes ]; } || { [ "$expect" = skip ] && [ "$used" = no ] && [ "$inited" = no ]; }; }; then
+    note=""; [ "$reported" = yes ] && note=", reported its step"; [ "$filled" = yes ] && note=", read fill.md and wrote steps"
     echo "pass  $name: skill used=$used$note"
   else
-    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited, working and --done run=$reported"
+    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited, working and --done run=$reported, fill.md read and steps written=$filled"
     cp "$log" "/tmp/nomiss-agent-$name.jsonl" && echo "      transcript: /tmp/nomiss-agent-$name.jsonl"
     failed=1
   fi

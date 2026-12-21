@@ -24,7 +24,7 @@ No `map/MAP.md` in the project and the user did not ask for nomiss: stop, do
 the request without this skill, and do not mention nomiss or run `nomiss init`.
 
 1. **Fill**: the user asked for a map and the project has none, or it has a
-   thin one. Go to "Filling the map".
+   thin one. Read [fill.md](fill.md) and follow it.
 2. **Work**: you are about to change code. Go to "Around every task".
 3. **Status**: the user asks where things stand. Run `nomiss check --json`,
    then answer in three lines: the phase, what is missed, behind or stale, and
@@ -33,85 +33,6 @@ the request without this skill, and do not mention nomiss or run `nomiss init`.
    refuse to call it ready while it exits 1 (anything missed, behind, stale,
    invalid, unknown or with a gap).
    Say what is missing; the user decides.
-
-## Filling the map
-
-For an existing codebase, the code answers most questions. Ask only what it
-cannot.
-
-1. If there is no `map/MAP.md`, run `nomiss init`. Write two or three
-   sentences under its heading: what the project is, who uses it, whether it is
-   live. Then find what runs: the branch the deploy workflow ships from. If it
-   is not the checkout (a stale `main`, production on `production`), survey
-   that branch with `git show <branch>:<file>` without switching the checkout
-   (it may hold uncommitted work), cite it as `<branch>:<file>`,
-   and keep the map on the branch the team merges into.
-   One product in several repositories (a frontend and a backend): each gets
-   its own map, and the product-level phases (01 to 04) live in one of them.
-   The others point there with `product: ../<that repo>` in `map/MAP.md`.
-2. Set `stage` in `map/MAP.md` to the furthest phase reached. Signals: deployed
-   to production → at least 10; real users → 11; analytics in place → 12. Code
-   being written, not live → 8. Only an idea → 1. One map per repository, at
-   its root, even in a monorepo: `stage` is the furthest phase any shipped part
-   has reached, and a part that is behind (the mobile app still in store
-   review) says so in each step's **Decision** ("web: done; iOS: in review").
-3. Set `types` in `map/MAP.md` to what the repository ships, every one that
-   applies: `types: [web, service]`, `types: [mobile, service]`,
-   `types: [library]`. The names are in the blueprint's `_types.md`. Read
-   them from the code: what the build produces, what gets deployed or
-   published. Steps meant for other types drop out of the check and the view.
-   When the project starts shipping something new (a mobile app next to the
-   site), add its type and say so. Set `features` the same way, to what the
-   product does (`features: [accounts, email]`, `features: []` for none), read
-   from the code: sign-in, a payment provider, a mail sender, calls to a model.
-4. Walk the phases from 01 up to `stage`. For each step in the phase's `nodes:`
-   list, use [phases.md](phases.md) to find the evidence, then write the step's
-   file (`map/<phase>/<step>.md`). Writing many at once from a script?
-   `nomiss data` lists every step that applies, in order, with its `id`,
-   `version` (the step's `guidance`) and `status`; a phase with `skipped` set
-   is not counted.
-   - Found it in the code: `status: done` or `in-progress`, the decision in one
-     sentence, the files or commits as **Evidence**.
-   - Clearly does not apply (no mobile app, so no app store): `status: n/a`,
-     one line why.
-   - Chosen to leave for later: `status: deferred`, one line why and when it
-     would matter (a size, a load, an event; never a date).
-   - Not done, and it should be: `status: not-started` or `in-progress` with
-     **Tasks**. This is the point of the map: say it plainly. In a phase the
-     project has moved past, check reports a not-started step as **behind**.
-     Leave it that way until it is really started or decided; that report is
-     the point.
-   - Cannot tell from the code: collect it as a question.
-5. Ask the collected questions, at most ten, in phase order, one at a time in
-   your tool's question prompt (choices the user clicks): say "Question 2 of
-   7 (Discovery)", give the two to four likely answers the code points to as
-   options, and let the user type their own. Each question asks one thing:
-   who it is for and who it is not for are two questions. Write each answer
-   into its step before asking the next; an answer that leaves part of its
-   question open gets a follow-up question, not a silent task. Only without a question prompt, ask them all in
-   one message, grouped by phase, each answerable in a line. A subagent cannot
-   ask: it returns the questions to its parent, which asks. A question that is skipped,
-   dismissed or comes back empty is not an answer: write nothing on it, and
-   leave the step `in-progress` with the question under **Tasks**.
-6. Mark `key: true` on the few decisions that shape everything else: the stack,
-   the architecture, the MVP scope, the data model.
-7. Move what existing TODO or checklist files say into the steps they belong
-   to, then tell the user which files are now redundant. Delete them only when
-   asked. Conventions any change could break (money in cents, one source of
-   content) go under **Rules** in `map/MAP.md`, known traps under
-   **Pitfalls**, each ending with its step.
-8. Run `nomiss check` and report the result, then say where the map came
-   from: the steps read from the code, the steps the user answered, and the
-   questions still open. Never write a guess as a decision.
-
-For a new idea with no code, walk phases 01 to 03 as an interview instead:
-one phase at a time, the questions from [phases.md](phases.md), the answers
-written into the steps as you go. Stop at the end of each phase and show what
-was recorded. If you can search the web, search existing-alternatives and
-market-research yourself before asking: write what you found with links and
-keep both `in-progress` until the user confirms (market-research until they
-have used the main competitors). Never narrow the idea to make an answer
-easier; a cut goes in scope-boundaries with who asked for it.
 
 ## Around every task
 
