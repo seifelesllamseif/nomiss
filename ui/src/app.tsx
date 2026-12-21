@@ -67,7 +67,7 @@ export function App() {
   const [open, setOpen] = useState<Open>(() => initialOpen(known(hash) ? hash : null))
   const [cmd, setCmd] = useState(false)
   const dark = useDark()
-  const [min, setMin] = useState(() => sessionStorage.getItem(MIN_KEY) === "1")
+  const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN_KEY); return saved ? saved === "1" : matchMedia("(max-width: 767px)").matches })
   const [tool, setTool] = useState<Tool>("move")
   const [filter, setFilter] = useState<Filter>("all")
   const [copied, setCopied] = useState("")
@@ -221,20 +221,21 @@ export function App() {
         </div>
       )}
 
-      <div role="toolbar" aria-label="Tools" className="absolute bottom-3 left-1/2 z-10 flex h-12 -translate-x-1/2 items-center gap-2 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md">
+      {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap. */}
+      <div role="toolbar" aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 max-sm:gap-1 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md", !min && "md:left-[calc(50%+9.75rem)]")}>
         {canWrite && <AgentStrip onOpen={openStep} />}
         <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1}>
           <Tip label="Move" keys={["V"]}>
             <ToggleGroupItem value="move" aria-label="Move" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><MousePointer2 /></ToggleGroupItem>
           </Tip>
           <Tip label="Hand tool" keys={["H"]}>
-            <ToggleGroupItem value="hand" aria-label="Hand tool" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><Hand /></ToggleGroupItem>
+            <ToggleGroupItem value="hand" aria-label="Hand tool" className="max-[359px]:hidden data-pressed:bg-primary data-pressed:text-primary-foreground"><Hand /></ToggleGroupItem>
           </Tip>
         </ToggleGroup>
         <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
-        <Button onClick={() => goHere()} className="px-4"><Target />{goLabel}</Button>
-        <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
-        <ToggleGroup value={[filter]} onValueChange={(v) => v[0] && setFilter(v[0] as Filter)} aria-label="Show" spacing={0} className="rounded-lg bg-muted p-0.5">
+        <Button onClick={() => goHere()} className="px-4 max-sm:px-3"><Target />{goLabel}</Button>
+        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-lg:hidden" />
+        <ToggleGroup value={[filter]} onValueChange={(v) => v[0] && setFilter(v[0] as Filter)} aria-label="Show" spacing={0} className="rounded-lg bg-muted p-0.5 max-lg:hidden">
           {([["all", "All steps", LayoutGrid], ["open", "Still open", CircleAlert], ["key", "Key decisions", Star]] as const).map(([v, label, Icon]) => (
             <Tip key={v} label={label}>
               <ToggleGroupItem value={v} aria-label={label} size="sm" className="rounded-md! text-muted-foreground data-pressed:bg-background data-pressed:text-foreground data-pressed:shadow-xs dark:data-pressed:bg-input/50">
@@ -245,21 +246,21 @@ export function App() {
         </ToggleGroup>
         <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
         <div className="flex items-center">
-          <Tip label="Zoom out" keys={["−"]}><Button variant="ghost" size="icon" aria-label="Zoom out" onClick={() => zoomAt(viewport.z / 1.5, undefined, undefined, true)}><ZoomOut /></Button></Tip>
+          <Tip label="Zoom out" keys={["−"]}><Button variant="ghost" size="icon" aria-label="Zoom out" className="max-lg:hidden" onClick={() => zoomAt(viewport.z / 1.5, undefined, undefined, true)}><ZoomOut /></Button></Tip>
           <ZoomMenu selected={selected} />
-          <Tip label="Zoom in" keys={["+"]}><Button variant="ghost" size="icon" aria-label="Zoom in" onClick={() => zoomAt(viewport.z * 1.5, undefined, undefined, true)}><ZoomIn /></Button></Tip>
+          <Tip label="Zoom in" keys={["+"]}><Button variant="ghost" size="icon" aria-label="Zoom in" className="max-lg:hidden" onClick={() => zoomAt(viewport.z * 1.5, undefined, undefined, true)}><ZoomIn /></Button></Tip>
         </div>
-        <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
-        <ToggleGroup value={[dark ? "dark" : "light"]} onValueChange={(v) => v[0] && setTheme(v[0] as "light" | "dark", document.activeElement)} aria-label="Theme" spacing={1}>
+        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-[1100px]:hidden" />
+        <ToggleGroup value={[dark ? "dark" : "light"]} onValueChange={(v) => v[0] && setTheme(v[0] as "light" | "dark", document.activeElement)} aria-label="Theme" spacing={1} className="max-[1100px]:hidden">
           <Tip label="Light"><ToggleGroupItem value="light" aria-label="Light" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><Sun /></ToggleGroupItem></Tip>
           <Tip label="Dark"><ToggleGroupItem value="dark" aria-label="Dark" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><Moon /></ToggleGroupItem></Tip>
         </ToggleGroup>
-        <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
+        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-[1100px]:hidden" />
         <Tip label={prefs.minimap ? "Hide minimap" : "Show minimap"}>
-          <Button variant="ghost" size="icon" aria-label="Minimap" aria-pressed={prefs.minimap} onClick={() => setPref("minimap", !prefs.minimap)} className={cn(!prefs.minimap && "text-muted-foreground")}><MapIcon /></Button>
+          <Button variant="ghost" size="icon" aria-label="Minimap" aria-pressed={prefs.minimap} onClick={() => setPref("minimap", !prefs.minimap)} className={cn("max-[1100px]:hidden", !prefs.minimap && "text-muted-foreground")}><MapIcon /></Button>
         </Tip>
         <Tip label="Auto layout">
-          <Button variant="ghost" size="icon" aria-label="Auto layout" disabled={!moved} onClick={autoLayout}><WandSparkles /></Button>
+          <Button variant="ghost" size="icon" aria-label="Auto layout" className="max-[1100px]:hidden" disabled={!moved} onClick={autoLayout}><WandSparkles /></Button>
         </Tip>
       </div>
 
@@ -365,10 +366,10 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
   const row = "flex min-h-8 py-1.5 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-selected:bg-sidebar-accent data-selected:font-medium data-selected:text-sidebar-accent-foreground"
 
   return (
-    <aside aria-label="Layers" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80" : "bottom-3 w-72")}>
+    <aside aria-label="Layers" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80 max-sm:max-w-[calc(100vw-14.5rem)]" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
       <header className={cn("flex h-12 shrink-0 items-center gap-1 px-2", !min && "border-b")}>
-        <span className="grid size-8 shrink-0 place-items-center"><Logo /></span>
-        <Button variant="ghost" onClick={onOverview} aria-label="Project overview" className={cn("min-w-0 justify-start px-2 text-sm font-semibold", !min && "flex-1")}>
+        <span className="grid size-8 shrink-0 place-items-center max-[359px]:hidden"><Logo /></span>
+        <Button variant="ghost" onClick={onOverview} aria-label="Project overview" className={cn("min-w-0 shrink justify-start px-2 text-sm font-semibold", !min && "flex-1")}>
           <span dir="auto" className="truncate">{P?.name ?? "nomiss"}</span>
         </Button>
         <Tip label={label} keys={[SHIFT, MOD, "\\"]} side="bottom">
