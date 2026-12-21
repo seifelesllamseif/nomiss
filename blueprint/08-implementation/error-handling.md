@@ -1,6 +1,6 @@
 ---
 title: Error handling
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
 depends_on: [08-implementation/frontend, 08-implementation/backend, 07-foundations/logging]
@@ -23,8 +23,14 @@ recorded, and that nothing is left half done.
 - Separate expected errors (shown to the user, not reported) from unexpected
   ones (a generic message, and a full report to error tracking).
 - ==Never swallow an error==: handle, rethrow or report it, on purpose.
-- Add error boundaries per screen, catch unhandled rejections, and ship real
-  not-found and error pages with a way back.
+- Add error boundaries per screen and catch unhandled rejections.
+- Replace the framework's and the host's default not-found and error pages
+  with your own: in the product's language, direction and look, with a way
+  back. A default left in place shows users another language and look.
+- Where the product serves pages from its own server, keep a static error
+  page that the host, proxy or CDN serves when that server is down, times out
+  or is being updated: the app cannot render a page when it is the thing that
+  failed.
 - Say what happened and what to do next, and keep the user's input when a
   submit fails.
 - Return one error shape with a stable code and no internals. Log details with
@@ -37,12 +43,15 @@ recorded, and that nothing is left half done.
 - Empty catch blocks hiding a broken flow.
 - A failed fetch rendering a blank screen nobody reports.
 - Internal details shown to users.
+- A framework or host default error page, in the wrong language, reaching
+  real users.
 - Expected errors flooding error tracking, so real ones are missed.
 
 ## Deliverables
 
-- A rule for expected versus unexpected errors, error boundaries and pages,
-  and a server error shape with codes and request ids.
+- A rule for expected versus unexpected errors, error boundaries, the
+  product's own not-found and error pages, a static page for when the server
+  is down, and a server error shape with codes and request ids.
 
 ## Done when
 
@@ -51,6 +60,10 @@ recorded, and that nothing is left half done.
   user's input.
 - A forced server error returns no internal details and shows in error
   tracking with its request id.
+- An unknown address and a forced error show the product's own pages, in its
+  language, with a way back, never a framework or host default.
+- Where pages come from the product's server: with that server stopped,
+  visitors get the static error page.
 
 ## From experience
 

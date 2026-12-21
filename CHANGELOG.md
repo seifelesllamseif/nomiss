@@ -3,6 +3,10 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
+## 0.2.19
+
+- **Your own error pages, even when the server is down.** The error handling step (now version 2) asks to replace the framework's and the host's default not-found and error pages with the product's own, in its language and look, and, where pages come from your own server, to keep a static error page that the host or CDN serves when that server is down. Maps that decided this step on version 1 show it as stale.
+
 ## 0.2.18 (2026-12-21)
 
 - **A step an agent marks done can wait for a second pair of eyes.** With `review: all` in `map/MAP.md`, every done, deferred and n/a step counts only once someone who did not do the work has checked it: the step says who did it in `by:`, and the reviewer writes a `## Review` section with one line per Done when line, holds or fails, each naming the file it read or the command it ran. `nomiss check` reports the step as **unreviewed** while there is no review, the review is by the step's author, a line fails or says nothing was checked, or the step changed after the review, including in a commit that also touches the review or a merge from another branch. `review: key` asks it only of key steps and the ones hard to change. The skill tells the agent to commit its work, hand it to a fresh reviewer with only the step, its Done when lines and the code, never its own summary, and to ask you when it cannot start one. The map lists these under Needs attention.
