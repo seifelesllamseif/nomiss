@@ -33,13 +33,13 @@ Our philosophy:
 ## See it in action
 
 <p align="center">
-  <img src="docs/assets/demo.gif" alt="The nomiss star breaks into three agents, who turn a missed Alerting step into a decided one with tasks and evidence, then six more subagents join them and close the open steps across all 14 phases before they come back together as the star" width="100%">
+  <img src="docs/assets/demo.webp" alt="The nomiss star breaks into three agents, who turn a missed Alerting step into a decided one with tasks and evidence. The map pulls back to all 14 phases, six more subagents join in and close the open steps, nomiss check reports nothing missed, and the agents come back together as the star" width="100%">
 </p>
 
 A shop is live and nobody decided its alerting. The lead agent and its
 subagents (`lead › ui`, `lead › backups`) write the decision, tick off the
-tasks and attach the evidence. The step takes its place on the map, the view
-pulls out to all 14 phases, six more subagents join in and close what is still
+tasks and attach the evidence. The step takes its place on the map, the map
+pulls back to all 14 phases, six more subagents join in and close what is still
 open, and `nomiss check` finds nothing missed.
 
 <details>
