@@ -6,6 +6,7 @@ checks for updates, and each release on GitHub carries its section.
 ## 0.2.16 (2026-12-21)
 
 - **Update from the map.** The version at the bottom of the sidebar checks for a new release, lists what changed, and updates when you hold the button. The map starts again on the new version by itself.
+- **Controls on the agent strip.** Follow moves the map to the step an agent is on as it moves. The task list shows every agent with its step's tasks, the next one turning. The broom clears agents that finished or went quiet, and stop hides the strip until an agent does something new.
 - **The project dialog has tabs.** Summary, Needs attention, Phases, Key decisions and People, like the step and phase dialogs, with plain lists.
 - **Guidance opens from a card.** The Guidance tab starts with a card that expands into a reader with nothing else around it.
 - **Highlights in the summary.** The words that matter in About, Rules and Pitfalls are highlighted, as in the guidance.

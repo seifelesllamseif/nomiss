@@ -4,6 +4,7 @@ import { canWrite, num, phaseById, stepById } from "@/data"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tip } from "@/tip"
+import { BrushCleaning, ChevronDown, CircleCheck, CircleDashed, LayoutGrid, LoaderCircle, Pause, Play, Square } from "lucide-react"
 
 // What agents report with `nomiss working`, and the step files that changed lately, from the live server.
 export type AgentState = "thinking" | "writing" | "done" | "idle"
@@ -141,27 +142,101 @@ export function PhaseAgents({ id }: { id: string }) {
   return <AgentStar state={here.some((a) => a.state === "writing") ? "writing" : here[0].state} className="inline size-3.5 align-[-2px]" />
 }
 
-/** Above the bottom toolbar while agents work: what one of them is doing, taking turns. */
-export function AgentStrip({ onOpen }: { onOpen: (id: string) => void }) {
-  const { agents } = useActivity()
+// The strip's controls live through the reloads the page does on every map change.
+const STRIP_KEY = "nomiss-strip"
+type StripPrefs = { follow: boolean; list: boolean; cleared: number; hidden: number }
+const savedPrefs = (): StripPrefs => ({ follow: false, list: false, cleared: 0, hidden: 0, ...JSON.parse(sessionStorage.getItem(STRIP_KEY) ?? "{}") })
+const round = "size-7 rounded-full p-0 [&_svg]:size-3.5"
+const tint = "bg-violet-500/15 text-violet-600 hover:bg-violet-500/25 hover:text-violet-600 dark:text-violet-300 dark:hover:text-violet-300"
+
+/** Above the bottom toolbar while agents work: what one of them is doing, taking turns, with follow, the task list, clear and hide. */
+export function AgentStrip({ onOpen, onFollow }: { onOpen: (id: string) => void; onFollow: (id: string) => void }) {
+  const { agents, now } = useActivity()
+  const [prefs, setPrefs] = useState(savedPrefs)
+  const set = (p: Partial<StripPrefs>) => setPrefs((o) => { const n = { ...o, ...p }; sessionStorage.setItem(STRIP_KEY, JSON.stringify(n)); return n })
   const busy = agents.filter((a) => a.state !== "idle")
+  const listed = agents.filter((a) => a.state === "thinking" || a.state === "writing" || a.at > prefs.cleared)
+  const latest = busy.reduce<Agent | undefined>((m, a) => (!m || a.at > m.at ? a : m), undefined)
   const [turn, setTurn] = useState(0)
   useEffect(() => {
     if (busy.length < 2) return
     const t = setInterval(() => setTurn((n) => n + 1), 3500)
     return () => clearInterval(t)
   }, [busy.length])
-  if (!busy.length) return null
+  // Following: the canvas goes to the step the latest agent moved to.
+  const target = prefs.follow ? latest?.step : undefined
+  useEffect(() => { if (target) onFollow(target) }, [target, onFollow])
+  if (!busy.length || !busy.some((a) => a.at > prefs.hidden)) return null
   const a = busy[turn % busy.length]
   return (
-    <button type="button" onClick={() => a.step && onOpen(a.step)} className="agent-strip absolute inset-x-3 bottom-full flex h-9 items-center gap-2 rounded-t-xl border border-b-0 bg-muted ps-3 pe-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-card">
-      <AgentStar state={a.state} />
-      <span key={a.name + a.state} className="agent-strip-text min-w-0 flex-1 truncate">
-        <span className={cn(a.state !== "done" && "shimmer")}>{LABEL[a.state]} {stepName(a.step)}</span>
-        {a.name !== "agent" && <span className="text-muted-foreground"> {a.name}</span>}
-      </span>
-      {busy.length > 1 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{(turn % busy.length) + 1}/{busy.length}</span>}
-    </button>
+    <div className="agent-strip absolute inset-x-3 bottom-full flex flex-col rounded-t-xl border border-b-0 bg-muted dark:bg-card">
+      {prefs.list && (
+        <ul className="max-h-[50vh] space-y-1 overflow-y-auto p-1.5 pb-0">
+          {listed.map((g) => <AgentTasks key={g.name} agent={g} onOpen={onOpen} />)}
+        </ul>
+      )}
+      <div className="flex h-9 items-center gap-1 ps-3 pe-1">
+        <button type="button" onClick={() => a.step && onOpen(a.step)} className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <AgentStar state={a.state} />
+          <span key={a.name + a.state} className="agent-strip-text min-w-0 flex-1 truncate">
+            <span className={cn(a.state !== "done" && "shimmer")}>{LABEL[a.state]} {stepName(a.step)}</span>
+            {a.name !== "agent" && <span className="text-muted-foreground"> {a.name}</span>}
+          </span>
+          {busy.length > 1 && <span className="shrink-0 max-sm:hidden text-xs text-muted-foreground tabular-nums">{(turn % busy.length) + 1}/{busy.length}</span>}
+        </button>
+        <Tip label={prefs.follow ? "Stop following" : "Follow the agent"}>
+          <Button variant="ghost" aria-label={prefs.follow ? "Stop following" : "Follow the agent"} aria-pressed={prefs.follow} onClick={() => set({ follow: !prefs.follow })} className={cn(round, tint)}>
+            {prefs.follow ? <Pause /> : <Play className="fill-current" />}
+          </Button>
+        </Tip>
+        <Tip label={prefs.list ? "Hide the tasks" : "Show every agent's tasks"}>
+          <Button variant="ghost" aria-label="Tasks" aria-pressed={prefs.list} onClick={() => set({ list: !prefs.list })} className={cn(round, tint, prefs.list && "bg-violet-500/30")}>
+            <LayoutGrid className="fill-current" />
+          </Button>
+        </Tip>
+        <Tip label="Clear finished and quiet agents">
+          <Button variant="ghost" aria-label="Clear finished and quiet agents" disabled={!listed.some((g) => g.state === "done" || g.state === "idle")} onClick={() => set({ cleared: now })} className={cn(round, "max-sm:hidden")}>
+            <BrushCleaning />
+          </Button>
+        </Tip>
+        <Tip label="Hide until an agent does something new">
+          <Button aria-label="Hide until an agent does something new" onClick={() => set({ hidden: now, follow: false })} className={cn(round, "bg-foreground text-background hover:bg-foreground/85")}>
+            <Square className="fill-current" />
+          </Button>
+        </Tip>
+      </div>
+    </div>
+  )
+}
+
+/** One agent in the strip's list: its step and the step's tasks, the next open one turning. */
+function AgentTasks({ agent, onOpen }: { agent: Agent; onOpen: (id: string) => void }) {
+  const tasks = (agent.step && stepById.get(agent.step)?.tasks) || []
+  const done = tasks.filter((t) => t.done).length, next = agent.state === "thinking" || agent.state === "writing" ? tasks.findIndex((t) => !t.done) : -1
+  return (
+    <li>
+      <details open className="group rounded-lg bg-background/60 dark:bg-muted/40">
+        <summary className="flex h-9 cursor-default list-none items-center gap-2 rounded-lg px-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+          <AgentStar state={agent.state} />
+          <button type="button" disabled={!agent.step} onClick={(e) => { e.preventDefault(); if (agent.step) onOpen(agent.step) }} className="min-w-0 flex-1 truncate text-left font-medium hover:underline disabled:no-underline">
+            {stepName(agent.step)}{agent.name !== "agent" && <span className="font-normal text-muted-foreground"> {agent.name}</span>}
+          </button>
+          {tasks.length > 0 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{done}/{tasks.length}</span>}
+          {tasks.length > 0 && <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform -rotate-90 group-open:rotate-0" />}
+        </summary>
+        {tasks.length > 0 && (
+          <ul className="space-y-0.5 px-2.5 pb-2">
+            {tasks.map((t, i) => (
+              <li key={i} className={cn("flex min-h-7 items-center gap-2 text-sm", !t.done && i !== next && "text-muted-foreground")}>
+                {t.done ? <CircleCheck className="size-4 shrink-0 text-success" /> : i === next ? <LoaderCircle className="size-4 shrink-0 animate-spin motion-reduce:animate-none" /> : <CircleDashed className="size-4 shrink-0 opacity-60" />}
+                <span className={cn("min-w-0 flex-1 truncate", t.done && "line-through decoration-muted-foreground/50")}>{t.text.replace(/\*\*|`/g, "")}</span>
+                {i === next && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground tabular-nums dark:bg-background">{Math.round((done / tasks.length) * 100)}%</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
+    </li>
   )
 }
 

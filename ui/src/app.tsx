@@ -105,6 +105,7 @@ export function App() {
     select(id, pan)
     setOpen(isPhase(id) ? { kind: "phase", id } : { kind: "step", id, tab: tab.current })
   }, [select])
+  const follow = useCallback((id: string) => select(id, true), [select])
   // The hand tool (or holding Space) only moves the canvas: a click picks the card and shows its connections, no dialog.
   const onStep = useCallback((id: string) => (viewport.hand ? select(id) : openStep(id, false)), [openStep, select])
   const onPhase = useCallback((id: string) => (viewport.hand ? select(id) : openStep(id)), [openStep, select])
@@ -228,7 +229,7 @@ export function App() {
 
       {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap. */}
       <div role="toolbar" aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 max-sm:gap-1 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md", !min && "md:left-[calc(50%+9.75rem)]")}>
-        {canWrite && <AgentStrip onOpen={openStep} />}
+        {canWrite && <AgentStrip onOpen={openStep} onFollow={follow} />}
         <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1}>
           <Tip label="Move" keys={["V"]}>
             <ToggleGroupItem value="move" aria-label="Move" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><MousePointer2 /></ToggleGroupItem>
