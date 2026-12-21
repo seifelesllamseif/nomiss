@@ -282,6 +282,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
                 ? <Row key={k} title="Tasks" stack><Tasks step={step} /></Row>
                 : <Row key={k} title={k} stack><Html html={v} /></Row>)}
               {step.gaps.map((g) => <Row key={g} title="Evidence missing" hint={g}><span /></Row>)}
+              {step.changed && <Row key="changed" title="Code changed" hint={`${step.changed}. Re-read the decision: update it if it no longer holds, or say under Notes that it still does.`}><span /></Row>}
               {step.stale && (
                 <Row title="" stack>
                   <p className="text-sm leading-6 text-muted-foreground">
@@ -295,7 +296,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
                 <Row title="Added by you" hint="This step lives in this browser only. To share it, write it into the map as a file, and the agent will keep it."><span /></Row>
               ) : <Row
                 title={P ? "Not decided yet" : "No project here"}
-                hint={!P ? "This is the blueprint on its own." : step.status === "missed" ? <><bdi>{P.name}</bdi> is already at phase {P.stage}. Decide it, defer it or mark it n/a, with a reason.</> : "The guidance says what to decide and what done looks like."}
+                hint={!P ? "This is the blueprint on its own." : step.status === "missed" ? <><bdi>{P.name}</bdi> is already at phase {P.stage}. Start it. Defer it or mark it n/a only if that is the real decision, with the reason.</> : "The guidance says what to decide and what done looks like."}
               >
                 {readGuide}
               </Row>
@@ -424,15 +425,17 @@ function Overview({ onOpen }: { onOpen: (id: string) => void }) {
   const missed = steps.filter((s) => s.status === "missed")
   const stale = steps.filter((s) => s.stale)
   const gaps = steps.filter((s) => s.gaps.length)
+  const changed = steps.filter((s) => s.changed)
   const keys = steps.filter((s) => s.key)
   const stackAll = [...new Map(steps.flatMap((s) => s.stack).map((n) => [n.toLowerCase(), n])).values()]
   const people = authors(useFaces())
   const attention: [string, string, Step[], (s: Step) => string | undefined][] = [
     ["Missed or behind", "Not started in a phase the project has moved past.", missed, () => undefined],
     ["Guidance changed", "Decided on an older version of the guidance.", stale, (s) => s.stale?.replace(/[()]/g, "")],
+    ["Code changed", "The code a done step names changed after it was decided.", changed, (s) => s.changed ?? undefined],
     ["Gaps", "Something the step needs is not filled in.", gaps, (s) => s.gaps.join(" · ")],
   ]
-  const needs = missed.length + stale.length + gaps.length
+  const needs = missed.length + stale.length + changed.length + gaps.length
   const tabs = [
     ["summary", "Summary", Info, 0],
     P && ["attention", "Needs attention", CircleAlert, needs],

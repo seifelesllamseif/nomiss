@@ -19,6 +19,12 @@ cannot.
    its root, even in a monorepo: `stage` is the furthest phase any shipped part
    has reached, and a part that is behind (the mobile app still in store
    review) says so in each step's **Decision** ("web: done; iOS: in review").
+   Built for a client (the README, AGENTS.md or history says so)? The client
+   usually made the idea and discovery decisions. Make that one of the
+   questions: if they were the client's, skip 01-idea and 02-discovery
+   (`map/<phase>/_phase.md` with `status: skipped` and that reason). Product
+   definition and planning stay: scope, expectations and the delivery
+   agreement are yours.
 3. Set `types` in `map/MAP.md` to what the repository ships, every one that
    applies: `types: [web, service]`, `types: [mobile, service]`,
    `types: [library]`. The names are in the blueprint's `_types.md`. Read
@@ -26,14 +32,16 @@ cannot.
    published. Steps meant for other types drop out of the check and the view.
    When the project starts shipping something new (a mobile app next to the
    site), add its type and say so. Set `features` the same way, to what the
-   product does (`features: [accounts, email]`, `features: []` for none), read
-   from the code: sign-in, a payment provider, a mail sender, calls to a model.
+   product does (`features: [backend, accounts, email]`, `features: []` for
+   none), read from the code: server code or a database, sign-in, a payment
+   provider, a mail sender, calls to a model.
 4. Walk the phases from 01 up to `stage`. For each step in the phase's `nodes:`
    list, use [phases.md](phases.md) to find the evidence, then write the step's
    file (`map/<phase>/<step>.md`). Writing many at once from a script?
    `nomiss data` lists every step that applies, in order, with its `id`,
-   `version` (the step's `guidance`) and `status`; a phase with `skipped` set
-   is not counted.
+   `version` and `status`; a phase with `skipped` set is not counted. Each
+   file's `guidance` is that step's `version` from `nomiss data`, never a guess:
+   a lower one shows as stale.
    - Found it in the code: `status: done` or `in-progress`, the decision in one
      sentence, the files or commits as **Evidence**.
    - Clearly does not apply (no mobile app, so no app store): `status: n/a`,
@@ -55,8 +63,9 @@ cannot.
    question open gets a follow-up question, not a silent task. Only without a question prompt, ask them all in
    one message, grouped by phase, each answerable in a line. A subagent cannot
    ask: it returns the questions to its parent, which asks. A question that is skipped,
-   dismissed or comes back empty is not an answer: write nothing on it, and
-   leave the step `in-progress` with the question under **Tasks**.
+   dismissed or comes back empty is not an answer, and neither is one past the
+   tenth: open its step as `in-progress` with the question under **Tasks** and
+   no Decision. The map then shows it waiting on the user, not missed.
 6. Mark `key: true` on the few decisions that shape everything else: the stack,
    the architecture, the MVP scope, the data model.
 7. Move what existing TODO or checklist files say into the steps they belong
@@ -71,7 +80,10 @@ cannot.
 
 For a new idea with no code, walk phases 01 to 03 as an interview instead:
 one phase at a time, the questions from [phases.md](phases.md), the answers
-written into the steps as you go. Stop at the end of each phase and show what
+written into the steps as you go. No one to answer (you are a
+subagent, or the run cannot ask)? Write each step of the phase anyway, as
+`in-progress` with its questions under **Tasks**, so the map shows what waits
+on the user. Stop at the end of each phase and show what
 was recorded. If you can search the web, search existing-alternatives and
 market-research yourself before asking: write what you found with links and
 keep both `in-progress` until the user confirms (market-research until they

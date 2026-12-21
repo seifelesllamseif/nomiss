@@ -1,6 +1,7 @@
 ---
 title: Backups and restore
 version: 1
+needs: [backend, accounts, payments, user-content, webhooks]
 required_from: 10
 changeability: hard
 ongoing: true

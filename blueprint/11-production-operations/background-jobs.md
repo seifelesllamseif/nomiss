@@ -1,6 +1,7 @@
 ---
 title: Background jobs
 version: 2
+needs: [backend, accounts, payments, user-content, webhooks]
 changeability: moderate
 ongoing: true
 depends_on: [08-implementation/background-jobs]

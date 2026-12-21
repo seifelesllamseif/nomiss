@@ -1,6 +1,7 @@
 ---
 title: Backend
 version: 1
+needs: [backend, accounts, payments, user-content, webhooks]
 changeability: moderate
 ongoing: true
 depends_on: [06-architecture/architecture-pattern, 06-architecture/system-design, 06-architecture/authorization]

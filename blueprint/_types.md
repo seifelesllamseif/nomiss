@@ -1,6 +1,6 @@
 ---
 types: [web, mobile, desktop, service, library, cli, game, ml, embedded, extension]
-features: [accounts, payments, email, notifications, llm, user-content, webhooks]
+features: [backend, accounts, payments, email, notifications, llm, user-content, webhooks]
 ---
 
 # Project types
@@ -34,6 +34,12 @@ project lists them in `map/MAP.md`: `features: [accounts, email]`, or
 projects that have one of those features. No `features` line means every step
 applies, and check asks for one.
 
+- **backend**: it has code or data of its own on a server, run by you or by a
+  host: API routes, server functions, jobs, a database or file storage. A
+  database on the device counts too. A site served as static files is not a
+  backend, even when a third party handles its forms. Accounts, payments,
+  user content and webhooks imply one, so the steps that need a backend apply
+  to those too.
 - **accounts**: people or client apps sign in, or calls carry a key that says
   who is calling.
 - **payments**: it takes money: one-off payments, subscriptions or payouts.

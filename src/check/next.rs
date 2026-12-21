@@ -28,6 +28,12 @@ impl Report {
             let action = format!("re-read {}, update map/{id}.md, then set its guidance to the blueprint's version", guidance(blueprint, &id));
             return Some(Next { step: id, action });
         }
+        if let Some(entry) = first(&self.changed) {
+            let id = id_before(&entry, ": ");
+            let what = entry.strip_prefix(&format!("{id}: ")).unwrap_or(&entry);
+            let action = format!("{what}: re-read map/{id}.md against those changes, update its Decision if it no longer holds or say under Notes that it still does, then commit it");
+            return Some(Next { step: id, action });
+        }
         if let Some(entry) = first(&self.gaps) {
             let id = id_before(&entry, ": ");
             let problem = entry.strip_prefix(&format!("{id}: ")).unwrap_or(&entry);
@@ -53,7 +59,7 @@ impl Report {
         let mut action = if self.missed.contains(&id) {
             format!("read {read}, then write map/{id}.md with what this project decided")
         } else if self.behind.contains(&id) {
-            format!("decide map/{id}.md, defer it with a reason, or mark it n/a; guidance in {read}")
+            format!("start map/{id}.md (guidance in {read}); defer it or mark it n/a only if that is the real decision")
         } else {
             format!("when the project gets there, read {read} and write map/{id}.md")
         };

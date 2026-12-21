@@ -83,10 +83,11 @@ The product map can list the others back with `parts: [../backend]`. Either
 way, the viewer shows the linked map's decision and status for the same step
 under this one's, so one map reads as the whole product.
 
-`features` says what the product does: any of accounts, payments, email,
-notifications, llm, user-content, webhooks. A step with `needs:` applies only
-when the project has one of them, so a command-line tool with `features: []`
-never sees payments or email delivery. Until `features` is set every step
+`features` says what the product does: any of backend, accounts, payments,
+email, notifications, llm, user-content, webhooks. A step with `needs:` applies
+only when the project has one of them, so a command-line tool with
+`features: []` never sees payments or email delivery, and a site served as
+static files never sees the database or backup steps. Until `features` is set every step
 applies, and `check` asks for it.
 
 Under its description, `MAP.md` can hold two short lists that every task
@@ -119,9 +120,10 @@ stack: [Next.js, React] # optional: tools this step chose; the viewer shows thei
 guidance: 2             # the blueprint version this was decided against
 owner: you
 approval: none          # none | required | approved
+watch: [src/auth]       # optional: files or folders that reopen a done step when they change; default: the files Evidence names
 ---
 
-## Decision       what this project decided            (required once in progress)
+## Decision       what this project decided            (required once in progress, unless it waits on a question under Tasks)
 ## Evidence       links: commits, PRs, dashboards, docs (required once done)
 ## Rationale      why                                  (optional)
 ## Tasks          what is left                         (optional)
@@ -131,6 +133,12 @@ approval: none          # none | required | approved
 ```
 
 Deferred and n/a are decisions, not misses: say why in **Decision**.
+
+A done step is **changed** when the code it follows changes after the step's
+file was last committed: the files its **Evidence** names, or its `watch` list.
+Deleting one counts. Committing the step again, with the Decision updated or a
+note under **Notes** that it still holds, clears it: in the same commit as the
+code or a later one, not an earlier one.
 
 For example, `map/06-architecture/authorization.md`, while the agent works on it:
 

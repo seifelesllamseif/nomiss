@@ -1,6 +1,7 @@
 ---
 title: Background jobs
 version: 1
+needs: [backend, accounts, payments, user-content, webhooks]
 changeability: moderate
 ongoing: true
 depends_on: [06-architecture/system-design, 06-architecture/infrastructure, 07-foundations/migrations]

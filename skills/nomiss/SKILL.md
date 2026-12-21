@@ -27,10 +27,10 @@ the request without this skill, and do not mention nomiss or run `nomiss init`.
    thin one. Read [fill.md](fill.md) and follow it.
 2. **Work**: you are about to change code. Go to "Around every task".
 3. **Status**: the user asks where things stand. Run `nomiss check --json`,
-   then answer in three lines: the phase, what is missed, behind or stale, and
+   then answer in three lines: the phase, what is missed, behind, stale or changed, and
    its `next`.
 4. **Release**: before a merge to main, a deploy or a launch, run the check and
-   refuse to call it ready while it exits 1 (anything missed, behind, stale,
+   refuse to call it ready while it exits 1 (anything missed, behind, stale, changed,
    invalid, unknown or with a gap).
    Say what is missing; the user decides.
 
@@ -48,7 +48,8 @@ Before:
    task; say up front any pitfall it could hit.
 4. Run `nomiss check`. Report anything **missed** before starting,
    even if unrelated. If a step you touch is **stale**, re-read its guidance
-   and say what changed.
+   and say what changed. A **changed** step is done, but the code it names
+   moved since: re-read it against that change.
 5. Run `nomiss working <phase>/<step> --as <your name>` for the main step the
    task touches, every task, even a small one and even with no map page open:
    whoever opens the map sees who is on what. A subagent uses its own name.
@@ -66,9 +67,14 @@ After:
   `not-started`.
 - **Evidence** for done: commits, PRs, the files that do it (a folder or a map
   file is not proof), `<branch>:<file>` for a file on another branch,
-  dashboard links. Commits and branch files are checked with git: one that
-  does not exist is not evidence.
+  dashboard links; for decision records, the commits that recorded them.
+  Commits and branch files are checked with git: one that does not exist is
+  not evidence.
 - Updating a stale step: set `guidance` to the blueprint's current `version`.
+- A changed step: update its **Decision** if the change altered it; if it
+  still holds, one line under **Notes** says what changed and why it stands.
+  Commit the step with the code. When Evidence does not name the code that
+  carries the decision, list it as `watch: [src/auth]` (files or folders).
 - A changed decision: rewrite **Decision** in place and say why under
   **Rationale**; never keep the old plan beside it. Commit the map with the
   work: the viewer's History tab shows each committed version, to compare.
@@ -84,7 +90,7 @@ After:
 - A trap this task hit that the next task would hit too goes under
   **Pitfalls** in `map/MAP.md`; a rule the user sets for all work ("always",
   "never") goes under **Rules**. One line each, ending with the step it
-  belongs to in brackets, and that step's **Decision** says the same. Wrap
+  belongs to in parentheses, and that step's **Decision** says the same. Wrap
   the few words that carry it in `==like this==`: the map highlights them. How
   agents should work belongs in AGENTS.md, not here.
 - Moved into a new phase (first deploy, launch, first users)? Raise `stage`
@@ -149,7 +155,7 @@ like `n/a`.
 status: in-progress   # not-started | in-progress | done | deferred | n/a | blocked
 key: true             # only for the few shaping decisions
 stack: [Next.js, React, Tailwind CSS]  # optional: the tools this step chose, by name
-guidance: 1           # the step's `version` in the blueprint; 0 if it has no guidance file yet
+guidance: 1           # the step's `version`, as `nomiss data` lists it; 0 if it has no guidance file yet
 ---
 
 ## Decision

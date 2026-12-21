@@ -1,6 +1,7 @@
 use crate::check::{Report, check};
 use crate::store::{Blueprint, Project};
 use serde_json::{Map, Value, json};
+use std::io::Write;
 use std::path::Path;
 
 pub fn run(dir: &Path, as_json: bool) -> i32 {
@@ -15,7 +16,7 @@ pub fn run(dir: &Path, as_json: bool) -> i32 {
         for (key, _, list) in sections(&report) {
             out.insert(key.into(), json!(list));
         }
-        println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
+        let _ = writeln!(std::io::stdout().lock(), "{}", serde_json::to_string_pretty(&out).unwrap_or_default());
     } else {
         for (key, label, list) in sections(&report).into_iter().filter(|(_, _, list)| !list.is_empty()) {
             if key == "not_started" {
@@ -47,12 +48,13 @@ fn per_phase(ids: &[String]) -> String {
     cells.chunks(4).map(|row| row.join(", ")).collect::<Vec<_>>().join("\n  ") + "\n  (nomiss check --json lists each step)"
 }
 
-fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 9] {
+fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 10] {
     [
         ("invalid", "INVALID: fix these files first, check cannot read them", &report.invalid),
         ("missed", "MISSED: not opened, in a phase this project has already reached", &report.missed),
-        ("behind", "BEHIND: still not started, in a phase this project has moved past. Decide it, defer it with a reason, or mark it n/a", &report.behind),
+        ("behind", "BEHIND: still not started, in a phase this project has moved past. Start it. Defer it or mark it n/a only if that is the real decision, with the reason", &report.behind),
         ("stale", "STALE: guidance changed, re-read and update", &report.stale),
+        ("changed", "CHANGED: done steps whose files changed in git after the step file was last committed. Re-read each one: update its Decision, or add a line under Notes that it still holds, then commit the step file", &report.changed),
         ("gaps", "GAPS", &report.gaps),
         ("blocked", "BLOCKED", &report.blocked),
         ("for_blueprint", "FOR THE BLUEPRINT: lessons waiting to be promoted", &report.for_blueprint),

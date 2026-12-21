@@ -13,12 +13,15 @@ fn reports_missed_stale_gaps_and_unknown() {
         ("11-production-operations/cost.md", &fm("version: 1", "")),
         ("11-production-operations/metrics.md", &fm("version: 1", "")),
         ("11-production-operations/uptime.md", &fm("version: 1", "")),
+        ("11-production-operations/on-call.md", &fm("version: 1", "")),
         ("12-analytics-feedback/events.md", &fm("version: 1", "")),
     ]);
     let project = tree(&[
         ("map/MAP.md", &fm("stage: 11", "")),
         ("map/11-production-operations/logs.md", &fm("status: done\nguidance: 1", "## Decision\nAxiom\n## Evidence\nhttps://x.dev/logs")),
         ("map/11-production-operations/alerting.md", &fm("status: in-progress\nguidance: 1", "")),
+        // Waiting on an answer: the question under Tasks, no Decision yet. Not a gap.
+        ("map/11-production-operations/on-call.md", &fm("status: in-progress\nguidance: 1", "## Tasks\n- Ask: who is paged at night?")),
         ("map/11-production-operations/cost.md", &fm("status: done\nguidance: 1", "## Decision\ncaps\n## Evidence\nlooks fine")),
         ("map/11-production-operations/metrics.md", &fm("status: done # comment\nguidance: 1", "## Decision\nvercel\n## Evidence\n<!-- todo -->")),
         ("map/11-production-operations/gone.md", &fm("status: done", "")),
@@ -163,14 +166,16 @@ fn next_decides_a_prerequisite_first() {
 
 #[test]
 fn a_folder_or_a_map_file_is_not_evidence() {
-    let blueprint = tree(&[("08-implementation/_phase.md", &fm("title: x\nnodes: [auth, api, jobs]", ""))]);
+    let blueprint = tree(&[("08-implementation/_phase.md", &fm("title: x\nnodes: [auth, api, jobs, mail, license]", ""))]);
     let done = |evidence: &str| fm("status: done", &format!("## Decision\nx\n## Evidence\n{evidence}"));
     let project = tree(&[
         ("map/MAP.md", &fm("stage: 8", "")),
         ("map/08-implementation/auth.md", &done("- src/")),
         ("map/08-implementation/api.md", &done("- `map/08-implementation/api.md`")),
         ("map/08-implementation/jobs.md", &done("- src/jobs/run.ts:12")),
-        ("src/jobs/run.ts", ""),
+        ("map/08-implementation/mail.md", &done("- [the sender](src/mail.ts \"how mail goes out\")")), // a markdown link names its target
+        ("map/08-implementation/license.md", &done("- LICENSE")), // a root file with no extension
+        ("src/jobs/run.ts", ""), ("src/mail.ts", ""), ("LICENSE", "MIT"),
     ]);
     assert_eq!(sorted(run_check(&project, &blueprint).gaps), [
         "08-implementation/api: Evidence names no URL, commit, PR or existing file",
@@ -273,4 +278,166 @@ fn a_repo_that_is_part_of_a_product_leaves_product_phases_to_its_map() {
     assert!(linked.gaps.is_empty());
     assert_eq!(check("gone").gaps, ["MAP: product is ../gone, which has no map/MAP.md"]);
     assert_eq!(run_check(&tree(&[("map/MAP.md", &fm("stage: 8", ""))]), &blueprint).missed, ["01-idea/problem", "08-implementation/api"]);
+}
+
+/// A done step whose code changes after it was decided is CHANGED until its file is committed again.
+#[test]
+fn a_done_step_comes_back_when_its_code_changes() {
+    let blueprint = tree(&[("08-implementation/_phase.md", &fm("title: x\nnodes: [auth, api, jobs, admin, billing, mail, search]", ""))]);
+    let done = |evidence: &str| fm("status: done", &format!("## Decision\nx\n## Evidence\n{evidence}"));
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 8", "")),
+        ("map/08-implementation/auth.md", &done("- app/api/contact/route.ts:12\n- `src/roles.ts`")),
+        ("map/08-implementation/api.md", &fm("status: done\nwatch: [src/api/]", "## Decision\nx\n## Evidence\n- src/api/one.ts\n- https://x.dev/src/roles.ts")),
+        ("map/08-implementation/idea.md", &fm("status: done\ntitle: own", "## Decision\nx\n## Evidence\n- the pages in `src/api`")),
+        ("map/08-implementation/jobs.md", &done("- src/jobs.ts")),
+        ("map/08-implementation/admin.md", &fm("status: done\nwatch: [src/admin]", "## Decision\nx\n## Evidence\n- package.json")),
+        ("map/08-implementation/billing.md", &fm("status: in-progress", "## Decision\nx\n## Evidence\n- src/roles.ts")),
+        ("map/08-implementation/mail.md", &done("- src/mail.ts")),
+        ("map/08-implementation/search.md", &done("- src/search.ts")),
+        ("app/api/contact/route.ts", "a"), ("src/roles.ts", "a"), ("src/api/one.ts", "a"), ("src/jobs.ts", "a"),
+        ("src/admin/page.ts", "a"), ("package.json", "{}"), ("src/mail.ts", "a"), ("src/search.ts", "a"),
+    ]);
+    let check = || sorted(run_check(&project, &blueprint).changed);
+    assert!(check().is_empty(), "not a git repository yet: nothing to compare with");
+    let git = |args: &[&str]| assert!(std::process::Command::new("git").arg("-C").arg(&project).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap().status.success());
+    let write = |file: &str, text: &str| std::fs::write(project.join(file), text).unwrap();
+    let commit = |message: &str| { git(&["add", "-A"]); git(&["commit", "-q", "-m", message]); };
+    git(&["init", "-q", "-b", "main"]);
+    commit("decide everything");
+    assert!(check().is_empty(), "decided and untouched since");
+
+    write("src/roles.ts", "b"); // auth names it in backticks; billing is only in progress; api's mention is a link
+    write("src/api/two.ts", "b"); // a new file in a folder api names
+    write("package.json", "{\"b\":1}"); // admin watches src/admin, not its Evidence
+    std::fs::remove_file(project.join("src/jobs.ts")).unwrap(); // deleting the code is a change too
+    write("src/search.ts", "b");
+    write("map/08-implementation/search.md", &done("- src/search.ts\n- still holds after the rename")); // changed together with its code
+    commit("roles, a route, deps, drop jobs");
+    write("src/roles.ts", "c");
+    commit("more roles");
+    write("src/mail.ts", "uncommitted");
+    assert_eq!(check(), [
+        "08-implementation/api: src/api changed in 1 commit since it was decided",
+        "08-implementation/auth: src/roles.ts changed in 2 commits since it was decided",
+        "08-implementation/jobs: src/jobs.ts changed in 1 commit since it was decided",
+        "08-implementation/mail: src/mail.ts has uncommitted changes",
+    ]);
+    assert!(run_check(&project, &blueprint).failing());
+
+    write("map/08-implementation/auth.md", &done("- src/roles.ts\n## Notes\nRe-read after the new roles: still holds.")); // rewriting the step clears it at once
+    git(&["checkout", "-q", "src/mail.ts"]);
+    assert_eq!(check().len(), 2, "api and jobs are left");
+    commit("auth re-read");
+    write("src/admin/page.ts", "b");
+    commit("admin page");
+    assert_eq!(check(), [
+        "08-implementation/admin: src/admin changed in 1 commit since it was decided",
+        "08-implementation/api: src/api changed in 1 commit since it was decided",
+        "08-implementation/jobs: src/jobs.ts changed in 1 commit since it was decided",
+    ]);
+}
+
+/// The step was decided on one branch while the code changed on another: merged, the step never saw that change.
+#[test]
+fn a_change_merged_from_another_branch_counts_and_a_map_in_a_subfolder_works() {
+    let blueprint = tree(&[("08-implementation/_phase.md", &fm("title: x\nnodes: [auth]", ""))]);
+    let repo = tree(&[
+        ("web/map/MAP.md", &fm("stage: 8", "")),
+        ("web/map/08-implementation/auth.md", &fm("status: done", "## Decision\nx\n## Evidence\n- src/روابط.ts")),
+        ("web/src/روابط.ts", "a"),
+        ("README.md", "x"),
+    ]);
+    let git = |args: &[&str]| assert!(std::process::Command::new("git").arg("-C").arg(&repo).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap().status.success());
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "start"]);
+    git(&["checkout", "-q", "-b", "roles"]);
+    std::fs::write(repo.join("web/src/روابط.ts"), "b").unwrap();
+    git(&["commit", "-q", "-am", "new roles"]);
+    git(&["checkout", "-q", "main"]);
+    std::fs::write(repo.join("web/map/08-implementation/auth.md"), fm("status: done", "## Decision\ny\n## Evidence\n- src/روابط.ts")).unwrap();
+    git(&["commit", "-q", "-am", "auth decided again"]);
+    git(&["merge", "-q", "--no-edit", "roles"]);
+    let web = repo.join("web");
+    assert_eq!(run_check(&web, &blueprint).changed, ["08-implementation/auth: src/روابط.ts changed in 1 commit since it was decided"]);
+}
+
+#[test]
+fn a_static_site_drops_the_backend_steps_and_accounts_keep_them() {
+    let blueprint = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("blueprint");
+    let open = |features: &str| {
+        let project = tree(&[("map/MAP.md", &fm(&format!("stage: 14\ntypes: [web]\nfeatures: {features}"), "\n# x\n\nA thing.\n"))]);
+        let report = run_check(&project, &blueprint);
+        report.missed.into_iter().chain(report.behind).chain(report.not_started).collect::<Vec<_>>()
+    };
+    let gated = ["08-implementation/backend", "08-implementation/database", "10-deployment/backups", "11-production-operations/logs"];
+    let static_site = open("[]");
+    assert!(gated.iter().all(|s| !static_site.iter().any(|o| o == s)), "{static_site:?}");
+    assert!(static_site.iter().any(|o| o == "11-production-operations/availability"));
+    for features in ["[backend]", "[accounts]", "[user-content]"] {
+        let with = open(features);
+        assert!(gated.iter().all(|s| with.iter().any(|o| o == s)), "{features}: {with:?}");
+    }
+}
+
+/// What the history-shape trial found: a renamed evidence file, a change made only inside a merge,
+/// `watch: [.]`, a renamed step folder, and a shallow clone.
+#[test]
+fn renames_merges_the_whole_repo_and_shallow_clones() {
+    let blueprint = tree(&[
+        ("08-implementation/_phase.md", &fm("title: x\nnodes: [auth, all]", "")),
+        ("09-quality/_phase.md", &fm("title: x\nnodes: [tests]", "")),
+    ]);
+    let done = |evidence: &str| fm("status: done", &format!("## Decision\nx\n## Evidence\n{evidence}"));
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 9", "")),
+        ("map/08-implementation/auth.md", &done("- src/roles.ts")),
+        ("map/08-implementation/all.md", &fm("status: done\nwatch: [., src/*.ts]", "## Decision\nx\n## Evidence\n- 0000000")),
+        ("map/09-quality/tests.md", &done("- src/test.ts")),
+        ("src/roles.ts", "a"), ("src/test.ts", "a"), ("other", "a"),
+    ]);
+    let git = |args: &[&str]| assert!(std::process::Command::new("git").arg("-C").arg(&project).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap().status.success(), "{args:?}");
+    let check = || sorted(run_check(&project, &blueprint).changed);
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "start"]);
+    assert!(run_check(&project, &blueprint).gaps.contains(&"08-implementation/all: watch names src/*.ts, which is not in the project".to_string()));
+
+    git(&["mv", "src/roles.ts", "src/access.ts"]); // the file auth follows is gone under its old name
+    git(&["commit", "-q", "-m", "rename"]);
+    std::fs::write(project.join("src/test.ts"), "b").unwrap();
+    git(&["commit", "-q", "-am", "tests"]);
+    git(&["mv", "map/09-quality/tests.md", "map/09-quality/moved.md"]); // moving a step is not deciding it again
+    git(&["commit", "-q", "-m", "move the step"]);
+    git(&["mv", "map/09-quality/moved.md", "map/09-quality/tests.md"]);
+    git(&["commit", "-q", "-m", "and back"]);
+    assert_eq!(check(), [
+        "08-implementation/all: the project changed in 2 commits since it was decided",
+        "08-implementation/auth: src/roles.ts changed in 1 commit since it was decided",
+        "09-quality/tests: src/test.ts changed in 1 commit since it was decided",
+    ]);
+
+    // Decide again, then change the code only inside a merge commit.
+    git(&["add", "-A"]);
+    for step in ["08-implementation/auth", "08-implementation/all", "09-quality/tests"] {
+        std::fs::write(project.join(format!("map/{step}.md")), done("- src/access.ts\n## Notes\nre-read")).unwrap();
+    }
+    git(&["commit", "-q", "-am", "decide again"]);
+    git(&["checkout", "-q", "-b", "side"]);
+    std::fs::write(project.join("other"), "b").unwrap();
+    git(&["commit", "-q", "-am", "side"]);
+    git(&["checkout", "-q", "main"]);
+    std::fs::write(project.join("src/test.ts"), "c").unwrap();
+    git(&["commit", "-q", "-am", "main"]);
+    git(&["merge", "-q", "--no-edit", "side"]);
+    std::fs::write(project.join("src/access.ts"), "evil").unwrap();
+    git(&["commit", "-q", "-a", "--amend", "--no-edit"]);
+    assert!(check().iter().any(|c| c.starts_with("08-implementation/auth: src/access.ts changed in 1 commit")), "{:?}", check());
+
+    let shallow = tree(&[]).join("c");
+    assert!(std::process::Command::new("git").args(["clone", "-q", "--depth", "1", &format!("file://{}", project.display())]).arg(&shallow).output().unwrap().status.success());
+    let report = run_check(&shallow, &blueprint);
+    assert!(report.changed.is_empty());
+    assert!(report.gaps.iter().any(|g| g.contains("only part of the git history")), "{:?}", report.gaps);
 }

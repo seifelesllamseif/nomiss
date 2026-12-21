@@ -1,5 +1,5 @@
 name: nomiss check
-description: Fail a pull request when the project's nomiss map has missed, behind or stale steps.
+description: Fail a pull request when the project's nomiss map has missed, behind, stale or changed steps.
 branding:
   icon: check-square
   color: green

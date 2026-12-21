@@ -1,6 +1,7 @@
 ---
 title: Migrations
 version: 1
+needs: [backend, accounts, payments, user-content, webhooks]
 changeability: hard
 ongoing: true
 depends_on: [06-architecture/database-design, 07-foundations/local-services]

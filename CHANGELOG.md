@@ -3,6 +3,19 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
+## 0.2.17
+
+- **A done step comes back when its code changes.** `nomiss check` reports a done step as **changed** when a file its Evidence names changed in a commit after the step was decided, was deleted, or has uncommitted edits: add new roles to the file Authorization names, and Authorization asks to be re-read. Committing the step again, with the decision updated or a note that it still holds, clears it. A step can list `watch: [src/auth]` to follow a folder instead, and a watch path that is not in the project is reported. Renames and changes made inside a merge count; a shallow clone, which has no history to compare against, is reported as a gap instead. The GitHub Action fails a pull request on it, and the map lists it under Needs attention.
+- **Evidence in any language.** A file named in Arabic or any other script now counts as evidence; before, only ASCII names did. So does a root file with no extension, such as `LICENSE` or `Makefile`, and the target of a markdown link, `[the route](app/api/route.ts)`.
+- **A static site skips the backend steps.** A new feature, `backend`, means code or data of your own on a server: API routes, server functions, jobs, a database or file storage. Eighteen steps (backend, API, database, migrations, backups, application logs, background jobs, admin and their follow-ups) now apply only with `backend`, `accounts`, `payments`, `user-content` or `webhooks`. A map with `features: []` and a backend of its own should add `backend`; steps it already has a file for keep counting either way.
+- **A question you have not answered yet is not a miss.** When filling a map, the agent asks at most ten questions; the rest, and any you skip, now open their step as in progress with the question under Tasks, and the check accepts that without a Decision. Before, those steps stayed missed until answered.
+- **Client work skips the client's phases.** When the code shows a project built for a client, the agent asks whether the idea and discovery were the client's, and if so skips those two phases instead of listing them as missed.
+- **No more stale steps on a fresh map.** The skill now says each step file's `guidance` comes from `nomiss data`; agents that guessed it saw steps reported as stale on day one.
+- **Rules and Pitfalls name their step in parentheses.** The skill said brackets, which the check never read, so a wrong step name there went unnoticed. It now says parentheses, as FORMAT.md does.
+- **`nomiss working` says what it recorded.** It used to print nothing, so an agent could not tell it worked.
+- **`nomiss data | head` no longer crashes.** A closed pipe ends the output quietly instead of panicking.
+- **The behind message no longer suggests dodging.** It now says to start the step, and to defer it or mark it n/a only when that is the real decision.
+
 ## 0.2.16 (2026-12-21)
 
 - **The skill links on a fresh machine.** `nomiss init` used to skip the skill link when `~/.agents/skills` did not exist yet, so agents never loaded it. It now makes that folder, and links into `~/.claude/skills` wherever Claude Code is installed.

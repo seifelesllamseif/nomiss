@@ -54,7 +54,7 @@ $ nomiss check
 MISSED: not opened, in a phase this project has already reached (1)
   06-architecture/authorization
 
-BEHIND: still not started, in a phase this project has moved past. Decide it, defer it with a reason, or mark it n/a (1)
+BEHIND: still not started, in a phase this project has moved past. Start it. Defer it or mark it n/a only if that is the real decision, with the reason (1)
   10-deployment/rollback
 
 NOT STARTED (34), per phase
@@ -68,7 +68,7 @@ $ nomiss serve
 nomiss map for shop: http://127.0.0.1:6420  (live)
 ```
 
-The shop shipped, and nobody had decided who may read which order, or how to
+The online store shipped, and nobody had decided who may read which order, or how to
 undo a bad deploy. From then on, the agent opens the steps a task touches
 before it starts, and records what it decided when it is done.
 
@@ -125,6 +125,12 @@ chosen before anyone writes "technology selection"): give it a file under
   (a phase before `stage`). Opening a file is not a decision.
 - **stale**: the blueprint guidance changed since the node was decided
   (`guidance` < the node's `version`). Re-read it and update the node.
+- **changed**: a done step whose code changed after its file was last
+  committed: a file its Evidence names (or its `watch` list, files or
+  folders) changed in a later commit, was deleted, or has uncommitted edits.
+  New roles in `src/roles.ts` bring Authorization back. Re-read the step;
+  committing it again, updated or with a note that it still holds, clears it.
+  Without git there is nothing to compare, so nothing is reported.
 - **gaps**: a `map/MAP.md` still holding what `init` wrote (the placeholder
   description, empty `types`), in progress with no decision, done with no
   evidence, or evidence that names no URL, commit, PR (`#142`) or file that
@@ -142,7 +148,7 @@ chosen before anyone writes "technology selection"): give it a file under
 
 Last comes **NEXT**: the one step to do now, and what to do with it. Invalid
 files come first, then an unfinished `map/MAP.md` (no description yet, or no
-`types`, which decide what counts), then missed, behind, stale, gaps, unknown,
+`types`, which decide what counts), then missed, behind, stale, changed, gaps, unknown,
 and only then the earliest step not started. A step whose `depends_on` names a
 step the project has not decided yet gives way to that step first.
 
@@ -150,7 +156,7 @@ step the project has not decided yet gives way to that step first.
 every list by name, `failing`, and `next` as `{ "step", "action" }`. Without a
 map it prints `{ "error", "fix": "nomiss init", "recovery": "agent" }`.
 
-Exits 1 when anything is missed, behind, stale, invalid, unknown or has a gap,
+Exits 1 when anything is missed, behind, stale, changed, invalid, unknown or has a gap,
 so an agent or CI can stop on it. Run it before every merge or deploy: that is
 the moment forgotten work should surface, and it needs no dates.
 

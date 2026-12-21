@@ -1,6 +1,7 @@
 ---
 title: Logging
 version: 1
+needs: [backend, accounts, payments, user-content, webhooks]
 changeability: moderate
 ongoing: false
 depends_on: [06-architecture/technology-selection, 07-foundations/conventions]

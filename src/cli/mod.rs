@@ -107,8 +107,12 @@ fn working(args: &Args) -> i32 {
         return 2;
     }
     let agent = args.agent.as_deref().unwrap_or("agent");
-    match crate::activity::report(&args.dir, agent, step.filter(|_| !args.done)) {
-        Ok(()) => 0,
+    let step = step.filter(|_| !args.done);
+    match crate::activity::report(&args.dir, agent, step) {
+        Ok(()) => {
+            println!("{}", step.map_or(format!("{agent} is done"), |step| format!("{agent} is on {step}; the live map shows it")));
+            0
+        }
         Err(error) => {
             eprintln!("could not record the activity: {error}");
             1

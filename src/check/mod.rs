@@ -1,3 +1,4 @@
+mod changed;
 mod evidence;
 mod next;
 mod report;
@@ -24,6 +25,25 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     check_phase_files(blueprint, project, &mut report);
     check_unopened(&scope, &mut report);
     check_step_files(&scope, &mut report);
+    let done: Vec<(String, Vec<String>, bool)> = project.steps.iter()
+        .filter(|(_, step)| step.problem.is_none() && step.is("status", "done"))
+        .map(|(id, step)| {
+            let watch = step.list("watch");
+            if watch.is_empty() { (id.clone(), evidence::paths(step.section("Evidence")), false) } else { (id.clone(), watch, true) }
+        })
+        .filter(|(_, paths, _)| !paths.is_empty())
+        .collect();
+    // A watch path that is not there (a typo, a glob) would follow nothing, silently.
+    for (id, paths, _) in done.iter().filter(|(_, _, watched)| *watched) {
+        for path in paths.iter().filter(|p| !crate::helpers::path::inside(&project.dir, changed::normal(p)).exists()) {
+            report.gaps.push(format!("{id}: watch names {path}, which is not in the project"));
+        }
+    }
+    if !done.is_empty() && changed::shallow(&project.dir) {
+        report.gaps.push("MAP: this clone has only part of the git history, so code changed since a step was decided cannot be seen; fetch all of it (in GitHub Actions, fetch-depth: 0)".to_string());
+    } else {
+        report.changed = changed::changed(&project.dir, &done);
+    }
     report
 }
 
@@ -127,7 +147,9 @@ fn check_step_files(scope: &Scope, report: &mut Report) {
 }
 
 fn check_sections(id: &str, status: &str, step: &Document, project_dir: &Path, report: &mut Report) {
-    if status != "not-started" && step.section("Decision").is_empty() {
+    // An in-progress step with open Tasks and no Decision is waiting on an answer, not a gap.
+    let waiting = status == "in-progress" && !step.section("Tasks").is_empty();
+    if status != "not-started" && !waiting && step.section("Decision").is_empty() {
         report.gaps.push(format!("{id}: {status} with no Decision"));
     }
     let evidence = step.section("Evidence");

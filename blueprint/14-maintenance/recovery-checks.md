@@ -1,6 +1,7 @@
 ---
 title: Recovery checks
 version: 1
+needs: [backend, accounts, payments, user-content, webhooks]
 changeability: easy
 ongoing: true
 depends_on: [11-production-operations/backups-and-restore, 11-production-operations/incident-response, 10-deployment/rollback]

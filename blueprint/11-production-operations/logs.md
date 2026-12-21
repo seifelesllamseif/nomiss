@@ -1,6 +1,7 @@
 ---
 title: Application logs
 version: 1
+needs: [backend, accounts, payments, user-content, webhooks]
 required_from: 10
 changeability: moderate
 ongoing: true

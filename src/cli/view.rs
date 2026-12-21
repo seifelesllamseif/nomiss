@@ -3,6 +3,7 @@ use crate::page::{build, render};
 use crate::store::{Blueprint, Project};
 use std::env;
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 
 pub fn page(dir: &Path) -> i32 {
@@ -21,7 +22,8 @@ pub fn page(dir: &Path) -> i32 {
 }
 
 pub fn data(dir: &Path) -> i32 {
-    println!("{}", data_for(dir));
+    // A closed pipe (`nomiss data | head`) is not an error.
+    let _ = writeln!(std::io::stdout().lock(), "{}", data_for(dir));
     0
 }
 

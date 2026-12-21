@@ -1,6 +1,7 @@
 ---
 title: Admin and back office
 version: 1
+needs: [backend, accounts, payments, user-content, webhooks]
 changeability: moderate
 ongoing: true
 depends_on: [06-architecture/authorization, 08-implementation/backend, 08-implementation/database]
