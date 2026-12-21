@@ -19,11 +19,12 @@ pub fn unreviewed(dir: &Path, steps: &[(&String, &Document, usize)]) -> Vec<Stri
     for (id, step, done_when) in steps {
         let status = step.text("status").unwrap_or_default();
         let review = step.section("Review");
+        let by = step.text("by").unwrap_or_default();
         if review.is_empty() {
-            out.push(format!("{id}: {status} with no review"));
+            let author = if by.is_empty() { " and no author; set by: to who did the work" } else { "" };
+            out.push(format!("{id}: {status} with no review{author}"));
             continue;
         }
-        let by = step.text("by").unwrap_or_default();
         let reviewer = review.lines().find_map(|l| l.trim().strip_prefix("By "))
             .map(|rest| rest.split(',').next().unwrap_or("").trim().trim_end_matches('.').to_string()).unwrap_or_default();
         let lines: Vec<&str> = review.lines().map(str::trim).filter(|l| l.starts_with("- Holds:") || l.starts_with("- Fails:")).collect();

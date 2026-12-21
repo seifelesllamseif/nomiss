@@ -73,9 +73,10 @@ After:
   not evidence.
 - `review` set in `map/MAP.md` (`all`, or `key` for key steps): put your name
   in `by:` on each step you decide, and never review your own work. Commit
-  the work, then start a reviewer that did not do it (a fresh subagent or
-  session) and give it only the step file, the blueprint step's **Done when**
-  and the code, never your summary. It writes `## Review`: `By <its name>, on
+  the work, then start the reviewer yourself, before you report: a fresh
+  subagent that did not do the work, given only the step file, the blueprint
+  step's **Done when** and the code, never your summary. An unreviewed step
+  is unfinished work, not the user's to pick up. It writes `## Review`: `By <its name>, on
   <commit>.`, then one `- Holds:` or `- Fails:` line per Done when line, each
   ending `Checked:` with the file it read or the command it ran. It trusts
   nothing the step claims that it did not see itself. Commit the review on

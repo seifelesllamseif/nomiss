@@ -40,7 +40,7 @@ impl Report {
             let action = if what.starts_with("review fails") {
                 format!("{what}: fix the work, then have the reviewer check map/{id}.md again")
             } else {
-                format!("{what}: have someone who did not do the work check map/{id}.md against the Done when lines in {}, from the code and the step file only, and write its ## Review", if blueprint.knows(&id) { guidance(blueprint, &id) } else { format!("map/{id}.md") })
+                format!("{what}: start the reviewer yourself now, a fresh subagent that did not do the work, and give it only map/{id}.md, the Done when lines in {} and the code, never your summary; it writes the step's ## Review. Only if you cannot start one, ask the user", if blueprint.knows(&id) { guidance(blueprint, &id) } else { format!("map/{id}.md") })
             };
             return Some(Next { step: id, action });
         }
