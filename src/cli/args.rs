@@ -44,7 +44,9 @@ impl Args {
             "s" => "serve".into(),
             _ => c.clone(),
         });
-        let step = (command.as_deref() == Some("working") && !done && raw.len() > 1).then(|| raw.remove(1));
+        // `working <step> --done` may name the step it ends: a step id, not the project folder.
+        let names_step = |a: &str| !done || (a.contains('/') && !Path::new(a).exists());
+        let step = (command.as_deref() == Some("working") && raw.len() > 1 && names_step(&raw[1])).then(|| raw.remove(1));
         let names = if command.as_deref() == Some("name") { raw.drain(1..).collect() } else { vec![] };
         let dir = project_dir(raw.get(1).map(String::as_str), command.as_deref() == Some("init"));
         Args { command, dir, port, json, help, version, step, agent, done, names, unknown_option }

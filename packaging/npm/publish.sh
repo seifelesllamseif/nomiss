@@ -50,7 +50,17 @@ done
 
 main="$work/nomiss"
 cp -R "$here/nomiss" "$main"
-cp "$here/../../README.md" "$here/../../LICENSE" "$main/"
+cp "$here/../../LICENSE" "$main/"
+# npmjs.com cannot resolve the README's relative paths: point images and links at this release on GitHub.
+raw="https://raw.githubusercontent.com/seifelesllamseif/nomiss/v$version" blob="$repo/blob/v$version"
+RAW="$raw" BLOB="$blob" perl -pe '
+  s{(!\[[^\]]*\]\(|src=")(?!https?:|#)(?:\./)?}{$1$ENV{RAW}/}g;
+  s{(\]\(|href=")(?!https?:|#|mailto:)(?:\./)?}{$1$ENV{BLOB}/}g;
+' "$here/../../README.md" > "$main/README.md"
+if grep -nE '(src|href)="[^h#]|\]\([^h#]' "$main/README.md"; then
+  echo "relative paths left in the npm README" >&2
+  exit 1
+fi
 cat > "$main/package.json" <<JSON
 {
   "name": "nomiss",

@@ -6,6 +6,8 @@ checks for updates, and each release on GitHub carries its section.
 ## 0.2.16 (2026-12-21)
 
 - **The skill links on a fresh machine.** `nomiss init` used to skip the skill link when `~/.agents/skills` did not exist yet, so agents never loaded it. It now makes that folder, and links into `~/.claude/skills` wherever Claude Code is installed.
+- **`nomiss working <step> --done` works.** With `--done` the step was read as the project folder, so ending a named step failed with "No map/MAP.md". `--done` alone still works.
+- **The README on npm shows its images and links.** npmjs.com cannot follow the README's relative paths, so the banner, the film and the docs links were broken there. The published copy now points them at the release on GitHub, and the release stops if one is left.
 - **A shorter check on a new map.** Steps not started are counted per phase on a few lines instead of one line each, so a new map no longer prints almost two hundred lines. `nomiss check --json` still lists every step.
 - **A new README.** A banner, a short film of the live map with agents and subagents at work, a quick start and a docs list. The reference moved out of it, nothing dropped: the file format is in `FORMAT.md` (which the skill now reads), the commands, live page and check in `docs/usage.md`, installing and removing in `docs/install.md`.
 - **Update from the map.** The version at the bottom of the sidebar checks for a new release, lists what changed, and updates when you hold the button. The map starts again on the new version by itself.
