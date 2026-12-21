@@ -29,13 +29,39 @@ pub struct Watched {
 
 type Snapshot = BTreeMap<PathBuf, (u64, Option<SystemTime>)>;
 
+/// The blueprint only changes when nomiss is updated, so it is checked less often than the map.
+const BLUEPRINT_EVERY: u32 = 10;
+/// How often an idle server pings its pages, which drops the ones that closed.
+const PING_EVERY: u32 = 30;
+
 pub fn start(watched: Watched, clients: Clients) {
     std::thread::spawn(move || {
-        let mut last = snapshot(&watched);
+        let fast = |w: &Watched| snapshot(&[&w.map], Some(&w.activity));
+        let (mut last, mut book) = (fast(&watched), snapshot(&[&watched.blueprint], None));
+        let (mut idle, mut tick) = (false, 0u32);
         loop {
             std::thread::sleep(POLL);
-            let now = snapshot(&watched);
-            if now == last {
+            tick = tick.wrapping_add(1);
+            if tick % PING_EVERY == 0 {
+                notify(&clients, ":");
+            }
+            // ponytail: no page open, no watching; edits made meanwhile are not listed as edited lately.
+            if clients.lock().unwrap().is_empty() {
+                idle = true;
+                continue;
+            }
+            if idle {
+                // A page just opened: it has the map as it is, but a report made while it connected would be lost.
+                (last, book, idle) = (fast(&watched), snapshot(&[&watched.blueprint], None), false);
+                notify(&clients, "activity");
+                continue;
+            }
+            let now = fast(&watched);
+            let book_changed = tick % BLUEPRINT_EVERY == 0 && {
+                let next = snapshot(&[&watched.blueprint], None);
+                next != std::mem::replace(&mut book, next.clone())
+            };
+            if now == last && !book_changed {
                 continue;
             }
             let changed: Vec<&PathBuf> = now.keys().chain(last.keys()).filter(|p| now.get(*p) != last.get(*p)).collect();
@@ -44,7 +70,8 @@ pub fn start(watched: Watched, clients: Clients) {
             if !own {
                 WRITTEN.lock().unwrap().extend(steps.into_iter().map(|id| (id, now_ms())));
             }
-            let message = if changed.iter().all(|p| **p == watched.activity) { "activity" } else if own { "" } else { "change" };
+            let only_activity = !book_changed && changed.iter().all(|p| **p == watched.activity);
+            let message = if only_activity { "activity" } else if own { "" } else { "change" };
             last = now;
             if !message.is_empty() {
                 notify(&clients, message);
@@ -53,13 +80,15 @@ pub fn start(watched: Watched, clients: Clients) {
     });
 }
 
+/// A message starting with ":" is an SSE comment: the page ignores it, and a closed page fails the write.
 fn notify(clients: &Clients, message: &str) {
-    clients.lock().unwrap().retain_mut(|client| client.write_all(format!("data: {message}\n\n").as_bytes()).is_ok());
+    let frame = if message.starts_with(':') { format!("{message}\n\n") } else { format!("data: {message}\n\n") };
+    clients.lock().unwrap().retain_mut(|client| client.write_all(frame.as_bytes()).is_ok());
 }
 
-fn snapshot(watched: &Watched) -> Snapshot {
-    let paths = [&watched.map, &watched.blueprint].into_iter().flat_map(|dir| files(dir).into_iter().map(move |f| dir.join(f)));
-    paths.chain([watched.activity.clone()]).filter_map(|path| {
+fn snapshot(dirs: &[&PathBuf], file: Option<&PathBuf>) -> Snapshot {
+    let paths = dirs.iter().flat_map(|dir| files(dir).into_iter().map(move |f| dir.join(f)));
+    paths.chain(file.cloned()).filter_map(|path| {
         let meta = fs::metadata(&path).ok()?;
         Some((path, (meta.len(), meta.modified().ok())))
     }).collect()
