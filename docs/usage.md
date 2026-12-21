@@ -160,7 +160,7 @@ repository, monorepos included.
 
 ## Check every pull request
 
-nomiss is also a GitHub Action. It installs the binary and runs `nomiss check`,
+nomiss is also a GitHub Action, [nomiss check on the Marketplace](https://github.com/marketplace/actions/nomiss-check). It installs the binary and runs `nomiss check`,
 so a pull request fails while the map has anything missed, behind, stale or
 without evidence, and the report shows in the job summary:
 
