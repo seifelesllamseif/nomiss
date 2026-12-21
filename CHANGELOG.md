@@ -3,6 +3,10 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
+## 0.2.20
+
+- **No fake testimonials or frozen numbers on the site.** The conversion step (now version 2) asks to show only testimonials, reviews, logos and results that are real and agreed to, and to take every number on a public page from its source when the page is built or loaded: user counts from the data, rounded down to the last milestone if you show round figures, and the year from the current date. A figure that cannot be live names its source and when it was checked. The frontend step (now version 3) counts a prototype's sample testimonials and figures as placeholders, so the search for placeholders before release finds them. Maps that decided these steps on the old versions show them as stale.
+
 ## 0.2.19 (2026-12-21)
 
 - **No redirect loops, and no certificate left to expire.** The TLS step (now version 2) asks to pick the one layer that ends HTTPS and redirects to it (the CDN or proxy in front, the host's proxy, or your own web server), since two that each redirect loop forever, and to record which DNS records go through a proxy. On a server you run yourself, it asks for one real renewal, not only the schedule (renewal fails while its port is taken, and the server must reload), and an expiry alert early enough to fix it with nobody around. Maps that decided this step on version 1 show it as stale.

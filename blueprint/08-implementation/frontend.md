@@ -1,6 +1,6 @@
 ---
 title: Frontend
-version: 2
+version: 3
 for: [web, mobile, desktop, game, extension]
 changeability: moderate
 ongoing: true
@@ -24,7 +24,8 @@ design did not draw.
 - Give every screen that loads data ==loading, empty, error and loaded states==.
   An error shows a message and a retry (see 08-implementation/error-handling).
 - Finish, remove or list as a Task every placeholder, dead link and button
-  without a handler.
+  without a handler. Sample testimonials, reviews, logos and figures are
+  placeholders too.
 - Keep content that changes out of components, in one decided place.
 - Treat the client bundle as public: publishable keys only. Hiding a control
   is not access control.
