@@ -48,8 +48,7 @@ it without installing: `npx nomiss check`, `bunx nomiss check`, or
 Then, in your project: `nomiss init`. On first run nomiss unpacks the blueprint
 and the skill to `~/.nomiss` (`nomiss path` prints it). Built in a clone with
 `cargo build --release`, it reads the clone instead, so blueprint edits show at
-once. The earlier Node version is archived at
-[nomiss-node](https://github.com/seifelesllamseif/nomiss-node).
+once.
 
 To update, run `nomiss update`: it looks up the latest release and updates the
 way nomiss was installed (`brew upgrade`, `npm install -g nomiss@latest`, the
