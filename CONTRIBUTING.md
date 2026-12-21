@@ -2,6 +2,13 @@
 
 The rules for changing this repo, for people and agents alike, are in [AGENTS.md](AGENTS.md) (part B). Before a pull request, `cargo test` and `cargo clippy --all-targets -- -D warnings` pass; after changing the page in `ui/`, run `npm run build` there and commit `ui/dist/view.html`.
 
+Every step of every phase has guidance written. The `From experience`
+sections fill from real projects: your agent records each incident or near
+miss under `## From experience` in that project's step file, the viewer shows
+it beside the guidance, and the ones worth sharing are promoted into the
+blueprint. None has been promoted yet, so every blueprint step's From
+experience is still empty.
+
 ## Code
 
 ```

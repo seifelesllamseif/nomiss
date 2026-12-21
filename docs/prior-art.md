@@ -44,6 +44,40 @@ backups for its website). Nobody covers running the product after launch: backup
 growth, retirement. That half is where real projects
 lose data and users (see the incidents below).
 
+## How we compare
+
+**vs. [Spec Kit](https://github.com/github/spec-kit), [OpenSpec](https://github.com/Fission-AI/OpenSpec) and [BMAD](https://github.com/bmad-code-org/BMAD-METHOD)**:
+they plan and build one change at a time, from a spec to code checked against
+it, and BMAD scales that method to long-lived systems. None keeps a standing
+record of what the project as a whole has decided across its life, or asks
+about what no change brought up: restores that were never tested, alerts nobody
+gets, incidents, feedback, maintenance, retirement. Use one of them for each
+change, and nomiss for what the project as a whole has not decided yet.
+
+**vs. [Superpowers](https://github.com/obra/superpowers)**: a way for the agent
+to work (brainstorm, plan, test first, review). It tracks progress on each
+plan, but keeps no record of what the project as a whole decided. nomiss keeps
+that record, with evidence, and checks it.
+
+**vs. [Task Master](https://github.com/eyaltoledano/claude-task-master)**: tasks
+from a PRD, finished when the tasks are. nomiss asks about what was never on the
+list.
+
+**vs. production readiness checklists** (Google SRE, Mercari): deeper on launch
+day, silent before and after it. nomiss goes less deep on the launch and covers
+the rest.
+
+**vs. [Keel](https://github.com/joseconti/keel-skill) and [Shipyard](https://github.com/lgbarn/shipyard)**:
+the closest idea, from idea to the first release. Keel's gates refuse to move on
+without proof, which nomiss does not do yet. Shipyard ends at the first
+release; Keel adds maintenance after it, and uptime and backups for its project
+website, but no error tracking, incident response or growth for the product. Keel is also one 130 KB skill; nomiss keeps
+its skill under 20 KB, small enough to stay whole in an agent's context.
+
+**vs. nothing**: the steps that hurt later (no tested restore, no rollback, an
+admin route anyone can call) are the ones nobody thinks to ask about. nomiss
+asks every time, for any stack.
+
 ## Try them yourself
 
 Each one's own install steps, from its README on 2026-12-20.
