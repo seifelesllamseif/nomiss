@@ -38,7 +38,7 @@ blueprint says what and why, real project maps show what it looked like done.
   <img src="docs/assets/demo.webp" alt="The nomiss star breaks into three agents, who turn a missed Authorization step into a decided one with tasks and evidence. The map pulls back to all 14 phases, six more subagents join in and close the open steps, nomiss check reports nothing missed, and the agents come back together as the star" width="100%">
 </p>
 
-A shop is live and nobody decided its authorization: any signed-in user could
+An online store is live and nobody decided its authorization: any signed-in user could
 read another user's orders. The agents decide it, prove it with a test, and
 `nomiss check` finds nothing missed.
 
