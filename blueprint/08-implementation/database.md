@@ -1,6 +1,6 @@
 ---
 title: Database
-version: 1
+version: 2
 changeability: hard
 ongoing: true
 depends_on: [06-architecture/database-design, 06-architecture/data-relationships, 07-foundations/migrations]
@@ -31,6 +31,9 @@ the queries that use it.
   realistic data. Avoid one query per row, and paginate what grows.
 - Use parameterized queries only.
 - Decide what each delete does to related rows.
+- Where two requests can change the same row (a count, a balance, a shared
+  record), decide how they resolve: one transaction, a row lock or a version
+  check. Retry what the database rolls back for a deadlock.
 - Seed development with invented or scrubbed data. On serverless hosting,
   connect through a pooler.
 
@@ -41,6 +44,8 @@ the queries that use it.
   pieces.
 - Duplicate or orphaned rows from a constraint that lived only in code.
 - A query fast in development that times out at real size.
+- Two requests at once that both succeed: something given out twice, an edit
+  lost, a balance off.
 
 ## Deliverables
 
@@ -54,6 +59,7 @@ the queries that use it.
 - Every client-reachable table has access rules on, and another user's id is
   refused.
 - The main queries use an index on a table of realistic size.
+- Parallel requests against the same row leave it correct.
 
 ## From experience
 

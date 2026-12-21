@@ -1,6 +1,6 @@
 ---
 title: Payments
-version: 3
+version: 4
 changeability: hard
 ongoing: true
 needs: [payments]
@@ -32,6 +32,10 @@ work is everything after it.
 - Keep the event handler small; run side effects as background jobs.
 - Keep your own payment records keyed by the provider's ids, and reconcile
   them with the provider.
+- If the product holds balances or credits, record each change as an entry
+  and derive the balance from them; never overwrite it in place.
+- Taking more than one currency: store with each payment its currency, the
+  rate used and the amount settled, so refunds return the right sum.
 - Start the provider's account verification early: business and identity
   checks and any review of what you sell can take days to weeks, and live
   payments wait on them.
@@ -43,6 +47,7 @@ work is everything after it.
 - Paid users without access, or access without payment.
 - Refunds and disputes that leave access in place.
 - A secret from the wrong mode that fails every event without telling anyone.
+- A balance changed in place that nobody can explain or rebuild.
 
 ## Deliverables
 
@@ -54,6 +59,7 @@ work is everything after it.
 - A payment grants access with the return page closed, and a refund removes it.
 - Replaying an event changes nothing.
 - Production has verified a real event with the live secret.
+- Where the product holds balances, each one can be rebuilt from its entries.
 
 ## From experience
 

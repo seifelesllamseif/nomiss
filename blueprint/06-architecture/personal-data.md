@@ -1,6 +1,6 @@
 ---
 title: Personal data and users' rights
-version: 1
+version: 2
 changeability: hard
 ongoing: true
 depends_on: [06-architecture/database-design, 06-architecture/integrations, 06-architecture/security-and-privacy]
@@ -30,6 +30,8 @@ scope here.
 - Let consent gate the tools, not just the banner: nothing non-essential loads
   before the user agrees.
 - Decide retention periods and make something enforce them.
+- Encrypt the most sensitive fields at rest beyond the disk, and keep their
+  keys out of the database they protect.
 - Know where users live and whether children may use the product; both change
   the rules.
 - Collect less; what you never store needs no deletion or export.
@@ -40,6 +42,7 @@ scope here.
 - A consent banner that changes nothing.
 - Personal data copied into logs, errors or prompts, outside the inventory.
 - Deleted data returning from a backup restore, or kept forever by default.
+- A leaked database dump that reads as plain text.
 
 ## Deliverables
 
@@ -52,6 +55,7 @@ scope here.
   inventory, or anonymized where it must be kept.
 - After rejecting consent, no analytics or replay request leaves the browser.
 - Every processor in the list appears in the privacy page.
+- The most sensitive fields read as ciphertext in a raw database query.
 
 ## From experience
 

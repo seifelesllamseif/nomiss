@@ -1,6 +1,6 @@
 ---
 title: Release pipeline
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
 depends_on: [10-deployment/deployables, 07-foundations/ci-foundations, 10-deployment/environment-config]
@@ -25,6 +25,8 @@ release a commit you can name.
 - Run gates (build, checks, tests, migration check) before the deploy, and stop
   the release when one fails.
 - Build once and promote the artifact that passed checks.
+- Where a deployable ships as a container image, pin its base image, keep
+  secrets out of the image, and run it as a non-root user.
 - Give each change a preview where the host supports it, with preview config
   (see 10-deployment/environment-config).
 - Deploy production only from the default branch or a tag, through a protected
@@ -41,6 +43,8 @@ release a commit you can name.
 - Tests that run after the deploy instead of before.
 - A CI token with full admin rights, never rotated.
 - Releases with no tag, so nobody can say what changed.
+- A rebuild that ships a different base image, or a secret baked into every
+  copy of the image.
 
 ## Deliverables
 

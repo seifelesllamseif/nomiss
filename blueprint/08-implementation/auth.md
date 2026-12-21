@@ -1,6 +1,6 @@
 ---
 title: Authentication flows
-version: 2
+version: 3
 changeability: hard
 ongoing: true
 needs: [accounts]
@@ -36,6 +36,8 @@ Wire every auth flow end to end, not just the sign-in form.
   needs the current password or a fresh sign-in, and notifies the old address.
 - Redirect after sign-in only to your own paths. Keep each environment's
   allowed redirect list free of development URLs.
+- Sessions kept in cookies are HttpOnly, Secure and SameSite, and every request
+  that changes state is checked to come from your own site.
 - Store sessions securely on every platform. If it ships to the app stores
   with social sign-in, check the stores' sign-in rules.
 
@@ -45,6 +47,7 @@ Wire every auth flow end to end, not just the sign-in form.
 - A session that survives sign-out or a password change.
 - An open redirect used for phishing.
 - Account enumeration through sign-up or reset messages.
+- Another site making a signed-in user's browser change their account.
 
 ## Deliverables
 
@@ -58,6 +61,8 @@ Wire every auth flow end to end, not just the sign-in form.
 - After sign-out, the old session is refused by the API.
 - A reset link works once and is refused the second time.
 - A redirect target on another domain is ignored.
+- A state-changing request sent from another site with the user's cookie is
+  refused.
 
 ## From experience
 

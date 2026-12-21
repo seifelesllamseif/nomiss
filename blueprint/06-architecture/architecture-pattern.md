@@ -1,6 +1,6 @@
 ---
 title: Architecture pattern
-version: 1
+version: 2
 changeability: hard
 ongoing: false
 depends_on: [06-architecture/technology-selection, 03-product-definition/non-functional-requirements]
@@ -28,6 +28,12 @@ choosing the simplest pattern on purpose avoids accidental complexity.
   deploy, monitor and roll back.
 - Decide where business logic lives (app server, database, edge) and keep it
   in one place.
+- Decide how code is arranged inside each deployable (by layer, or with the
+  domain kept apart from frameworks and storage), and keep to it.
+- Decide how the pieces talk: direct calls, or events through a queue. Events
+  decouple the pieces but make a flow harder to follow and debug.
+- Add event sourcing, separate read and write models, or a message bus only
+  for a concrete need; each is hard to take out once data depends on it.
 - Write down how the pieces share data; two services writing the same tables
   are one service.
 - Name the pattern in one line and draw the deployables (see
@@ -39,11 +45,14 @@ choosing the simplest pattern on purpose avoids accidental complexity.
 - Dozens of loose functions with no shared error handling or logging.
 - Business rules in database triggers that nobody reading the app knows about.
 - Module boundaries that exist only in folder names.
+- Event sourcing or a message bus adopted by fashion, then too entangled to
+  remove.
 
 ## Deliverables
 
-- The pattern in one line with its reason, the list of deployables, and where
-  business logic lives.
+- The pattern in one line with its reason, the list of deployables, where
+  business logic lives, how code is arranged inside each, and how the pieces
+  talk.
 
 ## Done when
 

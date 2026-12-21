@@ -1,6 +1,6 @@
 ---
 title: API
-version: 1
+version: 2
 changeability: hard
 ongoing: true
 depends_on: [06-architecture/api-contracts, 06-architecture/authorization, 08-implementation/backend]
@@ -31,6 +31,8 @@ Once other clients depend on it, it cannot change freely.
 - Rate limit auth endpoints and anything that sends messages, searches or
   costs money. Accept an idempotency key where a retry could create a second
   record.
+- If you issue keys to customers or integrations, scope each one to what its
+  holder needs, show it once, store only a hash, and let the holder revoke it.
 - Keep changes backward compatible for installed clients and version when you
   must break. Restrict cross-origin access on cookie-based endpoints.
 
@@ -40,6 +42,7 @@ Once other clients depend on it, it cannot change freely.
 - A user making themselves an admin through an extra field.
 - Sensitive fields leaking in responses nobody reads closely.
 - A breaking change that fails every installed client at once.
+- One leaked customer key that reaches every endpoint and account.
 
 ## Deliverables
 
@@ -54,6 +57,7 @@ Once other clients depend on it, it cannot change freely.
 - No response includes fields the client does not use, such as secrets or
   other users' data.
 - Repeated sign-in or reset requests are stopped with a 429.
+- Where keys are issued, a key scoped to one action is refused for any other.
 
 ## From experience
 

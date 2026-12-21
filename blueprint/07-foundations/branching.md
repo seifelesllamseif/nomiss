@@ -1,6 +1,6 @@
 ---
 title: Branching
-version: 1
+version: 2
 changeability: easy
 ongoing: true
 depends_on: [07-foundations/repository]
@@ -28,6 +28,7 @@ rule should be simple, written down and enforced by the host.
 - Write down what deploys from which branch.
 - Keep branches short; put unfinished work behind a flag instead.
 - Pick one merge style, and delete branches after merge.
+- Never rebase or force-push a branch someone else has pulled.
 - Plan how a hotfix reaches production while main holds unshipped work. If
   users install versioned releases, keep a way to patch each shipped one.
 
@@ -37,6 +38,7 @@ rule should be simple, written down and enforced by the host.
 - Checks that run but are not required, so a red pull request merges.
 - A long-lived branch that breaks things nobody can trace when it merges.
 - No hotfix path, so an urgent fix ships with half-finished work.
+- Rewritten shared history that loses a teammate's commits.
 
 ## Deliverables
 

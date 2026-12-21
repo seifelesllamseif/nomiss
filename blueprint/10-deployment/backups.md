@@ -1,6 +1,6 @@
 ---
 title: Backups
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
 depends_on: [10-deployment/production-infrastructure, 06-architecture/personal-data]
@@ -26,7 +26,7 @@ proving they restore is 11-production-operations/backups-and-restore.
   if snapshots are too far apart.
 - Back up file storage separately from the database.
 - Keep ==one copy outside the primary provider's account==, encrypted, with
-  restricted access.
+  restricted access, and in another region from production.
 - Also back up what is hard to recreate: environment variable list, DNS zone,
   changed provider settings.
 - Make any backup job you run report failures (see
@@ -39,6 +39,7 @@ proving they restore is 11-production-operations/backups-and-restore.
 - Production on a plan with no backups, found after the data is gone.
 - File storage never backed up, so a restored database points at missing files.
 - Every backup inside the one account that got locked.
+- The app and its only backup lost in the same regional outage.
 - A backup job failing silently for months.
 
 ## Deliverables
@@ -49,7 +50,7 @@ proving they restore is 11-production-operations/backups-and-restore.
 ## Done when
 
 - The database and file storage both have backups, one copy outside the primary
-  account.
+  account and region.
 - The backup retention period is written down and matches the privacy page.
 - A deliberately broken backup job raised an alert.
 

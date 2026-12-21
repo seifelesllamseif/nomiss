@@ -1,6 +1,6 @@
 ---
 title: Infrastructure cost
-version: 1
+version: 2
 changeability: easy
 ongoing: true
 depends_on: [10-deployment/production-infrastructure]
@@ -23,6 +23,8 @@ something is wrong.
 - List every paid service, its plan, and what it is priced on.
 - ==Set spend limits or budget alerts== wherever offered.
 - Know which usage grows with users and which grows with mistakes.
+- Check the lines priced on data sent out and on request counts, not only on
+  storage; they rise unnoticed.
 - Watch cost per active user once there are users.
 
 ## Risks
@@ -30,6 +32,7 @@ something is wrong.
 - No cap on a usage-priced service, and a runaway loop overnight.
 - Low tiers that pause or delete after inactivity.
 - Paying for services nobody remembers adding.
+- An outbound data or per-request charge that grew for months unseen.
 
 ## Deliverables
 

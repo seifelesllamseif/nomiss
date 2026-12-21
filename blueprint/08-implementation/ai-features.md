@@ -1,6 +1,6 @@
 ---
 title: AI features
-version: 3
+version: 4
 changeability: moderate
 ongoing: true
 needs: [llm]
@@ -28,6 +28,8 @@ cost money on every call. Each of those needs handling.
 - Require authentication and an admin role on every write to the knowledge
   base: ingest, re-index, delete.
 - Limit cost per user (rate, input size, a budget) and alert on spend.
+- If the model can act (send, delete, pay, change data), decide which actions
+  wait for the user to confirm. Cap the steps, tokens and time of each run.
 - Log ids and usage by default, full text only with a reason and a retention
   period. List the provider as a processor.
 - Pin the exact model version in production. Watch the provider's
@@ -44,6 +46,7 @@ cost money on every call. Each of those needs handling.
 - An open ingest endpoint that lets anyone change what the feature answers
   from.
 - One user running up the bill.
+- An agent looping for hours, or taking an action nobody approved.
 - The model revealing its instructions, other users' data or its tools.
 - Confident wrong answers no one measured.
 - A model retired or changed under the feature without a rerun of the
@@ -52,8 +55,9 @@ cost money on every call. Each of those needs handling.
 ## Deliverables
 
 - Role-checked knowledge base writes, per-user limits, a spend alert, a
-  logging rule, a pinned model version, an evaluation set with its last run, a human handoff and an
-  outage fallback.
+  logging rule, a pinned model version, an evaluation set with its last run, a human handoff, an
+  outage fallback, and for models that act, the actions that need confirming and
+  the caps on a run.
 
 ## Done when
 
@@ -64,6 +68,8 @@ cost money on every call. Each of those needs handling.
 - Production calls a pinned model version, and someone receives the
   provider's deprecation notices.
 - Answer quality and cost per request are tracked over time.
+- Where the model acts, an action that needs confirming waits for it, and a
+  run stops at its cap.
 
 ## From experience
 

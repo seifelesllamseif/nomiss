@@ -1,6 +1,6 @@
 ---
 title: Production infrastructure
-version: 1
+version: 2
 changeability: hard
 ongoing: true
 depends_on: [06-architecture/infrastructure, 10-deployment/deployables]
@@ -30,7 +30,8 @@ account the team owns. These are the hardest choices in the phase to undo.
 - Choose the plan on purpose before real users; low tiers may pause, forbid
   commercial use or lack backups.
 - Keep the setup reproducible: infrastructure as code, or a list of non-default
-  settings.
+  settings. With code, review the planned change before it is applied, and let
+  one change run against production at a time.
 - Set budget alerts on usage-priced services (see 11-production-operations/cost).
 
 ## Risks
@@ -39,6 +40,8 @@ account the team owns. These are the hardest choices in the phase to undo.
 - Connection limits hit at the first spike.
 - App and database far apart, so every page is slow.
 - A dashboard-only setting lost after a rebuild.
+- An infrastructure apply that replaced a production resource nobody read
+  the plan for.
 
 ## Deliverables
 

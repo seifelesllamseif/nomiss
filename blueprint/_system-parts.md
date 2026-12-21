@@ -59,7 +59,10 @@ Steps: security-and-privacy, security-testing.
 
 **Cache.** A copy of an expensive, often-asked answer. Sign: one read
 dominates database load, or a page stays slow after indexing. Every cached
-answer needs a way to expire. Steps: scalability, performance-optimization.
+answer needs a way to expire. Decide what happens when a hot entry expires
+or the cache is down, so every request does not hit the database at once.
+Never let a write live only in the cache. Steps: scalability,
+performance-optimization.
 
 **CDN.** Static files served close to users. Sign: distant users wait on
 assets. Check whether the host already includes one. Steps:
@@ -70,7 +73,8 @@ Sign: one server is the limit at peak, or its failure takes the product down.
 Needs stateless servers. Steps: scalability, 13-growth/scaling.
 
 **Read replicas.** Database copies that serve reads. Sign: reads saturate the
-primary after indexes and caching. Steps: scalability, 13-growth/scaling.
+primary after indexes and caching. Read users' own just-saved data from the
+primary, or accept the delay on purpose. Steps: scalability, 13-growth/scaling.
 
 **Search engine.** A separate full-text index. Sign: the database's own
 search is too slow or poor at real size or language. Steps:

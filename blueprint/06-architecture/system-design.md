@@ -1,6 +1,6 @@
 ---
 title: System design
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
 depends_on: [06-architecture/architecture-pattern, 02-discovery/user-workflows]
@@ -28,6 +28,13 @@ can be reasoned about and the project can pass between people.
 - For each connection, write what happens when the other end is
   ==slow, down or answers twice==.
 - Mark where the data of record lives for each kind of data.
+- Where one action writes data and also has an outside effect (an email, a
+  charge, an event), decide what happens when only one of them succeeds:
+  record the effect with the write and send it after, or reconcile.
+- For a workflow across several systems, name the one place that drives it,
+  and how a run that stops halfway is finished or undone.
+- For each copy of data (cache, replica, search index, another service),
+  decide how stale it may be, and what users see right after their own change.
 - Show hidden paths: database triggers that call out, callbacks from
   providers, scheduled jobs.
 - Keep the diagram in the repo in an editable form, and update it with the
@@ -39,6 +46,8 @@ can be reasoned about and the project can pass between people.
 - Long chains of calls the user waits on.
 - Calls from the database that appear in no diagram or code search.
 - Two systems writing the same data with no rule for which wins.
+- A charge taken with no order saved, or an order saved whose email never
+  goes, and nothing notices.
 
 ## Deliverables
 
@@ -51,6 +60,8 @@ can be reasoned about and the project can pass between people.
 - Every deployable and third party in the code appears on the diagram.
 - The main workflow can be traced through it, with a failure behaviour for
   each step.
+- Every workflow that crosses systems says what finishes or undoes a run that
+  stopped halfway.
 
 ## From experience
 
