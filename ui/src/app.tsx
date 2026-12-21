@@ -2,8 +2,8 @@ import type { Tab } from "@/dialogs"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
-  ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor, Moon,
-  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, Sun, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, ZoomIn, ZoomOut, Map as MapIcon, WandSparkles } from "lucide-react"
+  ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor,
+  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, WandSparkles } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -25,10 +25,10 @@ import { AddInline, Canvas, Minimap, World, autoLayout, useLayout, fitAll, goHer
 import { Details, Logo, type Open } from "@/dialogs"
 import { ExportDialog, quickExport, scopeName } from "@/export"
 import { SettingsDialog } from "@/settings"
-import { setPref, usePrefs } from "@/prefs"
+import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
 import { CURRENT, DATA, P, canWrite, linkTo, stopServer, num, outOfScope, phaseOf, stage, stepById, statusOf, versionsOf, steps, useViewing, viewAt } from "@/data"
-import { setTheme, toggleTheme, useDark } from "@/theme"
+import { toggleTheme, useDark } from "@/theme"
 
 const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
 const SHIFT = MOD === "⌘" ? "⇧" : "Shift+"
@@ -171,6 +171,7 @@ export function App() {
 
       <div className="absolute top-3 right-3 z-10 flex h-12 items-center gap-1 rounded-xl border bg-sidebar ps-3 pe-2 text-sidebar-foreground shadow-md">
         <span dir="auto" className="me-1 hidden max-w-72 truncate text-sm text-muted-foreground lg:block">{stageText}</span>
+        <ZoomMenu selected={selected} />
         <DropdownMenu>
           <Tip label="Export" side="bottom">
             <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Export" />}><Download /></DropdownMenuTrigger>
@@ -246,23 +247,9 @@ export function App() {
             </Tip>
           ))}
         </ToggleGroup>
-        <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
-        <div className="flex items-center">
-          <Tip label="Zoom out" keys={["−"]}><Button variant="ghost" size="icon" aria-label="Zoom out" className="max-lg:hidden" onClick={() => zoomAt(viewport.z / 1.5, undefined, undefined, true)}><ZoomOut /></Button></Tip>
-          <ZoomMenu selected={selected} />
-          <Tip label="Zoom in" keys={["+"]}><Button variant="ghost" size="icon" aria-label="Zoom in" className="max-lg:hidden" onClick={() => zoomAt(viewport.z * 1.5, undefined, undefined, true)}><ZoomIn /></Button></Tip>
-        </div>
-        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-[1100px]:hidden" />
-        <ToggleGroup value={[dark ? "dark" : "light"]} onValueChange={(v) => v[0] && setTheme(v[0] as "light" | "dark", document.activeElement)} aria-label="Theme" spacing={1} className="max-[1100px]:hidden">
-          <Tip label="Light"><ToggleGroupItem value="light" aria-label="Light" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><Sun /></ToggleGroupItem></Tip>
-          <Tip label="Dark"><ToggleGroupItem value="dark" aria-label="Dark" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><Moon /></ToggleGroupItem></Tip>
-        </ToggleGroup>
-        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-[1100px]:hidden" />
-        <Tip label={prefs.minimap ? "Hide minimap" : "Show minimap"}>
-          <Button variant="ghost" size="icon" aria-label="Minimap" aria-pressed={prefs.minimap} onClick={() => setPref("minimap", !prefs.minimap)} className={cn("max-[1100px]:hidden", !prefs.minimap && "text-muted-foreground")}><MapIcon /></Button>
-        </Tip>
+        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-lg:hidden" />
         <Tip label="Auto layout">
-          <Button variant="ghost" size="icon" aria-label="Auto layout" className="max-[1100px]:hidden" disabled={!moved} onClick={autoLayout}><WandSparkles /></Button>
+          <Button variant="ghost" size="icon" aria-label="Auto layout" className="max-lg:hidden" disabled={!moved} onClick={autoLayout}><WandSparkles /></Button>
         </Tip>
       </div>
 
@@ -329,10 +316,10 @@ function ZoomMenu({ selected }: { selected: string | null }) {
   const at = (z: number) => () => zoomAt(z, undefined, undefined, true)
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" aria-label={`Zoom, ${pct}%`} className="gap-1 px-2 tabular-nums" />}>
+      <DropdownMenuTrigger render={<Button variant="ghost" aria-label={`Zoom, ${pct}%`} className="gap-1 px-2 tabular-nums max-sm:hidden" />}>
         {pct}%<ChevronDown className="text-muted-foreground" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="center" sideOffset={12} className="w-56">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuItem onClick={() => zoomAt(viewport.z * 2, undefined, undefined, true)}>Zoom in<DropdownMenuShortcut>+</DropdownMenuShortcut></DropdownMenuItem>
         <DropdownMenuItem onClick={() => zoomAt(viewport.z / 2, undefined, undefined, true)}>Zoom out<DropdownMenuShortcut>−</DropdownMenuShortcut></DropdownMenuItem>
         <DropdownMenuItem onClick={fitAll}>Zoom to fit<DropdownMenuShortcut>{SHIFT}1</DropdownMenuShortcut></DropdownMenuItem>

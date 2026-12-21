@@ -342,7 +342,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
                 {num(ph.num)} {ph.title} <PhaseAgents id={ph.id} />
               </span>
               <span className="flex max-w-full items-center gap-2 group-data-far/world:hidden">
-                {here && <span className="pulse rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">You are here</span>}
+                {here && <span className="pulse shrink-0 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">You are here</span>}
                 {outOfScope(ph) ? <span className="text-xs text-muted-foreground">{ph.later ? "Not in v1" : "Skipped"}</span>
                   : !written ? <span className="text-xs text-muted-foreground">No guidance yet</span>
                   : <Progress items={ph.items} label={P ? `${n}/${written}` : `${written}/${ph.items.length}`} />}
