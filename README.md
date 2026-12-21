@@ -32,22 +32,6 @@ blueprint says what and why, real project maps show what it looked like done.
 | engineering first, with the planning and business steps it needs | a business-plan template |
 | what is decided and what is not | a planner: no dates, timelines or reminders |
 
-## Who it's for
-
-Indie developers and small teams, up to about ten people, shipping something
-people use: a website, an app, an API, a game. Big companies already have a
-process and people for all of this; nomiss is that process for a team that
-has none yet.
-
-- **You build on weekends.** Back after two weeks away, `nomiss check` says
-  which step you stopped at, and what you never got to: analytics, backups,
-  the privacy policy.
-- **You build with an agent.** Ask one to "build me an app" and you get the
-  app, without analytics, error tracking or a way back from a bad deploy. With
-  the map, it works through every step and records what it decided.
-- **Something smaller?** A library or a command-line tool lists its `types` in
-  the map, and the steps it does not need drop out.
-
 ## See it in action
 
 <p align="center">
