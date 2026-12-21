@@ -27,12 +27,18 @@ Know the product is down before a user tells you.
   business logic, and never cache it.
 - Follow the status of the providers you depend on.
 - Keep the uptime history.
+- When users report it down and your checks say up, check from their region
+  and network before calling it their side.
+- Once users or clients report outages you cannot see, or ask whether it is
+  down, publish a status page hosted apart from the product, fed by the
+  outside checks: it lets them tell their connection from an outage.
 
 ## Risks
 
 - A health check that passes while the app is broken, which is worse than none.
 - Checks frequent enough to keep a serverless app warm and hide cold starts.
-- A public status page is a promise; skip it until someone needs it.
+- A status page is a promise: one on the product's own servers goes down with
+  them, and one updated only by hand says all is well during an outage.
 
 ## Deliverables
 

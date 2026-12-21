@@ -5,6 +5,7 @@ checks for updates, and each release on GitHub carries its section.
 
 ## 0.2.19
 
+- **A status page when users cannot tell their connection from an outage.** The availability step now says when to add one: once users or clients report outages your checks do not see, or ask whether it is down. Host it apart from the product and feed it from the outside checks, and check from the reporter's region before calling it their side. The catalog adds status page and free or self-hosted options next to the uptime monitors.
 - **Your own error pages, even when the server is down.** The error handling step (now version 2) asks to replace the framework's and the host's default not-found and error pages with the product's own, in its language and look, and, where pages come from your own server, to keep a static error page that the host or CDN serves when that server is down. Maps that decided this step on version 1 show it as stale.
 
 ## 0.2.18 (2026-12-21)
