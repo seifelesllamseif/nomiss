@@ -22,6 +22,11 @@ pub fn changed(dir: &Path, steps: &[(String, Vec<String>, bool)]) -> Vec<String>
     // --cc: a merge that resolved a file counts as touching it. --no-renames: a moved file is its old name gone too.
     let Some(history) = log(&["log", "--cc", "--format=%x00%H", "--name-status", "--relative", "--", "map"]) else { return Vec::new() };
     let decided = decisions(&history);
+    // Formatting commits a project already lists for `git blame` to skip are not changes to a decision either.
+    let ignored: BTreeSet<String> = log(&["rev-parse", "--show-toplevel"])
+        .and_then(|top| std::fs::read_to_string(Path::new(top.trim()).join(".git-blame-ignore-revs")).ok())
+        .map(|text| text.lines().map(|line| line.split('#').next().unwrap_or("").trim().to_string()).filter(|l| !l.is_empty()).collect())
+        .unwrap_or_default();
     let dirty_args = [&["diff", "--no-renames", "--name-only", "--relative", "HEAD"][..], &only, if only.is_empty() { &[] } else { &["map"][..] }].concat();
     let dirty: Vec<String> = log(&dirty_args).unwrap_or_default().lines().map(str::to_string).collect();
 
@@ -36,7 +41,7 @@ pub fn changed(dir: &Path, steps: &[(String, Vec<String>, bool)]) -> Vec<String>
         // ponytail: one log and one tree per distinct decision commit; steps decided together share them.
         let Some((after, then)) = since.entry(base.clone()).or_insert_with(|| {
             let range = format!("{base}..HEAD");
-            let after = commits(&log(&[&["log", "--cc", "--no-renames", "--format=%x00%h", "--name-only", "--relative", &range][..], &only].concat())?);
+            let after = commits(&log(&[&["log", "--cc", "--no-renames", "--format=%x00%H", "--name-only", "--relative", &range][..], &only].concat())?);
             let then = log(&[&["ls-tree", "-r", "--name-only", base][..], &only].concat())?.lines().map(str::to_string).collect();
             Some((after, then))
         }) else { continue };
@@ -49,7 +54,7 @@ pub fn changed(dir: &Path, steps: &[(String, Vec<String>, bool)]) -> Vec<String>
         let hit = |files: &[String]| -> BTreeSet<&str> { files.iter().filter(|f| !f.starts_with("map/")).flat_map(|f| paths.iter().copied().filter(|p| under(f, p))).collect() };
         let mut touched = BTreeSet::new();
         let mut count = 0;
-        for (_, files) in after.iter() {
+        for (_, files) in after.iter().filter(|(commit, _)| !ignored.contains(commit)) {
             let found = hit(files);
             count += usize::from(!found.is_empty());
             touched.extend(found);

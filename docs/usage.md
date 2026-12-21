@@ -130,6 +130,7 @@ chosen before anyone writes "technology selection"): give it a file under
   folders) changed in a later commit, was deleted, or has uncommitted edits.
   New roles in `src/roles.ts` bring Authorization back. Re-read the step;
   committing it again, updated or with a note that it still holds, clears it.
+  Commits listed in `.git-blame-ignore-revs` (a formatting pass) do not count.
   Without git there is nothing to compare, so nothing is reported.
 - **gaps**: a `map/MAP.md` still holding what `init` wrote (the placeholder
   description, empty `types`), in progress with no decision, done with no
@@ -179,7 +180,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: seifelesllamseif/nomiss@v0.2.16
+      - uses: seifelesllamseif/nomiss@v0.2.17
 ```
 
 The tag pins the nomiss version too; use a newer release tag to move up, or

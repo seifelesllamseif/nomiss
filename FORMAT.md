@@ -138,7 +138,8 @@ A done step is **changed** when the code it follows changes after the step's
 file was last committed: the files its **Evidence** names, or its `watch` list.
 Deleting one counts. Committing the step again, with the Decision updated or a
 note under **Notes** that it still holds, clears it: in the same commit as the
-code or a later one, not an earlier one.
+code or a later one, not an earlier one. Commits listed in the repository's
+`.git-blame-ignore-revs`, such as a formatting pass, do not count.
 
 For example, `map/06-architecture/authorization.md`, while the agent works on it:
 

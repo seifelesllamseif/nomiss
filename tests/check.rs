@@ -441,3 +441,28 @@ fn renames_merges_the_whole_repo_and_shallow_clones() {
     assert!(report.changed.is_empty());
     assert!(report.gaps.iter().any(|g| g.contains("only part of the git history")), "{:?}", report.gaps);
 }
+
+/// A formatting commit the project lists in .git-blame-ignore-revs does not reopen anything.
+#[test]
+fn commits_listed_for_blame_to_ignore_are_not_changes() {
+    let blueprint = tree(&[("08-implementation/_phase.md", &fm("title: x\nnodes: [auth]", ""))]);
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 8", "")),
+        ("map/08-implementation/auth.md", &fm("status: done", "## Decision\nx\n## Evidence\n- src/roles.ts")),
+        ("src/roles.ts", "a"),
+    ]);
+    let git = |args: &[&str]| String::from_utf8(std::process::Command::new("git").arg("-C").arg(&project).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap().stdout).unwrap();
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "start"]);
+    std::fs::write(project.join("src/roles.ts"), "a\n").unwrap();
+    git(&["commit", "-q", "-am", "format everything"]);
+    let format = git(&["rev-parse", "HEAD"]);
+    std::fs::write(project.join(".git-blame-ignore-revs"), format!("# formatting\n{format}")).unwrap();
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "ignore the formatting commit"]);
+    assert!(run_check(&project, &blueprint).changed.is_empty());
+    std::fs::write(project.join("src/roles.ts"), "b\n").unwrap();
+    git(&["commit", "-q", "-am", "a real change"]);
+    assert_eq!(run_check(&project, &blueprint).changed, ["08-implementation/auth: src/roles.ts changed in 1 commit since it was decided"]);
+}

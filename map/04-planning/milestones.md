@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-Releases are the milestones: 18 tagged releases from 0.1.1 on 2026-12-19 to 0.2.16 on 2026-12-21, each with a CHANGELOG section.
+Releases are the milestones: 19 tagged releases from 0.1.1 on 2026-12-19 to 0.2.17 on 2026-12-21, each with a CHANGELOG section.
 
 ## Tasks
 
