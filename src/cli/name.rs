@@ -170,10 +170,12 @@ fn play_titles(html: &str) -> Vec<String> {
 /// Taken when a title is the name, or the name is one part of it ("Conjugo: French verbs", "Verbs - Conjugo");
 /// the titles that contain it are listed either way, at most five.
 fn verdict(name: &str, titles: Vec<String>) -> (&'static str, Vec<String>) {
-    let name = name.to_lowercase();
-    let is_part = |t: &str| t.to_lowercase().split([':', '-', '–', '—', '|', '(', ')']).any(|part| part.trim() == name);
+    // Letters and digits only, so "S.K.A.M" and "Conjugo Kids" read as skam and conjugokids.
+    let bare = |s: &str| s.to_lowercase().chars().filter(|c| c.is_alphanumeric()).collect::<String>();
+    let name = bare(name);
+    let is_part = |t: &str| t.split([':', '-', '–', '—', '|', '(', ')']).any(|part| bare(part) == name);
     let taken = titles.iter().any(|t| is_part(t));
-    let mut close: Vec<String> = titles.into_iter().filter(|t| t.to_lowercase().contains(&name)).collect();
+    let mut close: Vec<String> = titles.into_iter().filter(|t| bare(t).contains(&name)).collect();
     close.dedup();
     close.truncate(5);
     (if taken { "taken" } else { "free" }, close)
@@ -192,6 +194,7 @@ mod tests {
         let titles = |t: &[&str]| t.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert_eq!(verdict("Conjugo", titles(&["Conjugo: French Conjugation", "Other"])).0, "taken");
         assert_eq!(verdict("conjugo", titles(&["Spanish Conjugation - Conjugo"])).0, "taken");
+        assert_eq!(verdict("skam", titles(&["S.K.A.M - messenger"])).0, "taken");
         let (status, close) = verdict("conjugo", titles(&["ConjuGo ES", "Conjugo Speed", "Duolingo"]));
         assert_eq!((status, close), ("free", titles(&["ConjuGo ES", "Conjugo Speed"])));
         assert_eq!(play_titles(r#"<a href="/store/apps/details?id=a.b" aria-label="NASA" class="x"><span class="DdYX5">Conjugo &amp; Co</span>"#), titles(&["NASA", "Conjugo & Co"]));
