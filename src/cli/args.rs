@@ -17,6 +17,8 @@ pub struct Args {
     pub step: Option<String>,
     pub agent: Option<String>,
     pub done: bool,
+    /// For name: the names or domains to look up.
+    pub names: Vec<String>,
     /// The first option nomiss does not know, to report instead of reading it as a folder.
     pub unknown_option: Option<String>,
 }
@@ -43,8 +45,9 @@ impl Args {
             _ => c.clone(),
         });
         let step = (command.as_deref() == Some("working") && !done && raw.len() > 1).then(|| raw.remove(1));
+        let names = if command.as_deref() == Some("name") { raw.drain(1..).collect() } else { vec![] };
         let dir = project_dir(raw.get(1).map(String::as_str), command.as_deref() == Some("init"));
-        Args { command, dir, port, json, help, version, step, agent, done, unknown_option }
+        Args { command, dir, port, json, help, version, step, agent, done, names, unknown_option }
     }
 }
 

@@ -1,6 +1,7 @@
 mod args;
 mod check;
 mod init;
+mod name;
 mod self_check;
 mod update;
 mod view;
@@ -20,12 +21,13 @@ Commands:
   view          Write the map once, as a static page
   data          Print the map as JSON, as the page reads it
   working       Tell the live map an agent is on a step: working <step>, then --done
+  name          Is a name free as a domain, in the app stores and as social handles?
   path          Print where nomiss and its blueprint live
   self check    Check this install: version, copies on PATH, hand edits, skill links
   update        Update to the latest release, the way it was installed
 
 Options:
-  --json         JSON output, for agents and scripts (check, self check)
+  --json         JSON output, for agents and scripts (check, self check, name)
   --port <n>     Port for serve [default: 6420, or NOMISS_PORT]
   --as <name>    Which agent is working, for working [default: agent]
   --done         The agent finished its step, for working
@@ -73,6 +75,7 @@ pub fn run(args: Vec<String>) -> i32 {
         Some("data") => view::data(&args.dir),
         Some("serve") => crate::server::serve(args.dir, args.port),
         Some("working") => working(&args),
+        Some("name") => name::run(&args.names, args.json),
         Some("self check") => self_check::run(args.json),
         Some("update") => update::run(),
         Some("path") => {
@@ -83,7 +86,7 @@ pub fn run(args: Vec<String>) -> i32 {
             println!("{}", help());
             0
         }
-        Some(other) => unknown("command", other, &["init", "check", "serve", "view", "data", "working", "path", "self check", "update", "help"]),
+        Some(other) => unknown("command", other, &["init", "check", "serve", "view", "data", "working", "name", "path", "self check", "update", "help"]),
     }
 }
 

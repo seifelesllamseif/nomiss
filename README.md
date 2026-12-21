@@ -362,7 +362,7 @@ unknown, so rename both sides together.
 
 ```
 src/
-  cli/        the commands: init, check, view, data, serve, working, path, self check, update
+  cli/        the commands: init, check, view, data, serve, working, name, path, self check, update
   model/      a markdown file: frontmatter values, sections, task and note edits
   store/      the blueprint and a project's map, loaded from disk
   check/      what is missed, behind, stale or unproven
@@ -386,6 +386,7 @@ nomiss serve      # the map on http://127.0.0.1:6420, live
 nomiss check      # what is missed, stale or missing evidence
 nomiss view       # the map once, as a static page in /tmp
 nomiss working 08-implementation/frontend --as main   # agents run this; --done when finished
+nomiss name conjugo conjugo.app   # is the name free as a domain, in the app stores, as handles?
 ```
 
 `init` creates `map/MAP.md` and adds one line to the project's `AGENTS.md` (or
