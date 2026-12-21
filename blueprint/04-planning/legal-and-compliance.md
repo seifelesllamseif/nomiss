@@ -1,6 +1,6 @@
 ---
 title: Legal and compliance
-version: 1
+version: 2
 changeability: hard
 ongoing: true
 depends_on: [04-planning/business-model, 04-planning/team, 04-planning/resources]
@@ -33,7 +33,9 @@ publishes the terms users see.
   your data if they end the service.
 - Sign data processing terms with any supplier that handles personal data
   (see 06-architecture/personal-data).
-- Check the product name is free to use where you sell.
+- Check the product name is free to use where you sell, and free as a domain,
+  as social handles and in the app stores before it is bought or announced
+  (see 10-deployment/dns).
 - Decide on insurance where a failure could cost a client or user money.
 - Get professional advice where the stakes are high.
 
@@ -53,6 +55,8 @@ publishes the terms users see.
 - The legal party is chosen and matches the account and payment names.
 - Each contributor has signed terms that say who owns their work.
 - Every key dependency and asset has its licence checked.
+- The name has been checked as a domain, as handles and in the app stores the
+  product may use, and the founder has seen what is taken.
 - Signed documents are stored where a second person can reach them.
 
 ## From experience

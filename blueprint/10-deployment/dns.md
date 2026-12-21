@@ -20,6 +20,15 @@ receive hangs off it.
 
 ## Guidance
 
+- Before buying the domain, check the name is free everywhere the product may
+  live: as handles on the social networks it will use, and as an app name in
+  the app stores if a mobile app is possible later. Apple's App Store gives
+  each name to one app only; Google Play allows repeats, so check it is not
+  already well known there.
+- If the name is taken somewhere, tell the founder what is taken and suggest
+  close variants that still read as the name, such as a word for what it does
+  or a natural prefix or suffix, never random digits. Do not block the
+  purchase: a product that will only ever be a website may not need the rest.
 - Write down the registrar and the DNS host, their accounts, and two people
   with access (see 10-deployment/accounts-and-access).
 - Turn on ==auto-renew with a working card==, the registrar lock, and renewal mail
@@ -35,6 +44,8 @@ receive hangs off it.
 
 ## Risks
 
+- A domain bought, and users gathered on it, before anyone saw the name was
+  taken in an app store or as a handle on the networks the product needs.
 - Renewals failing silently to an old card or address.
 - A dangling record turned into a phishing page on your subdomain.
 - Deleting an unexplained verification record and breaking a service.
