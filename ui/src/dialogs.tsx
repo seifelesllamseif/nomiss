@@ -10,7 +10,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Stack } from "@/stack"
 import { Tip } from "@/tip"
 import { useDark } from "@/theme"
-import ReaderCard from "@/components/pinui/ReaderCard"
 import LiquidVoice from "@/components/pinui/LiquidVoice"
 import { useFaces } from "@/avatar"
 import { cn } from "@/lib/utils"
@@ -209,20 +208,6 @@ function Tasks({ step }: { step: Step }) {
   )
 }
 
-// The guidance as a card: its title and what breaks; Open expands it into a reader with nothing else around it.
-function GuideCard({ step }: { step: Step }) {
-  const dark = useDark()
-  const ph = phaseOf(step.id)
-  const html = [["What breaks", step.story], ["Purpose", step.purpose], ...step.guide.filter(([k, v]) => v && k !== "From experience")]
-    .map(([k, v]) => v && `<h3>${k}</h3>${v}`).join("")
-  return (
-    <div className="overflow-hidden rounded-[28px] [&>.prc]:h-[34rem]">
-      <ReaderCard theme={dark ? "dark" : "light"} title={step.title} kicker={`${num(ph.num)} ${ph.title} · Guidance v${step.version ?? 1}`}
-        excerpt={step.story.replace(/<[^>]+>/g, "")} html={html} />
-    </div>
-  )
-}
-
 function Dictate({ id, onClose }: { id: string; onClose: () => void }) {
   const dark = useDark()
   return (
@@ -321,7 +306,6 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
         <TabsContent value="guidance">
           <Pane title="Guidance">
             {!step.written ? <Row title="Not written yet" hint="This step has no guidance in the blueprint yet."><span /></Row> : <>
-              <Row title="" stack><GuideCard step={step} /></Row>
               {step.story && <Row title="What breaks" stack><Html html={step.story} /></Row>}
               {step.purpose && <Row title="Purpose" stack><Html html={step.purpose} /></Row>}
               {step.guide.map(([k, v]) => (v || k === "From experience") && (
