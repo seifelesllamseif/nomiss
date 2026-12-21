@@ -4,6 +4,7 @@ pub struct Report {
     pub behind: Vec<String>,
     pub stale: Vec<String>,
     pub changed: Vec<String>,
+    pub unreviewed: Vec<String>,
     pub gaps: Vec<String>,
     pub invalid: Vec<String>,
     pub unknown: Vec<String>,
@@ -14,7 +15,7 @@ pub struct Report {
 
 impl Report {
     pub fn failing(&self) -> bool {
-        [&self.missed, &self.behind, &self.stale, &self.changed, &self.gaps, &self.invalid, &self.unknown].iter().any(|list| !list.is_empty())
+        [&self.missed, &self.behind, &self.stale, &self.changed, &self.unreviewed, &self.gaps, &self.invalid, &self.unknown].iter().any(|list| !list.is_empty())
     }
 
     pub fn is_clean(&self) -> bool {

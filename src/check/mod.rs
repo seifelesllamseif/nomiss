@@ -2,6 +2,7 @@ mod changed;
 mod evidence;
 mod next;
 mod report;
+mod review;
 mod scope;
 
 pub use evidence::{has_evidence, on_branch};
@@ -44,6 +45,17 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     } else {
         report.changed = changed::changed(&project.dir, &done);
     }
+    let mode = project.head.as_ref().and_then(|head| head.text("review")).unwrap_or_default();
+    if mode == "all" || mode == "key" {
+        let count = |section: &str| section.lines().filter(|l| l.trim_start().starts_with("- ")).count();
+        let key = |id: &str, step: &Document| step.is("key", "true") || blueprint.steps.get(id).is_some_and(|g| g.is("changeability", "hard"));
+        let decided: Vec<_> = project.steps.iter()
+            .filter(|(_, step)| step.problem.is_none() && ["done", "n/a", "deferred"].iter().any(|s| step.is("status", s)))
+            .filter(|(id, step)| mode == "all" || key(id, step))
+            .map(|(id, step)| (id, step, count(blueprint.steps.get(id).unwrap_or(step).section("Done when"))))
+            .collect();
+        report.unreviewed = review::unreviewed(&project.dir, &decided);
+    }
     report
 }
 
@@ -62,6 +74,11 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
         && project.features().is_none()
     {
         report.gaps.push(format!("MAP: features is not set; list what the product does, any of: {}, or features: [] for none", known.join(", ")));
+    }
+    if let Some(review) = project.head.as_ref().and_then(|head| head.text("review"))
+        && !["all", "key", "none"].contains(&review.as_str())
+    {
+        report.gaps.push(format!("MAP: review is \"{review}\"; set it to all (every decided step needs a review by someone else), key (only key steps and ones hard to change) or none"));
     }
     let product = project.product();
     for linked in project.linked() {

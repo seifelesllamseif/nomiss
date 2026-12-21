@@ -48,13 +48,14 @@ fn per_phase(ids: &[String]) -> String {
     cells.chunks(4).map(|row| row.join(", ")).collect::<Vec<_>>().join("\n  ") + "\n  (nomiss check --json lists each step)"
 }
 
-fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 10] {
+fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 11] {
     [
         ("invalid", "INVALID: fix these files first, check cannot read them", &report.invalid),
         ("missed", "MISSED: not opened, in a phase this project has already reached", &report.missed),
         ("behind", "BEHIND: still not started, in a phase this project has moved past. Start it. Defer it or mark it n/a only if that is the real decision, with the reason", &report.behind),
         ("stale", "STALE: guidance changed, re-read and update", &report.stale),
         ("changed", "CHANGED: done steps whose files changed in git after the step file was last committed. Re-read each one: update its Decision, or add a line under Notes that it still holds, then commit the step file", &report.changed),
+        ("unreviewed", "UNREVIEWED: decided steps no one else has checked yet. Start a reviewer that did not do the work, give it the step file, the step's Done when lines and the code, never the worker's summary, and have it write the step's Review", &report.unreviewed),
         ("gaps", "GAPS", &report.gaps),
         ("blocked", "BLOCKED", &report.blocked),
         ("for_blueprint", "FOR THE BLUEPRINT: lessons waiting to be promoted", &report.for_blueprint),

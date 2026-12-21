@@ -3,6 +3,10 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
+## 0.2.18 (2026-12-21)
+
+- **A step an agent marks done can wait for a second pair of eyes.** With `review: all` in `map/MAP.md`, every done, deferred and n/a step counts only once someone who did not do the work has checked it: the step says who did it in `by:`, and the reviewer writes a `## Review` section with one line per Done when line, holds or fails, each naming the file it read or the command it ran. `nomiss check` reports the step as **unreviewed** while there is no review, the review is by the step's author, a line fails or says nothing was checked, or the step changed after the review, including in a commit that also touches the review or a merge from another branch. `review: key` asks it only of key steps and the ones hard to change. The skill tells the agent to commit its work, hand it to a fresh reviewer with only the step, its Done when lines and the code, never its own summary, and to ask you when it cannot start one. The map lists these under Needs attention.
+
 ## 0.2.17 (2026-12-21)
 
 - **A done step comes back when its code changes.** `nomiss check` reports a done step as **changed** when a file its Evidence names changed in a commit after the step was decided, was deleted, or has uncommitted edits: add new roles to the file Authorization names, and Authorization asks to be re-read. Committing the step again, with the decision updated or a note that it still holds, clears it. A step can list `watch: [src/auth]` to follow a folder instead, and a watch path that is not in the project is reported. Formatting commits listed in `.git-blame-ignore-revs` do not count. Renames and changes made inside a merge count; a shallow clone, which has no history to compare against, is reported as a gap instead. The GitHub Action fails a pull request on it, and the map lists it under Needs attention.

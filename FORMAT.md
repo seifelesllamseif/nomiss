@@ -121,6 +121,7 @@ guidance: 2             # the blueprint version this was decided against
 owner: you
 approval: none          # none | required | approved
 watch: [src/auth]       # optional: files or folders that reopen a done step when they change; default: the files Evidence names
+by: worker              # who did the work; needed when MAP.md sets review
 ---
 
 ## Decision       what this project decided            (required once in progress, unless it waits on a question under Tasks)
@@ -128,6 +129,7 @@ watch: [src/auth]       # optional: files or folders that reopen a done step whe
 ## Rationale      why                                  (optional)
 ## Tasks          what is left                         (optional)
 ## Notes          anything else                        (optional)
+## Review         someone else's check against Done when (required when MAP.md sets review)
 ## For the blueprint  a lesson worth promoting into the blueprint (optional)
 ## From experience  an incident or near miss here, first person (optional)
 ```
@@ -140,6 +142,28 @@ Deleting one counts. Committing the step again, with the Decision updated or a
 note under **Notes** that it still holds, clears it: in the same commit as the
 code or a later one, not an earlier one. Commits listed in the repository's
 `.git-blame-ignore-revs`, such as a formatting pass, do not count.
+
+`review: all` in `MAP.md` makes every done, deferred and n/a step wait for a
+check by someone who did not do the work; `review: key` asks it only of steps
+with `key: true` or that the blueprint marks hard to change. The reviewer reads
+the code and the step file, not the worker's account of it, and writes:
+
+```markdown
+## Review
+
+By reviewer, on 3f2a91c.
+
+- Holds: Sessions expire. Checked: src/session.ts, `npm test session`.
+- Fails: Roles are checked on the server. Checked: src/api/orders.ts reads the role from the request.
+```
+
+One line per **Done when** line of the step (one for deferred and n/a: whether
+the reason holds), each saying what was checked. `check` reports the step as
+**unreviewed** while it has no review, its review is by its `by:`, a line says
+nothing was checked, a line fails, or the step file changed after the review.
+The review is a commit of its own, after the work: one that also changes the
+rest of the step, or a merge that brings in a change the review never saw,
+does not count.
 
 For example, `map/06-architecture/authorization.md`, while the agent works on it:
 

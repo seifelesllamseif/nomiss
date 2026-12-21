@@ -466,3 +466,88 @@ fn commits_listed_for_blame_to_ignore_are_not_changes() {
     git(&["commit", "-q", "-am", "a real change"]);
     assert_eq!(run_check(&project, &blueprint).changed, ["08-implementation/auth: src/roles.ts changed in 1 commit since it was decided"]);
 }
+
+#[test]
+fn with_review_all_a_decided_step_needs_a_fresh_review_by_someone_else() {
+    let blueprint = tree(&[
+        ("08-implementation/_phase.md", &fm("title: x\nnodes: [auth, api, admin, email, search, cache]", "")),
+        ("08-implementation/auth.md", &fm("version: 1", "## Done when\n\n- Sessions expire.\n- Roles are checked on the server.")),
+    ]);
+    let step = |by: &str, review: &str| fm(&format!("status: done{by}"), &format!("## Decision\nx\n## Evidence\nsrc/a.ts\n## Review\n{review}"));
+    let good = "By reviewer, on abc123.\n\n- Holds: Sessions expire. Checked: src/a.ts.\n- Holds: Roles on the server. Checked: npm test.";
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 8\nreview: all", "")),
+        ("map/08-implementation/auth.md", &step("\nby: worker", good)),
+        ("map/08-implementation/api.md", &fm("status: done\nby: worker", "## Decision\nx\n## Evidence\nsrc/a.ts")),
+        ("map/08-implementation/admin.md", &step("\nby: worker", "By Worker.\n- Holds: it works. Checked: src/a.ts.")),
+        ("map/08-implementation/email.md", &step("", "By reviewer.\n- Holds: it works. Checked: src/a.ts.")),
+        ("map/08-implementation/search.md", &step("\nby: worker", "By reviewer.\n- Holds: it works.\n- Fails: no index. Checked: src/a.ts.")),
+        ("map/08-implementation/cache.md", &fm("status: n/a\nby: worker", "## Decision\nno cache\n## Review\nBy reviewer.\n- Fails: the reason holds. Checked: src/a.ts.")),
+        ("src/a.ts", ""),
+    ]);
+    // Not in git yet: the review is as new as the rest.
+    assert_eq!(sorted(run_check(&project, &blueprint).unreviewed), [
+        "08-implementation/admin: reviewed by its own author, worker",
+        "08-implementation/api: done with no review",
+        "08-implementation/cache: review fails: Fails: the reason holds. Checked: src/a.ts.",
+        "08-implementation/email: names no author; add by: with who did the work",
+        "08-implementation/search: review line says nothing was checked: - Holds: it works.",
+    ]);
+    for id in ["api", "admin", "email", "search", "cache"] {
+        std::fs::remove_file(project.join(format!("map/08-implementation/{id}.md"))).unwrap();
+    }
+    let auth = project.join("map/08-implementation/auth.md");
+    std::fs::write(&auth, step("\nby: worker", "By reviewer.\n- Holds: Sessions expire. Checked: src/a.ts.")).unwrap();
+    assert_eq!(run_check(&project, &blueprint).unreviewed, ["08-implementation/auth: review checks 1 of its 2 Done when lines"]);
+    std::fs::write(&auth, step("\nby: worker", good)).unwrap();
+
+    let git = |args: &[&str]| String::from_utf8(std::process::Command::new("git").arg("-C").arg(&project).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap().stdout).unwrap();
+    git(&["init", "-q", "-b", "main"]);
+    git(&["add", "-A"]);
+    // Work and review in one commit: the review cannot be told from the work.
+    git(&["commit", "-q", "-m", "auth with a review"]);
+    assert_eq!(run_check(&project, &blueprint).unreviewed, ["08-implementation/auth: reviewed in the same change as the work; commit the work, then the review"]);
+    std::fs::write(&auth, step("\nby: worker", &good.replace("abc123", "abc000"))).unwrap();
+    git(&["commit", "-q", "-am", "review auth"]);
+    assert!(run_check(&project, &blueprint).unreviewed.is_empty());
+    // The worker changes the decision after the review: uncommitted, then committed, it no longer counts.
+    let edited = std::fs::read_to_string(&auth).unwrap().replace("## Decision\nx", "## Decision\ny");
+    std::fs::write(&auth, &edited).unwrap();
+    assert_eq!(run_check(&project, &blueprint).unreviewed, ["08-implementation/auth: changed after its review"]);
+    git(&["commit", "-q", "-am", "change the decision"]);
+    assert_eq!(run_check(&project, &blueprint).unreviewed, ["08-implementation/auth: changed after its review"]);
+    // Touching the review in the same commit as the work does not hide the work.
+    let sneaky = edited.replace("## Decision\ny", "## Decision\nz").replace("on abc000", "on abc124");
+    std::fs::write(&auth, &sneaky).unwrap();
+    git(&["commit", "-q", "-am", "change it and the review"]);
+    assert_eq!(run_check(&project, &blueprint).unreviewed, ["08-implementation/auth: reviewed in the same change as the work; commit the work, then the review"]);
+    // A new review, committed on its own: it counts again.
+    let reviewed = sneaky.replace("on abc124", "on def456");
+    std::fs::write(&auth, &reviewed).unwrap();
+    git(&["commit", "-q", "-am", "review again"]);
+    assert!(run_check(&project, &blueprint).unreviewed.is_empty());
+    // A review on a branch, merged with a change to the step the branch never saw: the review does not cover it.
+    git(&["branch", "side"]);
+    std::fs::write(&auth, reviewed.replace("## Decision\nz", "## Decision\nz2")).unwrap();
+    git(&["commit", "-q", "-am", "work on main"]);
+    git(&["checkout", "-q", "side"]);
+    std::fs::write(&auth, reviewed.replace("on def456", "on side99")).unwrap();
+    git(&["commit", "-q", "-am", "review on a branch"]);
+    git(&["checkout", "-q", "main"]);
+    git(&["merge", "-q", "--no-edit", "side"]);
+    assert!(std::fs::read_to_string(&auth).unwrap().contains("z2\n") && std::fs::read_to_string(&auth).unwrap().contains("side99"));
+    assert_eq!(run_check(&project, &blueprint).unreviewed, ["08-implementation/auth: changed after its review"]);
+    std::fs::write(&auth, reviewed.replace("## Decision\nz", "## Decision\nz2").replace("on def456", "on merged")).unwrap();
+    git(&["commit", "-q", "-am", "review after the merge"]);
+    assert!(run_check(&project, &blueprint).unreviewed.is_empty());
+
+    // key: only steps marked key or hard to change; and a value it does not know is a gap.
+    std::fs::write(project.join("map/MAP.md"), fm("stage: 8\nreview: key", "")).unwrap();
+    std::fs::write(project.join("map/08-implementation/api.md"), fm("status: done\nby: worker", "## Decision\nx\n## Evidence\nsrc/a.ts")).unwrap();
+    std::fs::write(project.join("map/08-implementation/admin.md"), fm("status: done\nby: worker\nkey: true", "## Decision\nx\n## Evidence\nsrc/a.ts")).unwrap();
+    assert_eq!(run_check(&project, &blueprint).unreviewed, ["08-implementation/admin: done with no review"]);
+    std::fs::write(project.join("map/MAP.md"), fm("stage: 8\nreview: yes", "")).unwrap();
+    let report = run_check(&project, &blueprint);
+    assert!(report.unreviewed.is_empty());
+    assert!(report.gaps.iter().any(|g| g.starts_with("MAP: review is \"yes\"")), "{:?}", report.gaps);
+}

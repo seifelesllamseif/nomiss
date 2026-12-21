@@ -24,6 +24,7 @@ export interface Step {
   history: Version[]
   stale: string | null
   changed?: string | null
+  unreviewed?: string | null
   gaps: string[]
   key: boolean
   gist: string
@@ -44,7 +45,7 @@ export interface Phase {
 
 export interface Data {
   project: { name: string; stage: number; about: string; github: string | null } | null
-  summary: { missed: number; stale: number; changed?: number; gaps: number; blocked: number } | null
+  summary: { missed: number; stale: number; changed?: number; unreviewed?: number; gaps: number; blocked: number } | null
   phases: Phase[]
   version: string
 }

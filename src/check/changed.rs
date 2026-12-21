@@ -6,6 +6,9 @@ use std::path::Path;
 
 type Commits = Vec<(String, Vec<String>)>;
 
+/// Every commit that touched the map, with what it did to each file: what `decisions` reads.
+pub const HISTORY: [&str; 7] = ["log", "--cc", "--format=%x00%H", "--name-status", "--relative", "--", "map"];
+
 /// `steps` pairs each done step with the paths it follows: its `watch:` list (files or folders), or else the
 /// files its Evidence names (a folder there is not proof, so it is not followed either).
 pub fn changed(dir: &Path, steps: &[(String, Vec<String>, bool)]) -> Vec<String> {
@@ -20,7 +23,7 @@ pub fn changed(dir: &Path, steps: &[(String, Vec<String>, bool)]) -> Vec<String>
     followed.dedup();
     let only: Vec<&str> = if followed.contains(&"") { Vec::new() } else { [&["--"][..], &followed].concat() };
     // --cc: a merge that resolved a file counts as touching it. --no-renames: a moved file is its old name gone too.
-    let Some(history) = log(&["log", "--cc", "--format=%x00%H", "--name-status", "--relative", "--", "map"]) else { return Vec::new() };
+    let Some(history) = log(&HISTORY) else { return Vec::new() };
     let decided = decisions(&history);
     // Formatting commits a project already lists for `git blame` to skip are not changes to a decision either.
     let ignored: BTreeSet<String> = log(&["rev-parse", "--show-toplevel"])
@@ -34,7 +37,7 @@ pub fn changed(dir: &Path, steps: &[(String, Vec<String>, bool)]) -> Vec<String>
     let mut out = Vec::new();
     for (id, paths, watched) in steps {
         let file = format!("map/{id}.md");
-        let Some(base) = decided.get(&file) else { continue }; // never committed: nothing to compare with yet
+        let Some((base, _)) = decided.get(&file) else { continue }; // never committed: nothing to compare with yet
         if dirty.contains(&file) {
             continue; // being rewritten right now
         }
@@ -76,9 +79,9 @@ pub fn changed(dir: &Path, steps: &[(String, Vec<String>, bool)]) -> Vec<String>
     out
 }
 
-/// The commit that last decided each step file, newest first. Moving a step (git mv, a renamed phase folder)
-/// is not a decision: its old name's history carries over to the new one.
-fn decisions(log: &str) -> BTreeMap<String, String> {
+/// The commit that last decided each step file, and the file's name in that commit. Moving a step (git mv, a
+/// renamed phase folder) is not a decision: its old name's history carries over to the new one.
+pub fn decisions(log: &str) -> BTreeMap<String, (String, String)> {
     let mut decided = BTreeMap::new();
     let mut moved: BTreeMap<String, String> = BTreeMap::new(); // old name -> name today
     for (commit, lines) in commits(log) {
@@ -89,12 +92,12 @@ fn decisions(log: &str) -> BTreeMap<String, String> {
                 [status, old, new] if status.starts_with('R') => {
                     let target = now(new);
                     if *status != "R100" {
-                        decided.entry(target.clone()).or_insert_with(|| commit.clone());
+                        decided.entry(target.clone()).or_insert_with(|| (commit.clone(), new.to_string()));
                     }
                     moved.insert(old.to_string(), target);
                 }
                 [.., name] => {
-                    decided.entry(now(name)).or_insert_with(|| commit.clone());
+                    decided.entry(now(name)).or_insert_with(|| (commit.clone(), name.to_string()));
                 }
                 [] => {}
             }
@@ -119,7 +122,7 @@ pub fn shallow(dir: &Path) -> bool {
 }
 
 /// `git log --format=%x00<hash> --name-only` as (hash, files), newest first.
-fn commits(log: &str) -> Commits {
+pub fn commits(log: &str) -> Commits {
     log.split('\0').filter_map(|record| {
         let mut lines = record.lines().filter(|l| !l.is_empty());
         Some((lines.next()?.to_string(), lines.map(str::to_string).collect()))

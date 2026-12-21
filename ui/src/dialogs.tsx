@@ -282,6 +282,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
                 ? <Row key={k} title="Tasks" stack><Tasks step={step} /></Row>
                 : <Row key={k} title={k} stack><Html html={v} /></Row>)}
               {step.gaps.map((g) => <Row key={g} title="Evidence missing" hint={g}><span /></Row>)}
+              {step.unreviewed && <Row key="unreviewed" title="Not reviewed" hint={`${step.unreviewed}. Someone who did not do the work checks it against the Done when lines and writes its Review.`}><span /></Row>}
               {step.changed && <Row key="changed" title="Code changed" hint={`${step.changed}. Re-read the decision: update it if it no longer holds, or say under Notes that it still does.`}><span /></Row>}
               {step.stale && (
                 <Row title="" stack>
@@ -426,6 +427,7 @@ function Overview({ onOpen }: { onOpen: (id: string) => void }) {
   const stale = steps.filter((s) => s.stale)
   const gaps = steps.filter((s) => s.gaps.length)
   const changed = steps.filter((s) => s.changed)
+  const unreviewed = steps.filter((s) => s.unreviewed)
   const keys = steps.filter((s) => s.key)
   const stackAll = [...new Map(steps.flatMap((s) => s.stack).map((n) => [n.toLowerCase(), n])).values()]
   const people = authors(useFaces())
@@ -433,9 +435,10 @@ function Overview({ onOpen }: { onOpen: (id: string) => void }) {
     ["Missed or behind", "Not started in a phase the project has moved past.", missed, () => undefined],
     ["Guidance changed", "Decided on an older version of the guidance.", stale, (s) => s.stale?.replace(/[()]/g, "")],
     ["Code changed", "The code a done step names changed after it was decided.", changed, (s) => s.changed ?? undefined],
+    ["Not reviewed", "Decided, but no one else has checked it against its Done when lines.", unreviewed, (s) => s.unreviewed ?? undefined],
     ["Gaps", "Something the step needs is not filled in.", gaps, (s) => s.gaps.join(" · ")],
   ]
-  const needs = missed.length + stale.length + changed.length + gaps.length
+  const needs = missed.length + stale.length + changed.length + unreviewed.length + gaps.length
   const tabs = [
     ["summary", "Summary", Info, 0],
     P && ["attention", "Needs attention", CircleAlert, needs],

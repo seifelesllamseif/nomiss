@@ -1,0 +1,101 @@
+//! With `review: all` in MAP.md, a decided step counts only once someone other than its author has checked it
+//! against its Done when lines, and only until the step changes again.
+use super::changed::{HISTORY, commits, decisions};
+use crate::helpers::git;
+use crate::model::Document;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+/// Per file, the lines a change added.
+type Added = BTreeMap<String, Vec<String>>;
+
+/// `steps` pairs each decided step with its status and how many Done when lines it has.
+pub fn unreviewed(dir: &Path, steps: &[(&String, &Document, usize)]) -> Vec<String> {
+    let git = |args: &[&str]| git::output(dir, &[&["-c", "core.quotePath=false", "--literal-pathspecs"], args].concat());
+    let decided = git(&HISTORY).map(|log| decisions(&log)).unwrap_or_default();
+    let dirty = git(&["diff", "--unified=0", "--relative", "HEAD", "--", "map"]).map(|d| added(&d)).unwrap_or_default();
+    let mut shown: BTreeMap<String, (BTreeSet<String>, Added)> = BTreeMap::new();
+    let mut out = Vec::new();
+    for (id, step, done_when) in steps {
+        let status = step.text("status").unwrap_or_default();
+        let review = step.section("Review");
+        if review.is_empty() {
+            out.push(format!("{id}: {status} with no review"));
+            continue;
+        }
+        let by = step.text("by").unwrap_or_default();
+        let reviewer = review.lines().find_map(|l| l.trim().strip_prefix("By "))
+            .map(|rest| rest.split(',').next().unwrap_or("").trim().trim_end_matches('.').to_string()).unwrap_or_default();
+        let lines: Vec<&str> = review.lines().map(str::trim).filter(|l| l.starts_with("- Holds:") || l.starts_with("- Fails:")).collect();
+        let want = if status == "done" { (*done_when).max(1) } else { 1 };
+        let problem = if by.is_empty() {
+            "names no author; add by: with who did the work".to_string()
+        } else if reviewer.is_empty() {
+            "review names no reviewer; start it with By <who>".to_string()
+        } else if reviewer.eq_ignore_ascii_case(&by) {
+            format!("reviewed by its own author, {by}")
+        } else if lines.len() < want {
+            format!("review checks {} of its {want} Done when lines", lines.len())
+        } else if let Some(line) = lines.iter().find(|l| !l.contains("Checked:")) {
+            format!("review line says nothing was checked: {line}")
+        } else if let Some(line) = lines.iter().find(|l| l.starts_with("- Fails:")) {
+            format!("review fails: {}", &line[2..])
+        } else {
+            // The review has to be the step file's latest change, and a change of its own: work edited in the same
+            // change could slip past it. Uncommitted edits are the latest; else the last commit, unless a commit
+            // the review never saw (one merged in from another branch) touched the file after it.
+            let file = format!("map/{id}.md");
+            let latest = dirty.get(&file).map(Some).or_else(|| {
+                let (commit, then) = decided.get(&file)?;
+                let (later, files) = shown.entry(commit.clone()).or_insert_with(|| {
+                    let range = format!("{commit}..HEAD");
+                    let later = git(&["log", "--format=%x00%H", "--name-status", "--relative", &range, "--", "map"]).map(|log| {
+                        commits(&log).into_iter().flat_map(|(_, lines)| lines).filter(|l| !l.starts_with("R100")).filter_map(|l| l.rsplit('\t').next().map(str::to_string)).collect()
+                    }).unwrap_or_default();
+                    let files = git(&["show", "--format=", "--unified=0", "--cc", "--relative", commit, "--", "map"]).map(|d| added(&d)).unwrap_or_default();
+                    (later, files)
+                });
+                Some(if later.contains(&file) { None } else { files.get(then) })
+            });
+            let reviewed: Vec<&str> = review.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+            let other = |l: &&String| { let l = l.trim(); !l.is_empty() && l != "## Review" && !reviewed.contains(&l) };
+            let Some(latest) = latest else { continue }; // never committed: the review is as new as the rest
+            match latest.filter(|changes| changes.iter().any(|l| reviewed.contains(&l.trim()))) {
+                None => "changed after its review".to_string(),
+                Some(changes) if changes.iter().any(|l| other(&l)) => "reviewed in the same change as the work; commit the work, then the review".to_string(),
+                Some(_) => continue,
+            }
+        };
+        out.push(format!("{id}: {problem}"));
+    }
+    out
+}
+
+/// The lines a diff adds, per file (the name after the change). A file whose diff adds nothing is still
+/// listed, with no lines. A merge's combined diff (`--cc`) counts only what the merge itself added, not what
+/// it took from one side.
+fn added(diff: &str) -> Added {
+    let mut files = Added::new();
+    let mut file: Option<String> = None;
+    let (mut header, mut columns) = (false, 1);
+    for line in diff.lines() {
+        if line.starts_with("--- ") {
+            header = true;
+            continue;
+        }
+        if header && let Some(name) = line.strip_prefix("+++ ") {
+            file = name.strip_prefix("b/").map(str::to_string);
+            if let Some(name) = &file {
+                files.entry(name.clone()).or_default();
+            }
+        } else if line.starts_with("@@") {
+            columns = line.chars().take_while(|c| *c == '@').count() - 1; // @@ one parent, @@@ two
+        } else if let (Some(name), Some(marks), Some(text)) = (&file, line.get(..columns), line.get(columns..))
+            && marks.contains('+') && !marks.contains('-')
+        {
+            files.entry(name.clone()).or_default().push(text.to_string());
+        }
+        header = false;
+    }
+    files
+}

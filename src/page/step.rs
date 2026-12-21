@@ -20,6 +20,7 @@ pub struct Steps<'a> {
     missed: BTreeSet<String>,
     stale: BTreeMap<String, String>,
     changed: BTreeMap<String, String>,
+    unreviewed: BTreeMap<String, String>,
     gaps: BTreeMap<String, Vec<String>>,
     github: Option<String>,
     linked: Vec<(String, Project)>,
@@ -32,17 +33,19 @@ impl<'a> Steps<'a> {
             let id = id_of(line);
             (id.to_string(), line[id.len()..].trim().to_string())
         }).collect();
-        let changed = report.iter().flat_map(|r| &r.changed).map(|line| {
+        let after_id = |list: &[String]| -> BTreeMap<String, String> { list.iter().map(|line| {
             let id = id_of(line);
             (id.to_string(), line.get(id.len() + 2..).unwrap_or("").to_string())
-        }).collect();
+        }).collect() };
+        let changed = report.map(|r| after_id(&r.changed)).unwrap_or_default();
+        let unreviewed = report.map(|r| after_id(&r.unreviewed)).unwrap_or_default();
         let mut gaps: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for line in report.iter().flat_map(|r| &r.gaps) {
             let id = id_of(line);
             gaps.entry(id.to_string()).or_default().push(line.get(id.len() + 2..).unwrap_or("").to_string());
         }
         let github = project.and_then(|p| git::github(&p.dir));
-        Steps { blueprint, project, history, missed, stale, changed, gaps, github, linked }
+        Steps { blueprint, project, history, missed, stale, changed, unreviewed, gaps, github, linked }
     }
 
     pub fn own(&self, phase: &str, listed: &[String]) -> Vec<String> {
@@ -88,6 +91,7 @@ impl<'a> Steps<'a> {
             "history": self.history.get(&id).cloned().unwrap_or_default(),
             "stale": self.stale.get(&id),
             "changed": self.changed.get(&id),
+            "unreviewed": self.unreviewed.get(&id),
             "gaps": self.gaps.get(&id).cloned().unwrap_or_default(),
             "key": !decision.is_empty() && (decided.is_some_and(|d| d.is("key", "true")) || guide.is_some_and(|g| g.is("changeability", "hard"))),
             "gist": gist(decision),

@@ -132,6 +132,12 @@ chosen before anyone writes "technology selection"): give it a file under
   committing it again, updated or with a note that it still holds, clears it.
   Commits listed in `.git-blame-ignore-revs` (a formatting pass) do not count.
   Without git there is nothing to compare, so nothing is reported.
+- **unreviewed**: with `review: all` (or `key`) in `map/MAP.md`, a done,
+  deferred or n/a step that no one but its author (`by:`) has checked: no
+  `## Review`, a review by the author, fewer lines than the step's **Done
+  when**, a line that does not say what was checked, a line that fails, a
+  review committed together with other changes to the step, or a step file
+  changed after its review (a merge that brings one in counts).
 - **gaps**: a `map/MAP.md` still holding what `init` wrote (the placeholder
   description, empty `types`), in progress with no decision, done with no
   evidence, or evidence that names no URL, commit, PR (`#142`) or file that
@@ -149,7 +155,7 @@ chosen before anyone writes "technology selection"): give it a file under
 
 Last comes **NEXT**: the one step to do now, and what to do with it. Invalid
 files come first, then an unfinished `map/MAP.md` (no description yet, or no
-`types`, which decide what counts), then missed, behind, stale, changed, gaps, unknown,
+`types`, which decide what counts), then missed, behind, stale, changed, unreviewed, gaps, unknown,
 and only then the earliest step not started. A step whose `depends_on` names a
 step the project has not decided yet gives way to that step first.
 
@@ -157,7 +163,7 @@ step the project has not decided yet gives way to that step first.
 every list by name, `failing`, and `next` as `{ "step", "action" }`. Without a
 map it prints `{ "error", "fix": "nomiss init", "recovery": "agent" }`.
 
-Exits 1 when anything is missed, behind, stale, changed, invalid, unknown or has a gap,
+Exits 1 when anything is missed, behind, stale, changed, unreviewed, invalid, unknown or has a gap,
 so an agent or CI can stop on it. Run it before every merge or deploy: that is
 the moment forgotten work should surface, and it needs no dates.
 

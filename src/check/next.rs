@@ -34,6 +34,16 @@ impl Report {
             let action = format!("{what}: re-read map/{id}.md against those changes, update its Decision if it no longer holds or say under Notes that it still does, then commit it");
             return Some(Next { step: id, action });
         }
+        if let Some(entry) = first(&self.unreviewed) {
+            let id = id_before(&entry, ": ");
+            let what = entry.strip_prefix(&format!("{id}: ")).unwrap_or(&entry);
+            let action = if what.starts_with("review fails") {
+                format!("{what}: fix the work, then have the reviewer check map/{id}.md again")
+            } else {
+                format!("{what}: have someone who did not do the work check map/{id}.md against the Done when lines in {}, from the code and the step file only, and write its ## Review", if blueprint.knows(&id) { guidance(blueprint, &id) } else { format!("map/{id}.md") })
+            };
+            return Some(Next { step: id, action });
+        }
         if let Some(entry) = first(&self.gaps) {
             let id = id_before(&entry, ": ");
             let problem = entry.strip_prefix(&format!("{id}: ")).unwrap_or(&entry);

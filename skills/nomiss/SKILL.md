@@ -49,7 +49,8 @@ Before:
 4. Run `nomiss check`. Report anything **missed** before starting,
    even if unrelated. If a step you touch is **stale**, re-read its guidance
    and say what changed. A **changed** step is done, but the code it names
-   moved since: re-read it against that change.
+   moved since: re-read it against that change. An **unreviewed** step is
+   waiting for someone else to check it (below).
 5. Run `nomiss working <phase>/<step> --as <your name>` for the main step the
    task touches, every task, even a small one and even with no map page open:
    whoever opens the map sees who is on what. A subagent uses its own name.
@@ -70,6 +71,16 @@ After:
   dashboard links; for decision records, the commits that recorded them.
   Commits and branch files are checked with git: one that does not exist is
   not evidence.
+- `review` set in `map/MAP.md` (`all`, or `key` for key steps): put your name
+  in `by:` on each step you decide, and never review your own work. Commit
+  the work, then start a reviewer that did not do it (a fresh subagent or
+  session) and give it only the step file, the blueprint step's **Done when**
+  and the code, never your summary. It writes `## Review`: `By <its name>, on
+  <commit>.`, then one `- Holds:` or `- Fails:` line per Done when line, each
+  ending `Checked:` with the file it read or the command it ran. It trusts
+  nothing the step claims that it did not see itself. Commit the review on
+  its own. A Fails line: fix the work and review again. No way to start a reviewer: ask the user; never write
+  the review yourself.
 - Updating a stale step: set `guidance` to the blueprint's current `version`.
 - A changed step: update its **Decision** if the change altered it; if it
   still holds, one line under **Notes** says what changed and why it stands.
