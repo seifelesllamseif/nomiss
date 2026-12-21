@@ -19,6 +19,7 @@ Commands:
   serve, s      Show the map live at http://127.0.0.1:6420
   view          Write the map once, as a static page
   data          Print the map as JSON, as the page reads it
+  working       Tell the live map an agent is on a step: working <step>, then --done
   path          Print where nomiss and its blueprint live
   self check    Check this install: version, copies on PATH, hand edits, skill links
   update        Update to the latest release, the way it was installed
@@ -26,6 +27,8 @@ Commands:
 Options:
   --json         JSON output, for agents and scripts (check, self check)
   --port <n>     Port for serve [default: 6420, or NOMISS_PORT]
+  --as <name>    Which agent is working, for working [default: agent]
+  --done         The agent finished its step, for working
   -h, --help     Print this help
   -V, --version  Print the version
 
@@ -51,9 +54,9 @@ pub fn run(args: Vec<String>) -> i32 {
         return 0;
     }
     if let Some(option) = &args.unknown_option {
-        return unknown("option", option, &["--json", "--port", "--help", "--version"]);
+        return unknown("option", option, &["--json", "--port", "--as", "--done", "--help", "--version"]);
     }
-    let needs_map = matches!(args.command.as_deref(), Some("check" | "serve"));
+    let needs_map = matches!(args.command.as_deref(), Some("check" | "serve" | "working"));
     if needs_map && !Project::has_map(&args.dir) {
         let problem = format!("No map/MAP.md in {}", args.dir.display());
         if args.json {
@@ -69,6 +72,7 @@ pub fn run(args: Vec<String>) -> i32 {
         Some("view") => view::page(&args.dir),
         Some("data") => view::data(&args.dir),
         Some("serve") => crate::server::serve(args.dir, args.port),
+        Some("working") => working(&args),
         Some("self check") => self_check::run(args.json),
         Some("update") => update::run(),
         Some("path") => {
@@ -79,7 +83,29 @@ pub fn run(args: Vec<String>) -> i32 {
             println!("{}", help());
             0
         }
-        Some(other) => unknown("command", other, &["init", "check", "serve", "view", "data", "path", "self check", "update", "help"]),
+        Some(other) => unknown("command", other, &["init", "check", "serve", "view", "data", "working", "path", "self check", "update", "help"]),
+    }
+}
+
+fn working(args: &Args) -> i32 {
+    let step = args.step.as_deref().map(|s| s.trim_end_matches(".md").trim_start_matches("map/"));
+    if !args.done {
+        let Some(step) = step else {
+            eprintln!("error: which step? Run: nomiss working <phase>/<step>, or nomiss working --done");
+            return 2;
+        };
+        if !Project::load(&args.dir).steps.contains_key(step) && !crate::store::Blueprint::installed().knows(step) {
+            eprintln!("error: no step '{step}'. Step ids look like 08-implementation/frontend.");
+            return 2;
+        }
+    }
+    let agent = args.agent.as_deref().unwrap_or("agent");
+    match crate::activity::report(&args.dir, agent, step.filter(|_| !args.done)) {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("could not record the activity: {error}");
+            1
+        }
     }
 }
 

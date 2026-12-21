@@ -362,7 +362,7 @@ unknown, so rename both sides together.
 
 ```
 src/
-  cli/        the commands: init, check, view, data, serve, path, self check, update
+  cli/        the commands: init, check, view, data, serve, working, path, self check, update
   model/      a markdown file: frontmatter values, sections, task and note edits
   store/      the blueprint and a project's map, loaded from disk
   check/      what is missed, behind, stale or unproven
@@ -370,6 +370,7 @@ src/
   server/     the live page: HTTP, the writes it allows, file watching
   install/    how this copy was installed, how to update it, the latest release
   helpers/    files, git, paths, text
+  activity.rs what agents say they are on, kept in the temp folder, never in git
   assets.rs   the files built into the binary, unpacked to ~/.nomiss with a record
 tests/        one file per area; tests/agent/ runs a real agent on the skill
 catalog/      tools and services to consider, one file per step
@@ -384,6 +385,7 @@ nomiss init       # map/MAP.md, and one pointer line in AGENTS.md or CLAUDE.md
 nomiss serve      # the map on http://127.0.0.1:6420, live
 nomiss check      # what is missed, stale or missing evidence
 nomiss view       # the map once, as a static page in /tmp
+nomiss working 08-implementation/frontend --as main   # agents run this; --done when finished
 ```
 
 `init` creates `map/MAP.md` and adds one line to the project's `AGENTS.md` (or
@@ -414,6 +416,14 @@ agent (or you) changes a node. The node you had open stays open. Port 6420, or
 the next free one. Choose another any time with `--port 7000`, or set
 `NOMISS_PORT` in your shell profile to change the default. Stop it with the power
 button at the top right of the page, or Ctrl-C.
+
+The page also shows who is working. The skill has each agent run `nomiss
+working <step> --as <name>` when it starts a step and `--done` when it ends;
+subagents use their own names. A star on the step card turns while an agent
+thinks and throws sparks while its file changes. A strip above the bottom
+toolbar says what each agent is doing, and the sphere at the top right opens
+the list of agents with the steps edited lately, even ones no agent reported.
+Reports live in the system's temp folder, one file per project, never in git.
 
 What is on it:
 

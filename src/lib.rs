@@ -1,5 +1,6 @@
 #[macro_use]
 pub mod helpers;
+pub mod activity;
 pub mod assets;
 pub mod check;
 pub mod cli;

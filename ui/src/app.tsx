@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { AgentStrip, AgentsButton } from "@/agents"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tip } from "@/tip"
@@ -191,6 +192,7 @@ export function App() {
         </Tip>
         <Versions />
         {canWrite && <Separator orientation="vertical" className="mx-1 h-6 self-center!" />}
+        {canWrite && <AgentsButton onOpen={openStep} />}
         {canWrite && (
           <Popover open={asking} onOpenChange={setAsking}>
             <Tip label="Stop the server" side="bottom">
@@ -221,6 +223,7 @@ export function App() {
       )}
 
       <div role="toolbar" aria-label="Tools" className="absolute bottom-3 left-1/2 z-10 flex h-12 -translate-x-1/2 items-center gap-2 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md">
+        {canWrite && <AgentStrip onOpen={openStep} />}
         <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1}>
           <Tip label="Move" keys={["V"]}>
             <ToggleGroupItem value="move" aria-label="Move" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><MousePointer2 /></ToggleGroupItem>

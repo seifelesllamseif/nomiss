@@ -1,7 +1,9 @@
 use super::actions::{Action, Target};
 use super::http::{Request, open_event_stream, respond};
 use super::watch::Clients;
+use crate::activity;
 use crate::assets;
+use crate::helpers::clock::now_ms;
 use crate::page::{build, render};
 use crate::store::{Blueprint, Project};
 use serde_json::Value;
@@ -9,7 +11,7 @@ use std::io::{self, Write};
 use std::net::TcpStream;
 use std::path::Path;
 
-const LIVE_RELOAD: &str = r#"<script>window.NOMISS_WRITE = true; new EventSource("/events").onmessage = () => location.reload();</script>"#;
+const LIVE_RELOAD: &str = r#"<script>window.NOMISS_WRITE = true; new EventSource("/events").onmessage = (e) => e.data === "change" ? location.reload() : dispatchEvent(new Event("nomiss-activity"));</script>"#;
 
 pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::Result<()> {
     let Some(request) = Request::read(&mut stream)? else { return Ok(()) };
@@ -18,6 +20,9 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
         clients.lock().unwrap().push(stream);
         return Ok(());
     }
+    if request.url == "/activity" {
+        return activity(stream, project);
+    }
     if let Some(kind) = api_kind(&request) {
         return write(stream, &request, &kind, project);
     }
@@ -25,6 +30,16 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
         return respond(&mut stream, 404, None, "");
     }
     page(stream, project)
+}
+
+const RECENT_MS: u64 = 10 * 60 * 1000;
+
+/// The agents' last reports and the step files changed lately, with the server's clock to compare against.
+fn activity(mut stream: TcpStream, project: &Path) -> io::Result<()> {
+    let now = now_ms();
+    let written: serde_json::Map<String, Value> = super::watch::WRITTEN.lock().unwrap().iter().filter(|(_, at)| now.saturating_sub(**at) < RECENT_MS).map(|(id, at)| (id.clone(), (*at).into())).collect();
+    let body = serde_json::json!({ "now": now, "agents": activity::current(project), "written": written });
+    respond(&mut stream, 200, Some("application/json"), &body.to_string())
 }
 
 fn api_kind(request: &Request) -> Option<String> {

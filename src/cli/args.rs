@@ -13,6 +13,10 @@ pub struct Args {
     pub json: bool,
     pub help: bool,
     pub version: bool,
+    /// For working: the step, the agent's name and whether it is done.
+    pub step: Option<String>,
+    pub agent: Option<String>,
+    pub done: bool,
     /// The first option nomiss does not know, to report instead of reading it as a folder.
     pub unknown_option: Option<String>,
 }
@@ -25,6 +29,8 @@ impl Args {
         let help = take_switch(&mut raw, "-h") || help;
         let version = take_switch(&mut raw, "--version");
         let version = take_switch(&mut raw, "-V") || version;
+        let agent = take_flag(&mut raw, "--as");
+        let done = take_switch(&mut raw, "--done");
         let unknown_option = raw.iter().find(|a| a.starts_with('-')).cloned();
         if raw.len() > 1 && raw[0] == "self" {
             let joined = format!("self {}", raw[1]);
@@ -36,8 +42,9 @@ impl Args {
             "s" => "serve".into(),
             _ => c.clone(),
         });
+        let step = (command.as_deref() == Some("working") && !done && raw.len() > 1).then(|| raw.remove(1));
         let dir = project_dir(raw.get(1).map(String::as_str), command.as_deref() == Some("init"));
-        Args { command, dir, port, json, help, version, unknown_option }
+        Args { command, dir, port, json, help, version, step, agent, done, unknown_option }
     }
 }
 

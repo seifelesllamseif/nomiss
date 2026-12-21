@@ -129,6 +129,11 @@ Before:
    even if unrelated. If a step you touch is **stale**, re-read its guidance
    and say what changed.
 
+Starting a step, run `nomiss working <phase>/<step> --as <your name>`, and
+`nomiss working --done --as <your name>` when you finish it, so the live map
+shows who is on what. A subagent uses its own name. It costs nothing if no map
+is open.
+
 While working, record decisions in their step as you make them. If the work
 changes a decision recorded elsewhere, update that step too.
 

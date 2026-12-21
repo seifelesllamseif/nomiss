@@ -1,4 +1,5 @@
 import { StackIcons } from "@/stack"
+import { PhaseAgents, StepAgents } from "@/agents"
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
@@ -338,7 +339,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
               className={cn("absolute bottom-full cursor-grab active:cursor-grabbing left-0 flex w-[calc(100%*min(var(--z,1),1))] group-data-far/world:w-[calc((100%+5rem)*min(var(--z,1),1))] origin-bottom-left scale-[calc(1/min(var(--z,1),1))] flex-col items-start gap-1.5 rounded-md pb-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50", outOfScope(ph) && "left-3")}
             >
               <span className="max-w-full text-sm font-medium text-pretty text-muted-foreground group-hover/phase:text-foreground group-data-far/world:line-clamp-3 group-data-far/world:text-[13px] group-data-far/world:leading-4 in-data-hover:text-foreground in-data-selected:text-foreground">
-                {num(ph.num)} {ph.title}
+                {num(ph.num)} {ph.title} <PhaseAgents id={ph.id} />
               </span>
               <span className="flex max-w-full items-center gap-2 group-data-far/world:hidden">
                 {here && <span className="pulse rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">You are here</span>}
@@ -361,7 +362,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
                   aria-label={`${s.title}: ${STATUS[statusOf(s)]}${s.key ? ", key decision" : ""}`}
                   onClick={() => !viewport.moved && onStep(s.id)}
                   className={cn(
-                    "flex w-full items-start gap-2 rounded-lg border bg-card px-3 py-2 text-left text-sm text-card-foreground shadow-xs outline-none transition-[opacity,border-color,box-shadow] hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-hover:border-ring data-related:border-info/60 data-selected:border-ring data-selected:ring-3 data-selected:ring-ring/50",
+                    "relative flex w-full items-start gap-2 rounded-lg border bg-card px-3 py-2 text-left text-sm text-card-foreground shadow-xs outline-none transition-[opacity,border-color,box-shadow] hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-hover:border-ring data-related:border-info/60 data-selected:border-ring data-selected:ring-3 data-selected:ring-ring/50",
                     unwritten && "border-dashed bg-card/50 text-muted-foreground shadow-none",
                     faded && "bg-transparent text-muted-foreground shadow-none",
                   )}
@@ -372,6 +373,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
                     {s.stack.length > 0 && <StackIcons names={s.stack} />}
                   </span>
                   {s.key && <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />}
+                  {canWrite && <StepAgents id={s.id} />}
                 </button>
               )
             })}
