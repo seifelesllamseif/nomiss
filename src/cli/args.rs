@@ -13,6 +13,8 @@ pub struct Args {
     pub json: bool,
     /// For check: only the steps the staged files touch, for the commit hook.
     pub staged: bool,
+    /// For init: also add the stop hook for the agent hosts in use.
+    pub agents: bool,
     pub help: bool,
     pub version: bool,
     /// For working: the step, the agent's name and whether it is done.
@@ -30,6 +32,7 @@ impl Args {
         let port = take_flag(&mut raw, "--port").or_else(|| env::var("NOMISS_PORT").ok()).and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_PORT);
         let json = take_switch(&mut raw, "--json");
         let staged = take_switch(&mut raw, "--staged");
+        let agents = take_switch(&mut raw, "--agents");
         let help = take_switch(&mut raw, "--help");
         let help = take_switch(&mut raw, "-h") || help;
         let version = take_switch(&mut raw, "--version");
@@ -50,9 +53,9 @@ impl Args {
         // `working <step> --done` may name the step it ends: a step id, not the project folder.
         let names_step = |a: &str| !done || (a.contains('/') && !Path::new(a).exists());
         let step = (command.as_deref() == Some("working") && raw.len() > 1 && names_step(&raw[1])).then(|| raw.remove(1));
-        let names = if command.as_deref() == Some("name") { raw.drain(1..).collect() } else { vec![] };
+        let names = if matches!(command.as_deref(), Some("name" | "hook")) { raw.drain(1..).collect() } else { vec![] };
         let dir = project_dir(raw.get(1).map(String::as_str), command.as_deref() == Some("init"));
-        Args { command, dir, port, json, staged, help, version, step, agent, done, names, unknown_option }
+        Args { command, dir, port, json, staged, agents, help, version, step, agent, done, names, unknown_option }
     }
 }
 

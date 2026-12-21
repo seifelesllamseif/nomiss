@@ -9,7 +9,7 @@ use std::path::Path;
 
 const POINTER: &str = "This project keeps a nomiss map in map/ at the repository root. Before any work, use the nomiss skill: `nomiss path` prints where it is installed; read skills/nomiss/SKILL.md there and follow it.";
 
-pub fn run(dir: &Path) -> i32 {
+pub fn run(dir: &Path, agents: bool) -> i32 {
     if let Err(error) = write_head(dir) {
         eprintln!("{error}");
         return 1;
@@ -23,6 +23,10 @@ pub fn run(dir: &Path) -> i32 {
     }
     if let Err(error) = hook(dir) {
         eprintln!("commit hook left as it was: {error}");
+        code = 1;
+    }
+    if agents && let Err(error) = super::hook::install(dir) {
+        eprintln!("agent stop hooks left as they were: {error}");
         code = 1;
     }
     if !link_skill() {

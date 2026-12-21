@@ -55,7 +55,7 @@ fn shows_the_same_step_from_linked_maps() {
         ("api/map/10-deployment/backups.md", &fm("status: in-progress", "## Decision\nDaily backups, kept 7 days.\n")),
     ]);
     let web = build(&Blueprint::installed(), Some(&Project::load(&root.join("web")))).to_string();
-    assert!(web.contains(r#""linked":[{"decision":"<p>Daily backups, kept 7 days.</p>","name":"shop-api","status":"in-progress"}]"#));
+    assert!(web.contains(r#""linked":[{"name":"shop-api","status":"in-progress","decision":"<p>Daily backups, kept 7 days.</p>"}]"#));
     let api = build(&Blueprint::installed(), Some(&Project::load(&root.join("api")))).to_string();
     assert!(api.contains(r#""name":"shop","status":"n/a""#));
     let report = nomiss::check::check(&Blueprint::installed(), &Project::load(&root.join("web")));

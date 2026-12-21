@@ -47,11 +47,13 @@ map, keeping it current around every task, and what to check before a release.
   Each case is a model call, so it is not part of `cargo test`.
 - Named tools and services go in `catalog/<phase>/<step>.md`, in its entry
   format, never in a step. They are options for the reader, not advice.
-- Keep the skill a skill: no agent harness hooks (SessionStart or any other), no
-  `context: fork` or other harness settings. Those break per host, platform and
-  version; the pointer line, the skill and the git pre-commit hook `init` adds
-  are the whole integration. Git runs that one for every agent and person; it
-  only reminds, never blocks. SKILL.md
+- Keep the skill a skill: no `context: fork` or other harness settings. The
+  integration is the pointer line, the skill, the git pre-commit hook `init`
+  adds (git runs it for every agent and person; it only reminds, never blocks)
+  and, opt-in with `init --agents`, one stop hook per host (Claude Code, Codex,
+  Cursor, Gemini CLI) running `nomiss hook stop <host>`. No other agent hooks:
+  they break per host, platform and version, and each one is a config to keep
+  current. Keep a host's stop hook to its documented event and answer shape. SKILL.md
   stays under 20 KB (`tests/skill.rs`).
 - Never lose what a user wrote. A file nomiss edits keeps its encoding, line
   endings and every line it does not own; one it cannot read is left alone.

@@ -30,7 +30,19 @@ It runs `nomiss check --staged`, which names each done step whose files the
 commit changes while the step file is not in it, and asks to update the step
 in the same commit. It never blocks a commit; CI is where the check blocks.
 The hook lives in `.git/hooks`, which is not committed: each clone runs
-`nomiss init` once to get it. Run `init` twice and nothing changes. A file it cannot read as
+`nomiss init` once to get it. Run `init` twice and nothing changes.
+
+`nomiss init --agents` also adds a stop hook for the agent hosts this project
+or this machine uses: Claude Code (`.claude/settings.json`), Codex
+(`.codex/hooks.json`), Cursor (`.cursor/hooks.json`) and Gemini CLI
+(`.gemini/settings.json`). An existing config keeps everything in it; one that
+is not plain JSON (with comments, say) is left alone, with what to add. When an
+agent tries to end its turn, `nomiss hook stop <host>` looks at what this session
+changed: uncommitted work, and commits since the session began. If that left a
+done step behind its code, or a step it changed waits for a review, the agent is
+asked to go on, once, with the steps named. Older backlog never holds up a stop;
+`check` and CI report it. These configs are committed, so teammates get them;
+Codex and Gemini CLI ask each person to trust a project's hooks first. A file it cannot read as
 UTF-8 text is left as it was, and `init` then exits 1, as it does when a link
 fails.
 

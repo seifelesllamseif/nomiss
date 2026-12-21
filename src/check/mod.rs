@@ -75,6 +75,34 @@ pub fn staged(project: &Project) -> Vec<String> {
     }).collect()
 }
 
+/// For agent stop hooks: what this session's work left the map behind on. `since` is when the session began
+/// (commits after it are this session's); without it only uncommitted work counts. Older backlog is left to
+/// `check`, so a stop is never held up by work this session did not touch.
+pub fn turn(blueprint: &Blueprint, project: &Project, since: Option<std::time::SystemTime>) -> Vec<String> {
+    let git = |args: &[&str]| crate::helpers::git::output(&project.dir, &[&["-c", "core.quotePath=false"][..], args].concat()).unwrap_or_default();
+    let mut files: BTreeSet<String> = git(&["diff", "--name-only", "--relative", "HEAD"]).lines()
+        .chain(git(&["ls-files", "--others", "--exclude-standard"]).lines()).map(str::to_string).collect();
+    if let Some(start) = since.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()) {
+        let log = git(&["log", &format!("--since=@{}", start.as_secs()), "--format=", "--name-only", "--relative", "HEAD"]);
+        files.extend(log.lines().filter(|l| !l.is_empty()).map(str::to_string));
+    }
+    if files.is_empty() {
+        return Vec::new();
+    }
+    let report = check(blueprint, project);
+    let followed = followed(project);
+    let split = |entry: &String| entry.split_once(": ").map(|(id, what)| (id.to_string(), what.to_string())).unwrap_or_default();
+    let touched = |id: &str| followed.iter().any(|(step, paths, _)| step == id && files.iter().any(|f| !f.starts_with("map/") && paths.iter().any(|p| changed::under(f, changed::normal(p)))));
+    let mut out = Vec::new();
+    for (id, what) in report.changed.iter().map(split).filter(|(id, _)| touched(id)) {
+        out.push(format!("- map/{id}.md: {what}. Update its Decision, or say under Notes that it still holds, and commit it."));
+    }
+    for (id, what) in report.unreviewed.iter().map(split).filter(|(id, _)| files.contains(&format!("map/{id}.md"))) {
+        out.push(format!("- map/{id}.md: {what}. Start a fresh reviewer for it now, given only the step, its Done when lines and the code."));
+    }
+    out
+}
+
 fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     if read(&project.map_dir().join("MAP.md")).contains(DESCRIBE_ME) {
         report.gaps.push("MAP: still says \"What this project is\"; write what it is, who uses it, whether it is live".into());

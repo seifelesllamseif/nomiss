@@ -1,5 +1,6 @@
 mod args;
 mod check;
+mod hook;
 mod init;
 mod name;
 mod self_check;
@@ -21,6 +22,7 @@ Commands:
   view          Write the map once, as a static page
   data          Print the map as JSON, as the page reads it
   working       Tell the live map an agent is on a step: working <step>, then --done
+  hook          What an agent host runs when an agent stops: hook stop <claude|codex|cursor|gemini>
   name          Is a name free as a domain, in the app stores and as social handles?
   path          Print where nomiss and its blueprint live
   self check    Check this install: version, copies on PATH, hand edits, skill links
@@ -28,6 +30,7 @@ Commands:
 
 Options:
   --json         JSON output, for agents and scripts (check, self check, name)
+  --agents       For init: also add the stop hook for the agent hosts in use
   --staged       For check: only the done steps a commit changes the files of (the commit hook)
   --port <n>     Port for serve [default: 6420, or NOMISS_PORT]
   --as <name>    Which agent is working, for working [default: agent]
@@ -57,7 +60,7 @@ pub fn run(args: Vec<String>) -> i32 {
         return 0;
     }
     if let Some(option) = &args.unknown_option {
-        return unknown("option", option, &["--json", "--staged", "--port", "--as", "--done", "--help", "--version"]);
+        return unknown("option", option, &["--json", "--staged", "--agents", "--port", "--as", "--done", "--help", "--version"]);
     }
     let needs_map = matches!(args.command.as_deref(), Some("check" | "serve" | "working"));
     if needs_map && !args.staged && !Project::has_map(&args.dir) {
@@ -70,7 +73,14 @@ pub fn run(args: Vec<String>) -> i32 {
         return 2;
     }
     match args.command.as_deref() {
-        Some("init") => init::run(&args.dir),
+        Some("init") => init::run(&args.dir, args.agents),
+        Some("hook") => match args.names.as_slice() {
+            [event, host] if event == "stop" && hook::HOSTS.contains(&host.as_str()) => hook::stop(host),
+            _ => {
+                eprintln!("error: usage: nomiss hook stop <{}>", hook::HOSTS.join("|"));
+                2
+            }
+        },
         Some("check") if args.staged => check::staged(&args.dir),
         Some("check") => check::run(&args.dir, args.json),
         Some("view") => view::page(&args.dir),
@@ -88,7 +98,7 @@ pub fn run(args: Vec<String>) -> i32 {
             println!("{}", help());
             0
         }
-        Some(other) => unknown("command", other, &["init", "check", "serve", "view", "data", "working", "name", "path", "self check", "update", "help"]),
+        Some(other) => unknown("command", other, &["init", "check", "serve", "view", "data", "working", "name", "hook", "path", "self check", "update", "help"]),
     }
 }
 
