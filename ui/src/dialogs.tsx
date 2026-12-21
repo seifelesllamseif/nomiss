@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { annotate } from "rough-notation"
-import { ArrowRight, BookOpen, Check, ChevronRight, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Trash2, Undo2 } from "lucide-react"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { ArrowRight, BookOpen, Check, CircleAlert, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Star, Trash2, Undo2, Users } from "lucide-react"
 import { diffWords } from "diff"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -13,9 +12,6 @@ import { Tip } from "@/tip"
 import { useDark } from "@/theme"
 import ReaderCard from "@/components/pinui/ReaderCard"
 import LiquidVoice from "@/components/pinui/LiquidVoice"
-import LiquidTabs from "@/components/pinui/LiquidTabs"
-import ChatRoom from "@/components/pinui/ChatRoom"
-import SelectionList from "@/components/pinui/SelectionList"
 import { useFaces } from "@/avatar"
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
@@ -52,15 +48,6 @@ function Html({ html, className }: { html: string; className?: string }) {
   // relative: the highlighter positions its drawing against the nearest positioned box, which must scroll with the text
   return <div ref={ref} className={cn(prose, "relative [&_mark]:bg-transparent [&_mark]:text-inherit", className)} dangerouslySetInnerHTML={{ __html: html }} />
 }
-function Section({ title, children, tone }: { title: string; children: React.ReactNode; tone?: string }) {
-  return (
-    <section className={cn("grid gap-2.5", tone)}>
-      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-      {children}
-    </section>
-  )
-}
-
 const TONE: Record<string, string> = {
   Risks: "[&_li]:marker:text-warning",
   "Done when": "[&_li]:marker:text-success",
@@ -108,11 +95,18 @@ const TABS: [Tab, string, typeof FileText][] = [
   ["history", "History", HistoryIcon],
   ["details", "Details", Info],
 ]
-const navItem = "flex h-auto w-full flex-none items-center justify-start gap-3 rounded-lg border-0 px-3 py-2.5 text-[15px] font-medium text-foreground/70 hover:bg-muted/60 hover:text-foreground data-active:bg-muted data-active:text-foreground data-active:shadow-none after:hidden [&_svg]:size-[18px]"
+// The side nav of the step, phase and project dialogs; on a phone it is a row of tabs above the content.
+const side = {
+  root: "relative flex h-full min-h-0 flex-row gap-0 max-sm:flex-col",
+  nav: "flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-e bg-popover px-4 pt-6 pb-4 max-sm:w-full max-sm:gap-3 max-sm:overflow-visible max-sm:border-e-0 max-sm:border-b max-sm:px-2 max-sm:pt-4 max-sm:pb-2",
+  list: "h-auto w-full flex-col items-stretch gap-1 bg-transparent p-0 max-sm:flex-row max-sm:justify-start max-sm:overflow-x-auto",
+  foot: "mt-auto grid gap-1 max-sm:flex max-sm:overflow-x-auto",
+}
+const navItem = "max-sm:w-auto max-sm:shrink-0 max-sm:py-2 flex h-auto w-full flex-none items-center justify-start gap-3 rounded-lg border-0 px-3 py-2.5 text-[15px] font-medium text-foreground/70 hover:bg-muted/60 hover:text-foreground data-active:bg-muted data-active:text-foreground data-active:shadow-none after:hidden [&_svg]:size-[18px]"
 
 function Pane({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="px-10 pt-12 pb-12">
+    <div className="px-10 pt-12 pb-12 max-sm:px-5 max-sm:pt-6">
       <div className="flex items-center justify-between gap-4 border-b pb-6">
         <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
         {action}
@@ -268,11 +262,11 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
     step.written && ["Guidance version", step.stale ? `This project decided against an older version (${step.stale.replace(/[()]/g, "")}).` : "The version of the guidance in the blueprint.", `v${step.version ?? 1}`],
   ].filter(Boolean) as [string, string, React.ReactNode][]
   return (
-    <Tabs value={tab} onValueChange={(v) => onTab(v as Tab)} orientation="vertical" className="relative flex h-full min-h-0 flex-row gap-0">
+    <Tabs value={tab} onValueChange={(v) => onTab(v as Tab)} orientation="vertical" className={side.root}>
       {reading && <Reader step={step} onClose={() => setReading(false)} />}
       {talking && <Dictate id={step.id} onClose={() => setTalking(false)} />}
-      <nav className="flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-e bg-popover px-4 pt-6 pb-4">
-        <DialogHeader className="gap-1 px-3">
+      <nav className={side.nav}>
+        <DialogHeader className="gap-1 px-3 max-sm:pe-10">
           <div className="flex items-start gap-2.5">
             <StatusIcon status={statusOf(step)} className="mt-1 size-5" />
             <DialogTitle className="text-lg leading-7 font-semibold">
@@ -283,12 +277,12 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
             <button type="button" onClick={() => onOpen(ph.id)} className="rounded-sm text-start underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">{num(ph.num)} {ph.title}</button>
           </DialogDescription>
         </DialogHeader>
-        <TabsList className="h-auto w-full flex-col items-stretch gap-1 bg-transparent p-0">
+        <TabsList className={side.list}>
           {TABS.map(([v, label, Icon]) => (
             <TabsTrigger key={v} value={v} className={navItem}><Icon />{label}{(counts[v] ?? 0) > 0 && <span className="ms-auto text-xs text-muted-foreground tabular-nums">{counts[v]}</span>}</TabsTrigger>
           ))}
         </TabsList>
-        <div className="mt-auto grid gap-1">
+        <div className={side.foot}>
           <button type="button" onClick={() => onOpen(ph.id)} className={navItem}><Frame />Open phase</button>
           <button type="button" onClick={copy} className={navItem}>{copied === "Copied" ? <Check /> : <Link />}{copied || "Copy link"}</button>
           <button type="button" onClick={() => removeLocal(step.id)} className={navItem}><Trash2 />{step.local ? "Delete step" : "Hide in this browser"}</button>
@@ -368,9 +362,9 @@ function PhaseView({ id, onOpen }: { id: string; onOpen: (id: string) => void })
   const { written: w, settled: n } = settled(ph)
   const [tab, setTab] = useState("steps")
   return (
-    <Tabs value={tab} onValueChange={setTab} orientation="vertical" className="relative flex h-full min-h-0 flex-row gap-0">
-      <nav className="flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-e bg-popover px-4 pt-6 pb-4">
-        <DialogHeader className="gap-1 px-3">
+    <Tabs value={tab} onValueChange={setTab} orientation="vertical" className={side.root}>
+      <nav className={side.nav}>
+        <DialogHeader className="gap-1 px-3 max-sm:pe-10">
           <div className="flex items-start gap-2.5">
             <Frame className="mt-1 size-5 shrink-0 text-muted-foreground" />
             <DialogTitle className="text-lg leading-7 font-semibold wrap-anywhere">{ph.title}</DialogTitle>
@@ -380,11 +374,11 @@ function PhaseView({ id, onOpen }: { id: string; onOpen: (id: string) => void })
             {P && ph.num === P.stage && <> · <span className="text-foreground">{P.name ? <bdi>{P.name}</bdi> : "The project"} is here</span></>}
           </DialogDescription>
         </DialogHeader>
-        <TabsList className="h-auto w-full flex-col items-stretch gap-1 bg-transparent p-0">
+        <TabsList className={side.list}>
           <TabsTrigger value="steps" className={navItem}><ListChecks />Steps<span className="ms-auto text-xs text-muted-foreground tabular-nums">{ph.items.length}</span></TabsTrigger>
           <TabsTrigger value="about" className={navItem}><BookOpen />About</TabsTrigger>
         </TabsList>
-        <div className="mt-auto grid gap-1">
+        <div className={side.foot}>
           {canWrite && !ph.mine && !ph.later && <Skip id={ph.id} skipped={ph.skipped != null} />}
           <button type="button" onClick={() => removeLocal(ph.id)} className={navItem}>
             <Trash2 />{local.phases.some((p) => p.id === ph.id) ? "Delete phase" : "Hide in this browser"}
@@ -442,14 +436,7 @@ function authors(face: (name: string) => string) {
   }))
 }
 
-const hex = (h: number, s: number, l: number) => {
-  const f = (n: number) => { const k = (n + h / 30) % 12, c = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(c * 255).toString(16).padStart(2, "0") }
-  return `#${f(0)}${f(8)}${f(4)}`
-}
-const PHASE_ITEMS = DATA.phases.map((ph, i) => {
-  const h = (i * 360) / DATA.phases.length
-  return { label: `${num(ph.num)} ${ph.title}`, accent: hex(h, 0.85, 0.72), dark: hex(h, 0.5, 0.25), activeText: hex(h, 0.6, 0.12) }
-})
+const OVERVIEW = "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm leading-5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
 
 function Overview({ onOpen }: { onOpen: (id: string) => void }) {
   const parts = PARTS.map(([label, icon, list, tone]) => ({ label, icon, tone, n: written.filter((s) => list.includes(s.status)).length }))
@@ -458,75 +445,118 @@ function Overview({ onOpen }: { onOpen: (id: string) => void }) {
   const gaps = steps.filter((s) => s.gaps.length)
   const keys = steps.filter((s) => s.key)
   const stackAll = [...new Map(steps.flatMap((s) => s.stack).map((n) => [n.toLowerCase(), n])).values()]
-  const dark = useDark()
-  const theme = dark ? "dark" : "light"
-  const row = (s: Step, subtitle?: string) => ({ id: s.id, title: s.title, subtitle: subtitle ?? phaseOf(s.id).title, time: num(phaseOf(s.id).num) })
-  const attention = [
-    { id: "missed", label: `Missed ${missed.length}`, items: missed.map((s) => row(s)) },
-    { id: "stale", label: `Changed ${stale.length}`, items: stale.map((s) => row(s, s.stale?.replace(/[()]/g, ""))) },
-    { id: "gaps", label: `Gaps ${gaps.length}`, items: gaps.map((s) => row(s, s.gaps.join(" · "))) },
-  ]
   const people = authors(useFaces())
+  const attention: [string, string, Step[], (s: Step) => string | undefined][] = [
+    ["Missed or behind", "Not started in a phase the project has moved past.", missed, () => undefined],
+    ["Guidance changed", "Decided on an older version of the guidance.", stale, (s) => s.stale?.replace(/[()]/g, "")],
+    ["Gaps", "Something the step needs is not filled in.", gaps, (s) => s.gaps.join(" · ")],
+  ]
+  const needs = missed.length + stale.length + gaps.length
+  const tabs = [
+    ["summary", "Summary", Info, 0],
+    P && ["attention", "Needs attention", CircleAlert, needs],
+    ["phases", "Phases", Frame, DATA.phases.length],
+    keys.length > 0 && ["decisions", "Key decisions", Star, keys.length],
+    people.length > 0 && ["people", "People", Users, people.length],
+  ].filter(Boolean) as [string, string, typeof Info, number][]
+  const [tab, setTab] = useState("summary")
   return (
-    <>
-      <Head icon={<Logo />} title={<bdi>{P?.name ?? "nomiss"}</bdi>}>
-        <span className="text-sm text-muted-foreground">
-          {P ? (stage ? `Phase ${P.stage} of ${DATA.phases.length} · ${stage.title}` : "Not started") : `The blueprint: ${DATA.phases.length} phases, ${written.length} of ${steps.length} steps written`}
-        </span>
-      </Head>
-      <Body id="overview">
-        <div className="grid gap-6">
-          {P?.about && (
-            <Collapsible>
-              <CollapsibleTrigger className="group/about flex items-center gap-1.5 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                About this project<ChevronRight className="size-4 text-muted-foreground transition-transform group-data-panel-open/about:rotate-90" />
-              </CollapsibleTrigger>
-              <CollapsibleContent className="pt-2.5"><Html html={P.about} /></CollapsibleContent>
-            </Collapsible>
-          )}
-          {stackAll.length > 0 && <Section title="Stack"><Stack names={stackAll} /></Section>}
-          {P && (
-            <Section title="Progress">
-              <div role="img" aria-label={parts.map((p) => `${p.n} ${p.label}`).join(", ")} className="flex h-2 overflow-hidden rounded-full bg-muted">
-                {parts.filter((p) => p.n).map((p) => <span key={p.label} className={p.tone} style={{ width: `${(p.n / written.length) * 100}%` }} />)}
+    <Tabs value={tab} onValueChange={setTab} orientation="vertical" className={side.root}>
+      <nav className={side.nav}>
+        <DialogHeader className="gap-1 px-3 max-sm:pe-10">
+          <div className="flex items-start gap-2.5">
+            <Logo className="mt-1 size-5 shrink-0" />
+            <DialogTitle className="text-lg leading-7 font-semibold wrap-anywhere"><bdi>{P?.name ?? "nomiss"}</bdi></DialogTitle>
+          </div>
+          <DialogDescription render={<div />} className="ps-7.5 text-sm leading-6 text-muted-foreground">
+            {P ? (stage ? `Phase ${P.stage} of ${DATA.phases.length} · ${stage.title}` : "Not started") : `The blueprint: ${DATA.phases.length} phases, ${written.length} of ${steps.length} steps written`}
+          </DialogDescription>
+        </DialogHeader>
+        <TabsList className={side.list}>
+          {tabs.map(([v, label, Icon, n]) => (
+            <TabsTrigger key={v} value={v} className={navItem}><Icon />{label}{n > 0 && <span className="ms-auto text-xs text-muted-foreground tabular-nums">{n}</span>}</TabsTrigger>
+          ))}
+        </TabsList>
+      </nav>
+      <div key={tab} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">
+        <TabsContent value="summary">
+          <Pane title="Summary">
+            {P && (
+              <Row title="Progress" stack>
+                <div role="img" aria-label={parts.map((p) => `${p.n} ${p.label}`).join(", ")} className="flex h-2 overflow-hidden rounded-full bg-muted">
+                  {parts.filter((p) => p.n).map((p) => <span key={p.label} className={p.tone} style={{ width: `${(p.n / written.length) * 100}%` }} />)}
+                </div>
+                <dl className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
+                  {[...parts.filter((p) => p.n || p.icon === "missed").map((p) => [p.label, p.n, <StatusIcon key="i" status={p.icon} />] as const),
+                    ["Planned, not written", steps.length - written.length, <StatusIcon key="i" status="unwritten" />] as const,
+                  ].map(([label, n, icon]) => (
+                    <div key={label} className="flex h-8 items-center gap-2.5 text-[15px]">
+                      {icon}
+                      <dt className="flex-1">{label}</dt>
+                      <dd className="text-muted-foreground tabular-nums">{n}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </Row>
+            )}
+            {stackAll.length > 0 && <Row title="Stack" stack><Stack names={stackAll} /></Row>}
+            {P?.about && <Row title="About this project" stack><Html html={P.about} /></Row>}
+          </Pane>
+        </TabsContent>
+        <TabsContent value="attention">
+          <Pane title="Needs attention">
+            {needs === 0 ? <Row title="" stack><Empty>Nothing missed, changed or missing.</Empty></Row>
+              : attention.filter(([, , list]) => list.length).map(([title, hint, list, detail]) => (
+                <Row key={title} title={`${title} (${list.length})`} hint={hint} stack>
+                  <div className="-mx-2 grid">{list.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={detail(s)} />)}</div>
+                </Row>
+              ))}
+          </Pane>
+        </TabsContent>
+        <TabsContent value="phases">
+          <Pane title="Phases">
+            <Row title="" stack>
+              <div className="-mx-2 grid">
+                {DATA.phases.map((ph) => {
+                  const { written: w, settled: n } = settled(ph)
+                  return (
+                    <button key={ph.id} type="button" onClick={() => onOpen(ph.id)} className={OVERVIEW}>
+                      <span className="w-6 text-muted-foreground tabular-nums">{num(ph.num)}</span>
+                      <span className="min-w-0 flex-1 truncate">{ph.title}</span>
+                      {P && ph.num === P.stage && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Here</span>}
+                      <span className="text-xs text-muted-foreground tabular-nums">{ph.skipped != null ? "Skipped" : P ? `${n}/${w}` : `${w}/${ph.items.length}`}</span>
+                    </button>
+                  )
+                })}
               </div>
-              <dl className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
-                {[...parts.filter((p) => p.n || p.icon === "missed").map((p) => [p.label, p.n, <StatusIcon key="i" status={p.icon} />] as const),
-                  ["Planned, not written", steps.length - written.length, <StatusIcon key="i" status="unwritten" />] as const,
-                ].map(([label, n, icon]) => (
-                  <div key={label} className="flex h-8 items-center gap-2.5 text-base">
-                    {icon}
-                    <dt className="flex-1">{label}</dt>
-                    <dd className="text-muted-foreground tabular-nums">{n}</dd>
-                  </div>
+            </Row>
+          </Pane>
+        </TabsContent>
+        <TabsContent value="decisions">
+          <Pane title="Key decisions">
+            <Row title="" stack><div className="-mx-2 grid">{keys.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist} />)}</div></Row>
+          </Pane>
+        </TabsContent>
+        <TabsContent value="people">
+          <Pane title="People on this map">
+            <Row title="" hint="Who changed the map, from its commits. Pick one to open the step they changed last." stack>
+              <div className="-mx-2 grid">
+                {people.map((p) => (
+                  <button key={p.id} type="button" onClick={() => onOpen(p.last)} className={OVERVIEW}>
+                    <img src={p.src} alt="" className="size-8 shrink-0 rounded-full bg-muted" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium">{p.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{p.caption}</span>
+                    </span>
+                    {p.active && <span className="text-xs text-muted-foreground">This week</span>}
+                  </button>
                 ))}
-              </dl>
-            </Section>
-          )}
-          {P && (
-            <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_18.75rem]">
-              <Section title="Needs attention">
-                <LiquidTabs theme={theme} tabs={attention} rows={5} emptyText="Nothing here." onSelect={(item) => onOpen(item.id)} />
-              </Section>
-              {people.length > 0 && (
-                <Section title="People on this map">
-                  <ChatRoom theme={theme} rows={2} title="People on this map" people={people} onPick={(id) => onOpen(people.find((p) => p.id === id)!.last)} />
-                </Section>
-              )}
-            </div>
-          )}
-          <Section title="Phases">
-            <SelectionList theme={theme} label="Phases" items={PHASE_ITEMS} defaultValue={stage ? DATA.phases.indexOf(stage) : null}
-              onChange={(i) => i !== null && setTimeout(() => onOpen(DATA.phases[i].id), 350)} />
-          </Section>
-          {keys.length > 0 && (
-            <Section title={`Key decisions (${keys.length})`}>
-              <div className="-mx-2 grid">{keys.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist} />)}</div>
-            </Section>
-          )}
-        </div>
-      </Body>
-    </>
+              </div>
+            </Row>
+          </Pane>
+        </TabsContent>
+      </div>
+    </Tabs>
   )
 }
 
@@ -540,7 +570,7 @@ export function Details({ open, onClose, onOpen, onTab }: {
   const popup = useRef<HTMLDivElement>(null)
   return (
     <Dialog open={!!open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent ref={popup} initialFocus={popup} className={cn("flex h-[min(90vh,60rem)] flex-col gap-0 overflow-hidden p-0", "rounded-2xl", open?.kind !== "overview" ? "sm:max-w-[min(72rem,94vw)]" : "sm:max-w-[min(60rem,94vw)]")}>
+      <DialogContent ref={popup} initialFocus={popup} className={cn("flex h-[min(90vh,60rem)] flex-col gap-0 overflow-hidden p-0", "rounded-2xl", "sm:max-w-[min(72rem,94vw)]")}>
         {step && open?.kind === "step" && <StepView step={step} tab={open.tab} onTab={onTab} onOpen={onOpen} />}
         {open?.kind === "phase" && <PhaseView id={open.id} onOpen={onOpen} />}
         {open?.kind === "overview" && <Overview onOpen={onOpen} />}
