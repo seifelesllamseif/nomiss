@@ -84,7 +84,7 @@ fn the_commit_hook_names_the_steps_a_commit_touches() {
         ("README.md", "x"),
     ]);
     let git = |args: &[&str]| Command::new("git").arg("-C").arg(&dir).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args)
-        .env("PATH", format!("{}:{}", std::path::Path::new(env!("CARGO_BIN_EXE_nomiss")).parent().unwrap().display(), std::env::var("PATH").unwrap()))
+        .env("PATH", std::env::join_paths(std::iter::once(std::path::Path::new(env!("CARGO_BIN_EXE_nomiss")).parent().unwrap().to_path_buf()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap())
         .output().unwrap();
     git(&["init", "-q", "-b", "main"]);
     // A hook the project already has keeps every line, and nomiss runs before an exit in it could skip it.

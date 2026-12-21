@@ -535,7 +535,7 @@ fn with_review_all_a_decided_step_needs_a_fresh_review_by_someone_else() {
     git(&["commit", "-q", "-am", "review on a branch"]);
     git(&["checkout", "-q", "main"]);
     git(&["merge", "-q", "--no-edit", "side"]);
-    assert!(std::fs::read_to_string(&auth).unwrap().contains("z2\n") && std::fs::read_to_string(&auth).unwrap().contains("side99"));
+    assert!(std::fs::read_to_string(&auth).unwrap().contains("z2") && std::fs::read_to_string(&auth).unwrap().contains("side99"));
     assert_eq!(run_check(&project, &blueprint).unreviewed, ["08-implementation/auth: changed after its review"]);
     std::fs::write(&auth, reviewed.replace("## Decision\nz", "## Decision\nz2").replace("on def456", "on merged")).unwrap();
     git(&["commit", "-q", "-am", "review after the merge"]);
