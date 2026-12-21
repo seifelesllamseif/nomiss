@@ -110,15 +110,17 @@ Once it is done it gets `## Evidence`: the commit, PR or dashboard that proves
 it. Every field is in [FORMAT.md](FORMAT.md).
 
 </details>
+
 ## Quick start
 
 1. **Install.** On macOS or Linux:
 
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/packaging/install.sh | sh
-   ```
+```bash
+curl -fsSL https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/packaging/install.sh | sh
+```
 
-   Or `npm install -g nomiss`. Windows, Homebrew and the rest are in [docs/install.md](docs/install.md).
+Or `npm install -g nomiss`. Windows, Homebrew and the rest are in [docs/install.md](docs/install.md).
+
 2. **Set up the map** in your project:
 
    ```bash
