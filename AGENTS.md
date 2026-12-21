@@ -53,6 +53,10 @@ map, keeping it current around every task, and what to check before a release.
   stays under 20 KB (`tests/skill.rs`).
 - Never lose what a user wrote. A file nomiss edits keeps its encoding, line
   endings and every line it does not own; one it cannot read is left alone.
+- A change a user would notice gets a line in `CHANGELOG.md`, under the next
+  version, in plain words with a bold lead. The GitHub release and the map's
+  update list show it; `cargo test` fails if the version in `Cargo.toml` has no
+  section.
 - Before opening a PR, `cargo test` and
   `cargo clippy --all-targets -- -D warnings` pass. Say in the PR what you ran
   and what it printed, and what you could not check.

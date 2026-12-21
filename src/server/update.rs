@@ -3,7 +3,8 @@
 use super::http::respond;
 use crate::assets;
 use crate::install::{Channel, Update, release};
-use serde_json::json;
+use crate::page::markdown::to_html;
+use serde_json::{Value, json};
 use std::env;
 use std::io::{self, Write};
 use std::net::TcpStream;
@@ -12,31 +13,51 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+const CHANGELOG: &str = include_str!("../../CHANGELOG.md");
+const CHANGELOG_URL: &str = "https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/CHANGELOG.md";
 // The page reloads on every map change: look the release up once an hour, not on every load.
 const KEEP: Duration = Duration::from_secs(3600);
-static LOOKED_UP: Mutex<Option<(Instant, Result<String, String>)>> = Mutex::new(None);
+type Found = (Result<String, String>, String);
+static LOOKED_UP: Mutex<Option<(Instant, Found)>> = Mutex::new(None);
 
-fn latest(fresh: bool) -> Result<String, String> {
+/// The latest release, and the changelog from GitHub so it lists releases newer than this one (the built-in copy offline).
+fn look_up(fresh: bool) -> Found {
     let mut kept = LOOKED_UP.lock().unwrap();
     if let Some((_, found)) = kept.as_ref().filter(|(at, _)| !fresh && at.elapsed() < KEEP) {
         return found.clone();
     }
-    let found = release::latest();
+    let online = Command::new("curl").args(["-fsSL", "--max-time", "10", CHANGELOG_URL]).output().ok().filter(|o| o.status.success());
+    let changelog = online.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_else(|| CHANGELOG.into());
+    let found = (release::latest(), changelog);
     *kept = Some((Instant::now(), found.clone()));
     found
 }
 
+/// The releases a changelog lists, newest first, leaving out any written ahead of the latest release.
+fn releases(changelog: &str, latest: &str) -> Vec<Value> {
+    changelog
+        .split("\n## ")
+        .skip(1)
+        .filter_map(|part| {
+            let (head, body) = part.split_once('\n').unwrap_or((part, ""));
+            let found = re!(r"^(\d+\.\d+\.\d+)(?: \((\d{4}-\d{2}-\d{2})\))?").captures(head)?;
+            (!release::is_newer(&found[1], latest)).then(|| json!({ "version": &found[1], "date": found.get(2).map(|d| d.as_str()), "html": to_html(body.trim()) }))
+        })
+        .collect()
+}
+
 /// GET /update: this version, the latest release and how to update to it; /update?fresh looks again now.
 pub fn status(mut stream: TcpStream, fresh: bool) -> io::Result<()> {
-    let body = match latest(fresh) {
-        Err(problem) => json!({ "version": VERSION, "problem": problem }),
+    let (latest, changelog) = look_up(fresh);
+    let body = match latest {
+        Err(problem) => json!({ "version": VERSION, "problem": problem, "releases": releases(&changelog, VERSION) }),
         Ok(latest) => {
             let exe = env::current_exe().and_then(|e| e.canonicalize()).unwrap_or_default();
             let (run, how) = match Channel::detect(&exe, assets::checkout()).update(&latest) {
                 Update::Run(words) => (!cfg!(windows), words.join(" ")),
                 Update::Tell(how) => (false, how),
             };
-            json!({ "version": VERSION, "latest": latest, "newer": release::is_newer(&latest, VERSION), "run": run, "how": how })
+            json!({ "version": VERSION, "latest": latest, "newer": release::is_newer(&latest, VERSION), "run": run, "how": how, "releases": releases(&changelog, &latest) })
         }
     };
     respond(&mut stream, 200, Some("application/json"), &body.to_string())
@@ -71,4 +92,19 @@ fn restart() {
 fn restart() {
     println!("updated from the page; run nomiss serve again to use it");
     std::process::exit(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_changelog_lists_this_version_and_hides_releases_not_out_yet() {
+        let listed = releases(CHANGELOG, VERSION);
+        assert_eq!(listed[0]["version"], VERSION, "CHANGELOG.md needs a section for {VERSION} before it is released");
+        assert!(listed[0]["date"].is_string() && listed[0]["html"].as_str().unwrap().contains("<li>"));
+        let ahead = "# Changelog\n\n## 9.9.9 (2099-01-01)\n\n- **Later.** Not out.\n\n## 0.1.0\n\n- First.\n";
+        let shown: Vec<_> = releases(ahead, "0.2.0").iter().map(|r| r["version"].clone()).collect();
+        assert_eq!(shown, ["0.1.0"]);
+    }
 }

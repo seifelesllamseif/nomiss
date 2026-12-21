@@ -8,8 +8,6 @@ import "./reader-card.css";
 export type ReaderCardProps = {
   theme?: "light" | "dark";
 
-  fill?: boolean;
-
   title: string;
 
   kicker?: string;
@@ -54,7 +52,6 @@ function ProgressiveBlur({ edge, className = "" }: { edge: "top" | "bottom"; cla
 
 export default function ReaderCard({
   theme = "light",
-  fill = false,
   title,
   kicker,
   excerpt: excerptText,
@@ -466,7 +463,7 @@ export default function ReaderCard({
   }, []);
 
   return (
-    <div ref={rootRef} className="prc" data-theme={theme} data-fill={fill || undefined}>
+    <div ref={rootRef} className="prc" data-theme={theme}>
       <div className="prc__ambient" aria-hidden="true">
         <span className="prc__orb prc__orb--a" />
         <span className="prc__orb prc__orb--b" />

@@ -209,6 +209,20 @@ function Tasks({ step }: { step: Step }) {
   )
 }
 
+// The guidance as a card: its title and what breaks; Open expands it into a reader with nothing else around it.
+function GuideCard({ step }: { step: Step }) {
+  const dark = useDark()
+  const ph = phaseOf(step.id)
+  const html = [["What breaks", step.story], ["Purpose", step.purpose], ...step.guide.filter(([k, v]) => v && k !== "From experience")]
+    .map(([k, v]) => v && `<h3>${k}</h3>${v}`).join("")
+  return (
+    <div className="overflow-hidden rounded-[28px] [&>.prc]:h-[34rem]">
+      <ReaderCard theme={dark ? "dark" : "light"} title={step.title} kicker={`${num(ph.num)} ${ph.title} · Guidance v${step.version ?? 1}`}
+        excerpt={step.story.replace(/<[^>]+>/g, "")} html={html} />
+    </div>
+  )
+}
+
 function Dictate({ id, onClose }: { id: string; onClose: () => void }) {
   const dark = useDark()
   return (
@@ -220,22 +234,6 @@ function Dictate({ id, onClose }: { id: string; onClose: () => void }) {
   )
 }
 
-function Reader({ step, onClose }: { step: Step; onClose: () => void }) {
-  const box = useRef<HTMLDivElement>(null)
-  const dark = useDark()
-  const ph = phaseOf(step.id)
-  const html = [["What breaks", step.story], ["Purpose", step.purpose], ...step.guide.filter(([k, v]) => v && k !== "From experience")]
-    .map(([k, v]) => v && `<h3>${k}</h3>${v}`).join("")
-
-  useEffect(() => { box.current?.querySelector<HTMLButtonElement>(".prc__open")?.click() }, [])
-  return (
-    <div ref={box} className="absolute inset-y-0 start-72 end-0 z-20">
-      <ReaderCard fill theme={dark ? "dark" : "light"} title={step.title} kicker={`${num(ph.num)} ${ph.title} · Guidance v${step.version ?? 1}`}
-        excerpt={step.story.replace(/<[^>]+>/g, "")} html={html}
-        onOpenChange={(open) => { if (!open) setTimeout(onClose, 450) }} />
-    </div>
-  )
-}
 
 function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (t: Tab) => void; onOpen: (id: string) => void }) {
   const ph = phaseOf(step.id)
@@ -249,7 +247,6 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
     setTimeout(() => setCopied(""), 1200)
   }
   const conns = links(step).filter(([, ids]) => ids.length)
-  const [reading, setReading] = useState(false)
   const [talking, setTalking] = useState(false)
   const readGuide = <Button variant="outline" onClick={() => onTab("guidance")}>Read the guidance</Button>
   const counts: Partial<Record<Tab, number>> = { connections: conns.reduce((n, [, ids]) => n + ids.length, 0), history: step.history.length > 1 ? step.history.length : 0 }
@@ -263,7 +260,6 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
   ].filter(Boolean) as [string, string, React.ReactNode][]
   return (
     <Tabs value={tab} onValueChange={(v) => onTab(v as Tab)} orientation="vertical" className={side.root}>
-      {reading && <Reader step={step} onClose={() => setReading(false)} />}
       {talking && <Dictate id={step.id} onClose={() => setTalking(false)} />}
       <nav className={side.nav}>
         <DialogHeader className="gap-1 px-3 max-sm:pe-10">
@@ -323,8 +319,9 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
           </Pane>
         </TabsContent>
         <TabsContent value="guidance">
-          <Pane title="Guidance" action={step.written && <Tip label="Read it all, without the rest"><Button variant="ghost" size="icon" aria-label="Read it all" onClick={() => setReading(true)}><BookOpen /></Button></Tip>}>
+          <Pane title="Guidance">
             {!step.written ? <Row title="Not written yet" hint="This step has no guidance in the blueprint yet."><span /></Row> : <>
+              <Row title="" stack><GuideCard step={step} /></Row>
               {step.story && <Row title="What breaks" stack><Html html={step.story} /></Row>}
               {step.purpose && <Row title="Purpose" stack><Html html={step.purpose} /></Row>}
               {step.guide.map(([k, v]) => (v || k === "From experience") && (

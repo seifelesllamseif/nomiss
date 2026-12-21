@@ -5,7 +5,7 @@ cannot.
 
 1. If there is no `map/MAP.md`, run `nomiss init`. Write two or three
    sentences under its heading: what the project is, who uses it, whether it is
-   live. Then find what runs: the branch the deploy workflow ships from. If it
+   live, with the one thing a reader must not miss in `==like this==`. Then find what runs: the branch the deploy workflow ships from. If it
    is not the checkout (a stale `main`, production on `production`), survey
    that branch with `git show <branch>:<file>` without switching the checkout
    (it may hold uncommitted work), cite it as `<branch>:<file>`,
@@ -63,7 +63,8 @@ cannot.
    to, then tell the user which files are now redundant. Delete them only when
    asked. Conventions any change could break (money in cents, one source of
    content) go under **Rules** in `map/MAP.md`, known traps under
-   **Pitfalls**, each ending with its step.
+   **Pitfalls**, each ending with its step and with the few words that carry
+   it in `==like this==`.
 8. Run `nomiss check` and report the result, then say where the map came
    from: the steps read from the code, the steps the user answered, and the
    questions still open. Never write a guess as a decision.

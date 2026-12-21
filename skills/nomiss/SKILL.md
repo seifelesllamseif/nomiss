@@ -52,6 +52,7 @@ Before:
 5. Run `nomiss working <phase>/<step> --as <your name>` for the main step the
    task touches, every task, even a small one and even with no map page open:
    whoever opens the map sees who is on what. A subagent uses its own name.
+   When the task ends, run `nomiss working --done --as <your name>`.
 
 While working, record decisions in their step as you make them. If the work
 changes a decision recorded elsewhere, update that step too.
@@ -83,7 +84,8 @@ After:
 - A trap this task hit that the next task would hit too goes under
   **Pitfalls** in `map/MAP.md`; a rule the user sets for all work ("always",
   "never") goes under **Rules**. One line each, ending with the step it
-  belongs to in brackets, and that step's **Decision** says the same. How
+  belongs to in brackets, and that step's **Decision** says the same. Wrap
+  the few words that carry it in `==like this==`: the map highlights them. How
   agents should work belongs in AGENTS.md, not here.
 - Moved into a new phase (first deploy, launch, first users)? Raise `stage`
   and say so.

@@ -179,13 +179,15 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
     }
     const up = () => {
 
-      if (drag && !viewport.moved) drag.hit ? drag.hit.click() : live.current.tool === "move" && !live.current.space && live.current.onBackground()
+      if (drag && !viewport.moved) drag.hit ? drag.hit.click() : live.current.onBackground()
       drag = null
       setGrabbing(false)
     }
     const typing = (e: KeyboardEvent) => e.target instanceof Element && e.target.closest("input, textarea, [role=dialog]")
-    const kd = (e: KeyboardEvent) => { if (e.code === "Space" && !e.repeat && !typing(e) && e.target === document.body) { e.preventDefault(); setSpace(true) } }
-    const ku = (e: KeyboardEvent) => { if (e.code === "Space") setSpace(false) }
+    // Space pans from the canvas or a focused card too (focus returns to the card when its dialog closes): it must not press the card.
+    const onCanvas = (e: KeyboardEvent) => e.target === document.body || (e.target instanceof Element && !!e.target.closest("[data-hit]"))
+    const kd = (e: KeyboardEvent) => { if (e.code === "Space" && !typing(e) && onCanvas(e)) { e.preventDefault(); if (!e.repeat) setSpace(true) } }
+    const ku = (e: KeyboardEvent) => { if (e.code === "Space") { if (onCanvas(e)) e.preventDefault(); setSpace(false) } }
     el.addEventListener("wheel", wheel, { passive: false })
     el.addEventListener("pointerdown", down)
     el.addEventListener("pointermove", move)

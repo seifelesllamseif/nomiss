@@ -1,0 +1,50 @@
+# Changelog
+
+What changed in each release, newest first. The map page shows these when it
+checks for updates, and each release on GitHub carries its section.
+
+## 0.2.16 (2026-12-21)
+
+- **Update from the map.** The version at the bottom of the sidebar checks for a new release, lists what changed, and updates when you hold the button. The map starts again on the new version by itself.
+- **The project dialog has tabs.** Summary, Needs attention, Phases, Key decisions and People, like the step and phase dialogs, with plain lists.
+- **Guidance opens from a card.** The Guidance tab starts with a card that expands into a reader with nothing else around it.
+- **Highlights in the summary.** The words that matter in About, Rules and Pitfalls are highlighted, as in the guidance.
+- **Dialogs fit a phone.** The tabs sit in a row above the content.
+- **A quieter bottom bar.** Zoom is back at the top; the theme and minimap live in Settings.
+- **The hand tool only moves.** A click picks a step and shows its connections, without opening it; holding Space works the same, even right after closing a dialog.
+- **You are here stays on one line.**
+
+## 0.2.15 (2026-12-21)
+
+- **See who is working.** Agents report the step they are on, and the map shows a star on its card, a strip above the toolbar and a list of agents and steps edited lately.
+- **A bigger bottom bar** with zoom, theme, minimap and auto layout, that drops tools on small screens.
+- **Almost no CPU when idle.** With no map page open, nomiss serve stops watching files.
+- **A lighter skill.** Agents read 40% less of it on every task.
+- **New guidance** from comparing the blueprint with ByteByteGo's guides: concurrent writes, cookie sessions, half-finished workflows, ledgers, scoped keys, field encryption and more.
+- **Diagrams and design files.** Keep diagrams as text in the repository, and design files in a workspace the team owns. New catalog lists of architecture styles, diagram tools and design tools.
+
+## 0.2.14 (2026-12-21)
+
+- **Choose where the code lives.** The repository and documentation steps ask for the Git host on purpose and one home per kind of document, with a catalog of hosts.
+
+## 0.2.13 (2026-12-21)
+
+- **Tasks are a checklist.** Round checks that fill, a strike across done lines and a done count.
+- **Stopping asks first,** and says how to open the map again.
+- **Help sits in the sidebar footer** beside Settings and the version.
+
+## 0.2.12 (2026-12-20)
+
+- **New steps for agents and installs.** Agent readiness covers what agents need to use a site; installable web app covers the manifest and icons. Link previews join acquisition.
+- **Phases have tabs** like steps, and the guidance highlight scrolls with its text.
+- **Catalog additions:** agent-readiness checkers, link preview tools and agent skills for review, accessibility and UI polish.
+
+## 0.2.11 (2026-12-20)
+
+- **A clearer command line.** Help lists usage, commands and options; a typo gets a suggestion of what you meant.
+
+## 0.2.10 (2026-12-20)
+
+- **Check maps on pull requests** with the nomiss GitHub Action.
+- **Release retrospectives** and notarized desktop apps join the blueprint.
+- **Notes keep Windows line endings,** and skipping a phase never overwrites one you wrote.

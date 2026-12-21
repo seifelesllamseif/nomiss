@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
   ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor,
-  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, WandSparkles } from "lucide-react"
+  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, RefreshCw, WandSparkles } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -105,7 +105,9 @@ export function App() {
     select(id, pan)
     setOpen(isPhase(id) ? { kind: "phase", id } : { kind: "step", id, tab: tab.current })
   }, [select])
-  const onStep = useCallback((id: string) => openStep(id, false), [openStep])
+  // The hand tool (or holding Space) only moves the canvas: a click picks the card and shows its connections, no dialog.
+  const onStep = useCallback((id: string) => (viewport.hand ? select(id) : openStep(id, false)), [openStep, select])
+  const onPhase = useCallback((id: string) => (viewport.hand ? select(id) : openStep(id)), [openStep, select])
   const overview = () => setOpen({ kind: "overview" })
   const toggleMin = () => setMin((m) => !m)
   const flash = (t: string) => { setCopied(t); setTimeout(() => setCopied(""), 1200) }
@@ -164,7 +166,7 @@ export function App() {
   return (
     <div className="relative h-dvh overflow-hidden bg-muted text-sm dark:bg-background">
       <Canvas tool={tool} onBackground={() => select(null)}>
-        <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={openStep} />
+        <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={onPhase} />
       </Canvas>
 
       <Sidebar min={min} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settingsRef={settingsRef} onSettings={() => setSettings(true)} onAddPhase={() => setAdding(true)} />
@@ -432,9 +434,35 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
   )
 }
 
-type Release = { version: string; latest?: string; newer?: boolean; run?: boolean; how?: string; problem?: string }
+type Note = { version: string; date?: string; html: string }
+type Release = { version: string; latest?: string; newer?: boolean; run?: boolean; how?: string; problem?: string; releases?: Note[] }
 
-// The version in the sidebar footer; served, it checks for a new release and can update to it.
+const DAY = 24 * 3600e3
+const ago = (date?: string) => {
+  if (!date) return ""
+  const days = Math.round((new Date(new Date().toDateString()).getTime() - new Date(date + "T00:00").getTime()) / DAY)
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : new Date(date + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })
+}
+
+const HOLD_MS = 1200
+// Updating restarts the map, so it waits for a deliberate hold, not a stray click.
+function HoldButton({ onDone, label, children }: { onDone: () => void; label: string; children: React.ReactNode }) {
+  const [held, setHeld] = useState(false)
+  const timer = useRef(0)
+  const start = () => { setHeld(true); timer.current = window.setTimeout(onDone, HOLD_MS) }
+  const stop = () => { setHeld(false); clearTimeout(timer.current) }
+  const key = (e: React.KeyboardEvent) => e.key === " " || e.key === "Enter"
+  return (
+    <Button onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+      onKeyDown={(e) => { if (key(e)) { e.preventDefault(); if (!e.repeat) start() } }} onKeyUp={(e) => key(e) && stop()}
+      aria-label={label} className="relative overflow-hidden select-none">
+      <span aria-hidden className={cn("absolute inset-y-0 start-0 bg-primary-foreground/25", held ? "w-full transition-[width] ease-linear" : "w-0 transition-[width] duration-200")} style={held ? { transitionDuration: `${HOLD_MS}ms` } : undefined} />
+      <span className="relative">{held ? "Keep holding…" : children}</span>
+    </Button>
+  )
+}
+
+// The version in the sidebar footer; served, it checks for a new release, lists what changed and can update to it.
 function Version() {
   const [info, setInfo] = useState<Release | null>(null)
   const [state, setState] = useState<"" | "checking" | "updating" | "restarting" | "failed" | "gone">("")
@@ -444,6 +472,8 @@ function Version() {
   useEffect(() => { if (canWrite) check(false) }, [])
   const label = <span className="tabular-nums">v{DATA.version}</span>
   if (!canWrite) return <span className="px-2 text-xs text-muted-foreground">{label}</span>
+  const busy = state === "checking" || state === "updating" || state === "restarting"
+  const recheck = () => { setState("checking"); check(true).finally(() => setState("")) }
   const update = async () => {
     setState("updating")
     try {
@@ -461,32 +491,48 @@ function Version() {
       .catch(() => (Date.now() - since > 60000 ? setState("gone") : setTimeout(wait, 1000)))
     setTimeout(wait, 1000)
   }
-  const busy = state === "checking" || state === "updating" || state === "restarting"
+  const title = state === "checking" ? "Checking for updates…"
+    : state === "updating" ? `Updating to ${info?.latest}…`
+    : state === "restarting" ? `Starting nomiss ${info?.latest}…`
+    : state === "failed" ? "The update failed"
+    : state === "gone" ? "nomiss did not start again"
+    : info?.problem ? "Could not check for updates"
+    : info?.newer ? `nomiss ${info.latest} is out` : "Up to date"
   return (
-    <Popover onOpenChange={(open) => { if (open && !busy) { setState("checking"); check(true).finally(() => setState("")) } }}>
+    <Popover onOpenChange={(open) => { if (open && !busy) recheck() }}>
       <Tip label={info?.newer ? `nomiss ${info.latest} is out` : "Check for updates"} side="top">
         <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={`Version ${DATA.version}, check for updates`} className="gap-1.5 px-2 text-xs text-muted-foreground" />}>
           {label}{info?.newer && <span aria-hidden className="size-1.5 rounded-full bg-info" />}
         </PopoverTrigger>
       </Tip>
-      <PopoverContent side="top" align="start" sideOffset={12} className="w-80 gap-3 p-4">
-        {state === "checking" ? <p className="text-sm text-muted-foreground">Checking for updates…</p>
-          : state === "updating" ? <p className="text-sm text-muted-foreground">Updating to {info?.latest}…</p>
-          : state === "restarting" ? <p className="text-sm text-muted-foreground">Updated. Starting nomiss {info?.latest}; the page reloads when it is up.</p>
-          : state === "gone" ? <p className="text-sm">The update ran, but nomiss did not start again. Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code>.</p>
-          : state === "failed" ? <>
-            <p className="text-sm font-medium">The update failed</p>
-            <pre className="max-h-48 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">{output}</pre>
-          </>
-          : !info ? null
-          : info.problem ? <p className="text-sm text-muted-foreground">{info.problem}</p>
-          : !info.newer ? <p className="text-sm">nomiss {info.version} is the latest release.</p>
-          : <>
-            <p className="text-sm"><span className="font-medium">nomiss {info.latest} is out.</span> This is {info.version}.</p>
-            {info.run
-              ? <Button onClick={update} className="self-start">Update to {info.latest}</Button>
-              : <p className="text-sm text-muted-foreground">Update it with: <code className="rounded bg-muted px-1.5 py-0.5 break-words">{info.how}</code></p>}
-          </>}
+      <PopoverContent side="top" align="start" sideOffset={12} className="w-96 max-w-[calc(100vw-2rem)] gap-0 p-0">
+        <div className="grid gap-0.5 px-4 pt-4 pb-3">
+          <p className="font-semibold" aria-live="polite">{title}</p>
+          <p className="text-xs text-muted-foreground">nomiss {DATA.version}</p>
+        </div>
+        <div className="max-h-[min(24rem,55vh)] overflow-y-auto px-4 pb-3">
+          {state === "failed" && <pre className="mb-3 max-h-48 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">{output}</pre>}
+          {state === "gone" && <p className="mb-3 text-sm">The update ran. Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> to open the map again.</p>}
+          {info?.problem && <p className="mb-3 text-sm text-muted-foreground">{info.problem}</p>}
+          {info?.newer && !info.run && <p className="mb-3 text-sm text-muted-foreground">Update it with: <code className="rounded bg-muted px-1.5 py-0.5 break-words">{info.how}</code></p>}
+          <div className="grid gap-4">
+            {info?.releases?.map((r, i, all) => (
+              <section key={r.version} className="grid gap-1.5">
+                <h3 className="flex items-baseline gap-2 text-sm">
+                  <span className="font-semibold tabular-nums">{r.version}</span>
+                  <span className="text-xs text-muted-foreground">{ago(r.date)}</span>
+                  {r.version === DATA.version ? <span className="flex items-center gap-1 text-xs text-success"><Check className="size-3.5" />This one</span>
+                    : i < all.findIndex((x) => x.version === DATA.version) && <span className="text-xs font-medium text-info">New</span>}
+                </h3>
+                <div className="text-sm leading-6 text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground [&_li]:my-1 [&_ul]:list-disc [&_ul]:ps-5 [&_ul]:marker:text-muted-foreground/60" dangerouslySetInnerHTML={{ __html: r.html }} />
+              </section>
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center justify-end gap-2 border-t p-3">
+          <Button variant="outline" disabled={busy} onClick={recheck}><RefreshCw className={cn(state === "checking" && "animate-spin motion-reduce:animate-none")} />Check now</Button>
+          {info?.newer && info.run && !busy && state !== "gone" && <HoldButton onDone={update} label={`Hold to update to ${info.latest}`}>Hold to update</HoldButton>}
+        </div>
       </PopoverContent>
     </Popover>
   )
