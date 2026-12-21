@@ -27,7 +27,7 @@ import { ExportDialog, quickExport, scopeName } from "@/export"
 import { SettingsDialog } from "@/settings"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
-import { CURRENT, DATA, P, canWrite, linkTo, stopServer, num, outOfScope, phaseOf, stage, stepById, statusOf, versionsOf, steps, useViewing, viewAt } from "@/data"
+import { CURRENT, DATA, P, canWrite, linkTo, stopServer, write, num, outOfScope, phaseOf, stage, stepById, statusOf, versionsOf, steps, useViewing, viewAt } from "@/data"
 import { toggleTheme, useDark } from "@/theme"
 
 const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -423,12 +423,72 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
           </div>
           <footer className="flex shrink-0 items-center gap-1 border-t p-2">
             <Button ref={settingsRef} variant="ghost" onClick={onSettings} className="flex-1 justify-start px-2 text-muted-foreground"><Settings />Settings</Button>
+            <Version />
             <Help />
-            <span className="px-2 text-xs text-muted-foreground tabular-nums">v{DATA.version}</span>
           </footer>
         </>
       )}
     </aside>
+  )
+}
+
+type Release = { version: string; latest?: string; newer?: boolean; run?: boolean; how?: string; problem?: string }
+
+// The version in the sidebar footer; served, it checks for a new release and can update to it.
+function Version() {
+  const [info, setInfo] = useState<Release | null>(null)
+  const [state, setState] = useState<"" | "checking" | "updating" | "restarting" | "failed" | "gone">("")
+  const [output, setOutput] = useState("")
+  const check = (fresh: boolean) => fetch(fresh ? "/update?fresh" : "/update").then((r) => r.json()).then(setInfo)
+    .catch(() => setInfo({ version: DATA.version, problem: "The server did not answer." }))
+  useEffect(() => { if (canWrite) check(false) }, [])
+  const label = <span className="tabular-nums">v{DATA.version}</span>
+  if (!canWrite) return <span className="px-2 text-xs text-muted-foreground">{label}</span>
+  const update = async () => {
+    setState("updating")
+    try {
+      await write("update", {})
+    } catch (error) {
+      const text = error instanceof Error ? error.message : ""
+      setOutput((() => { try { return JSON.parse(text).output } catch { return text } })() || "The update did not run.")
+      return setState("failed")
+    }
+    // The server starts again on the new version: reload once it answers with it.
+    setState("restarting")
+    const since = Date.now()
+    // A server too old to know /update answers 404: it is up, so reload.
+    const wait = () => fetch("/update").then((r) => (r.status === 404 ? { version: "" } : r.json())).then((now: Release) => now.version !== DATA.version ? location.reload() : Promise.reject())
+      .catch(() => (Date.now() - since > 60000 ? setState("gone") : setTimeout(wait, 1000)))
+    setTimeout(wait, 1000)
+  }
+  const busy = state === "checking" || state === "updating" || state === "restarting"
+  return (
+    <Popover onOpenChange={(open) => { if (open && !busy) { setState("checking"); check(true).finally(() => setState("")) } }}>
+      <Tip label={info?.newer ? `nomiss ${info.latest} is out` : "Check for updates"} side="top">
+        <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={`Version ${DATA.version}, check for updates`} className="gap-1.5 px-2 text-xs text-muted-foreground" />}>
+          {label}{info?.newer && <span aria-hidden className="size-1.5 rounded-full bg-info" />}
+        </PopoverTrigger>
+      </Tip>
+      <PopoverContent side="top" align="start" sideOffset={12} className="w-80 gap-3 p-4">
+        {state === "checking" ? <p className="text-sm text-muted-foreground">Checking for updates…</p>
+          : state === "updating" ? <p className="text-sm text-muted-foreground">Updating to {info?.latest}…</p>
+          : state === "restarting" ? <p className="text-sm text-muted-foreground">Updated. Starting nomiss {info?.latest}; the page reloads when it is up.</p>
+          : state === "gone" ? <p className="text-sm">The update ran, but nomiss did not start again. Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code>.</p>
+          : state === "failed" ? <>
+            <p className="text-sm font-medium">The update failed</p>
+            <pre className="max-h-48 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">{output}</pre>
+          </>
+          : !info ? null
+          : info.problem ? <p className="text-sm text-muted-foreground">{info.problem}</p>
+          : !info.newer ? <p className="text-sm">nomiss {info.version} is the latest release.</p>
+          : <>
+            <p className="text-sm"><span className="font-medium">nomiss {info.latest} is out.</span> This is {info.version}.</p>
+            {info.run
+              ? <Button onClick={update} className="self-start">Update to {info.latest}</Button>
+              : <p className="text-sm text-muted-foreground">Update it with: <code className="rounded bg-muted px-1.5 py-0.5 break-words">{info.how}</code></p>}
+          </>}
+      </PopoverContent>
+    </Popover>
   )
 }
 

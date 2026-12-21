@@ -367,7 +367,7 @@ src/
   store/      the blueprint and a project's map, loaded from disk
   check/      what is missed, behind, stale or unproven
   page/       the data the page shows, and the page itself
-  server/     the live page: HTTP, the writes it allows, file watching
+  server/     the live page: HTTP, the writes it allows, file watching, updating from the page
   install/    how this copy was installed, how to update it, the latest release
   helpers/    files, git, paths, text
   activity.rs what agents say they are on, kept in the temp folder, never in git
@@ -424,6 +424,10 @@ thinks and throws sparks while its file changes. A strip above the bottom
 toolbar says what each agent is doing, and the sphere at the top right opens
 the list of agents with the steps edited lately, even ones no agent reported.
 Reports live in the system's temp folder, one file per project, never in git.
+
+The version at the bottom of the sidebar checks for a new release (a dot marks
+one) and updates the way nomiss was installed, then starts the new nomiss on
+the same port and reloads the page.
 
 What is on it:
 

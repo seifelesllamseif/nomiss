@@ -123,7 +123,7 @@ export const links = (s: Step) => [
 export const linkTo = (id: string) => location.origin + location.pathname + location.search + "#" + id
 
 export const canWrite = !!(window as { NOMISS_WRITE?: boolean }).NOMISS_WRITE
-export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "stop", body: Record<string, unknown>) {
+export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "stop" | "update", body: Record<string, unknown>) {
   const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   if (!r.ok) throw new Error(await r.text())
 }

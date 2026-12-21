@@ -23,6 +23,9 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
     if request.url == "/activity" {
         return activity(stream, project);
     }
+    if request.url == "/update" || request.url == "/update?fresh" {
+        return super::update::status(stream, request.url.ends_with("fresh"));
+    }
     if let Some(kind) = api_kind(&request) {
         return write(stream, &request, &kind, project);
     }
@@ -46,7 +49,7 @@ fn api_kind(request: &Request) -> Option<String> {
     if request.method != "POST" {
         return None;
     }
-    re!(r"^/api/(task|note|skip|phase|step|stop)$").captures(&request.url).map(|c| c[1].to_string())
+    re!(r"^/api/(task|note|skip|phase|step|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
 }
 
 fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path) -> io::Result<()> {
@@ -56,6 +59,9 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path) -
     let Some(body) = request.body(&mut stream)? else { return Ok(()) };
     if kind == "stop" {
         return stop(stream);
+    }
+    if kind == "update" {
+        return super::update::run(stream);
     }
     let target = Target { map: project.join("map"), blueprint: assets::home().join("blueprint") };
     let result = serde_json::from_slice::<Value>(&body)

@@ -1,6 +1,7 @@
 pub mod actions;
 mod http;
 mod routes;
+mod update;
 mod watch;
 
 use crate::assets;
