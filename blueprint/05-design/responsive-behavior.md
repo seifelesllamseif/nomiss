@@ -1,6 +1,6 @@
 ---
 title: Responsive behavior
-version: 1
+version: 2
 for: [web, mobile, desktop, game, extension]
 changeability: moderate
 ongoing: true
@@ -30,6 +30,8 @@ instead of one-off fixes.
   reader.
 - Give touch targets room, and every hover action a tap and keyboard
   equivalent.
+- Check the widths between breakpoints and, if tablets are in the range,
+  tablet sizes in both orientations, not only the narrowest and widest.
 - Handle real-device details: on-screen keyboards, safe areas, mobile
   viewport height, zoom and text size, right-to-left if required.
 
@@ -50,6 +52,8 @@ instead of one-off fixes.
 
 - Every core screen works at the narrowest supported width with no horizontal
   page scrolling, checked on a real phone.
+- If tablets are in the range, every core screen works at tablet sizes in
+  both orientations, checked on a real tablet.
 - Every action available by hover can be reached by tap and keyboard.
 - Pages stay usable at the zoom level the accessibility target requires.
 

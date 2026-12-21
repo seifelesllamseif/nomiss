@@ -5,6 +5,7 @@ checks for updates, and each release on GitHub carries its section.
 
 ## 0.2.20
 
+- **Works in Safari, not only where you built it.** The compatibility step (now version 2) asks to check each newer CSS and script feature against the oldest browser of each engine you support before using it, with a fallback or without it, to check animations and scrolling for lag on each engine on a real device, to run the browser tests on every engine, and to make the wide layout work by touch for tablets that ask for the desktop site. The responsive behavior step (now version 2) asks to check the widths between breakpoints and, where tablets are supported, both orientations on a real tablet. The catalog lists feature support tables, linters and ways to test on devices you do not have.
 - **No fake testimonials or frozen numbers on the site.** The conversion step (now version 2) asks to show only testimonials, reviews, logos and results that are real and agreed to, and to take every number on a public page from its source when the page is built or loaded: user counts from the data, rounded down to the last milestone if you show round figures, and the year from the current date. A figure that cannot be live names its source and when it was checked. The frontend step (now version 3) counts a prototype's sample testimonials and figures as placeholders, so the search for placeholders before release finds them. Maps that decided these steps on the old versions show them as stale.
 
 ## 0.2.19 (2026-12-21)

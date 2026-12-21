@@ -1,6 +1,6 @@
 ---
 title: Compatibility
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
 depends_on: [03-product-definition/non-functional-requirements, 05-design/responsive-behavior, 08-implementation/localization]
@@ -32,13 +32,23 @@ write it down, and check the product on them.
   claim to support.
 - Check right-to-left layouts on each platform (08-implementation/localization),
   forced dark mode and large system text.
-- Detect newer APIs before using them, and know what the build polyfills.
+- Before using a newer CSS or script feature, check it is supported in the
+  oldest browser of each engine you support; give it a fallback or leave it
+  out. Detect newer APIs at run time, and know what the build polyfills.
+- Supported is not smooth: check animations, scrolling, blur, shadows and
+  large images on each engine on a real device, not only in the browser you
+  build in.
+- Run the automated browser tests on every engine you support.
+- A tablet browser may ask for the desktop site: make the wide layout work by
+  touch.
 
 ## Risks
 
 - No agreed minimum, so every old-device report starts a debate.
 - A tablet layout rejected in review or stretched from the phone.
 - Engine-specific bugs found by customers.
+- A feature that works in the browser you build in, missing or slow in an
+  older version of another engine.
 - Raising the minimum OS or dropping an architecture without knowing who it
   cuts off.
 
@@ -53,6 +63,9 @@ write it down, and check the product on them.
 - The main flows have been checked on the oldest supported OS, on each
   platform's forced browser engine, on a low-end device, and on a tablet if
   tablets are supported.
+- Every newer CSS and script feature in use is supported by the oldest
+  browser of each engine you support, or has a fallback.
+- Animations and scrolling stay smooth on each engine, on a real device.
 - Right-to-left layouts have been checked on each platform, if any locale
   needs them.
 
