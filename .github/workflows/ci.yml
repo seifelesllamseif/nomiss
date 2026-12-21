@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: a fresh map, which check must fail
         run: |
-          mkdir map
+          rm -rf map && mkdir map  # this repo keeps its own map; the test needs a fresh one
           printf -- '---\nstage: 2\ntypes: [web]\nfeatures: []\n---\n\n# demo\n\nA demo.\n' > map/MAP.md
       - id: check
         uses: ./
