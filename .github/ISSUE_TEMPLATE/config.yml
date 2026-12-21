@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/seifelesllamseif/nomiss/security/advisories/new
+    about: Report it privately, not in a public issue.
+  - name: How do I...?
+    url: https://github.com/seifelesllamseif/nomiss/blob/main/docs/usage.md
+    about: Every command, the live page and what check reports.

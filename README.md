@@ -252,7 +252,9 @@ experience is still empty.
 
 Improvements to the blueprint, the catalog and the tool are welcome. Read
 [CONTRIBUTING.md](CONTRIBUTING.md) first: the rules for writing a step, and the
-checks a pull request must pass.
+checks a pull request must pass. Everyone here follows the
+[code of conduct](CODE_OF_CONDUCT.md). Found a security problem? Report it
+privately, as [SECURITY.md](SECURITY.md) says, not in an issue.
 
 ## License
 

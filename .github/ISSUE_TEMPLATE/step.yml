@@ -1,0 +1,24 @@
+name: Blueprint step
+description: A step is missing, wrong, or its guidance led to a bad decision.
+labels: [blueprint]
+body:
+  - type: input
+    id: step
+    attributes:
+      label: Step
+      description: The step id, or the phase a new step belongs in.
+      placeholder: 06-architecture/authorization
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What should change
+      description: What the step gets wrong or leaves out, and what goes wrong for a project that follows it as it is.
+    validations:
+      required: true
+  - type: textarea
+    id: incident
+    attributes:
+      label: From experience
+      description: A real incident or near miss behind this, if there is one. Leave out client and personal details.
