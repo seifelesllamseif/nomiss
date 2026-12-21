@@ -23,16 +23,14 @@ records what *this* project decided at each step, with evidence. `nomiss check`
 lists the steps nobody has decided yet. Anyone learning reads both: the
 blueprint says what and why, real project maps show what it looked like done.
 
-Our philosophy:
-
-```text
-→ the whole life of the project, not one change
-→ decisions with evidence, not a checklist
-→ kept current by your agents, not by you
-→ plain markdown in your repo, no service, no account
-→ engineering first, with the planning and business steps it needs
-→ no dates, timelines or reminders
-```
+| nomiss is | nomiss is not |
+|---|---|
+| the whole life of the project | a tool for one change at a time |
+| decisions, each with its evidence | a checklist you tick |
+| kept current by your agents | one more file you keep up by hand |
+| plain markdown in your repo | a service, or an account |
+| engineering first, with the planning and business steps it needs | a business-plan template |
+| what is decided and what is not | a planner: no dates, timelines or reminders |
 
 ## See it in action
 
