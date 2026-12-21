@@ -1,6 +1,6 @@
 # Instructions for AI agents
 
-Two situations. Find yours.
+Two situations. In this repo both apply: it keeps its own map of nomiss as a product.
 
 ## A. You are working in a project that has a `map/` folder
 
@@ -60,3 +60,7 @@ map, keeping it current around every task, and what to check before a release.
 - Before opening a PR, `cargo test` and
   `cargo clippy --all-targets -- -D warnings` pass. Say in the PR what you ran
   and what it printed, and what you could not check.
+- This repo's own map is a project like any other: a lesson it teaches goes
+  under **For the blueprint** in its step first, then gets promoted as above.
+
+This project keeps a nomiss map in map/ at the repository root. Before any work, use the nomiss skill: `nomiss path` prints where it is installed; read skills/nomiss/SKILL.md there and follow it.
