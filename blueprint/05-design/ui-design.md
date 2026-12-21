@@ -1,6 +1,6 @@
 ---
 title: UI design
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
 for: [web, mobile, desktop, game, extension]
@@ -29,8 +29,11 @@ tokens, component states and rules, not pictures to copy.
   needed, large numbers, missing images.
 - Decide dark mode now, even if the answer is no.
 - Check font and icon licenses, and load only the weights you use.
-- Link the design files from the project map; the tokens in code are the
-  source developers use.
+- Keep design files in a workspace the team owns, not a personal account, and
+  link each core screen or flow from the project map; the tokens in code are
+  the source developers use.
+- Record which tool holds the designs and who can open them, and keep an
+  export where access could end with a person or a subscription.
 
 ## Risks
 
@@ -38,6 +41,7 @@ tokens, component states and rules, not pictures to copy.
 - Mockups with only the default state, so the rest is improvised.
 - A palette that fails contrast, found after launch.
 - Designs drawn with short text that break with real data or another language.
+- Designs in one person's account, gone when they leave or stop paying.
 
 ## Deliverables
 
@@ -49,6 +53,8 @@ tokens, component states and rules, not pictures to copy.
 - Colors, type sizes and spacing in components come from tokens, with no raw
   values outside the theme, or only documented exceptions.
 - Every interactive element has a visible focus state.
+- Someone on the team who did not make the designs opens every core screen
+  from its link in the map.
 - Text and essential icon colors pass the contrast target.
 
 ## From experience

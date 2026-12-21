@@ -74,7 +74,7 @@ enough; a step with no money or no client is `n/a`, with why.
 - **wireframes**: Ask: link to Figma or sketches, or say there were none.
 - **prototypes**: Ask: link, or none.
 - **vertical-slice**: (games) Ask: is there a first playable, and a slice at final quality? How long did its content take, and does the full game fit at that rate? Missed when full production started on an untested core loop.
-- **ui-design**: Look: Figma links in README, the token values (colour, type, spacing) in the Tailwind theme or a tokens file, and designed states (empty, loading, error).
+- **ui-design**: Look: links to the design files in the README or map, and whether they sit in a team workspace or one person's account, the token values (colour, type, spacing) in the Tailwind theme or a tokens file, and designed states (empty, loading, error).
 - **design-system**: Look: shared components in `components/ui` or a package, shadcn config, Storybook or another catalog. Tokens alone are ui-design, not a design system.
 - **responsive-behavior**: Look: breakpoints in CSS or Tailwind classes, mobile nav. Missed when pages only work wide.
 - **accessibility**: Look: semantic HTML, alt text, focus styles, `lang` and `dir`, contrast. Ask: target level (usually WCAG 2.2 AA).
@@ -85,7 +85,7 @@ enough; a step with no money or no client is `n/a`, with why.
 
 - **technology-selection**: Look: package.json (or the language's manifest), framework config, hosting config. One sentence of the stack, then why. `key: true`. List the main tools in `stack:` (framework, language, styling, database, hosting), named as on simpleicons.org; the viewer shows their logos. Hosting and services can go in `stack:` on infrastructure and integrations instead.
 - **architecture-pattern**: Look: folder structure, number of deployables. Monolith, modular monolith, services, serverless; how code is arranged inside each; direct calls or events. `key: true` when it shapes the rest.
-- **system-design**: Look: how the parts talk (API routes, queues, webhooks, CMS, third parties). Ask for a diagram link if one exists. Look for writes paired with an email, charge or event, and what happens when only one succeeds.
+- **system-design**: Look: how the parts talk (API routes, queues, webhooks, CMS, third parties). Look: diagram files in the repo (Mermaid, PlantUML, C4, .drawio) and whether recent changes updated them; ask for a link if the diagram lives elsewhere. Look for writes paired with an email, charge or event, and what happens when only one succeeds.
 - **database-design**: Look: migrations, schema files, ORM models, Supabase `supabase/migrations`; compare with the tables, functions and policies in production. Missed when there is a database and no one can name the main tables, or production has objects that exist in no migration.
 - **data-relationships**: Look: foreign keys, joins, cascades. Note what happens on delete.
 - **training-data**: (ml) Look: dataset folders, data versioning config, notebooks building splits, a datasheet. Ask: where did the data come from, may you train on it, and which version trained the live model? Missed when no one can rebuild the current model from a named dataset version.

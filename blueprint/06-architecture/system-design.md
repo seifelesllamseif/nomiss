@@ -37,12 +37,17 @@ can be reasoned about and the project can pass between people.
   decide how stale it may be, and what users see right after their own change.
 - Show hidden paths: database triggers that call out, callbacks from
   providers, scheduled jobs.
-- Keep the diagram in the repo in an editable form, and update it with the
-  change that alters it.
+- Keep the diagram in the repo as text where you can, so it changes in the
+  same pull request as the code and is reviewed with it.
+- Give the notation meaning: each shape, line and colour stands for one kind
+  of thing, with a legend, and the same levels across diagrams (the system in
+  its context, its deployables, where they run).
 
 ## Risks
 
 - A diagram drawn once and confidently wrong.
+- Boxes and arrows that mean something different in each diagram, readable
+  only by whoever drew them.
 - Long chains of calls the user waits on.
 - Calls from the database that appear in no diagram or code search.
 - Two systems writing the same data with no rule for which wins.
@@ -58,6 +63,8 @@ can be reasoned about and the project can pass between people.
 ## Done when
 
 - Every deployable and third party in the code appears on the diagram.
+- A change that alters how the parts connect updates the diagram in the same
+  pull request.
 - The main workflow can be traced through it, with a failure behaviour for
   each step.
 - Every workflow that crosses systems says what finishes or undoes a run that
