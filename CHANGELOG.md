@@ -5,6 +5,8 @@ checks for updates, and each release on GitHub carries its section.
 
 ## 0.2.16 (2026-12-21)
 
+- **The skill links on a fresh machine.** `nomiss init` used to skip the skill link when `~/.agents/skills` did not exist yet, so agents never loaded it. It now makes that folder, and links into `~/.claude/skills` wherever Claude Code is installed.
+- **A shorter check on a new map.** Steps not started are counted per phase on a few lines instead of one line each, so a new map no longer prints almost two hundred lines. `nomiss check --json` still lists every step.
 - **A new README.** A banner, a short film of the live map with agents and subagents at work, a quick start and a docs list. The reference moved out of it, nothing dropped: the file format is in `FORMAT.md` (which the skill now reads), the commands, live page and check in `docs/usage.md`, installing and removing in `docs/install.md`.
 - **Update from the map.** The version at the bottom of the sidebar checks for a new release, lists what changed, and updates when you hold the button. The map starts again on the new version by itself.
 - **Check the name before buying the domain.** Domain and DNS, and Legal and compliance, now ask your agent to check the name as social handles and in the app stores first, and to tell you what is taken with close alternatives. It warns and never blocks: a website-only product may not need the rest.

@@ -16,8 +16,9 @@ nomiss name conjugo conjugo.app   # is the name free as a domain, in the app sto
 `init` creates `map/MAP.md` and adds one line to the project's `AGENTS.md` (or
 `CLAUDE.md` if that is what it has), and to every other tracked `AGENTS.md` or
 `CLAUDE.md` in the repo, pointing at the skill. The line names no path on your
-machine, so it works for teammates, CI and cloud agents. It also links that skill into `~/.agents/skills` and
-`~/.claude/skills`, so Claude Code and Codex load it on their own. The
+machine, so it works for teammates, CI and cloud agents. It also links that skill into `~/.agents/skills`
+(made if missing) and, where Claude Code is installed, `~/.claude/skills`, so Claude Code and Codex load it
+on their own. The
 instructions live here, not in each project, so improving them improves every
 project at once. Run it twice and nothing changes. A file it cannot read as
 UTF-8 text is left as it was, and `init` then exits 1, as it does when a link
@@ -97,8 +98,9 @@ chosen before anyone writes "technology selection"): give it a file under
 - **unknown**: map files that match no step, written or planned (a typo, or a
   renamed step).
 - **blocked**, and **for the blueprint** notes waiting to be promoted.
-- **not started**: steps ahead of the stage, or in the current phase. A phase
-  marked `scope: later` is never reported.
+- **not started**: steps ahead of the stage, or in the current phase, counted
+  per phase (`--json` lists each one). A phase marked `scope: later` is never
+  reported.
 
 Last comes **NEXT**: the one step to do now, and what to do with it. Invalid
 files come first, then an unfinished `map/MAP.md` (no description yet, or no

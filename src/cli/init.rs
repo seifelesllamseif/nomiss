@@ -91,12 +91,14 @@ fn point_at_map(dir: &Path, file: &str) -> io::Result<()> {
 fn link_skill() -> bool {
     let skill = assets::home().join("skills").join("nomiss");
     let mut linked = true;
-    for dir in [user_home().join(".agents").join("skills"), user_home().join(".claude").join("skills")] {
+    // ~/.agents/skills is the folder agents share, so it is made when missing; ~/.claude/skills only where Claude Code is.
+    let (agents, claude) = (user_home().join(".agents"), user_home().join(".claude"));
+    for (dir, make) in [(agents.join("skills"), true), (claude.join("skills"), claude.is_dir())] {
         let link = dir.join("nomiss");
-        if fs::symlink_metadata(&link).is_ok() || !dir.exists() {
+        if fs::symlink_metadata(&link).is_ok() || !(make || dir.exists()) {
             continue;
         }
-        match link_dir(&skill, &link) {
+        match fs::create_dir_all(&dir).and_then(|()| link_dir(&skill, &link)) {
             Ok(()) => println!("linked the skill into {}", dir.display()),
             Err(error) => {
                 eprintln!("could not link the skill into {}: {error}", dir.display());

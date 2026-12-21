@@ -51,3 +51,25 @@ fn a_repo_inside_a_mapped_folder_gets_its_own_map() {
     assert!(out.status.success());
     assert!(inner.join("map/MAP.md").exists());
 }
+
+#[test]
+fn the_skill_is_linked_on_a_fresh_machine() {
+    let home = tree(&[]);
+    init(&tree(&[]), &home);
+    assert!(fs::symlink_metadata(home.join(".agents/skills/nomiss")).is_ok());
+    assert!(!home.join(".claude").exists(), "no Claude Code, no ~/.claude made");
+    let home = tree(&[(".claude/settings.json", "{}")]);
+    init(&tree(&[]), &home);
+    assert!(fs::symlink_metadata(home.join(".claude/skills/nomiss")).is_ok());
+}
+
+#[test]
+fn check_sums_up_the_phases_not_reached() {
+    let (home, dir) = (tree(&[]), tree(&[]));
+    init(&dir, &home);
+    let out = Command::new(env!("CARGO_BIN_EXE_nomiss")).arg("check").arg(&dir).env("HOME", &home).output().unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    let rest = &text[text.find("NOT STARTED (").expect(&text)..];
+    let block: Vec<&str> = rest.lines().take_while(|l| !l.is_empty()).collect();
+    assert!(block.len() <= 6 && block.iter().skip(1).all(|l| !l.contains('/') || l.contains("--json")), "{rest}");
+}

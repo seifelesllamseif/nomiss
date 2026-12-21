@@ -17,8 +17,12 @@ pub fn run(dir: &Path, as_json: bool) -> i32 {
         }
         println!("{}", serde_json::to_string_pretty(&out).unwrap_or_default());
     } else {
-        for (_, label, list) in sections(&report).into_iter().filter(|(_, _, list)| !list.is_empty()) {
-            println!("\n{label} ({})\n  {}", list.len(), list.join("\n  "));
+        for (key, label, list) in sections(&report).into_iter().filter(|(_, _, list)| !list.is_empty()) {
+            if key == "not_started" {
+                println!("\n{label} ({}), per phase\n  {}", list.len(), per_phase(list));
+            } else {
+                println!("\n{label} ({})\n  {}", list.len(), list.join("\n  "));
+            }
         }
         if report.is_clean() {
             println!("map is current");
@@ -27,6 +31,20 @@ pub fn run(dir: &Path, as_json: bool) -> i32 {
         }
     }
     if report.failing() { 1 } else { 0 }
+}
+
+/// One line per four phases, "06-architecture 20", instead of a line per step; --json still lists every step.
+fn per_phase(ids: &[String]) -> String {
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for id in ids {
+        let phase = id.split('/').next().unwrap_or(id);
+        match counts.last_mut() {
+            Some((last, n)) if *last == phase => *n += 1,
+            _ => counts.push((phase, 1)),
+        }
+    }
+    let cells: Vec<String> = counts.iter().map(|(phase, n)| format!("{phase} {n}")).collect();
+    cells.chunks(4).map(|row| row.join(", ")).collect::<Vec<_>>().join("\n  ") + "\n  (nomiss check --json lists each step)"
 }
 
 fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 9] {
