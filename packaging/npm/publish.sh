@@ -65,11 +65,11 @@ cat > "$main/package.json" <<JSON
 {
   "name": "nomiss",
   "version": "$version",
-  "description": "An engineering lifecycle map kept in markdown: a reusable blueprint, a per-project map your AI agents keep current, and a live local view.",
+  "description": "A record, in your repo, of everything your software project has decided, from idea to retirement, kept current by your AI coding agents.",
   "license": "MIT",
   "repository": { "type": "git", "url": "git+$repo.git" },
   "homepage": "$repo#readme",
-  "keywords": ["engineering", "lifecycle", "checklist", "ai-agents", "skill", "claude-code", "codex", "markdown"],
+  "keywords": ["engineering", "lifecycle", "agents-md", "ai-agents", "skill", "claude-code", "codex", "markdown"],
   "bin": { "nomiss": "bin/nomiss.js" },
   "files": ["bin/"],
   "optionalDependencies": { ${optional%,} }

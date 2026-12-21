@@ -132,6 +132,29 @@ approval: none          # none | required | approved
 
 Deferred and n/a are decisions, not misses: say why in **Decision**.
 
+For example, `map/06-architecture/authorization.md`, while the agent works on it:
+
+```markdown
+---
+status: in-progress
+guidance: 1
+---
+
+## Decision
+
+Every request checks, on the server, that the record belongs to the signed-in
+user's account.
+
+## Tasks
+
+- [x] Scope every query to the user's account.
+- Answer 404 when an order belongs to someone else.
+- Test that one user cannot read another's orders.
+```
+
+Once it is done it gets `## Evidence`: the commit, PR or dashboard that proves
+it.
+
 A changed plan replaces the old one in the file. The old one stays in git: the
 viewer's **History** tab lists each commit that changed a step and compares
 any two versions word by word.

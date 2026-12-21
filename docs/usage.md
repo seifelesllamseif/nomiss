@@ -34,6 +34,44 @@ you only what the code cannot answer, one question at a time with likely
 answers to pick from. From there the agent keeps
 the map current around every task, and runs the check before a release.
 
+### An example
+
+```text
+$ cd shop && nomiss init
+created /Users/you/shop/map/MAP.md
+pointed AGENTS.md at the map
+linked the skill into /Users/you/.agents/skills
+linked the skill into /Users/you/.claude/skills
+
+You:   Fill in the nomiss map for this project.
+Agent: Read the code and history, and wrote a step file for each step
+       through phase 11, each with its decision and evidence.
+       Two things the code cannot tell me:
+       1. Can a signed-in user open someone else's order by changing its id?
+       2. Is there a way back if a deploy breaks checkout?
+
+$ nomiss check
+MISSED: not opened, in a phase this project has already reached (1)
+  06-architecture/authorization
+
+BEHIND: still not started, in a phase this project has moved past. Decide it, defer it with a reason, or mark it n/a (1)
+  10-deployment/rollback
+
+NOT STARTED (34), per phase
+  12-analytics-feedback 11, 13-growth 11, 14-maintenance 12
+  (nomiss check --json lists each step)
+
+NEXT: 06-architecture/authorization
+  read /Users/you/.nomiss/blueprint/06-architecture/authorization.md, then write map/06-architecture/authorization.md with what this project decided
+
+$ nomiss serve
+nomiss map for shop: http://127.0.0.1:6420  (live)
+```
+
+The shop shipped, and nobody had decided who may read which order, or how to
+undo a bad deploy. From then on, the agent opens the steps a task touches
+before it starts, and records what it decided when it is done.
+
 ## Seeing the map, live
 
 Run `nomiss serve` next to your dev server and keep the tab open. It
