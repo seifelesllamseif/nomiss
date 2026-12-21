@@ -34,6 +34,19 @@ pub fn run(dir: &Path, as_json: bool) -> i32 {
     if report.failing() { 1 } else { 0 }
 }
 
+/// The commit hook: name the done steps this commit changes the files of, so they are updated in the same
+/// commit. Always 0: a reminder, never a block (CI is where the check blocks).
+pub fn staged(dir: &Path) -> i32 {
+    let project = Project::load(dir);
+    let steps = crate::check::staged(&project);
+    if !steps.is_empty() {
+        let review = project.head.as_ref().and_then(|head| head.text("review")).is_some_and(|r| r == "all" || r == "key");
+        let then = if review { " After the commit, start a fresh reviewer for each step you changed (review is on)." } else { "" };
+        eprintln!("nomiss: this commit changes files these done steps follow. Update each step in this commit: its Decision, or a line under Notes that it still holds.{then}\n  {}", steps.join("\n  "));
+    }
+    0
+}
+
 /// One line per four phases, "06-architecture 20", instead of a line per step; --json still lists every step.
 fn per_phase(ids: &[String]) -> String {
     let mut counts: Vec<(&str, usize)> = Vec::new();

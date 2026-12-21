@@ -5,7 +5,7 @@ The commands, the live page, what `check` reports, and the GitHub Action. Back t
 ## Using it in a project
 
 ```bash
-nomiss init       # map/MAP.md, and one pointer line in AGENTS.md or CLAUDE.md
+nomiss init       # map/MAP.md, a pointer line in AGENTS.md or CLAUDE.md, a commit hook
 nomiss serve      # the map on http://127.0.0.1:6420, live
 nomiss check      # what is missed, stale or missing evidence
 nomiss view       # the map once, as a static page in /tmp
@@ -20,7 +20,17 @@ machine, so it works for teammates, CI and cloud agents. It also links that skil
 (made if missing) and, where Claude Code is installed, `~/.claude/skills`, so Claude Code and Codex load it
 on their own. The
 instructions live here, not in each project, so improving them improves every
-project at once. Run it twice and nothing changes. A file it cannot read as
+project at once.
+
+It also adds one line to the repository's git `pre-commit` hook (made if there
+is none; an existing hook keeps every line, and the nomiss line goes right
+after its first). Git runs it on every commit, whoever commits: any agent or a
+person, so the reminder does not depend on the agent having read the skill.
+It runs `nomiss check --staged`, which names each done step whose files the
+commit changes while the step file is not in it, and asks to update the step
+in the same commit. It never blocks a commit; CI is where the check blocks.
+The hook lives in `.git/hooks`, which is not committed: each clone runs
+`nomiss init` once to get it. Run `init` twice and nothing changes. A file it cannot read as
 UTF-8 text is left as it was, and `init` then exits 1, as it does when a link
 fails.
 

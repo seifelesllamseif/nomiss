@@ -15,7 +15,7 @@ const HELP: &str = "nomiss: keep a project's map current, so nothing in its life
 Usage: nomiss <command> [project-dir] [options]
 
 Commands:
-  init, i       Give a project a map/ and point its agents at it
+  init, i       Give a project a map/, point its agents at it, add the commit hook
   check, c      What is missed, behind or stale, and what to do next
   serve, s      Show the map live at http://127.0.0.1:6420
   view          Write the map once, as a static page
@@ -28,6 +28,7 @@ Commands:
 
 Options:
   --json         JSON output, for agents and scripts (check, self check, name)
+  --staged       For check: only the done steps a commit changes the files of (the commit hook)
   --port <n>     Port for serve [default: 6420, or NOMISS_PORT]
   --as <name>    Which agent is working, for working [default: agent]
   --done         The agent finished its step, for working
@@ -56,10 +57,10 @@ pub fn run(args: Vec<String>) -> i32 {
         return 0;
     }
     if let Some(option) = &args.unknown_option {
-        return unknown("option", option, &["--json", "--port", "--as", "--done", "--help", "--version"]);
+        return unknown("option", option, &["--json", "--staged", "--port", "--as", "--done", "--help", "--version"]);
     }
     let needs_map = matches!(args.command.as_deref(), Some("check" | "serve" | "working"));
-    if needs_map && !Project::has_map(&args.dir) {
+    if needs_map && !args.staged && !Project::has_map(&args.dir) {
         let problem = format!("No map/MAP.md in {}", args.dir.display());
         if args.json {
             println!("{}", serde_json::json!({ "error": problem, "fix": "nomiss init", "recovery": "agent" }));
@@ -70,6 +71,7 @@ pub fn run(args: Vec<String>) -> i32 {
     }
     match args.command.as_deref() {
         Some("init") => init::run(&args.dir),
+        Some("check") if args.staged => check::staged(&args.dir),
         Some("check") => check::run(&args.dir, args.json),
         Some("view") => view::page(&args.dir),
         Some("data") => view::data(&args.dir),

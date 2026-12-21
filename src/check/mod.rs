@@ -26,14 +26,7 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     check_phase_files(blueprint, project, &mut report);
     check_unopened(&scope, &mut report);
     check_step_files(&scope, &mut report);
-    let done: Vec<(String, Vec<String>, bool)> = project.steps.iter()
-        .filter(|(_, step)| step.problem.is_none() && step.is("status", "done"))
-        .map(|(id, step)| {
-            let watch = step.list("watch");
-            if watch.is_empty() { (id.clone(), evidence::paths(step.section("Evidence")), false) } else { (id.clone(), watch, true) }
-        })
-        .filter(|(_, paths, _)| !paths.is_empty())
-        .collect();
+    let done = followed(project);
     // A watch path that is not there (a typo, a glob) would follow nothing, silently.
     for (id, paths, _) in done.iter().filter(|(_, _, watched)| *watched) {
         for path in paths.iter().filter(|p| !crate::helpers::path::inside(&project.dir, changed::normal(p)).exists()) {
@@ -57,6 +50,29 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
         report.unreviewed = review::unreviewed(&project.dir, &decided);
     }
     report
+}
+
+/// Each done step with the paths it follows: its `watch` list (files or folders), or the files its Evidence names.
+fn followed(project: &Project) -> Vec<(String, Vec<String>, bool)> {
+    project.steps.iter()
+        .filter(|(_, step)| step.problem.is_none() && step.is("status", "done"))
+        .map(|(id, step)| {
+            let watch = step.list("watch");
+            if watch.is_empty() { (id.clone(), evidence::paths(step.section("Evidence")), false) } else { (id.clone(), watch, true) }
+        })
+        .filter(|(_, paths, _)| !paths.is_empty())
+        .collect()
+}
+
+/// For the commit hook: done steps whose files this commit changes while their step file is not in it, as
+/// "id: file, file".
+pub fn staged(project: &Project) -> Vec<String> {
+    let files: Vec<String> = crate::helpers::git::output(&project.dir, &["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--relative"])
+        .unwrap_or_default().lines().map(str::to_string).collect();
+    followed(project).into_iter().filter(|(id, _, _)| !files.contains(&format!("map/{id}.md"))).filter_map(|(id, paths, _)| {
+        let hit: Vec<&str> = files.iter().filter(|f| !f.starts_with("map/") && paths.iter().any(|p| changed::under(f, changed::normal(p)))).map(String::as_str).collect();
+        (!hit.is_empty()).then(|| format!("{id}: {}", hit.join(", ")))
+    }).collect()
 }
 
 fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {

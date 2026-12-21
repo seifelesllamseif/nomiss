@@ -73,3 +73,60 @@ fn check_sums_up_the_phases_not_reached() {
     let block: Vec<&str> = rest.lines().take_while(|l| !l.is_empty()).collect();
     assert!(block.len() <= 6 && block.iter().skip(1).all(|l| !l.contains('/') || l.contains("--json")), "{rest}");
 }
+
+#[test]
+fn the_commit_hook_names_the_steps_a_commit_touches() {
+    let home = tree(&[]);
+    let dir = tree(&[
+        ("map/MAP.md", "---\nstage: 7\nreview: all\n---\n"),
+        ("map/07-foundations/tooling.md", "---\nstatus: done\n---\n## Decision\nx\n## Evidence\n- package.json\n"),
+        ("package.json", "{}"),
+        ("README.md", "x"),
+    ]);
+    let git = |args: &[&str]| Command::new("git").arg("-C").arg(&dir).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args)
+        .env("PATH", format!("{}:{}", std::path::Path::new(env!("CARGO_BIN_EXE_nomiss")).parent().unwrap().display(), std::env::var("PATH").unwrap()))
+        .output().unwrap();
+    git(&["init", "-q", "-b", "main"]);
+    // A hook the project already has keeps every line, and nomiss runs before an exit in it could skip it.
+    fs::create_dir_all(dir.join(".git/hooks")).unwrap();
+    fs::write(dir.join(".git/hooks/pre-commit"), "#!/bin/sh\r\nnpm run lint\r\nexit 0\r\n").unwrap();
+    #[cfg(unix)]
+    fs::set_permissions(dir.join(".git/hooks/pre-commit"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    init(&dir, &home);
+    init(&dir, &home);
+    let hook = fs::read_to_string(dir.join(".git/hooks/pre-commit")).unwrap();
+    assert!(hook.starts_with("#!/bin/sh\r\ncommand -v nomiss") && hook.ends_with("\r\nnpm run lint\r\nexit 0\r\n"), "{hook:?}");
+    assert_eq!(hook.matches("nomiss check --staged").count(), 1);
+    // Endings kept as they were; sh itself needs LF to run it, and the project has no npm here.
+    fs::write(dir.join(".git/hooks/pre-commit"), hook.replace("npm run lint\r\n", "").replace("\r\n", "\n")).unwrap();
+
+    git(&["add", "-A"]);
+    assert!(git(&["commit", "-q", "-m", "start"]).status.success());
+    fs::write(dir.join("package.json"), "{\"scripts\":{}}").unwrap();
+    fs::write(dir.join("README.md"), "y").unwrap();
+    git(&["add", "-A"]);
+    let out = git(&["commit", "-q", "-m", "a script"]);
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "the hook never blocks");
+    assert!(said.contains("nomiss: this commit changes files") && said.contains("07-foundations/tooling: package.json") && said.contains("reviewer"), "{said}");
+    // The step committed with its code: nothing to say.
+    fs::write(dir.join("package.json"), "{\"scripts\":{\"a\":\"b\"}}").unwrap();
+    fs::write(dir.join("map/07-foundations/tooling.md"), "---\nstatus: done\n---\n## Decision\ny\n## Evidence\n- package.json\n").unwrap();
+    git(&["add", "-A"]);
+    assert!(!String::from_utf8_lossy(&git(&["commit", "-q", "-m", "with its step"]).stderr).contains("nomiss:"));
+}
+
+#[test]
+fn a_map_in_a_subfolder_gets_a_hook_that_names_it() {
+    let home = tree(&[]);
+    let repo = tree(&[("web/package.json", "{}")]);
+    Command::new("git").arg("-C").arg(&repo).args(["init", "-q"]).status().unwrap();
+    init(&repo.join("web"), &home);
+    let hook = fs::read_to_string(repo.join(".git/hooks/pre-commit")).unwrap();
+    assert!(hook.starts_with("#!/bin/sh\n") && hook.contains("nomiss check --staged 'web';"), "{hook}");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert!(fs::metadata(repo.join(".git/hooks/pre-commit")).unwrap().permissions().mode() & 0o111 != 0);
+    }
+}

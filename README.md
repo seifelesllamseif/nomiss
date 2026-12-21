@@ -55,7 +55,7 @@ Or `npm install -g nomiss`. Windows, Homebrew and the rest are in [docs/install.
 2. **Set up the map** in your project:
 
    ```bash
-   nomiss init       # map/MAP.md, and one pointer line in AGENTS.md or CLAUDE.md
+   nomiss init       # map/MAP.md, a pointer line in AGENTS.md or CLAUDE.md, a commit hook
    nomiss serve      # the map on http://127.0.0.1:6420, live
    ```
 

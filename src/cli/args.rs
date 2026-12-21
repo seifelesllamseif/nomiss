@@ -11,6 +11,8 @@ pub struct Args {
     pub dir: PathBuf,
     pub port: u16,
     pub json: bool,
+    /// For check: only the steps the staged files touch, for the commit hook.
+    pub staged: bool,
     pub help: bool,
     pub version: bool,
     /// For working: the step, the agent's name and whether it is done.
@@ -27,6 +29,7 @@ impl Args {
     pub fn parse(mut raw: Vec<String>) -> Args {
         let port = take_flag(&mut raw, "--port").or_else(|| env::var("NOMISS_PORT").ok()).and_then(|p| p.parse().ok()).unwrap_or(DEFAULT_PORT);
         let json = take_switch(&mut raw, "--json");
+        let staged = take_switch(&mut raw, "--staged");
         let help = take_switch(&mut raw, "--help");
         let help = take_switch(&mut raw, "-h") || help;
         let version = take_switch(&mut raw, "--version");
@@ -49,7 +52,7 @@ impl Args {
         let step = (command.as_deref() == Some("working") && raw.len() > 1 && names_step(&raw[1])).then(|| raw.remove(1));
         let names = if command.as_deref() == Some("name") { raw.drain(1..).collect() } else { vec![] };
         let dir = project_dir(raw.get(1).map(String::as_str), command.as_deref() == Some("init"));
-        Args { command, dir, port, json, help, version, step, agent, done, names, unknown_option }
+        Args { command, dir, port, json, staged, help, version, step, agent, done, names, unknown_option }
     }
 }
 

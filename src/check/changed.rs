@@ -112,7 +112,7 @@ pub fn normal(path: &str) -> &str {
     if path == "." { "" } else { path }
 }
 
-fn under(file: &str, path: &str) -> bool {
+pub fn under(file: &str, path: &str) -> bool {
     path.is_empty() || file == path || file.strip_prefix(path).is_some_and(|rest| rest.starts_with('/'))
 }
 

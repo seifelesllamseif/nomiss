@@ -47,9 +47,11 @@ map, keeping it current around every task, and what to check before a release.
   Each case is a model call, so it is not part of `cargo test`.
 - Named tools and services go in `catalog/<phase>/<step>.md`, in its entry
   format, never in a step. They are options for the reader, not advice.
-- Keep the skill a skill: no hooks (SessionStart or any other), no
+- Keep the skill a skill: no agent harness hooks (SessionStart or any other), no
   `context: fork` or other harness settings. Those break per host, platform and
-  version; the pointer line and the skill are the whole integration. SKILL.md
+  version; the pointer line, the skill and the git pre-commit hook `init` adds
+  are the whole integration. Git runs that one for every agent and person; it
+  only reminds, never blocks. SKILL.md
   stays under 20 KB (`tests/skill.rs`).
 - Never lose what a user wrote. A file nomiss edits keeps its encoding, line
   endings and every line it does not own; one it cannot read is left alone.

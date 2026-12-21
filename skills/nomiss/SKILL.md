@@ -108,6 +108,9 @@ After:
 - Moved into a new phase (first deploy, launch, first users)? Raise `stage`
   and say so.
 - Run `nomiss working --done --as <your name>`.
+- A commit that prints `nomiss:` lines changed the files of done steps without
+  them: update those steps and commit them before you push. No `nomiss check
+  --staged` line in the repository's pre-commit hook: run `nomiss init`.
 - Run the check again and report it, including what is still not started in
   the phases you touched.
 

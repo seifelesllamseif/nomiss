@@ -21,10 +21,50 @@ pub fn run(dir: &Path) -> i32 {
             code = 1;
         }
     }
+    if let Err(error) = hook(dir) {
+        eprintln!("commit hook left as it was: {error}");
+        code = 1;
+    }
     if !link_skill() {
         code = 1;
     }
     code
+}
+
+/// A git pre-commit hook that names the done steps a commit touches. Git runs it whoever commits (any
+/// agent, any person), so the reminder does not depend on the agent having read the skill. It never blocks.
+fn hook(dir: &Path) -> io::Result<()> {
+    let (Some(hooks), Some(prefix)) = (git::output(dir, &["rev-parse", "--git-path", "hooks"]), git::output(dir, &["rev-parse", "--show-prefix"])) else {
+        return Ok(()); // not a git repository: nothing runs on commit
+    };
+    // Hooks run at the top of the repository; a map in a subfolder is named.
+    let at = prefix.trim().trim_end_matches('/');
+    let line = format!("command -v nomiss >/dev/null 2>&1 && nomiss check --staged{}; true # nomiss: names the map steps a commit touches", if at.is_empty() { String::new() } else { format!(" '{at}'") });
+    let file = dir.join(hooks.trim()).join("pre-commit");
+    let current = match fs::read_to_string(&file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+        read => read?,
+    };
+    if current.contains("nomiss check --staged") {
+        println!("the commit hook already runs nomiss");
+        return Ok(());
+    }
+    let eol = if current.contains("\r\n") { "\r\n" } else { "\n" };
+    // First thing after the shebang, so an `exit` further down the hook cannot skip it.
+    let text = match current.split_once('\n') {
+        Some((first, rest)) if first.starts_with("#!") => format!("{first}\n{line}{eol}{rest}"),
+        _ if current.is_empty() => format!("#!/bin/sh{eol}{line}{eol}"),
+        _ => format!("{line}{eol}{current}"),
+    };
+    fs::create_dir_all(file.parent().unwrap_or(dir))?;
+    fs::write(&file, text)?;
+    #[cfg(unix)]
+    if current.is_empty() {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755))?;
+    }
+    println!("the commit hook now runs nomiss: {}", file.display());
+    Ok(())
 }
 
 fn write_head(dir: &Path) -> io::Result<()> {
