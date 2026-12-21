@@ -33,13 +33,13 @@ Our philosophy:
 ## See it in action
 
 <p align="center">
-  <img src="docs/assets/demo.gif" alt="The nomiss map of a live shop: the agent and its subagents close the alerting gap while the map follows them" width="100%">
+  <img src="docs/assets/demo.gif" alt="The nomiss star breaks into three agents, who turn a missed Alerting step into a decided one with tasks and evidence, close the last missed steps on the map, and come back together as the star" width="100%">
 </p>
 
-A shop is live with paying customers and nobody set up alerting. The map shows
-the gap; the lead agent and its subagents (`lead › ui`, `lead › backups`) work
-through their tasks while the page follows them; each step says what breaks if
-you skip it and what else it touches.
+A shop is live and nobody decided its alerting. The lead agent and its
+subagents (`lead › ui`, `lead › backups`) write the decision, tick off the
+tasks and attach the evidence. The step takes its place on the map, they close
+the last missed steps, and `nomiss check` finds nothing missed.
 
 <details>
 <summary><strong>The same thing in a terminal</strong></summary>
