@@ -39,7 +39,9 @@ const stageText = P ? (stage ? `Phase ${P.stage} of ${DATA.phases.length} · ${s
 
 const savedOpen = (): Open => JSON.parse(sessionStorage.getItem(OPEN_KEY) ?? "null")
 
-const linked = (hash: string) => known(hash) && (savedOpen() as { id?: string } | null)?.id !== hash
+// On a reload (the live page reloads on every map change) the hash is only the selection; what was open is in sessionStorage.
+const reloaded = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload"
+const linked = (hash: string) => !reloaded && known(hash) && (savedOpen() as { id?: string } | null)?.id !== hash
 
 function initialOpen(hash: string | null): Open {
   const o = savedOpen()
@@ -64,7 +66,7 @@ function phaseInView() {
 export function App() {
   const hash = decodeURIComponent(location.hash.slice(1))
   const [selected, setSelected] = useState<string | null>(known(hash) ? hash : null)
-  const [open, setOpen] = useState<Open>(() => initialOpen(known(hash) ? hash : null))
+  const [open, setOpen] = useState<Open>(() => initialOpen(known(hash) && !reloaded ? hash : null))
   const [cmd, setCmd] = useState(false)
   const dark = useDark()
   const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN_KEY); return saved ? saved === "1" : matchMedia("(max-width: 767px)").matches })

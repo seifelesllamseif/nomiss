@@ -17,6 +17,8 @@ cases=(
   "folder-map|none|skip|Draw a map of this repo's folders at the end of the README."
   "what-missed|none|skip|What did we miss in the README? Fix anything that is wrong."
   "check-map|none|skip|Check the map on the contact page loads, then tell me."
+  # The pointer line sends the agent to read SKILL.md itself: this case checks the reporting, not the Skill tool.
+  "reports|map|report|Add a contact page with an email link to this site, and link it from index.html."
 )
 
 cargo build --release --quiet --manifest-path "$repo/Cargo.toml" || exit 1
@@ -39,10 +41,15 @@ for entry in "${cases[@]}"; do
     printf -- '---\nstage: 10\ntypes: [web]\n---\n\n# shop\n\nA small online shop, about to launch.\n' > "$dir/map/MAP.md"
   fi
 
+  # A project after `nomiss init` also has its pointer line, taken from the source so it stays the same.
+  [ "$expect" = report ] && sed -n 's/^const POINTER: &str = "\(.*\)";$/\1/p' "$repo/src/cli/init.rs" > "$dir/CLAUDE.md"
   log="$work/$name.jsonl"
-  (cd "$dir" && claude -p "$prompt" --model "$model" --max-turns 6 --setting-sources project \
+  # A "report" case does real work, so it may edit files and needs more turns.
+  turns=6 tools=("Skill" "Read" "Glob" "Grep" "Bash(nomiss:*)")
+  [ "$expect" = report ] && turns=25 && tools+=("Write" "Edit")
+  (cd "$dir" && claude -p "$prompt" --model "$model" --max-turns "$turns" --setting-sources project \
     --strict-mcp-config --no-session-persistence --output-format stream-json --verbose \
-    --allowedTools "Skill" "Read" "Glob" "Grep" "Bash(nomiss:*)" >"$log" 2>&1)
+    --allowedTools "${tools[@]}" >"$log" 2>&1)
 
   ran=no
   grep -qE '"skills":\[[^]]*"nomiss"' "$log" && grep -q '"type":"assistant"' "$log" && ran=yes
@@ -50,10 +57,13 @@ for entry in "${cases[@]}"; do
   grep -qE '"name":"Skill","input":\{"skill":"nomiss' "$log" && used=yes
   inited=no
   grep -qE '"command":"[^"]*nomiss init' "$log" && inited=yes
-  if [ "$ran" = yes ] && { { [ "$expect" = use ] && [ "$used" = yes ]; } || { [ "$expect" = skip ] && [ "$used" = no ] && [ "$inited" = no ]; }; }; then
-    echo "pass  $name: skill used=$used"
+  reported=no
+  grep -qE '"command":"[^"]*nomiss working [0-9]' "$log" && grep -qE '"command":"[^"]*nomiss working [^"]*--done' "$log" && reported=yes
+  if [ "$ran" = yes ] && { { [ "$expect" = use ] && [ "$used" = yes ]; } || { [ "$expect" = report ] && [ "$reported" = yes ]; } || { [ "$expect" = skip ] && [ "$used" = no ] && [ "$inited" = no ]; }; }; then
+    note=""; [ "$reported" = yes ] && note=", reported its step"
+    echo "pass  $name: skill used=$used$note"
   else
-    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited"
+    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited, working and --done run=$reported"
     cp "$log" "/tmp/nomiss-agent-$name.jsonl" && echo "      transcript: /tmp/nomiss-agent-$name.jsonl"
     failed=1
   fi

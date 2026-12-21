@@ -49,6 +49,8 @@ fn working_records_each_agents_last_step_and_refuses_an_unknown_one() {
     assert_eq!(run(args(&["working", "08-implementation/frontend", "--as", "helper", d])), 0);
     assert_eq!(run(args(&["working", "--done", "--as", "main", d])), 0);
     assert_eq!(run(args(&["working", "no/such-step", d])), 2);
+    assert_eq!(run(args(&["working", "02-mine/idea", d, "--as"])), 2);
+    assert_eq!(run(args(&["working", "02-mine/idea", "--as", "--done", d])), 2);
     let now = nomiss::activity::current(&dir);
     let of = |name: &str| now.iter().find(|r| r["agent"] == name).unwrap().clone();
     assert_eq!((of("main")["state"].as_str(), of("main")["step"].as_str()), (Some("done"), Some("02-mine/idea")));

@@ -54,11 +54,12 @@ fn take_switch(raw: &mut Vec<String>, name: &str) -> bool {
     raw.len() != before
 }
 
+/// The flag's value, or an empty one when the flag is last or followed by another option.
 fn take_flag(raw: &mut Vec<String>, name: &str) -> Option<String> {
     let at = raw.iter().position(|a| a == name)?;
-    let value = raw.get(at + 1).cloned();
-    raw.drain(at..(at + 2).min(raw.len()));
-    value
+    let value = raw.get(at + 1).filter(|v| !v.starts_with('-')).cloned();
+    raw.drain(at..at + 1 + usize::from(value.is_some()));
+    Some(value.unwrap_or_default())
 }
 
 fn project_dir(given: Option<&str>, init: bool) -> PathBuf {

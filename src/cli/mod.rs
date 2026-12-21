@@ -99,6 +99,10 @@ fn working(args: &Args) -> i32 {
             return 2;
         }
     }
+    if args.agent.as_deref().is_some_and(|a| a.trim().is_empty()) {
+        eprintln!("error: --as needs a name, such as --as main");
+        return 2;
+    }
     let agent = args.agent.as_deref().unwrap_or("agent");
     match crate::activity::report(&args.dir, agent, step.filter(|_| !args.done)) {
         Ok(()) => 0,

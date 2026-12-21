@@ -172,8 +172,10 @@ export function AgentsButton({ onOpen }: { onOpen: (id: string) => void }) {
   const state: AgentState = agents.some((a) => a.state === "writing") ? "writing" : busy.length ? "thinking" : "idle"
   const label = busy.length ? `${busy.length} ${busy.length === 1 ? "agent" : "agents"} working` : "No agent working"
   const edits = Object.entries(written).sort((a, b) => b[1] - a[1])
+  const [shown, setShown] = useState(false)
+  const go = (id: string) => { setShown(false); onOpen(id) }
   return (
-    <Popover>
+    <Popover open={shown} onOpenChange={setShown}>
       <Tip label={label} side="bottom">
         <PopoverTrigger render={<Button variant="ghost" aria-label={label} className={cn("gap-1.5 px-2", !busy.length && "text-muted-foreground")} />}>
           <PixelSphere state={state} />
@@ -186,7 +188,7 @@ export function AgentsButton({ onOpen }: { onOpen: (id: string) => void }) {
           <ul className="px-1.5 pb-1.5">
             {agents.map((a) => (
               <li key={a.name}>
-                <button type="button" disabled={!a.step} onClick={() => a.step && onOpen(a.step)} className="flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50">
+                <button type="button" disabled={!a.step} onClick={() => a.step && go(a.step)} className="flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50">
                   <PixelSphere state={a.state} className="size-7" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{a.name}</span>
@@ -209,7 +211,7 @@ export function AgentsButton({ onOpen }: { onOpen: (id: string) => void }) {
             <ul className="px-1.5 pb-1.5">
               {edits.slice(0, 8).map(([id, at]) => (
                 <li key={id}>
-                  <button type="button" onClick={() => onOpen(id)} className="flex w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50">
+                  <button type="button" onClick={() => go(id)} className="flex w-full items-center gap-3 rounded-md px-2.5 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50">
                     <span className="min-w-0 flex-1 truncate">{stepName(id)}</span>
                     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{ago(now - at)}</span>
                   </button>

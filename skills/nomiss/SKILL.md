@@ -128,11 +128,9 @@ Before:
 4. Run `nomiss check`. Report anything **missed** before starting,
    even if unrelated. If a step you touch is **stale**, re-read its guidance
    and say what changed.
-
-Starting a step, run `nomiss working <phase>/<step> --as <your name>`, and
-`nomiss working --done --as <your name>` when you finish it, so the live map
-shows who is on what. A subagent uses its own name. It costs nothing if no map
-is open.
+5. Run `nomiss working <phase>/<step> --as <your name>` for the main step the
+   task touches, every task, even a small one and even with no map page open:
+   whoever opens the map sees who is on what. A subagent uses its own name.
 
 While working, record decisions in their step as you make them. If the work
 changes a decision recorded elsewhere, update that step too.
@@ -168,6 +166,7 @@ After:
   agents should work belongs in AGENTS.md, not here.
 - Moved into a new phase (first deploy, launch, first users)? Raise `stage`
   and say so.
+- Run `nomiss working --done --as <your name>`.
 - Run the check again and report it, including what is still not started in
   the phases you touched.
 
