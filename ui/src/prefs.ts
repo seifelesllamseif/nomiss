@@ -10,6 +10,8 @@ export interface Prefs {
   minimap: boolean
   /** Phases with nothing but steps that wait are on the map too. */
   idle: boolean
+  /** What the marks mean, under an exported picture. */
+  legend: boolean
 }
 
 export const TONES: Record<Tone, string> = {
@@ -18,7 +20,7 @@ export const TONES: Record<Tone, string> = {
 }
 
 const KEY = "nomiss-prefs"
-const DEFAULTS: Prefs = { background: "dots", flow: "gray", links: "blue", animate: "here", minimap: true, idle: true }
+const DEFAULTS: Prefs = { background: "dots", flow: "gray", links: "blue", animate: "here", minimap: true, idle: true, legend: true }
 const listeners = new Set<() => void>()
 let prefs: Prefs = (() => {
   try {
@@ -33,4 +35,5 @@ export function setPref<K extends keyof Prefs>(k: K, v: Prefs[K]) {
   try { localStorage.setItem(KEY, JSON.stringify(prefs)) } catch {  }
   listeners.forEach((l) => l())
 }
+export const readPrefs = () => prefs
 export const usePrefs = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => prefs)

@@ -35,3 +35,5 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Hiding the phases that wait only changes what the page draws; the map's files and its exports keep every phase.
 - Tabs that fade and highlights that slide stay in the page.
 - The export window shows the same document and picture it saves, drawn by the same code (`Doc` and `graphSvg` in ui/src/export.tsx), so the two cannot differ.
+- A step, a phase and the project now fill one frame (`Side` in ui/src/dialogs.tsx) with a `Page` of plain data, so moving between them redraws only what differs.
+- What the page changed is remembered by the server while it runs (src/server/undo.rs), the text of the file before and after, and nowhere else; taking it back writes the old text only when the file is still as the page left it.

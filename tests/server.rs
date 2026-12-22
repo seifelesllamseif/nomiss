@@ -103,6 +103,41 @@ fn only_a_page_opened_on_this_computer_reads_or_changes_the_map() {
 }
 
 #[test]
+fn what_the_page_changed_can_be_taken_back_until_someone_else_changes_it() {
+    let head = fm("stage: 8\nsituation: [users]", "\n# shop\n");
+    let dir = tree(&[("map/MAP.md", &head)]);
+    let server = Server::start(&dir, &dir);
+    let (skip, map) = (dir.join("map/03-product-definition/_phase.md"), dir.join("map/MAP.md"));
+    let next = || { let data = server.get("/data"); [data["undo"].clone(), data["redo"].clone()] };
+    let ask = |what: &str| server.post(what, json!({}));
+    assert_eq!(next(), [Value::Null, Value::Null]);
+    assert_eq!(ask("undo").0, 400);
+
+    let skipped = json!(["skip", "03-product-definition"]);
+    assert_eq!(server.post("skip", json!({ "phase": "03-product-definition" })).0, 204);
+    assert!(skip.exists());
+    assert_eq!(next(), [skipped.clone(), Value::Null]);
+    assert_eq!(ask("undo").0, 204);
+    assert!(!skip.exists());
+    assert_eq!(next(), [Value::Null, skipped]);
+    assert_eq!(ask("redo").0, 204);
+    assert!(skip.exists());
+
+    // The one before it, too; a new change ends what could be done again.
+    assert_eq!(server.post("situation", json!({ "word": "team", "on": true })).0, 204);
+    assert_eq!((ask("undo").0, ask("undo").0), (204, 204));
+    assert!(!skip.exists() && fs::read_to_string(&map).unwrap() == head);
+    assert_eq!(server.post("situation", json!({ "word": "money", "on": true })).0, 204);
+    assert_eq!(ask("redo").0, 400);
+
+    let theirs = fs::read_to_string(&map).unwrap() + "An agent wrote this.\n";
+    fs::write(&map, &theirs).unwrap();
+    let (code, why) = ask("undo");
+    assert!(code == 400 && why.contains("map/MAP.md was changed after that"), "{why}");
+    assert_eq!(fs::read_to_string(&map).unwrap(), theirs);
+}
+
+#[test]
 fn the_page_can_leave_out_the_steps_that_do_not_fit_and_take_them_back() {
     let new = "---\r\nstage: 1   # raise it\r\nsteps: all\r\ntypes: []   # what it ships\r\nsituation: ask   # who uses it\r\nreview: all\r\n---\r\n\r\n# shop\r\n";
     let dir = tree(&[("map/MAP.md", new), ("package.json", r#"{"private": true, "dependencies": {"next": "1"}}"#)]);

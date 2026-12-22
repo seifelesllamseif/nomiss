@@ -1,10 +1,10 @@
 import { StackIcons } from "@/stack"
 import { PhaseAgents, StepAgents } from "@/agents"
-import { StartPill } from "@/run"
+import { StartPill, tell } from "@/run"
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
-import { Plus, Star } from "lucide-react"
+import { Plus, Star, Undo2 } from "lucide-react"
 import { DATA, OPEN, idle, type Phase, type Step, P, STATUS, addStep, canWrite, derive, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
 import { TONES, setPref, usePrefs } from "@/prefs"
 import { flushSync } from "react-dom"
@@ -471,6 +471,11 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
             })}
             {later.length > 0 && <Later steps={later} pile={!ph.items.length} onStep={onStep} onAll={() => !viewport.moved && onWaiting(ph.id)} />}
             {!outOfScope(ph) && <AddInline label="Add step" onAdd={(t) => canWrite && !ph.id.startsWith("mine-") ? write("step", { phase: ph.id, title: t }) : addStep(ph.id, t)} className="transition-opacity opacity-0 pointer-coarse:opacity-100 group-hover/phase:opacity-100 focus-within:opacity-100 has-[input]:opacity-100" />}
+            {outOfScope(ph) && canWrite && !ph.mine && !version && (
+              <button type="button" data-hit onClick={() => !viewport.moved && write("skip", { phase: ph.id, reason: null }).catch((e: Error) => tell(e.message))} className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+                <Undo2 aria-hidden className="size-4" />Bring back
+              </button>
+            )}
           </section>
         )
       })}

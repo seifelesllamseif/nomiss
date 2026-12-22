@@ -24,3 +24,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - docs/usage.md gained a line on the folders an agent may open; the variables are the same.
 - The live page and the look for updates changed; neither reads a new variable.
 - docs/usage.md gained a line on hiding phases that wait; the variables are the same.
+- docs/usage.md gained lines on undo and the filter; the variables are the same.

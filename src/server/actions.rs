@@ -135,46 +135,65 @@ impl Action {
         }
     }
 
+    /// What it is called, and the step or phase it is about.
+    pub fn name(&self) -> (&'static str, String) {
+        match self {
+            Action::Tick { id, .. } => ("task", id.clone()),
+            Action::Note { id, .. } => ("note", id.clone()),
+            Action::Skip { phase, .. } => ("skip", phase.clone()),
+            Action::Unskip { phase } => ("unskip", phase.clone()),
+            Action::Phase { title, .. } | Action::Step { title, .. } => ("add", title.clone()),
+            Action::Situation { word, .. } => ("situation", word.clone()),
+            Action::Scope { .. } => ("scope", String::new()),
+        }
+    }
+
+    /// The one file it changes.
+    pub fn file(&self, map: &Path) -> PathBuf {
+        match self {
+            Action::Tick { id, .. } | Action::Note { id, .. } => map.join(format!("{id}.md")),
+            Action::Skip { phase, .. } | Action::Unskip { phase } => map.join(phase).join("_phase.md"),
+            Action::Phase { title, .. } => map.join(slug(title)).join("_phase.md"),
+            Action::Step { title, phase } => map.join(phase).join(format!("{}.md", slug(title))),
+            Action::Situation { .. } | Action::Scope { .. } => map.join("MAP.md"),
+        }
+    }
+
     pub fn apply(self, map: &Path) -> Result<(), String> {
+        let file = self.file(map);
         mark_own_write();
         match self {
-            Action::Tick { id, index, done } => {
-                let file = map.join(format!("{id}.md"));
+            Action::Tick { index, done, .. } => {
                 let text = fs::read_to_string(&file).map_err(io_error)?;
                 mark_tick();
                 write_in(map, &file, &set_task(&text, index, done)?).map_err(io_error)
             }
-            Action::Note { id, note } => {
-                let file = map.join(format!("{id}.md"));
+            Action::Note { note, .. } => {
                 let text = fs::read_to_string(&file).map_err(io_error)?;
                 write_in(map, &file, &add_note(&text, &note)).map_err(io_error)
             }
             Action::Situation { word, on } => {
-                let file = map.join("MAP.md");
                 let text = fs::read_to_string(&file).map_err(io_error)?;
                 write_in(map, &file, &set_in_list(&text, "situation", &word, on).ok_or("map/MAP.md has no situation line")?).map_err(io_error)
             }
             Action::Scope { answers, all } => {
-                let file = map.join("MAP.md");
                 let text = fs::read_to_string(&file).map_err(io_error)?;
                 write_in(map, &file, &answers.written(&text, all).ok_or_else(bad_request)?).map_err(io_error)
             }
-            Action::Skip { phase, reason } => {
-                let file = map.join(&phase).join("_phase.md");
+            Action::Skip { reason, .. } => {
                 only_a_skip(&file)?;
                 let text = if reason.is_empty() { String::new() } else { format!("\n{reason}\n") };
                 write_in(map, &file, &format!("---\nstatus: skipped\n---\n{text}")).map_err(io_error)
             }
-            Action::Unskip { phase } => {
-                let file = map.join(&phase).join("_phase.md");
+            Action::Unskip { .. } => {
                 only_a_skip(&file)?;
                 if file.exists() { fs::remove_file(file).map_err(io_error) } else { Ok(()) }
             }
             Action::Phase { title, after, about } => {
-                create_new(map, &map.join(slug(&title)).join("_phase.md"), &format!("---\ntitle: {title}\nafter: {after}\n---\n\n{about}"))
+                create_new(map, &file, &format!("---\ntitle: {title}\nafter: {after}\n---\n\n{about}"))
             }
-            Action::Step { title, phase } => {
-                create_new(map, &map.join(&phase).join(format!("{}.md", slug(&title))), &format!("---\ntitle: {title}\nstatus: not-started\n---\n\n## Decision\n\n"))
+            Action::Step { title, .. } => {
+                create_new(map, &file, &format!("---\ntitle: {title}\nstatus: not-started\n---\n\n## Decision\n\n"))
             }
         }
     }

@@ -52,16 +52,16 @@ pub fn start(watched: Watched, clients: Clients) {
             if tick % PING_EVERY == 0 {
                 notify(&clients, ":");
             }
-            // ponytail: no page open, no watching. Edits made meanwhile are not listed as edited lately, and one made
-            // in the moment the first page opens shows with the next.
+            // ponytail: no page open, no watching. Edits made meanwhile are not listed as edited lately.
             if clients.lock().unwrap().is_empty() {
                 idle = true;
                 continue;
             }
             if idle {
-                // A page just opened: it has the map as it is, but a report made while it connected would be lost.
+                // A page just opened: what was written or reported while it connected would be lost.
                 (last, book, idle) = (fast(&watched), snapshot(&[&watched.blueprint], None), false);
                 notify(&clients, "activity");
+                notify(&clients, "change");
                 continue;
             }
             let now = fast(&watched);

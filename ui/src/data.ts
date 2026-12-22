@@ -56,6 +56,9 @@ export interface Data {
   scope: { all: boolean; asked: boolean; total: number; fit: number | null } | null
   /** The step `nomiss check` says comes next, or MAP. */
   next: string | null
+  /** What the page can take back of what it changed, and do again: what it was, and the step or phase. */
+  undo?: [what: string, at: string] | null
+  redo?: [what: string, at: string] | null
   version: string
 }
 
@@ -200,7 +203,7 @@ const reload = () => {
   else location.reload()
 }
 
-export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "scope" | "run" | "reply" | "halt" | "stop" | "update", body: Record<string, unknown>) {
+export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "scope" | "undo" | "redo" | "run" | "reply" | "halt" | "stop" | "update", body: Record<string, unknown>) {
   const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   if (!r.ok) throw new Error(await r.text())
   if (!["run", "reply", "halt", "stop", "update"].includes(what)) await load()

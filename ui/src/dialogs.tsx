@@ -17,8 +17,8 @@ import { cn, plural } from "@/lib/utils"
 import { Switch } from "@/settings"
 import { StartHere } from "@/run"
 import { StatusIcon } from "@/status"
-import { grows, swaps, turns, way } from "@/motion"
-import { DATA, LOOK_BACK, OPEN, P, STATUS, canWrite, write, linkTo, links, isLocal, removeLocal, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Status, type Step, type Version } from "@/data"
+import { grows, swaps } from "@/motion"
+import { DATA, LOOK_BACK, OPEN, P, STATUS, canWrite, write, linkTo, links, isLocal, removeLocal, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Phase, type Status, type Step, type Version } from "@/data"
 
 export type Tab = "decision" | "guidance" | "connections" | "history" | "details"
 export type Open =
@@ -105,24 +105,49 @@ const TABS: [Tab, string, typeof FileText][] = [
   ["history", "History", HistoryIcon],
   ["details", "Details", Info],
 ]
-// The side nav of the step, phase and project dialogs; on a phone it is a row of tabs above the content.
-const side = {
-  root: "relative flex min-h-0 flex-1 flex-row gap-0 max-sm:flex-col",
-  nav: "flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-e bg-popover px-4 pt-6 pb-4 max-sm:w-full max-sm:gap-3 max-sm:overflow-visible max-sm:border-e-0 max-sm:border-b max-sm:px-2 max-sm:pt-4 max-sm:pb-2",
-  list: "relative isolate h-auto w-full flex-col items-stretch gap-1 bg-transparent p-0 max-sm:flex-row max-sm:justify-start max-sm:overflow-x-auto",
-  foot: "mt-auto grid gap-1 max-sm:flex max-sm:overflow-x-auto",
-}
 const navItem = "max-sm:w-auto max-sm:shrink-0 max-sm:py-2 flex h-auto w-full flex-none items-center justify-start gap-3 rounded-lg border-0 px-3 py-2.5 text-[15px] font-medium text-foreground/70 hover:bg-muted/60 hover:text-foreground data-active:bg-transparent dark:data-active:bg-transparent data-active:text-foreground data-active:shadow-none after:hidden [&_svg]:size-[18px]"
 
-function Pane({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+/** What the dialog shows of a step, a phase or the project. Each tab's pane: its title, what it holds, and what can be done there. */
+type Page = {
+  kind: string; id: string; icon: React.ReactNode; title: React.ReactNode; sub: React.ReactNode; foot?: React.ReactNode
+  tabs: [value: string, label: string, icon: typeof FileText, count: number][]
+  panes: Record<string, [title: string, body: React.ReactNode, action?: React.ReactNode]>
+}
+
+/** Looked up now and then: at the bottom, away from what is worked with. */
+const ASIDE = ["history", "details", "about", "people"]
+
+/** One frame for all of them, which stays: only the words that differ go and come. */
+function Side({ kind, id, icon, title, sub, foot, tabs, panes, tab: asked, onTab }: Page & { tab?: string; onTab: (t: string) => void }) {
+  const tab = asked && panes[asked] ? asked : tabs[0][0], [head, body, action] = panes[tab], aside = tabs.find(([v]) => ASIDE.includes(v))?.[0]
   return (
-    <div className="px-10 pt-12 pb-12 max-sm:px-5 max-sm:pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b pb-6">
-        <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
-        {action}
+    <Tabs value={tab} onValueChange={onTab} orientation="vertical" className="relative flex min-h-0 flex-1 flex-row gap-0 max-sm:flex-col">
+      <nav className="flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-e bg-popover px-4 pt-6 pb-4 max-sm:w-full max-sm:gap-3 max-sm:overflow-visible max-sm:border-e-0 max-sm:border-b max-sm:px-2 max-sm:pt-4 max-sm:pb-2">
+        <div ref={grows}>
+          <DialogHeader key={id} ref={swaps} className="gap-1 px-3">
+            <div className="flex items-start gap-2.5 [&>svg]:mt-1 [&>svg]:size-5 [&>svg]:shrink-0">
+              {icon}
+              <DialogTitle className="text-lg leading-7 font-semibold wrap-anywhere">{title}</DialogTitle>
+            </div>
+            <DialogDescription render={<div />} className="ps-7.5 text-sm leading-6 text-muted-foreground">{sub}</DialogDescription>
+          </DialogHeader>
+        </div>
+        <TabsList className="relative isolate h-auto w-full flex-[1_0_auto] flex-col items-stretch bg-transparent p-0 max-sm:flex-none max-sm:flex-row max-sm:justify-start max-sm:overflow-x-auto">
+          <div key={kind} ref={swaps} className="flex flex-1 flex-col gap-1 max-sm:flex-row">{tabs.map(([v, label, Icon, n]) => (
+            <TabsTrigger key={v} value={v} className={cn(navItem, v === aside && "sm:mt-auto")}><Icon />{label}{n > 0 && <span className="ms-auto text-xs text-muted-foreground tabular-nums">{n}</span>}</TabsTrigger>
+          ))}</div>
+          <TabsIndicator />
+        </TabsList>
+        {foot && <div key={kind} ref={swaps} className="grid gap-1 max-sm:flex max-sm:overflow-x-auto sm:-mt-5">{foot}</div>}
+      </nav>
+      <div className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-muted/40 px-10 pt-12 pb-12 max-sm:px-5 max-sm:pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b pb-6">
+          <h2 key={head} ref={swaps} className="text-2xl font-semibold tracking-tight">{head}</h2>
+          <div className="flex items-center gap-2">{action}</div>
+        </div>
+        <TabsContent key={id + tab} ref={swaps} value={tab} className="divide-y">{body}</TabsContent>
       </div>
-      <div className="divide-y">{children}</div>
-    </div>
+    </Tabs>
   )
 }
 function Row({ title, hint, children, stack }: { title: string; hint?: React.ReactNode; children: React.ReactNode; stack?: boolean }) {
@@ -250,19 +275,31 @@ function Dictate({ id, open, onClose }: { id: string; open: boolean; onClose: ()
 }
 
 
-function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (t: Tab) => void; onOpen: (id: string) => void }) {
+/** The button for it, and what it opens, which outlives the button: the step can leave the map while someone speaks. */
+function Dictation({ id, can }: { id: string; can: boolean }) {
+  const [open, setOpen] = useState(false)
+  return <span ref={swaps}>
+    {can && <Tip label="Dictate a note" side="bottom" offset={6}><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => setOpen(true)}><Mic /></Button></Tip>}
+    <Dictate id={id} open={open} onClose={() => setOpen(false)} />
+  </span>
+}
+
+function CopyLink({ id }: { id: string }) {
+  const [copied, setCopied] = useState("")
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(linkTo(id)); setCopied("Copied") } catch { setCopied("Copy failed") }
+    setTimeout(() => setCopied(""), 1200)
+  }
+  return <button type="button" onClick={copy} className={navItem}>{copied === "Copied" ? <Check /> : <Link />}{copied || "Copy link"}</button>
+}
+
+function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) => void): Page {
   const ph = phaseOf(step.id)
   const p = step.project
   const linked = step.linked?.map((l) => (
     <Row key={l.name} title={l.name} hint={<span className="inline-flex items-center gap-2"><StatusIcon status={l.status} />{STATUS[l.status]}</span>} stack><Html html={l.decision} /></Row>
   ))
-  const [copied, setCopied] = useState("")
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(linkTo(step.id)); setCopied("Copied") } catch { setCopied("Copy failed") }
-    setTimeout(() => setCopied(""), 1200)
-  }
   const conns = links(step).filter(([, ids]) => ids.length)
-  const [talking, setTalking] = useState(false)
   const tools = step.tools ? <Row title="Tools to consider" stack><Html html={step.tools} /></Row> : null
   const readGuide = <Button variant="outline" onClick={() => onTab("guidance")}>Read the guidance</Button>
   const counts: Partial<Record<Tab, number>> = { connections: conns.reduce((n, [, ids]) => n + ids.length, 0), history: step.history.length > 1 ? step.history.length : 0 }
@@ -274,36 +311,12 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
     step.ongoing && ["Ongoing", "Yes"],
     step.written && ["Guidance version", `v${step.version ?? 1}${step.stale ? `, ${step.stale.replace(/[()]/g, "")}` : ""}`],
   ].filter(Boolean) as [string, React.ReactNode][]
-  return (
-    <Tabs value={tab} onValueChange={(v) => onTab(v as Tab)} orientation="vertical" className={side.root}>
-      <Dictate id={step.id} open={talking} onClose={() => setTalking(false)} />
-      <nav className={side.nav}>
-        <div ref={grows}><DialogHeader key={step.id} ref={turns} data-swap className="gap-1 px-3">
-          <div className="flex items-start gap-2.5">
-            <StatusIcon status={statusOf(step)} className="mt-1 size-5" />
-            <DialogTitle className="text-lg leading-7 font-semibold">
-              {step.title}
-            </DialogTitle>
-          </div>
-          <DialogDescription className="ps-7.5 text-sm leading-6 text-muted-foreground">{STATUS[statusOf(step)]}</DialogDescription>
-        </DialogHeader></div>
-        <TabsList className={side.list}>
-          {TABS.map(([v, label, Icon]) => (
-            <TabsTrigger key={v} value={v} className={navItem}><Icon />{label}{(counts[v] ?? 0) > 0 && <span className="ms-auto text-xs text-muted-foreground tabular-nums">{counts[v]}</span>}</TabsTrigger>
-          ))}
-          <TabsIndicator />
-        </TabsList>
-        <div className={side.foot}>
-          <button type="button" onClick={copy} className={navItem}>{copied === "Copied" ? <Check /> : <Link />}{copied || "Copy link"}</button>
-          {step.local && <button type="button" onClick={() => removeLocal(step.id)} className={navItem}><Trash2 />Delete step</button>}
-        </div>
-      </nav>
-      <div key={step.id + tab} ref={turns} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-muted/40">
-        <TabsContent value="decision">
-          <Pane title="Decision" action={<div className="flex items-center gap-2">
-            {canWrite && p && !step.local && <Tip label="Dictate a note" side="bottom" offset={6}><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => setTalking(true)}><Mic /></Button></Tip>}
-            <StartHere id={step.id} />
-          </div>}>
+  return {
+    kind: "step", id: step.id, title: step.title, icon: <StatusIcon status={statusOf(step)} />, sub: STATUS[statusOf(step)],
+    tabs: TABS.map(([v, label, Icon]) => [v, label, Icon, counts[v] ?? 0]),
+    foot: <><CopyLink id={step.id} />{step.local && <button type="button" onClick={() => removeLocal(step.id)} className={navItem}><Trash2 />Delete step</button>}</>,
+    panes: {
+      decision: ["Decision", <>
             {p?.sections.length ? <>
               {p.sections.filter(([k]) => k === "Decision").map(([k, v]) => (
                 <Row key={k} title="" stack><Html html={v} className="text-lg leading-8 text-foreground [&_p:first-child]:text-xl [&_p:first-child]:leading-9 [&_p:first-child]:font-medium" /></Row>
@@ -335,10 +348,8 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
             )}
             {!p?.sections.length && tools}
             {!p?.sections.length && linked}
-          </Pane>
-        </TabsContent>
-        <TabsContent value="guidance">
-          <Pane title="Guidance">
+      </>, <><Dictation key={step.id} id={step.id} can={canWrite && !!p && !step.local} /><StartHere id={step.id} /></>],
+      guidance: ["Guidance", <>
             {!step.written ? <Row title="Not written yet"><span /></Row> : <>
               {step.story && <Row title="What breaks" stack><Html html={step.story} /></Row>}
               {step.purpose && <Row title="Purpose" stack><Html html={step.purpose} /></Row>}
@@ -351,77 +362,49 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
                 </Fragment>
               ))}
             </>}
-          </Pane>
-        </TabsContent>
-        <TabsContent value="connections">
-          <Pane title="Connections">
+      </>],
+      connections: ["Connections", <>
             {conns.length ? conns.map(([label, ids]) => (
               <Row key={label} title={label}>
                 <div className="-mx-2 grid min-w-64 text-left">{ids.map((id) => <StepLink key={id} id={id} onOpen={onOpen} />)}</div>
               </Row>
             )) : <Row title="None"><span /></Row>}
-          </Pane>
-        </TabsContent>
-        <TabsContent value="history">
-          <Pane title="History"><History key={step.id} versions={step.history} /></Pane>
-        </TabsContent>
-        <TabsContent value="details">
-          <Pane title="Details">
-            {facts.map(([k, v]) => <Row key={k} title={k}>{v}</Row>)}
-          </Pane>
-        </TabsContent>
-      </div>
-    </Tabs>
-  )
+      </>],
+      history: ["History", <History versions={step.history} />],
+      details: ["Details", facts.map(([k, v]) => <Row key={k} title={k}>{v}</Row>)],
+    },
+  }
 }
 
-function PhaseView({ id, tab: asked = "steps", onTab, onOpen }: { id: string; tab?: string; onTab: (t: string) => void; onOpen: (id: string) => void }) {
-  const ph = phaseById.get(id)!
+/** How far a phase is, in words. */
+const stands = (ph: Phase) => {
   const { written: w, settled: n } = settled(ph)
-  const later = ph.waiting ?? [], tab = later.length || asked !== "waiting" ? asked : "steps"
-  return (
-    <Tabs value={tab} onValueChange={onTab} orientation="vertical" className={side.root}>
-      <nav className={side.nav}>
-        <div ref={grows}><DialogHeader key={id} ref={turns} data-swap className="gap-1 px-3">
-          <div className="flex items-start gap-2.5">
-            <Frame className="mt-1 size-5 shrink-0 text-muted-foreground" />
-            <DialogTitle className="text-lg leading-7 font-semibold wrap-anywhere">{ph.title}</DialogTitle>
-          </div>
-          <DialogDescription render={<div />} className="ps-7.5 text-sm leading-6 text-muted-foreground">
-            Phase {ph.num} of {DATA.phases.length} / {ph.skipped != null ? `Skipped${ph.skipped ? ": " + ph.skipped : ""}` : P ? `${n} of ${w} settled` : `${w} of ${ph.items.length} written`}
-            {P && ph === stage && <span className="block text-foreground">{P.name ? <bdi>{P.name}</bdi> : "The project"} is here</span>}
-          </DialogDescription>
-        </DialogHeader></div>
-        <TabsList className={side.list}>
-          <TabsTrigger value="steps" className={navItem}><ListChecks />Steps<span className="ms-auto text-xs text-muted-foreground tabular-nums">{ph.items.length}</span></TabsTrigger>
-          {later.length > 0 && <TabsTrigger value="waiting" className={cn(navItem, "animate-in fade-in-0 duration-300")}><CircleEllipsis />Not yet<span className="ms-auto text-xs text-muted-foreground tabular-nums">{later.length}</span></TabsTrigger>}
-          <TabsTrigger value="about" className={navItem}><BookOpen />About</TabsTrigger>
-          <TabsIndicator />
-        </TabsList>
-        <div className={side.foot}>
-          {canWrite && !ph.mine && <Skip id={ph.id} skipped={ph.skipped != null} />}
-          {isLocal(ph.id) && <button type="button" onClick={() => removeLocal(ph.id)} className={navItem}><Trash2 />Delete phase</button>}
-        </div>
-      </nav>
-      <div key={id + tab} ref={turns} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-muted/40">
-        <TabsContent value="steps">
-          <Pane title="Steps" action={ph.skipped == null && <StartHere id={ph.id} />}>
-            <Row title="" stack>{ph.items.length ? <div className="-mx-2 grid">{ph.items.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || new DOMParser().parseFromString(s.purpose, "text/html").body.textContent} />)}</div> : <Empty>Nothing here counts for this project yet.</Empty>}</Row>
-          </Pane>
-        </TabsContent>
-        <TabsContent value="waiting">
-          <Pane title="Not yet">
-            <Row title="" stack><div className="-mx-2 grid">{later.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={waitsFor(s)} />)}</div></Row>
-          </Pane>
-        </TabsContent>
-        <TabsContent value="about">
-          <Pane title="About this phase">
-            <Row title="" stack>{ph.body ? <Html html={ph.body} /> : <Empty>Not written yet.</Empty>}</Row>
-          </Pane>
-        </TabsContent>
-      </div>
-    </Tabs>
-  )
+  return ph.skipped != null ? "Skipped" : !P ? `${w} of ${ph.items.length} written` : w ? `${n} of ${w} settled` : ph.items.length ? "No guidance yet" : ph.waiting?.length ? `${ph.waiting.length} not yet` : "No steps yet"
+}
+
+function phasePage(ph: Phase, onOpen: (id: string) => void): Page {
+  const later = ph.waiting ?? [], mine = isLocal(ph.id)
+  // A phase where all of it waits opens on what waits.
+  const now = ph.items.length > 0 || !later.length
+  return {
+    kind: "phase", id: ph.id, title: ph.title, icon: <Frame className="text-muted-foreground" />,
+    sub: <>Phase {ph.num} of {DATA.phases.length} / {stands(ph)}{ph.skipped && `: ${ph.skipped}`}
+      {P && ph === stage && <span className="block text-foreground">{P.name ? <bdi>{P.name}</bdi> : "The project"} is here</span>}</>,
+    tabs: [
+      now && ["steps", "Steps", ListChecks, ph.items.length],
+      later.length > 0 && ["waiting", "Not yet", CircleEllipsis, later.length],
+      ["about", "About", BookOpen, 0],
+    ].filter(Boolean) as Page["tabs"],
+    foot: (mine || canWrite && !ph.mine) && <>
+      {canWrite && !ph.mine && <Skip id={ph.id} skipped={ph.skipped != null} />}
+      {mine && <button type="button" onClick={() => removeLocal(ph.id)} className={navItem}><Trash2 />Delete phase</button>}
+    </>,
+    panes: {
+      ...(now && { steps: ["Steps", <Row title="" stack>{ph.items.length ? <div className="-mx-2 grid">{ph.items.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || new DOMParser().parseFromString(s.purpose, "text/html").body.textContent} />)}</div> : <Empty>Nothing here counts for this project yet.</Empty>}</Row>, ph.skipped == null && <StartHere id={ph.id} />] }),
+      ...(later.length && { waiting: ["Not yet", <Row title="" stack><div className="-mx-2 grid">{later.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={waitsFor(s)} />)}</div></Row>] }),
+      about: ["About this phase", <Row title="" stack>{ph.body ? <Html html={ph.body} /> : <Empty>Not written yet.</Empty>}</Row>],
+    },
+  }
 }
 
 function Skip({ id, skipped }: { id: string; skipped: boolean }) {
@@ -449,10 +432,10 @@ function Skyline({ onOpen }: { onOpen: (id: string) => void }) {
       <p className="flex items-baseline gap-2"><span className="text-5xl font-semibold tracking-tight tabular-nums">{written.length - open}</span><span className="text-[15px] text-muted-foreground">of {written.length} settled</span></p>
       <div className="grid grid-cols-7 items-end gap-x-1 gap-y-3 sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
         {DATA.phases.map((ph) => {
-          const blocks = [...ph.items, ...(ph.skipped == null ? ph.waiting ?? [] : [])].sort((a, b) => partOf(a) - partOf(b)), { settled: n, written: w } = settled(ph)
+          const blocks = [...ph.items, ...(ph.skipped == null ? ph.waiting ?? [] : [])].sort((a, b) => partOf(a) - partOf(b))
           return (
-            <Tip key={ph.id} label={`${ph.title}, ${ph.skipped != null ? "skipped" : w ? `${n} of ${w}` : "not yet"}`} offset={6}>
-              <button type="button" onClick={() => onOpen(ph.id)} aria-label={`${num(ph.num)} ${ph.title}, ${n} of ${w} settled`} className="group/tower grid gap-2 self-end rounded-lg p-1 outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+            <Tip key={ph.id} label={`${ph.title}, ${stands(ph).toLowerCase()}`} offset={6}>
+              <button type="button" onClick={() => onOpen(ph.id)} aria-label={`${num(ph.num)} ${ph.title}, ${stands(ph).toLowerCase()}`} className="group/tower grid gap-2 self-end rounded-lg p-1 outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
                 <span className="grid grid-cols-3 gap-0.5 [direction:rtl] rotate-180">
                   {blocks.map((s) => { const [label, , , tone] = PARTS[partOf(s)]; return <span key={s.id} className={cn("aspect-square rounded-[2px] transition-opacity duration-200", tone, ph.skipped != null && "opacity-40", lit && lit !== label && "opacity-15")} /> })}
                 </span>
@@ -491,7 +474,7 @@ function authors(face: (name: string) => string) {
 
 const OVERVIEW = "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm leading-5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
 
-function Overview({ tab = "summary", onTab, onOpen }: { tab?: string; onTab: (t: string) => void; onOpen: (id: string) => void }) {
+function overviewPage(onOpen: (id: string) => void): Page {
   const missed = steps.filter((s) => s.status === "missed")
   const stale = steps.filter((s) => s.stale)
   const gaps = steps.filter((s) => s.gaps.length)
@@ -515,48 +498,27 @@ function Overview({ tab = "summary", onTab, onOpen }: { tab?: string; onTab: (t:
     keys.length > 0 && ["key", "Key steps", Star, keys.length],
     (P?.situation || waiting.length > 0) && ["waiting", "Not yet", CircleEllipsis, waiting.length],
     people.length > 0 && ["people", "People", Users, people.length],
-  ].filter(Boolean) as [string, string, typeof Info, number][]
-  return (
-    <Tabs value={tab} onValueChange={onTab} orientation="vertical" className={side.root}>
-      <nav className={side.nav}>
-        <DialogHeader className="gap-1 px-3">
-          <div className="flex items-start gap-2.5">
-            <Logo className="mt-1 size-5 shrink-0" />
-            <DialogTitle className="text-lg leading-7 font-semibold wrap-anywhere"><bdi>{P?.name ?? "nomiss"}</bdi></DialogTitle>
-          </div>
-          <DialogDescription render={<div />} className="ps-7.5 text-sm leading-6 text-muted-foreground">
-            {P ? (stage ? <>Phase {stage.num} of {DATA.phases.length}{stage !== reached && `, reached ${P.stage}`}<button type="button" onClick={() => onOpen(stage!.id)} className={cn(LINK, "block")}>{stage.title}</button></> : "Not started") : `The blueprint: ${DATA.phases.length} phases, ${written.length} of ${steps.length} steps written`}
-          </DialogDescription>
-        </DialogHeader>
-        <TabsList className={side.list}>
-          {tabs.map(([v, label, Icon, n]) => (
-            <TabsTrigger key={v} value={v} className={navItem}><Icon />{label}{n > 0 && <span className="ms-auto text-xs text-muted-foreground tabular-nums">{n}</span>}</TabsTrigger>
-          ))}
-          <TabsIndicator />
-        </TabsList>
-      </nav>
-      <div key={tab} ref={swaps} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">
-        <TabsContent value="summary">
-          <Pane title="Summary">
+  ].filter(Boolean) as Page["tabs"]
+  return {
+    kind: "overview", id: "overview", tabs, icon: <Logo />, title: <bdi>{P?.name ?? "nomiss"}</bdi>,
+    sub: P ? (stage ? <>Phase {stage.num} of {DATA.phases.length}{stage !== reached && `, reached ${P.stage}`}<button type="button" onClick={() => onOpen(stage!.id)} className={cn(LINK, "block")}>{stage.title}</button></> : "Not started") : `The blueprint: ${DATA.phases.length} phases, ${written.length} of ${steps.length} steps written`,
+    panes: {
+      summary: ["Summary", <>
             {P && (
               <Skyline onOpen={onOpen} />
             )}
             {stackAll.length > 0 && <Row title="Stack" stack><Stack names={stackAll} /></Row>}
             {P?.about && <Row title="About this project" stack><Html html={P.about} /></Row>}
-          </Pane>
-        </TabsContent>
-        <TabsContent value="attention">
-          <Pane title="Needs attention">
+      </>],
+      attention: ["Needs attention", <>
             {needs === 0 ? <Row title="" stack><Empty>Nothing missed, changed or missing.</Empty></Row>
               : attention.filter(([, list]) => list.length).map(([title, list, detail]) => (
                 <Row key={title} title={`${title} (${list.length})`} stack>
                   <div className="-mx-2 grid">{list.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={detail(s)} />)}</div>
                 </Row>
               ))}
-          </Pane>
-        </TabsContent>
-        <TabsContent value="phases">
-          <Pane title="Phases">
+      </>],
+      phases: ["Phases", <>
             <Row title="" stack>
               <div className="-mx-2 grid">
                 {DATA.phases.map((ph) => {
@@ -572,18 +534,12 @@ function Overview({ tab = "summary", onTab, onOpen }: { tab?: string; onTab: (t:
                 })}
               </div>
             </Row>
-          </Pane>
-        </TabsContent>
-        <TabsContent value="key">
-          <Pane title="Key steps">
+      </>],
+      key: ["Key steps", <>
             <Row title="" stack><div className="-mx-2 grid">{keys.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || STATUS[s.status]} />)}</div></Row>
-          </Pane>
-        </TabsContent>
-        <TabsContent value="waiting">
-          <Pane title="Not yet"><Waiting onOpen={onOpen} /></Pane>
-        </TabsContent>
-        <TabsContent value="people">
-          <Pane title="People on this map">
+      </>],
+      waiting: ["Not yet", <Waiting onOpen={onOpen} />],
+      people: ["People on this map", <>
             <Row title="" stack>
               <div className="-mx-2 grid">
                 {people.map((p) => (
@@ -598,11 +554,9 @@ function Overview({ tab = "summary", onTab, onOpen }: { tab?: string; onTab: (t:
                 ))}
               </div>
             </Row>
-          </Pane>
-        </TabsContent>
-      </div>
-    </Tabs>
-  )
+      </>],
+    },
+  }
 }
 
 function Grown({ word, means, on, disabled }: { word: string; means: string; on: boolean; disabled: boolean }) {
@@ -648,7 +602,7 @@ const CRUMB = "relative flex h-8 min-w-0 items-center gap-1.5 rounded-lg px-2 te
 
 /** A level of the path: its name goes there, its arrow lists what is beside it. Where you are, both list; with no name, it lists what is inside. */
 function Crumb({ label, name, short, here, onGo, children }: { label: string; name?: string; short?: string; here?: boolean; onGo?: () => void; children: React.ReactNode }) {
-  const title = <span key={`${short}${name ?? label}`} ref={swaps} data-swap className="truncate">{short}<span className={cn(short && !here && "max-sm:hidden")}>{short && " "}{name ?? label}</span></span>
+  const title = <span key={`${short}${name ?? label}`} ref={swaps} className="truncate">{short}<span className={cn(short && !here && "max-sm:hidden")}>{short && " "}{name ?? label}</span></span>
   return <>
     <span aria-hidden className="mx-0.5 animate-in text-muted-foreground/50 duration-300 fade-in-0">/</span>
     <span className={cn("flex min-w-0 animate-in duration-300 fade-in-0", !here && "max-sm:shrink-0")}>
@@ -670,14 +624,6 @@ function beside(open: NonNullable<Open>) {
   const all: { id: string; title: string }[] = open.kind === "phase" ? DATA.phases : steps.some((s) => s.id === open.id) ? steps : phaseOf(open.id).waiting ?? []
   const i = all.findIndex((x) => x.id === open.id)
   return [all[i - 1], all[i + 1]]
-}
-
-/** From one page to another: on, back, or neither when it is the same. Inside is on, above is back. */
-function wayTo(a: Open, b: Open) {
-  if (!a || !b) return 0
-  const place = (o: NonNullable<Open>) => o.kind === "overview" ? [0, 0] : o.kind === "phase" ? [1, DATA.phases.findIndex((p) => p.id === o.id)] : [2, [...stepById.keys()].indexOf(o.id)]
-  const [from, to] = [place(a), place(b)]
-  return Math.sign(to[0] - from[0] || to[1] - from[1])
 }
 
 /** On every dialog, in the same place: where this is, and the way to anything above, beside or inside it. */
@@ -715,9 +661,9 @@ export function Details({ open: now, onClose, onOpen, onOverview, onTab }: {
 }) {
   // What it showed stays while it closes.
   const last = useRef(now)
-  if (now && now !== last.current) way.x = wayTo(last.current, now)
   if (now) last.current = now
   const open = now ?? last.current, step = open?.kind === "step" ? stepById.get(open.id) : undefined
+  const page = open?.kind === "overview" ? overviewPage(onOpen) : step ? stepPage(step, onOpen, onTab) : open?.kind === "phase" && phaseById.has(open.id) && phasePage(phaseById.get(open.id)!, onOpen)
   const popup = useRef<HTMLDivElement>(null)
   const at = open && (open.kind === "overview" ? open.kind : open.id)
   // What had the focus can be gone where one went.
@@ -733,13 +679,7 @@ export function Details({ open: now, onClose, onOpen, onOverview, onTab }: {
     <Dialog open={!!now} onOpenChange={(o) => !o && onClose()}>
       <DialogContent ref={popup} initialFocus={popup} onKeyDown={arrows} className={cn("flex h-[min(90vh,60rem)] flex-col gap-0 overflow-hidden p-0", "rounded-2xl", "sm:max-w-[min(72rem,94vw)]")}>
         {open && (open.kind === "overview" || phaseById.has(open.id.split("/")[0])) && <Path open={open} onOpen={onOpen} onOverview={onOverview} />}
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <div key={open?.kind} ref={turns} className="flex min-h-0 flex-1 flex-col">
-            {step && open?.kind === "step" && <StepView step={step} tab={open.tab} onTab={onTab} onOpen={onOpen} />}
-            {open?.kind === "phase" && phaseById.has(open.id) && <PhaseView id={open.id} tab={open.tab} onTab={onTab} onOpen={onOpen} />}
-            {open?.kind === "overview" && <Overview tab={open.tab} onTab={onTab} onOpen={onOpen} />}
-          </div>
-        </div>
+        {page && <Side {...page} tab={open!.tab} onTab={onTab} />}
       </DialogContent>
     </Dialog>
   )

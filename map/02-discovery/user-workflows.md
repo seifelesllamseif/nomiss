@@ -31,3 +31,4 @@ Install, `nomiss init`, then fill the map: press Fill the map on the live page a
 - An agent still starts no plan of its own beside the map, but writes a notes or todo file the user or another tool asks for. The workflow is the same.
 - A phase is skipped on the page in one press, without a reason; before a release `nomiss check` has the agent write it. The rest of the workflow stands.
 - Pointing at the steps a phase has waiting names them, and an eye hides the phases that only wait; the workflow is the same.
+- A change made on the page can be taken back and done again; the workflow is the same.

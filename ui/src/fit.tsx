@@ -28,15 +28,8 @@ const named = (word: string) => LABEL[word] ?? word
 const listed = (words: string[]) => new Intl.ListFormat("en").format(words.map((w) => named(w).replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase())))
 const LATER = "nomiss-fit-later"
 
-/** In the toolbar: how many of all the steps are on this map, and the way to change it. */
-export function FitButton({ onOpen }: { onOpen: () => void }) {
-  const count = scope.all ? `All ${scope.total} steps` : `${scope.fit ?? steps.length} of ${scope.total}`
-  return (
-    <Tip label="Which steps fit this project">
-      <Button variant="ghost" aria-label={`${count}: which fit`} onClick={onOpen} className="text-muted-foreground tabular-nums max-sm:px-2"><ListFilter /><span className="max-lg:hidden">{count}</span></Button>
-    </Tip>
-  )
-}
+/** How many of all the steps are on this map. */
+export const fitCount = () => scope.all ? `All ${scope.total}` : `${scope.fit ?? steps.length} of ${scope.total}`
 
 /** Above the toolbar of a map nobody has been asked about yet, until an agent is at work there. */
 export function FitHint({ onOpen }: { onOpen: () => void }) {

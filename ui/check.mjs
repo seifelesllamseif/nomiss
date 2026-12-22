@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, join, resolve } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -338,44 +338,59 @@ async function choosing() {
   assert.equal(await seen.count(), 1)
   const [w, h, outer] = await seen.evaluate((e) => [e.offsetWidth, e.offsetHeight, e.parentElement.offsetHeight])
   assert.ok(w > 50 && h <= outer, `the picture is ${w} by ${h} in ${outer}`)
+  const legend = async () => />(Done|In progress|Missed|Not started)</.test(decodeURIComponent(await seen.getAttribute("src")))
+  assert.ok(await legend())
+  await box.getByRole("switch", { name: "Legend" }).click()
+  await still(page)
+  assert.ok(!await legend())
   const [download] = await Promise.all([page.waitForEvent("download"), box.getByRole("button", { name: "Download as PNG" }).click()])
   assert.match(download.suggestedFilename(), /^06 .*\.png$/)
   await box.getByRole("button", { name: "Save as PDF" }).click()
   assert.match(await (await page.waitForFunction(() => window.paper)).jsonValue(), /Technology selection/)
 }
 
-/** The old and the new just after `el` was pressed: how much one sees of each. */
-const between = (el, next) => el.evaluate(async (el, next) => {
-  el.click()
-  await new Promise(requestAnimationFrame)
-  await new Promise(requestAnimationFrame)
-  const light = (e) => { if (!e?.checkVisibility()) return 0; let l = 1; for (; e; e = e.parentElement) l *= getComputedStyle(e).opacity; return l }
-  const old = [...document.querySelectorAll(".leaving")]
-  return [old.length ? Math.min(...old.map(light)) : light(document.querySelector("[data-slot=tabs-content][hidden]")), light([...document.querySelectorAll(next)].find((e) => !e.closest(".leaving")))]
-}, next)
+/** The old and the new just after `el` was pressed: how much one sees of each. All goes at a tenth of its speed, or a slow machine sees only the end. */
+const between = async (cdp, el, next) => {
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.1 })
+  const seen = await el.evaluate(async (el, next) => {
+    el.click()
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    const light = (e) => { if (!e?.checkVisibility()) return 0; let l = 1; for (; e; e = e.parentElement) l *= getComputedStyle(e).opacity; return l }
+    const old = [...document.querySelectorAll(".leaving")]
+    return [old.length ? Math.min(...old.map(light)) : light(document.querySelector("[data-slot=tabs-content][hidden]")), light([...document.querySelectorAll(next)].find((e) => !e.closest(".leaving")))]
+  }, next)
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 })
+  return seen
+}
 
 /** Wherever there are tabs, what was read fades out before the next one fades in; so does a page one moves on from. */
 async function tabbing() {
-  const { page } = await open("tabbing")
+  const { page } = await open("tabbing"), cdp = await page.context().newCDPSession(page)
+  await cdp.send("Animation.enable")
   const fades = async (where) => {
     const tabs = page.getByRole("tab"), many = await tabs.count()
     assert.ok(many > 1, where)
     for (let i = many - 1; i >= 0; i--) {
       if (await tabs.nth(i).getAttribute("aria-selected") === "true") continue
-      const [was, next] = await between(tabs.nth(i), "[data-slot=tabs-content]:not([hidden])")
+      const [was, next] = await between(cdp, tabs.nth(i), "[data-slot=tabs-content]:not([hidden])")
       assert.ok(was > 0 && next < 1, `${where}, tab ${i + 1}: the old at ${was}, the new at ${next}`)
       await still(page)
     }
   }
   await button(page, "Help").click()
+  await page.getByRole("tab").first().waitFor()
+  await still(page)
   await fades("help")
   await page.keyboard.press("Escape")
   await page.getByRole("tab").first().waitFor({ state: "detached" })
   await page.locator(CARD).click()
+  await page.getByRole("tab").first().waitFor()
+  await still(page)
   await fades("a step")
   const path = page.getByRole("navigation", { name: "Where you are" })
   const moves = async (name) => {
-    const [was, next] = await between(path.getByRole("button", { name }), "[role=dialog] [data-slot=dialog-header]")
+    const [was, next] = await between(cdp, path.getByRole("button", { name }), "[role=dialog] [data-slot=dialog-header]")
     assert.ok(was > 0 && next < 1, `${name}: the old at ${was}, the new at ${next}`)
     await still(page)
   }
@@ -387,6 +402,33 @@ async function tabbing() {
   await fades("a phase")
   await moves(/project overview/)
   await fades("the overview")
+}
+
+/** A slip is taken back: with the arrow, the keys, or on the phase itself; what someone changed since stays theirs. */
+async function undoing() {
+  const { page, dir } = await open("undoing"), skip = join(dir, "map/03-product-definition/_phase.md")
+  const phase = page.locator("[id='f:03-product-definition']"), back = phase.getByRole("button", { name: "Bring back" })
+  assert.equal(await button(page, "Undo").isVisible(), false)
+  await phase.locator("[data-title]").click()
+  await page.getByRole("button", { name: "Skip this phase" }).click()
+  await page.getByRole("button", { name: "Bring back" }).first().waitFor()
+  assert.ok(existsSync(skip))
+  await page.keyboard.press("ControlOrMeta+z") // the dialog is still open
+  await page.getByRole("button", { name: "Skip this phase" }).waitFor()
+  assert.ok(!existsSync(skip))
+  await page.keyboard.press("Escape")
+  await page.getByRole("dialog").waitFor({ state: "detached" })
+  await button(page, "Redo").click()
+  await back.waitFor()
+  await back.click()
+  await back.waitFor({ state: "detached" })
+  assert.ok(!existsSync(skip))
+  await button(page, "Undo").click()
+  await back.waitFor()
+  appendFileSync(skip, "Sold through a partner.\n")
+  await button(page, "Undo").click()
+  await page.getByText("map/03-product-definition/_phase.md was changed after that").waitFor()
+  assert.match(readFileSync(skip, "utf8"), /partner/)
 }
 
 /** What waits is a look away: a phase says which of its steps do, and those with nothing else can be hidden and stay so. */
@@ -406,6 +448,9 @@ async function waiting() {
   const name = await list.first().innerText()
   await list.first().click()
   await page.getByRole("dialog").getByRole("heading", { name }).first().waitFor()
+  await page.getByRole("navigation", { name: "Where you are" }).getByRole("button", { name: /^02 / }).click()
+  await page.getByRole("dialog").getByText(/Phase 2 of \d+ \/ \d+ not yet/).waitFor() // and not "0 of 0 settled"
+  await page.getByRole("tab", { name: /^Not yet/, selected: true }).waitFor()
   await page.keyboard.press("Escape")
   await page.getByRole("dialog").waitFor({ state: "detached" })
   await eye("Hide").click()
@@ -521,16 +566,18 @@ async function fitting() {
   assert.match(head(), /^steps: fit\b/m)
   // All of them again, from the bar, and the answers are still there.
   const answered = head().match(/^(types|situation|stage):.*/gm)
-  await button(page, /which fit$/).click()
+  await button(page, "Filter").click()
+  await page.getByRole("menuitem", { name: /^Which steps fit/ }).click()
   await press(page, /^Keep all/)
   await card.waitFor({ state: "detached" })
   assert.match(head(), /^steps: all\b/m)
   assert.deepEqual(head().match(/^(types|situation|stage):.*/gm), answered)
-  await button(page, /which fit$/).click()
+  await button(page, "Filter").click()
+  await page.getByRole("menuitem", { name: /^Which steps fit/ }).click()
   await page.getByText("as it is now").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, exporting, choosing, waiting, tabbing, going, moving, dragging,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))

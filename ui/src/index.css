@@ -295,9 +295,8 @@
 @media (prefers-reduced-motion: no-preference) { .from-pile { animation: from-pile 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards; } }
 @keyframes from-pile { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
-/* What takes the place of something waits until that is gone (`swaps` in motion.ts). */
-[data-swapped] > [data-swap], [data-swapped] > * > [data-slot=tabs], [data-slot=tabs][data-swapped] :is([data-slot=tabs-content], [data-swap]) { animation: swap-in 0.28s 0.1s cubic-bezier(0.2, 0.1, 0.3, 1) backwards; }
-@keyframes swap-in { from { opacity: 0; transform: translateX(var(--from, 0)); } }
+/* A name that waits for its room is not shortened. */
+[data-growing] .truncate { text-overflow: clip; }
 /* What was taken away, while it fades (motion.ts). */
 .leaving { position: absolute; pointer-events: none; }
 .leaving > * { position: relative; inset: auto; margin: 0; translate: none; height: 100%; }

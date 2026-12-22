@@ -3,6 +3,7 @@ use super::http::{Request, open_event_stream, respond};
 use super::watch::Clients;
 use super::programs;
 use super::run::{self, Job};
+use super::undo;
 use crate::activity;
 use crate::assets;
 use crate::helpers::clock::now_ms;
@@ -41,8 +42,7 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
     }
     // The map as it is now, for a page that is open: it takes this in without loading anew.
     if request.url == "/data" {
-        let data = build(&Blueprint::installed(), Some(&Project::load(project)));
-        return respond(&mut stream, 200, Some("application/json"), &data.to_string());
+        return respond(&mut stream, 200, Some("application/json"), &data(project).to_string());
     }
     if request.url == "/scan" {
         return respond(&mut stream, 200, Some("application/json"), &questions(project).to_string());
@@ -54,6 +54,13 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
         return apology(&mut stream, 404, "nomiss has no page here.", "Open the map");
     }
     page(stream, project)
+}
+
+/// The map, and what the page can take back of what it changed.
+fn data(project: &Path) -> Value {
+    let mut data = build(&Blueprint::installed(), Some(&Project::load(project)));
+    [data["undo"], data["redo"]] = undo::next();
+    data
 }
 
 const RECENT_MS: u64 = 10 * 60 * 1000;
@@ -89,7 +96,7 @@ fn api_kind(request: &Request) -> Option<String> {
     if request.method != "POST" {
         return None;
     }
-    re!(r"^/api/(task|note|skip|phase|step|situation|scope|fit|run|reply|halt|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
+    re!(r"^/api/(task|note|skip|phase|step|situation|scope|fit|undo|redo|run|reply|halt|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
 }
 
 fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, clients: &Clients) -> io::Result<()> {
@@ -112,7 +119,8 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
     }
     let result = json.and_then(|json| match kind {
         "run" | "reply" | "halt" => command(kind, &json, project, clients),
-        _ => Action::parse(kind, &json, &target)?.apply(&target.map),
+        "undo" | "redo" => undo::back(&target.map, kind == "redo"),
+        _ => undo::apply(Action::parse(kind, &json, &target)?, &target.map),
     });
     match result {
         Ok(()) => respond(&mut stream, 204, None, ""),
@@ -156,8 +164,7 @@ fn stop(mut stream: TcpStream) -> io::Result<()> {
 }
 
 fn page(mut stream: TcpStream, project: &Path) -> io::Result<()> {
-    let data = build(&Blueprint::installed(), Some(&Project::load(project)));
-    match render(&data, LIVE) {
+    match render(&data(project), LIVE) {
         Ok(html) => respond(&mut stream, 200, Some("text/html; charset=utf-8"), &html),
         Err(error) => apology(&mut stream, 500, &format!("The map could not be shown: {}.", escape(&error.to_string())), "Try again"),
     }

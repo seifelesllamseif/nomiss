@@ -1,8 +1,6 @@
 import type { Tab } from "@/dialogs"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import {
-  ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor,
-  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, Route, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, RefreshCw, ChevronsDownUp, ChevronsUpDown, ListFilter, Play, Eye, EyeOff } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleAlert, CircleHelp, Copy, Download, Eye, EyeOff, FileCode, FileDown, FileText, Frame, Hand, History, ImageDown, LayoutDashboard, LayoutGrid, Link, ListChecks, ListFilter, Maximize, Minimize2, Monitor, MousePointer2, PanelLeft, Play, Plus, Power, Redo2, RefreshCw, Route, Search, Settings, SlidersHorizontal, Star, SunMoon, Target, Undo2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Palette, type PaletteAction } from "@/palette"
@@ -14,8 +12,8 @@ import {
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { AgentStrip, AgentsButton, useActivity } from "@/agents"
-import { FitButton, FitCard, FitHint, canFit } from "@/fit"
-import { RunCard, StartButton, StartCard, StartNote, closeStart, offers, start, useStarting } from "@/run"
+import { FitCard, FitHint, canFit, fitCount } from "@/fit"
+import { RunCard, StartButton, StartCard, StartNote, closeStart, offers, start, tell, useStarting } from "@/run"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import banner from "@/banner.webp"
 import { Separator } from "@/components/ui/separator"
@@ -32,7 +30,7 @@ import { ExportDialog, quickExport, scopeKind } from "@/export"
 import { beside, SettingsPanel } from "@/settings"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
-import { CURRENT, DATA, P, canWrite, changedIn, derive, differsNow, idle, linkTo, load, server, stopServer, write, num, outOfScope, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useMap, useViewing, viewAt } from "@/data"
+import { CURRENT, DATA, P, canWrite, changedIn, derive, differsNow, idle, linkTo, load, server, stopServer, write, num, outOfScope, phaseById, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useMap, useViewing, viewAt } from "@/data"
 import { toggleTheme, useDark } from "@/theme"
 
 const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -69,6 +67,18 @@ function phaseInView() {
   }
   return best
 }
+
+/** What a change was, in words. */
+function said([what, at]: [string, string]) {
+  const name = phaseById.get(at)?.title ?? stepById.get(at)?.title ?? at
+  return { task: `Tick a task of ${name}`, note: `Add a note to ${name}`, skip: `Skip ${name}`, unskip: `Bring back ${name}`, add: `Add ${name}`, situation: "Change what is true now", scope: "Change which steps fit" }[what] ?? what
+}
+/** Takes back what the page last changed in the map, or does it again. */
+async function takeBack(which: "undo" | "redo") {
+  if (!DATA[which]) return
+  try { await write(which, {}) } catch (error) { tell((error as Error).message); await load() }
+}
+const FILTERS = [["all", "All steps", LayoutGrid], ["open", "Still open", CircleAlert], ["key", "Key steps", Star]] as const
 
 export function App() {
   const turn = useMap()
@@ -169,8 +179,10 @@ export function App() {
       const mod = e.metaKey || e.ctrlKey
       if (mod && (e.key === "k" || e.key === "f")) { e.preventDefault(); setCmd((c) => !c); return }
       if (mod && !e.shiftKey && e.code === "KeyB") { e.preventDefault(); toggleMin(); return }
+      const typing = e.target instanceof Element && e.target.closest("input, textarea")
       const { open, cmd, selected } = live.current
-      if (open || cmd || mod || (e.target instanceof Element && e.target.closest("input, textarea"))) return
+      if (canWrite && mod && !e.altKey && !typing && !cmd && /^[zy]$/i.test(e.key)) { e.preventDefault(); void takeBack(e.shiftKey || e.key === "y" ? "redo" : "undo"); return }
+      if (open || cmd || mod || typing) return
       if (e.key === "Escape") select(null)
       else if (e.shiftKey && e.code === "Digit1") fitAll()
       else if (e.shiftKey && e.code === "Digit2") zoomTo(selected)
@@ -210,6 +222,7 @@ export function App() {
     ...(idle.length ? [{ id: "a:idle", label: idleText, icon: prefs.idle ? EyeOff : Eye, keys: "toggle waiting later empty", run: () => showIdle(!prefs.idle) }] : []),
     ...offers.map((o) => ({ id: `a:start:${o.title}`, label: o.hint ? `Start an agent: ${o.title}, ${o.hint}` : o.title, icon: Play, keys: "run work agent claude codex opencode", run: () => start(o) })),
     ...(canFit ? [{ id: "a:fit", label: "Which steps fit", icon: ListFilter, keys: "scan all reduce fewer questions scope", run: () => setFitting(true) }] : []),
+    ...(["undo", "redo"] as const).filter((which) => canWrite && DATA[which]).map((which) => ({ id: `a:${which}`, label: `${which === "undo" ? "Undo" : "Redo"}: ${said(DATA[which]!)}`, icon: which === "undo" ? Undo2 : Redo2, keys: "back mistake revert", run: () => void takeBack(which) })),
     { id: "a:theme", label: dark ? "Light theme" : "Dark theme", icon: SunMoon, keys: "theme mode toggle", run: () => toggleTheme() },
     { id: "a:link", label: "Copy link", icon: Link, keys: "share url", run: copy },
     { id: "a:md", label: "Copy as Markdown", icon: Copy, keys: "export", run: () => void quickExport("md", scope ?? "").then(() => flash("Copied")) },
@@ -292,29 +305,42 @@ export function App() {
             {canFit && !fitting && <FitHint onOpen={() => setFitting(true)} />}
           </div>
         )}
-        <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1} className="relative isolate">
+        <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1} className="relative isolate max-sm:hidden">
           <Pill className="inset-y-0 rounded-lg bg-primary" />
           <Tip label="Move" keys={["V"]}>
             <ToggleGroupItem value="move" aria-label="Move" className="aria-pressed:bg-transparent data-pressed:text-primary-foreground"><MousePointer2 /></ToggleGroupItem>
           </Tip>
           <Tip label="Hand tool" keys={["H"]}>
-            <ToggleGroupItem value="hand" aria-label="Hand tool" className="max-[359px]:hidden aria-pressed:bg-transparent data-pressed:text-primary-foreground"><Hand /></ToggleGroupItem>
+            <ToggleGroupItem value="hand" aria-label="Hand tool" className="aria-pressed:bg-transparent data-pressed:text-primary-foreground"><Hand /></ToggleGroupItem>
           </Tip>
         </ToggleGroup>
-        <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
+        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
         <GoButton />
         {canWrite && <StartButton quiet={fitting} />}
-        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-lg:hidden" />
-        <ToggleGroup value={[filter]} onValueChange={(v) => v[0] && setFilter(v[0] as Filter)} aria-label="Show" spacing={0} className="relative isolate rounded-lg bg-muted p-0.5 max-lg:hidden">
-          <Pill className="rounded-md bg-background shadow-xs dark:bg-input/50" />
-          {([["all", "All steps", LayoutGrid], ["open", "Still open", CircleAlert], ["key", "Key steps", Star]] as const).map(([v, label, Icon]) => (
-            <Tip key={v} label={label}>
-              <ToggleGroupItem value={v} aria-label={label} size="sm" className="rounded-md! text-muted-foreground aria-pressed:bg-transparent data-pressed:text-foreground">
-                <Icon />
-              </ToggleGroupItem>
+        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
+        {canWrite && ([["undo", "Undo", Undo2, [MOD, "Z"]], ["redo", "Redo", Redo2, [SHIFT, MOD, "Z"]]] as const).map(([which, word, Icon, keys]) => (
+          <Slide key={which} on={!!DATA[which]} className={cn(!DATA[which] && "-ms-2 max-sm:-ms-1")}>
+            <Tip label={DATA[which] ? `${word}: ${said(DATA[which])}` : word} keys={[...keys]}>
+              <Button variant="ghost" size="icon" aria-label={word} onClick={() => takeBack(which)} className="text-muted-foreground"><Icon /></Button>
             </Tip>
-          ))}
-        </ToggleGroup>
+          </Slide>
+        ))}
+        <DropdownMenu>
+          <Tip label={filter === "all" ? "Filter" : `Filter: ${FILTERS.find(([v]) => v === filter)![1]}`}>
+            <DropdownMenuTrigger render={<Button variant={filter === "all" ? "ghost" : "secondary"} size="icon" aria-label="Filter" className={cn(filter === "all" && "text-muted-foreground")} />}>
+              <Swap on={filter !== "all"} from={<ListFilter />} to={filter === "open" ? <CircleAlert /> : <Star />} />
+            </DropdownMenuTrigger>
+          </Tip>
+          <DropdownMenuContent side="top" align="center" sideOffset={14} className="w-60">
+            <DropdownMenuRadioGroup value={filter} onValueChange={setFilter}>
+              {FILTERS.map(([v, label, Icon]) => <DropdownMenuRadioItem key={v} value={v}><Icon />{label}</DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
+            {canFit && <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setFitting(true)}><ListChecks />Which steps fit<span className="ms-auto text-xs text-muted-foreground tabular-nums">{fitCount()}</span></DropdownMenuItem>
+            </>}
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Slide on={idle.length > 0} className={cn("max-lg:hidden", !idle.length && "-ms-2")}>
           <Tip label={idleText}>
             <Button variant="ghost" aria-label={idleText} onClick={() => showIdle(!prefs.idle)} className="gap-0 px-2 text-muted-foreground tabular-nums">
@@ -323,7 +349,6 @@ export function App() {
             </Button>
           </Tip>
         </Slide>
-        {canFit && <FitButton onOpen={() => setFitting(true)} />}
         <Slide on={moved} className={cn("max-lg:hidden", !moved && "-ms-2")}>
           <span className="flex items-center gap-2">
             <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
@@ -683,6 +708,7 @@ function Help() {
     ["Zoom to 100%", [[SHIFT, "0"]]],
     ["Deselect, close", [["Esc"]]],
     ["Sidebar", [[MOD, "B"]]],
+    ...(canWrite ? [["Undo, redo", [[MOD, "Z"], [SHIFT, MOD, "Z"]]] as [string, string[][]]] : []),
   ]
   return (
     <Popover>

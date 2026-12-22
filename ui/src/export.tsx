@@ -10,6 +10,8 @@ import { StatusIcon } from "@/status"
 import { cn } from "@/lib/utils"
 import { swaps } from "@/motion"
 import { Swap } from "@/swap"
+import { Switch } from "@/settings"
+import { readPrefs, setPref, usePrefs } from "@/prefs"
 import { CURRENT, DATA, OPEN, P, STATUS, at, fedBy, neededBy, num, phaseById, phaseOf, statusAt, stepById, steps, versionsOf, sentMap, type Phase, type Snap, type Status, type Step } from "@/data"
 
 const scopeSteps = (scope: string) => (!scope ? steps : stepById.has(scope) ? [stepById.get(scope)!] : phaseById.get(scope)!.items)
@@ -24,7 +26,7 @@ const brand = () => P?.name ?? "Blueprint"
 const open = (s: Step, v: Snap) => OPEN.has(statusAt(s, v)) || statusAt(s, v) === "unwritten"
 const settledText = (phases: Phase[], v: Snap) => { const all = phases.flatMap((ph) => ph.items); return `${all.filter((s) => !open(s, v)).length} of ${all.length} settled` }
 const countText = (ph: Phase, v: Snap) =>
-  ph.skipped != null ? "Skipped" : !P ? `${ph.items.length} steps` : ph.items.length || !ph.waiting?.length ? settledText([ph], v) : "Not yet"
+  ph.skipped != null ? "Skipped" : !P ? `${ph.items.length} steps` : ph.items.length || !ph.waiting?.length ? ph.items.length ? settledText([ph], v) : "No steps yet" : "Not yet"
 const when = (v: Snap) => (v.date ? new Date(v.date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "")
 const label = (v: Snap) => (v.rev ? `${when(v)} / ${v.subject}` : "Current")
 
@@ -150,10 +152,11 @@ export function graphSvg(scope: string, v: Snap, changed: Set<string> | null, da
     })
     width = across * (W + GAP) - GAP
   }
-  height += 24
-  const [key, end] = legend(used, height, extra, width)
-  out += key
-  height = end + 10
+  if (readPrefs().legend) {
+    const [key, end] = legend(used, height + 24, extra, width)
+    out += key
+    height = end + 10
+  }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 ${width + 40} ${height + 40}" width="${width + 40}" height="${height + 40}" ${FONT}>` +
     `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${C.line}"/></marker></defs>` +
     `<rect x="-20" y="-20" width="${width + 40}" height="${height + 40}" fill="${C.bg}"/>${out}</svg>`
@@ -346,7 +349,7 @@ function printDoc(scope: string, v: Snap, base: Snap | null) {
 
 export const ExportDialog = ({ open, onClose, initial }: { open: boolean; onClose: () => void; initial: string | null }) => (
   <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-    <DialogContent className="rounded-2xl p-2 sm:max-w-2xl"><Export initial={initial ?? ""} /></DialogContent>
+    <DialogContent className="rounded-2xl p-2 sm:max-w-3xl"><Export initial={initial ?? ""} /></DialogContent>
   </Dialog>
 )
 
@@ -357,8 +360,8 @@ const LIST = "max-h-80 w-max max-w-[calc(100vw-2rem)] min-w-(--anchor-width)"
 function Tile({ id, label, icon, onClick, children }: { id: string; label: string; icon: React.ReactNode; onClick: () => void; children: React.ReactNode }) {
   return (
     <div className="group relative grid min-w-0 rounded-xl bg-muted/50 transition-colors duration-150 hover:bg-muted">
-      <div aria-hidden inert data-swapped="" className="relative h-60 overflow-hidden rounded-t-xl [--k:0.17] max-[22rem]:[--k:0.13] sm:h-88 sm:[--k:0.27]">
-        {children && <div key={id} ref={swaps} data-swap className="flex size-full items-center justify-center p-3 sm:p-5">{children}</div>}
+      <div aria-hidden inert className="relative h-60 overflow-hidden rounded-t-xl [--k:0.17] max-[22rem]:[--k:0.13] sm:h-88 sm:[--k:0.27]">
+        {children && <div key={id} ref={swaps} className="flex size-full animate-in fade-in-0 duration-300 items-center justify-center p-3 sm:p-5">{children}</div>}
       </div>
       <button type="button" onClick={onClick} className="flex min-h-11 items-center justify-center gap-2 px-1 pb-1 text-sm font-medium text-balance outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50 [&_svg]:size-4 [&_svg]:shrink-0">{icon}{label}</button>
     </div>
@@ -369,6 +372,7 @@ function Export({ initial }: { initial: string }) {
   const [scope, setScope] = useState(initial)
   const [vi, setVi] = useState(0)
   const [bi, setBi] = useState(-1)
+  const { legend } = usePrefs()
   const [saved, setSaved] = useState(false)
   const [ready, setReady] = useState(!!drawn)
   useEffect(() => { const t = setTimeout(() => { icons(); setReady(true) }); return () => clearTimeout(t) }, []) // they cannot be drawn while this is
@@ -378,8 +382,8 @@ function Export({ initial }: { initial: string }) {
     if (!ready) return ""
     const [older, newer] = order(v, base)
     return graphSvg(scope, newer, base && changedIn(scopeSteps(scope), older, newer), pageDark())
-  }, [ready, scope, v, base])
-  const page = useMemo(() => ready && <Doc scope={scope} v={v} base={base} first />, [ready, scope, v, base])
+  }, [ready, scope, v, base, legend])
+  const page = useMemo(() => ready && <Doc scope={scope} v={v} base={base} first />, [ready, scope, v, base, legend])
 
   const scopes = [
     { value: "", label: P ? "Whole map" : "Whole blueprint" },
@@ -388,7 +392,7 @@ function Export({ initial }: { initial: string }) {
   const vItems = versions.map((x, i) => ({ value: String(i), label: label(x) }))
   const bItems = [{ value: "-1", label: "Nothing" }, ...vItems.filter((x) => Number(x.value) !== vi)]
   const day = (i: string) => (versions[+i] ? when(versions[+i]) || "Current" : "Nothing") // what it was called is in the list
-  const id = [scope, vi, bi].join()
+  const id = [scope, vi, bi].join(), key = id + legend
   const png = async () => {
     if (!picture) return
     await downloadPng(picture, scopeName(scope))
@@ -400,14 +404,14 @@ function Export({ initial }: { initial: string }) {
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <DialogTitle className="flex min-h-8 items-center gap-2 ps-3 pe-10 text-[13px] leading-5 font-normal text-muted-foreground"><Download aria-hidden className="size-4 shrink-0" />Export</DialogTitle>
       <div className="grid grid-cols-2 gap-2">
-        <Tile id={id} label="Save as PDF" icon={<FileDown />} onClick={() => printDoc(scope, v, base)}>
+        <Tile id={stepById.has(scope) ? key : id} label="Save as PDF" icon={<FileDown />} onClick={() => printDoc(scope, v, base)}>
           {page && (
             <div className="relative h-[calc(1123px*var(--k))] w-[calc(794px*var(--k))] shrink-0 overflow-hidden rounded-[3px] bg-white shadow-lg ring-1 ring-black/10 dark:ring-white/15">
               <div className="sheet absolute top-0 left-0 h-[1123px] w-[794px] origin-top-left scale-(--k)">{page}</div>
             </div>
           )}
         </Tile>
-        <Tile id={id} label="Download as PNG" icon={<Swap on={saved} from={<ImageDown />} to={<Check />} />} onClick={png}>
+        <Tile id={key} label="Download as PNG" icon={<Swap on={saved} from={<ImageDown />} to={<Check />} />} onClick={png}>
           {picture && <img alt="" src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(picture)} className="max-h-full max-w-full rounded-[3px] shadow-lg ring-1 ring-black/10 dark:ring-white/15" />}
         </Tile>
       </div>
@@ -437,6 +441,7 @@ function Export({ initial }: { initial: string }) {
             </Select>
           </>
         )}
+        <span className="ms-auto flex shrink-0 items-center gap-2 px-2 text-sm text-muted-foreground">Legend<Switch label="Legend" on={legend} onChange={(on) => setPref("legend", on)} /></span>
       </div>
     </div>
   )

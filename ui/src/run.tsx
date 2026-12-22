@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { AgentStar, activity, followAgents, isBusy, nameOf, stepName, useActivity, type Run } from "@/agents"
 import { Ask, Body, Card, Choices, Field, Foot, ROW, Wrong } from "@/ask"
 import { reveal } from "@/canvas"
-import { fades, smooth } from "@/motion"
+import { fades, smooth, swaps } from "@/motion"
 import { StatusIcon } from "@/status"
 import { cn, plural } from "@/lib/utils"
 import { DATA, OPEN, P, STATUS, canWrite, derive, key, num, phaseById, phaseOf, nowOf, stage, stepById, steps, write, type Step } from "@/data"
@@ -148,7 +148,7 @@ export function StartHere({ id }: { id: string }) {
   const { run } = useActivity()
   const step = stepById.get(id), offer = step ? forStep(step) : forPhase(id), n = offer.steps!.length
   if (isBusy(run) || (step ? !canStart(step) : !n)) return null
-  return <Button onClick={() => start(offer)}><Play className="fill-current" />{n > 1 ? `Start on all ${n} open steps` : "Start an agent"}</Button>
+  return <Button key={n} ref={swaps} onClick={() => start(offer)}><Play className="fill-current" />{n > 1 ? `Start on all ${n} open steps` : "Start an agent"}</Button>
 }
 
 /** On a step's card: always on the step that comes next, on the others while the pointer is there. */
@@ -163,10 +163,13 @@ export function StartPill({ step, moved }: { step: Step; moved: () => boolean })
   )
 }
 
+/** Why something asked for on the map did not happen, on the card above the toolbar. */
+export const tell = (why: string) => set({ note: why, wrong: true })
+
 /** What became of a start: a prompt to give away, or why it did not work. */
 export function StartNote() {
   const { note, wrong } = useStarting()
-  return <Card label="Start an agent" icon={wrong ? <CircleAlert className="text-warning" /> : <Check className="text-success" />} title={<span className="block text-sm text-foreground select-text first-letter:uppercase">{note}</span>} onClose={() => set({ note: "" })} />
+  return <Card label={wrong ? "It did not work" : "Start an agent"} icon={wrong ? <CircleAlert className="text-warning" /> : <Check className="text-success" />} title={<span className="block text-sm text-foreground select-text first-letter:uppercase">{note}</span>} onClose={() => set({ note: "" })} />
 }
 
 const PROSE = "px-2 pb-2 leading-6 text-pretty select-text wrap-anywhere [&_a]:underline [&_code]:rounded [&_code]:bg-foreground/8 [&_code]:px-1 [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:ps-5 [&_p+p]:mt-2 [&_ul]:list-disc [&_ul]:ps-5"

@@ -2,7 +2,7 @@ const EASE = "cubic-bezier(0.2, 0.1, 0.3, 1)"
 export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 /** React has taken `el` out of `parent`: puts it back where it was, out of reach, while it fades. */
-export function leave(el: Element, parent: HTMLElement, place: Partial<CSSStyleDeclaration>, y = 0, x = 0, light = 1) {
+export function leave(el: Element, parent: HTMLElement, place: Partial<CSSStyleDeclaration>, y = 0, light = 1) {
   const ghost = document.createElement("div")
   ghost.className = "leaving"
   ghost.inert = true
@@ -11,35 +11,33 @@ export function leave(el: Element, parent: HTMLElement, place: Partial<CSSStyleD
   ghost.append(el)
   parent.append(ghost)
   ghost.animate({ opacity: [light, 0], ...(y && !still() && { transform: ["none", `translateY(${y}px) scale(0.98)`] }) }, { duration: y ? 220 : 150, easing: y ? EASE : "ease-in-out", fill: "forwards" }).onfinish = () => ghost.remove()
-  if (x && !still()) for (const part of el.children) part.animate({ transform: ["none", `translateX(${-x}px)`] }, { duration: 150, easing: "ease-in", fill: "forwards" })
 }
 
 /** For the `ref` of what comes and goes: it leaves the way it came. */
 export const fades = (el: HTMLElement | null) => goes(el, 10)
-/** For what makes room for the next one in the same place, which fades in once this is gone. */
-export const swaps = (el: HTMLElement | null) => goes(el, 0)
-/** The same, for a page one moves on from: it leaves to one side, and the next comes from the other. */
-export const turns = (el: HTMLElement | null) => goes(el, 0, true)
-/** Which way that is: on (1), back (-1), or neither. */
-export const way = { x: 0 }
-const goes = (el: HTMLElement | null, y: number, turn = false) => () => {
+/** Where something was just taken away, until the end of React's commit, which puts the next one there. */
+let left: Element[] = []
+/** For the words that take the place of others: the old ones fade, the new ones rise into their place. What has no other before it is just there. */
+export const swaps = (el: HTMLElement | null) => {
+  if (el && left.includes(el.offsetParent!)) el.animate({ opacity: [0, 1], ...(!still() && { transform: ["translateY(6px)", "none"] }) }, { duration: 260, delay: 60, easing: EASE, fill: "backwards" })
+  return goes(el, 0)
+}
+const goes = (el: HTMLElement | null, y: number) => () => {
   const parent = el?.offsetParent as HTMLElement | null
   if (!el || !parent) return
   const scrolled = [el, ...el.children].map((c) => [c, c.scrollTop] as const)
+  // The next text starts at its top.
+  const read = el.role === "tabpanel" ? parent.scrollTop : 0
+  if (read) parent.scrollTop = 0
   // What stands on the toolbar keeps its distance to it, the rest to the top.
-  const place = { left: el.offsetLeft + "px", ...(parent.id === "above" ? { bottom: parent.clientHeight - el.offsetTop - el.offsetHeight + "px" } : { top: el.offsetTop + "px" }), width: el.offsetWidth + "px", height: el.offsetHeight + "px", translate: getComputedStyle(el).translate }
-  const x = turn && !still() ? way.x * 28 : 0
-  // Moved on from before it had come in: it goes from as far as it was. One at 0 is only what `data-swapped` below did to it for what went with it.
-  const coming = el.getAnimations({ subtree: true }).find((a) => (a as CSSAnimation).animationName === "swap-in" && Number(a.currentTime) > 0)?.effect as KeyframeEffect | undefined
-  const light = coming ? Number(getComputedStyle(coming.target!).opacity) : 1
-  if (!y) {
-    parent.dataset.swapped = ""
-    parent.style.setProperty("--from", x + "px")
-  }
+  const place = { left: el.offsetLeft + "px", ...(parent.id === "above" ? { bottom: parent.clientHeight - el.offsetTop - el.offsetHeight + "px" } : { top: el.offsetTop - read + "px" }), width: el.offsetWidth + "px", height: el.offsetHeight + "px", translate: getComputedStyle(el).translate }
+  const light = Number(getComputedStyle(el).opacity) // less than 1 for what had not come in yet
+  if (!y) left.push(parent)
   // After React's commit, before the next paint.
   queueMicrotask(() => {
+    left = []
     if (el.isConnected) return // it goes with what it was in
-    leave(el, parent, place, y, x, light)
+    leave(el, parent, place, y, light)
     scrolled.forEach(([c, top]) => { c.scrollTop = top })
   })
 }
@@ -57,6 +55,8 @@ export const grows = (el: HTMLElement | null) => {
     last = size()
     if (still() || (from.width === last.width && from.height === last.height)) return
     grow = el.animate({ width: [from.width + "px", last.width + "px"], height: [from.height + "px", last.height + "px"] }, { duration: 220, easing: EASE })
+    el.dataset.growing = ""
+    grow.onfinish = () => { delete el.dataset.growing }
   })
   watch.observe(el, { childList: true, subtree: true })
   return () => watch.disconnect()

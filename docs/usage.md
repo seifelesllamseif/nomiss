@@ -217,18 +217,22 @@ asks you there.
 
 ### All the steps, or only those that fit
 
-A new map holds every step. The button that says how many ("All 195 steps") opens
+A new map holds every step. **Which steps fit**, under Filter in the toolbar, opens
 what the code shows and a few questions, one at a time, and the map shrinks to the
 steps that fit as you answer. Take only those, or keep them all: until you say,
-nothing changes, and the same button changes it back. In
+nothing changes, and the same place changes it back. In
 `map/MAP.md` it is the line `steps: all` or `steps: fit`.
 
 Under each phase, a line such as "4 not yet" stands for the steps that wait until
 the project grows: point at it to see which, click it to read them. The eye in
-the toolbar hides the phases that have nothing else, and shows them again. Click the project's name at the top left for its overview: the
-**Not yet** tab has a switch for each thing that can be true of the project,
+the toolbar hides the phases that have nothing else, and shows them again. Click
+the project's name at the top left for its overview: the **Not yet** tab has a switch for each thing that can be true of the project,
 such as "More than one person builds it", with the steps that wait for it.
 Turning one on writes the word into `map/MAP.md`, and its steps join the map.
+
+`⌘Z` takes back what you last did on the page, such as skipping a phase, and `⇧⌘Z`
+does it again, for as long as this `nomiss serve` runs. A file changed since by
+you or an agent stays as it is.
 
 The version at the bottom of the sidebar checks for a new release and says so
 ("Update to ..."). Click it for what is new: it updates the way nomiss was
