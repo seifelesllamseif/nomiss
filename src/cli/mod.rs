@@ -32,6 +32,7 @@ Options:
   --json         JSON output, for agents and scripts (check, self check, name)
   --agents       For init: also add the stop hook for the agent hosts in use
   --staged       For check: only the done steps a commit changes the files of (the commit hook)
+  --release      For check: also fail on unfinished key steps in phases the project has reached
   --port <n>     Port for serve [default: 6420, or NOMISS_PORT]
   --as <name>    Which agent is working, for working [default: agent]
   --done         The agent finished its step, for working
@@ -60,7 +61,7 @@ pub fn run(args: Vec<String>) -> i32 {
         return 0;
     }
     if let Some(option) = &args.unknown_option {
-        return unknown("option", option, &["--json", "--staged", "--agents", "--port", "--as", "--done", "--help", "--version"]);
+        return unknown("option", option, &["--json", "--staged", "--release", "--agents", "--port", "--as", "--done", "--help", "--version"]);
     }
     let needs_map = matches!(args.command.as_deref(), Some("check" | "serve" | "working"));
     if needs_map && !args.staged && !Project::has_map(&args.dir) {
@@ -82,7 +83,7 @@ pub fn run(args: Vec<String>) -> i32 {
             }
         },
         Some("check") if args.staged => check::staged(&args.dir),
-        Some("check") => check::run(&args.dir, args.json),
+        Some("check") => check::run(&args.dir, args.json, args.release),
         Some("view") => view::page(&args.dir),
         Some("data") => view::data(&args.dir),
         Some("serve") => crate::server::serve(args.dir, args.port),

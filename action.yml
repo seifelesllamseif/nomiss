@@ -8,6 +8,9 @@ inputs:
   version:
     description: nomiss version to run, such as 0.2.9. Defaults to the version of this action's tag, or the latest release.
     default: ""
+  release:
+    description: "Set to true to check before a release: unfinished steps in phases the project has reached fail too."
+    default: "false"
 
 runs:
   using: composite
@@ -33,9 +36,11 @@ runs:
 
     - name: nomiss check
       shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
       run: |
         set +e
-        nomiss check > "$RUNNER_TEMP/nomiss-check.txt" 2>&1
+        nomiss check $([ "$RELEASE" = true ] && echo --release) > "$RUNNER_TEMP/nomiss-check.txt" 2>&1
         code=$?
         cat "$RUNNER_TEMP/nomiss-check.txt"
         { echo '### nomiss check'; echo '```text'; cat "$RUNNER_TEMP/nomiss-check.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

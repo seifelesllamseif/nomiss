@@ -2,6 +2,7 @@
 title: Environments
 version: 1
 changeability: moderate
+key: true
 ongoing: false
 depends_on: [06-architecture/infrastructure, 07-foundations/dev-environment]
 feeds: [07-foundations/env-and-secrets, 09-quality/e2e-testing, 10-deployment/environment-config]

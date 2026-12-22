@@ -40,14 +40,37 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     }
     let mode = project.head.as_ref().and_then(|head| head.text("review")).unwrap_or_default();
     if mode == "all" || mode == "key" {
-        let key = |id: &str, step: &Document| step.is("key", "true") || blueprint.steps.get(id).is_some_and(|g| g.is("changeability", "hard"));
         let decided: Vec<_> = project.steps.iter()
             .filter(|(_, step)| step.problem.is_none() && ["done", "n/a", "deferred"].iter().any(|s| step.is("status", s)))
-            .filter(|(id, step)| mode == "all" || key(id, step))
-            .map(|(id, step)| (id, step, bullets(blueprint.steps.get(id).unwrap_or(step).section("Done when"))))
+            .filter(|(id, step)| mode == "all" || is_key(blueprint, id, step))
+            .map(|(id, step)| (id, step, items(blueprint.steps.get(id).unwrap_or(step).section("Done when"))))
             .collect();
         report.unreviewed = review::unreviewed(&project.dir, &decided);
     }
+    report
+}
+
+/// A key step: the project marks it `key: true`, or the blueprint says it is hard to change.
+fn is_key(blueprint: &Blueprint, id: &str, step: &Document) -> bool {
+    step.is("key", "true") || blueprint.steps.get(id).is_some_and(|g| g.is("changeability", "hard") || g.is("key", "true"))
+}
+
+/// `check` before a release: a key step in a phase the project has reached that is not settled (done, deferred
+/// or n/a, or its phase skipped) fails too. Missed and behind steps already fail, so they stay where they are.
+/// ponytail: key only, since a live product has reached every phase and other steps are rightly in progress.
+pub fn release(blueprint: &Blueprint, project: &Project) -> Report {
+    let mut report = check(blueprint, project);
+    let scope = Scope::new(blueprint, project, &mut Report::default());
+    report.unfinished = project.steps.iter()
+        .filter(|(id, step)| step.problem.is_none() && !scope.is_out(id) && scope.reached(id) && is_key(blueprint, id, step))
+        .filter(|(id, step)| !["done", "deferred", "n/a"].iter().any(|s| step.is("status", s)) && !report.behind.contains(id) && !report.unknown.contains(id))
+        .map(|(id, step)| {
+            let open = step.section("Tasks").lines().map(str::trim_start).filter(|l| l.starts_with("- ") && !l.to_lowercase().starts_with("- [x]")).count();
+            let tasks = if open > 0 { format!(", {open} open task{}", if open == 1 { "" } else { "s" }) } else { String::new() };
+            format!("{id} ({}{tasks})", step.get("status").map_or("not-started".into(), |s| s.text()))
+        })
+        .collect();
+    report.not_started.retain(|id| !report.unfinished.iter().any(|entry| entry.starts_with(&format!("{id} ("))));
     report
 }
 
@@ -205,28 +228,73 @@ fn check_step_files(scope: &Scope, report: &mut Report) {
             }
         }
         if status == "done" && let Some(guidance) = guidance {
-            check_proof(id, step, bullets(guidance.section("Done when")), report);
+            check_proof(id, step, items(guidance.section("Done when")), report);
         }
         check_sections(id, &status, step, &scope.project.dir, report);
     }
 }
 
-/// How many bullets a section has: a Done when section's lines.
-fn bullets(section: &str) -> usize {
-    section.lines().filter(|l| l.trim_start().starts_with("- ")).count()
+/// A section's `- ` bullets, each with its indented continuation lines joined on.
+fn items(section: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut open = false;
+    for line in section.lines() {
+        let text = line.trim();
+        if text.starts_with("- ") {
+            out.push(text.to_string());
+            open = true;
+        } else if open && !text.is_empty() && line.starts_with([' ', '\t']) {
+            let last = out.last_mut().expect("open");
+            last.push(' ');
+            last.push_str(text);
+        } else {
+            open = false;
+        }
+    }
+    out
+}
+
+/// The Done when lines that no claim quotes. A claim (a Holds line up to its last `Checked:`, with something after
+/// it) quotes a line when at least 80% of the line's words are in it, and every no, not or never is;
+/// case, punctuation and markdown do not count. Each claim covers one line only.
+fn unquoted<'a>(done_when: &'a [String], claims: &[String]) -> Vec<&'a String> {
+    let words = |text: &str| text.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_string).collect::<Vec<_>>();
+    let negations = |words: &[String]| words.iter().filter(|w| ["no", "not", "never", "nothing", "none"].contains(&w.as_str())).count();
+    let mut claims: Vec<Option<Vec<String>>> = claims.iter()
+        .filter_map(|c| c.rsplit_once("Checked:").filter(|(_, how)| !how.trim().is_empty()).map(|(claim, _)| Some(words(claim))))
+        .collect();
+    // ponytail: greedy, first fitting claim wins; a claim that fits two lines can starve one, rare in practice.
+    done_when.iter().filter(|line| {
+        let line = words(line.trim_start_matches("- "));
+        let fit = claims.iter().position(|c| c.as_ref().is_some_and(|c| line.iter().filter(|w| c.contains(w)).count() * 5 >= line.len() * 4 && negations(c) >= negations(&line)));
+        fit.map(|i| claims[i] = None).is_none()
+    }).collect()
+}
+
+/// Done when lines named in a message: quoted, long ones cut short.
+fn named(lines: &[&String]) -> String {
+    lines.iter().map(|line| {
+        let line = line.trim_start_matches("- ");
+        match line.char_indices().nth(60) {
+            Some((cut, _)) => format!("\"{}...\"", line[..cut].trim_end()),
+            None => format!("\"{line}\""),
+        }
+    }).collect::<Vec<_>>().join(", ")
 }
 
 /// A done step shows in its Evidence that each of the blueprint's Done when lines holds, one
 /// `- Holds: <the line>. Checked: <file, commit or command>` line each. A file that merely exists is not proof.
-fn check_proof(id: &str, step: &Document, want: usize, report: &mut Report) {
-    let lines: Vec<&str> = step.section("Evidence").lines().map(str::trim).collect();
+fn check_proof(id: &str, step: &Document, done_when: Vec<String>, report: &mut Report) {
+    let lines = items(step.section("Evidence"));
     if let Some(line) = lines.iter().find(|l| l.starts_with("- Fails:")) {
         report.gaps.push(format!("{id}: done, but its Evidence says a Done when line fails ({}); fix it, or set it back to in-progress", &line[2..]));
         return;
     }
-    let holds = lines.iter().filter(|l| l.starts_with("- Holds:") && l.contains("Checked:")).count();
-    if holds < want {
-        report.gaps.push(format!("{id}: done, but its Evidence shows {holds} of its {want} Done when lines holding (- Holds: <line>. Checked: <file or command>)"));
+    let holds: Vec<String> = lines.into_iter().filter(|l| l.starts_with("- Holds:") && l.contains("Checked:")).collect();
+    let missing = unquoted(&done_when, &holds);
+    if !missing.is_empty() {
+        let want = done_when.len();
+        report.gaps.push(format!("{id}: done, but its Evidence shows {} of its {want} Done when lines holding; quote each of these in its own line, - Holds: <line>. Checked: <file or command>: {}", want - missing.len(), named(&missing)));
     }
 }
 
@@ -240,7 +308,7 @@ fn check_sections(id: &str, status: &str, step: &Document, project_dir: &Path, r
     if status == "done" && evidence.is_empty() {
         report.gaps.push(format!("{id}: done with no Evidence"));
     } else if !evidence.is_empty() && !has_evidence(evidence, project_dir) {
-        report.gaps.push(format!("{id}: Evidence names no URL, commit, PR or existing file"));
+        report.gaps.push(format!("{id}: Evidence names no URL, commit, PR or existing file (a folder is not enough: name the file)"));
     }
     if status == "blocked" {
         report.blocked.push(id.to_string());

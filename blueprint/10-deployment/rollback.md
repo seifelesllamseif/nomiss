@@ -2,6 +2,7 @@
 title: Rollback
 version: 1
 changeability: moderate
+key: true
 ongoing: true
 depends_on: [10-deployment/deployables, 10-deployment/release-pipeline, 10-deployment/migrations]
 feeds: [11-production-operations/incident-response, 10-deployment/release-checklist]

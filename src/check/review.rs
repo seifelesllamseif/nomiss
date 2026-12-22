@@ -1,6 +1,7 @@
 //! With `review: all` in MAP.md, a decided step counts only once someone other than its author has checked it
 //! against its Done when lines, and only until the step changes again.
 use super::changed::{HISTORY, commits, decisions};
+use super::{items, named, unquoted};
 use crate::helpers::git;
 use crate::model::Document;
 use std::collections::{BTreeMap, BTreeSet};
@@ -9,8 +10,8 @@ use std::path::Path;
 /// Per file, the lines a change added.
 type Added = BTreeMap<String, Vec<String>>;
 
-/// `steps` pairs each decided step with its status and how many Done when lines it has.
-pub fn unreviewed(dir: &Path, steps: &[(&String, &Document, usize)]) -> Vec<String> {
+/// `steps` pairs each decided step with its status and its Done when lines.
+pub fn unreviewed(dir: &Path, steps: &[(&String, &Document, Vec<String>)]) -> Vec<String> {
     let git = |args: &[&str]| git::output(dir, &[&["-c", "core.quotePath=false", "--literal-pathspecs"], args].concat());
     let decided = git(&HISTORY).map(|log| decisions(&log)).unwrap_or_default();
     let dirty = git(&["diff", "--unified=0", "--relative", "HEAD", "--", "map"]).map(|d| added(&d)).unwrap_or_default();
@@ -27,16 +28,21 @@ pub fn unreviewed(dir: &Path, steps: &[(&String, &Document, usize)]) -> Vec<Stri
         }
         let reviewer = review.lines().find_map(|l| l.trim().strip_prefix("By "))
             .map(|rest| rest.split(',').next().unwrap_or("").trim().trim_end_matches('.').to_string()).unwrap_or_default();
-        let lines: Vec<&str> = review.lines().map(str::trim).filter(|l| l.starts_with("- Holds:") || l.starts_with("- Fails:")).collect();
-        let want = if status == "done" { (*done_when).max(1) } else { 1 };
+        let lines: Vec<String> = items(review).into_iter().filter(|l| l.starts_with("- Holds:") || l.starts_with("- Fails:")).collect();
+        // Only a done step is checked line by line; otherwise one line says whether the reason holds.
+        let done_when: &[String] = if status == "done" { done_when } else { &[] };
+        let want = done_when.len().max(1);
+        let missing = unquoted(done_when, &lines);
         let problem = if by.is_empty() {
             "names no author; add by: with who did the work".to_string()
         } else if reviewer.is_empty() {
             "review names no reviewer; start it with By <who>".to_string()
         } else if reviewer.eq_ignore_ascii_case(&by) {
             format!("reviewed by its own author, {by}")
-        } else if lines.len() < want {
-            format!("review checks {} of its {want} Done when lines", lines.len())
+        } else if lines.is_empty() {
+            format!("review checks 0 of its {want} Done when lines")
+        } else if !missing.is_empty() {
+            format!("review checks {} of its {want} Done when lines; no Holds or Fails line quotes: {}", want - missing.len(), named(&missing))
         } else if let Some(line) = lines.iter().find(|l| !l.contains("Checked:")) {
             format!("review line says nothing was checked: {line}")
         } else if let Some(line) = lines.iter().find(|l| l.starts_with("- Fails:")) {

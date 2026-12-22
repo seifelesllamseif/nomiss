@@ -19,6 +19,8 @@ pub fn run(dir: &Path, agents: bool) -> i32 {
         if let Err(error) = point_at_map(dir, &file) {
             eprintln!("{file} left as it was: {error}");
             code = 1;
+        } else if git::output(dir, &["check-ignore", "-q", "--", &file]).is_some() {
+            println!("note: git ignores {file}, so teammates' agents will not see the pointer; take it out of .gitignore to share it");
         }
     }
     if let Err(error) = hook(dir) {

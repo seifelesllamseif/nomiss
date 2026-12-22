@@ -2,6 +2,7 @@
 title: Security patches
 version: 1
 changeability: easy
+key: true
 ongoing: true
 depends_on: [14-maintenance/dependency-updates, 07-foundations/ci-foundations]
 feeds: [11-production-operations/incident-response, 11-production-operations/secret-rotation]

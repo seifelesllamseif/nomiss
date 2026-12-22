@@ -24,7 +24,8 @@ It is for anyone building with Claude Code, Codex or any agent that reads
 (authorization, backups, rollback, alerting, pricing...), each with what it is
 for, what to do and how to know it is done. **The map**, `map/` in your repo,
 records what *this* project decided at each step, with evidence. `nomiss check`
-lists the steps nobody has decided yet. Anyone learning reads both: the
+lists the steps nobody has decided yet. It checks that proof is written down,
+not that it is true, so review the map's diff like the code's. Anyone learning reads both: the
 blueprint says what and why, real project maps show what it looked like done.
 
 | nomiss is | nomiss is not |
@@ -65,7 +66,8 @@ Or `npm install -g nomiss`. Windows, Homebrew and the rest are in [docs/install.
 
 3. **Ask your agent:** "Fill in the nomiss map for this project." To see it,
    "Show me the map." Then run
-   `nomiss check` before every merge or deploy, and `nomiss update` now and then.
+   `nomiss check` before every merge, `nomiss check --release` before a deploy
+   or launch, and `nomiss update` now and then.
 
 <details>
 <summary><strong>Want your AI to do the install?</strong></summary>

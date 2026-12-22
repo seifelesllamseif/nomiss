@@ -2,6 +2,7 @@
 title: Release pipeline
 version: 2
 changeability: moderate
+key: true
 ongoing: true
 depends_on: [10-deployment/deployables, 07-foundations/ci-foundations, 10-deployment/environment-config]
 feeds: [10-deployment/rollback, 10-deployment/migrations, 11-production-operations/error-tracking, 09-quality/regression-testing]

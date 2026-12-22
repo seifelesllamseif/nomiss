@@ -1,12 +1,12 @@
-use crate::check::{Report, check};
+use crate::check::{Report, check, release};
 use crate::store::{Blueprint, Project};
 use serde_json::{Map, Value, json};
 use std::io::Write;
 use std::path::Path;
 
-pub fn run(dir: &Path, as_json: bool) -> i32 {
+pub fn run(dir: &Path, as_json: bool, before_release: bool) -> i32 {
     let blueprint = Blueprint::installed();
-    let report = check(&blueprint, &Project::load(dir));
+    let report = if before_release { release } else { check }(&blueprint, &Project::load(dir));
     let next = report.next(&blueprint);
     if as_json {
         let mut out = Map::new();
@@ -61,12 +61,13 @@ fn per_phase(ids: &[String]) -> String {
     cells.chunks(4).map(|row| row.join(", ")).collect::<Vec<_>>().join("\n  ") + "\n  (nomiss check --json lists each step)"
 }
 
-fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 12] {
+fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 13] {
     [
         ("older", "OLDER NOMISS: these steps were decided on newer guidance than this nomiss has, so someone on the team runs a newer one. Run `nomiss update`: until then this check can differ from theirs", &report.older),
         ("invalid", "INVALID: fix these files first, check cannot read them", &report.invalid),
         ("missed", "MISSED: not opened, in a phase this project has already reached", &report.missed),
         ("behind", "BEHIND: still not started, in a phase this project has moved past. Start it. Defer it or mark it n/a only if that is the real decision, with the reason", &report.behind),
+        ("unfinished", "UNFINISHED: key steps not settled, in a phase this project has reached; a release waits for these. Finish each, or defer it or mark it n/a only if that is the real decision, with the reason", &report.unfinished),
         ("stale", "STALE: guidance changed, re-read and update", &report.stale),
         ("changed", "CHANGED: done steps whose files changed in git after the step file was last committed. Re-read each one: update its Decision, or add a line under Notes that it still holds, then commit the step file", &report.changed),
         ("unreviewed", "UNREVIEWED: decided steps no one else has checked yet. Start the reviewer yourself: a fresh subagent that did not do the work, given the step file, the step's Done when lines and the code, never your summary; it writes the step's Review. Only if you cannot start one, ask the user", &report.unreviewed),

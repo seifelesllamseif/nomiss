@@ -23,6 +23,7 @@ title: Error tracking
 version: 2              # bump when the guidance changes in a way that matters
 required_from: 10       # missed from this stage on, when earlier than its own phase
 changeability: easy     # easy | moderate | hard: how painful to change later
+key: true               # optional: skipping it does real damage (a breach, lost data, an outage)
 ongoing: true           # set up once, then keeps running after it is "done"
 for: [web, mobile]      # optional: only for these project types
 needs: [accounts]       # optional: only when the product has one of these features
@@ -149,8 +150,11 @@ files and commits:
 ```
 
 A line that does not hold yet keeps the step in-progress, with that line under
-**Tasks**. `check` reports a done step with fewer Holds lines than the
-blueprint's Done when lines, or with a `- Fails:` line, as a gap. A decision
+**Tasks**. `check` reports a done step as a gap when a blueprint Done when line
+has no Holds line quoting it, or when it has a `- Fails:` line. Quoting means at
+least 80% of the line's words and every no, not or never before `Checked:`
+(case, punctuation and markdown aside), something after `Checked:`, and one
+Holds line covers one Done when line. A decision
 read from a doc, a mockup or a plan the user has not confirmed is not done
 either: it is in-progress with a task to confirm it.
 
@@ -177,7 +181,8 @@ By reviewer, on 3f2a91c.
 ```
 
 One line per **Done when** line of the step (one for deferred and n/a: whether
-the reason holds), each saying what was checked. `check` reports the step as
+the reason holds), each quoting its line as a done step's Evidence does and
+saying what was checked. `check` reports the step as
 **unreviewed** while it has no review, its review is by its `by:`, a line says
 nothing was checked, a line fails, or the step file changed after the review.
 The review is a commit of its own, after the work: one that also changes the

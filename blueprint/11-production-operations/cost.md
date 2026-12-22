@@ -2,6 +2,7 @@
 title: Infrastructure cost
 version: 2
 changeability: easy
+key: true
 ongoing: true
 depends_on: [10-deployment/production-infrastructure]
 feeds: [06-architecture/infrastructure, 13-growth/cost-optimization]

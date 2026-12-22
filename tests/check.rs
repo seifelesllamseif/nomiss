@@ -1,7 +1,8 @@
 mod common;
 
 use common::{fm, run_check, sorted, tree};
-use nomiss::store::Blueprint;
+use nomiss::check::release;
+use nomiss::store::{Blueprint, Project};
 
 #[test]
 fn reports_missed_stale_gaps_and_unknown() {
@@ -35,7 +36,7 @@ fn reports_missed_stale_gaps_and_unknown() {
     assert_eq!(report.stale, ["11-production-operations/logs (decided on v1, blueprint is v2)"]);
     assert_eq!(sorted(report.gaps), [
         "11-production-operations/alerting: in-progress with no Decision",
-        "11-production-operations/cost: Evidence names no URL, commit, PR or existing file",
+        "11-production-operations/cost: Evidence names no URL, commit, PR or existing file (a folder is not enough: name the file)",
         "11-production-operations/metrics: done with no Evidence",
     ]);
     assert_eq!(report.unknown, ["11-production-operations/gone"]);
@@ -63,7 +64,7 @@ fn catches_what_the_production_trials_found() {
     assert_eq!(report.missed, ["07-foundations/migrations"]);
     assert_eq!(report.behind, ["07-foundations/environments"]);
     assert_eq!(report.invalid, ["map/07-foundations/logging.md: status \"Done\" is not one of not-started, in-progress, done, deferred, n/a, blocked"]);
-    assert_eq!(report.gaps, ["08-implementation/webhooks: Evidence names no URL, commit, PR or existing file"]);
+    assert_eq!(report.gaps, ["08-implementation/webhooks: Evidence names no URL, commit, PR or existing file (a folder is not enough: name the file)"]);
     assert_eq!(report.unknown, ["08-implementation/paymnets"]);
     assert_eq!(report.not_started, ["08-implementation/payments"]);
     assert!(report.failing());
@@ -178,8 +179,8 @@ fn a_folder_or_a_map_file_is_not_evidence() {
         ("src/jobs/run.ts", ""), ("src/mail.ts", ""), ("LICENSE", "MIT"),
     ]);
     assert_eq!(sorted(run_check(&project, &blueprint).gaps), [
-        "08-implementation/api: Evidence names no URL, commit, PR or existing file",
-        "08-implementation/auth: Evidence names no URL, commit, PR or existing file",
+        "08-implementation/api: Evidence names no URL, commit, PR or existing file (a folder is not enough: name the file)",
+        "08-implementation/auth: Evidence names no URL, commit, PR or existing file (a folder is not enough: name the file)",
     ]);
 }
 
@@ -259,8 +260,8 @@ fn a_commit_or_branch_file_counts_only_when_git_has_it() {
     }
     std::fs::write(project.join("map/MAP.md"), fm("stage: 8", "")).unwrap();
     assert_eq!(sorted(run_check(&project, &blueprint).gaps), [
-        "08-implementation/api: Evidence names no URL, commit, PR or existing file",
-        "08-implementation/queue: Evidence names no URL, commit, PR or existing file",
+        "08-implementation/api: Evidence names no URL, commit, PR or existing file (a folder is not enough: name the file)",
+        "08-implementation/queue: Evidence names no URL, commit, PR or existing file (a folder is not enough: name the file)",
     ]);
 }
 
@@ -474,7 +475,7 @@ fn with_review_all_a_decided_step_needs_a_fresh_review_by_someone_else() {
         ("08-implementation/auth.md", &fm("version: 1", "## Done when\n\n- Sessions expire.\n- Roles are checked on the server.")),
     ]);
     let step = |by: &str, review: &str| fm(&format!("status: done{by}"), &format!("## Decision\nx\n## Evidence\nsrc/a.ts\n## Review\n{review}"));
-    let good = "By reviewer, on abc123.\n\n- Holds: Sessions expire. Checked: src/a.ts.\n- Holds: Roles on the server. Checked: npm test.";
+    let good = "By reviewer, on abc123.\n\n- Holds: Sessions expire. Checked: src/a.ts.\n- Holds: Roles are checked on the server. Checked: npm test.";
     let project = tree(&[
         ("map/MAP.md", &fm("stage: 8\nreview: all", "")),
         ("map/08-implementation/auth.md", &step("\nby: worker", good)),
@@ -498,7 +499,10 @@ fn with_review_all_a_decided_step_needs_a_fresh_review_by_someone_else() {
     }
     let auth = project.join("map/08-implementation/auth.md");
     std::fs::write(&auth, step("\nby: worker", "By reviewer.\n- Holds: Sessions expire. Checked: src/a.ts.")).unwrap();
-    assert_eq!(run_check(&project, &blueprint).unreviewed, ["08-implementation/auth: review checks 1 of its 2 Done when lines"]);
+    assert_eq!(run_check(&project, &blueprint).unreviewed, ["08-implementation/auth: review checks 1 of its 2 Done when lines; no Holds or Fails line quotes: \"Roles are checked on the server.\""]);
+    // The same line twice is still one line checked.
+    std::fs::write(&auth, step("\nby: worker", "By reviewer.\n- Holds: Sessions expire. Checked: src/a.ts.\n- Holds: Sessions expire. Checked: src/a.ts.")).unwrap();
+    assert!(run_check(&project, &blueprint).unreviewed[0].starts_with("08-implementation/auth: review checks 1 of its 2"));
     std::fs::write(&auth, step("\nby: worker", good)).unwrap();
 
     let git = |args: &[&str]| String::from_utf8(std::process::Command::new("git").arg("-C").arg(&project).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap().stdout).unwrap();
@@ -571,7 +575,39 @@ fn a_done_step_shows_each_done_when_line_holding() {
     ]);
     assert_eq!(sorted(run_check(&project, &blueprint).gaps), [
         "08-implementation/admin: done, but its Evidence says a Done when line fails (Fails: admins are not checked on the server.); fix it, or set it back to in-progress",
-        "08-implementation/auth: done, but its Evidence shows 1 of its 2 Done when lines holding (- Holds: <line>. Checked: <file or command>)",
+        "08-implementation/auth: done, but its Evidence shows 1 of its 2 Done when lines holding; quote each of these in its own line, - Holds: <line>. Checked: <file or command>: \"Roles are checked on the server.\"",
+    ]);
+}
+
+#[test]
+fn each_done_when_line_needs_its_own_holds_line_quoting_it() {
+    let blueprint = tree(&[
+        ("08-implementation/_phase.md", &fm("title: x\nnodes: [junk, quoted, missing, both, flipped]", "")),
+        ("08-implementation/junk.md", &fm("version: 1", "## Done when\n\n- Sessions expire.\n- Roles are checked on the server.")),
+        // Wrapped over two lines, with markdown, as the blueprint writes them.
+        ("08-implementation/quoted.md", &fm("version: 1", "## Done when\n\n- Every role is ==checked on the server==, not only\n  in the `page`.\n- Sessions expire.")),
+        ("08-implementation/missing.md", &fm("version: 1", "## Done when\n\n- Sessions expire.\n- A user who asks to delete their account has every record of theirs removed or made anonymous.")),
+        ("08-implementation/both.md", &fm("version: 1", "## Done when\n\n- Sessions expire.\n- Roles are checked on the server.")),
+        ("08-implementation/flipped.md", &fm("version: 1", "## Done when\n\n- Sessions expire.\n- Old builds keep working and do not break when the schema of the database changes.")),
+    ]);
+    let done = |evidence: &str| fm("status: done\nguidance: 1", &format!("## Decision\nx\n## Evidence\nsrc/a.ts\n{evidence}"));
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 8", "")),
+        ("map/08-implementation/junk.md", &done("- Holds: it works. Checked: src/a.ts.\n- Holds: it works. Checked: src/a.ts.")),
+        ("map/08-implementation/quoted.md", &done("- Holds: sessions EXPIRE! Checked: src/a.ts.\n- Holds: every role is checked on the server not only in the page —\n  Checked: src/a.ts.")),
+        ("map/08-implementation/missing.md", &done("- Holds: Sessions expire. Checked: src/a.ts.")),
+        // One line quoting two covers only one.
+        ("map/08-implementation/both.md", &done("- Holds: Sessions expire. Roles are checked on the server. Checked: src/a.ts.")),
+        // A dropped "not" turns the line around, and a Checked: with nothing after it checks nothing.
+        ("map/08-implementation/flipped.md", &done("- Holds: Sessions expire. Checked:\n- Holds: Old builds keep working and do break when the schema of the database changes. Checked: src/a.ts.")),
+        ("src/a.ts", ""),
+    ]);
+    let gap = |id: &str, shown: usize, lines: &str| format!("08-implementation/{id}: done, but its Evidence shows {shown} of its 2 Done when lines holding; quote each of these in its own line, - Holds: <line>. Checked: <file or command>: {lines}");
+    assert_eq!(sorted(run_check(&project, &blueprint).gaps), [
+        gap("both", 1, "\"Roles are checked on the server.\""),
+        gap("flipped", 0, "\"Sessions expire.\", \"Old builds keep working and do not break when the schema of...\""),
+        gap("junk", 0, "\"Sessions expire.\", \"Roles are checked on the server.\""),
+        gap("missing", 1, "\"A user who asks to delete their account has every record of...\""),
     ]);
 }
 
@@ -623,4 +659,37 @@ fn a_step_decided_on_newer_guidance_than_this_nomiss_has_warns_without_failing()
     let report = run_check(&project, &blueprint);
     assert_eq!(report.older, ["01-idea/problem (decided on v3, this nomiss has v2)"]);
     assert!(report.stale.is_empty() && !report.failing() && !report.is_clean());
+}
+
+#[test]
+fn a_release_also_waits_for_unsettled_steps_in_reached_phases() {
+    let blueprint = tree(&[
+        ("10-deployment/_phase.md", &fm("title: x\nnodes: [backups, rollback, dns, tls, cdn]", "")),
+        ("10-deployment/backups.md", &fm("version: 1\nchangeability: hard", "")),
+        ("11-production-operations/_phase.md", &fm("title: x\nnodes: [logs]", "")),
+        ("11-production-operations/logs.md", &fm("version: 1", "")),
+    ]);
+    let step = |status: &str| fm(&format!("status: {status}\nguidance: 1"), "## Decision\nx\n## Tasks\n- [ ] Try a restore.\n- [x] Turn on backups.");
+    let project = |backups: &str| tree(&[
+        ("map/MAP.md", &fm("stage: 10", "")),
+        ("map/10-deployment/backups.md", &step(backups)),
+        ("map/10-deployment/cdn.md", &step("in-progress")),
+        ("map/10-deployment/dns.md", &step("not-started")),
+        ("map/10-deployment/rollback.md", &step("deferred")),
+        ("map/10-deployment/tls.md", &step("n/a")),
+        ("map/11-production-operations/logs.md", &step("in-progress")),
+    ]);
+    let run = |dir: &std::path::Path| release(&Blueprint::load(&blueprint), &Project::load(dir));
+
+    let open = project("in-progress");
+    assert!(!run_check(&open, &blueprint).failing());
+    let report = run(&open);
+    assert!(report.failing());
+    assert_eq!(report.unfinished, ["10-deployment/backups (in-progress, 1 open task)"]);
+    assert_eq!(report.not_started, ["10-deployment/dns"]);
+    assert_eq!(report.next(&Blueprint::load(&blueprint)).unwrap().step, "10-deployment/backups");
+
+    for settled in ["done", "deferred", "n/a"] {
+        assert!(!run(&project(settled)).unfinished.iter().any(|entry| entry.contains("backups")), "{settled}");
+    }
 }

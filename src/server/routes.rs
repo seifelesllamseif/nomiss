@@ -20,6 +20,10 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
         clients.lock().unwrap().push(stream);
         return Ok(());
     }
+    // Which folder this server shows, so a second `nomiss serve` can tell what holds the port.
+    if request.url == "/project" {
+        return respond(&mut stream, 200, Some("text/plain"), &project.to_string_lossy());
+    }
     if request.url == "/activity" {
         return activity(stream, project);
     }

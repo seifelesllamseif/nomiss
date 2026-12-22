@@ -58,3 +58,23 @@ fn working_records_each_agents_last_step_and_refuses_an_unknown_one() {
     assert_eq!(of("helper")["step"], "08-implementation/frontend");
     assert_eq!(now.len(), 2);
 }
+
+#[test]
+fn check_fails_on_unfinished_work_only_before_a_release() {
+    let phases: Vec<String> = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/blueprint")).unwrap().flatten()
+        .filter(|e| e.path().is_dir()).map(|e| format!("map/{}/_phase.md", e.file_name().to_string_lossy())).collect();
+    let skipped = fm("status: skipped", "");
+    let head = fm("stage: 1\ntypes: [web]\nfeatures: []", "\n# demo\n");
+    let mine = fm("title: Mine\nafter: 01-idea", "");
+    let project = |status: &str| {
+        let step = fm(&format!("title: Step\nkey: true\nstatus: {status}"), "## Decision\nx\n## Evidence\nhttps://x.dev");
+        let mut files = vec![("map/MAP.md", head.as_str()), ("map/mine/_phase.md", mine.as_str()), ("map/mine/step.md", step.as_str())];
+        files.extend(phases.iter().map(|path| (path.as_str(), skipped.as_str())));
+        tree(&files)
+    };
+    for (status, normal, before_release) in [("in-progress", 0, 1), ("done", 0, 0), ("deferred", 0, 0), ("n/a", 0, 0)] {
+        let dir = project(status);
+        let d = dir.to_str().unwrap();
+        assert_eq!((run(args(&["check", d])), run(args(&["check", "--release", d]))), (normal, before_release), "{status}");
+    }
+}

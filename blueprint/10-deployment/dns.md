@@ -2,6 +2,7 @@
 title: Domain and DNS
 version: 1
 changeability: moderate
+key: true
 ongoing: true
 depends_on: [10-deployment/production-infrastructure]
 feeds: [10-deployment/tls, 10-deployment/accounts-and-access, 08-implementation/email-delivery, 08-implementation/deep-links]

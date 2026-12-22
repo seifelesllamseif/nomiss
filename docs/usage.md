@@ -8,6 +8,7 @@ The commands, the live page, what `check` reports, and the GitHub Action. Back t
 nomiss init       # map/MAP.md, a pointer line in AGENTS.md or CLAUDE.md, a commit hook
 nomiss serve      # the map on http://127.0.0.1:6420, live
 nomiss check      # what is missed, stale or missing evidence
+nomiss check --release   # before a release: unfinished key steps fail too
 nomiss view       # the map once, as a static page in /tmp
 nomiss working 08-implementation/frontend --as main   # agents run this; --done when finished
 nomiss name conjugo conjugo.app   # is the name free as a domain, in the app stores, as handles?
@@ -103,7 +104,8 @@ starts the live map and gives you the link. Or run `nomiss serve` next to your
 dev server and keep the tab open. It
 watches the project's `map/` and the blueprint, and the page reloads whenever an
 agent (or you) changes a node. The node you had open stays open. Port 6420, or
-the next free one. Choose another any time with `--port 7000`, or set
+the next free one: `serve` says which map or program holds a busy port, and a
+second `serve` for a map already open gives that link and exits. Choose another any time with `--port 7000`, or set
 `NOMISS_PORT` in your shell profile to change the default. Stop it with the power
 button at the top right of the page, or Ctrl-C.
 
@@ -139,8 +141,9 @@ It is laid out like a Figma file:
   while it is undecided, and in its Guidance tab. Lines on the canvas show what the step depends on
   (solid) and where its findings feed back (dashed).
 
-A node is key when the project marks it `key: true`, or when the blueprint
-says it is hard to change later (`changeability: hard`).
+A node is key when the project or the blueprint marks it `key: true` (skipping
+it does real damage), or when the blueprint says it is hard to change later
+(`changeability: hard`).
 
 A project can decide a node whose guidance is not written yet (the stack gets
 chosen before anyone writes "technology selection"): give it a file under
@@ -154,6 +157,11 @@ chosen before anyone writes "technology selection"): give it a file under
   unopened.
 - **behind**: a step still `not-started` in a phase the project has moved past
   (a phase before `stage`). Opening a file is not a decision.
+- **unfinished** (only with `--release`): a key step (`key: true`, or one the
+  blueprint marks hard to change) in a phase at or before the project's `stage`
+  that is not settled: `in-progress`, `blocked`, or `not-started` in the current
+  phase. Done, deferred and n/a steps and skipped phases are settled. Steps
+  already listed as missed or behind stay there.
 - **stale**: the blueprint guidance changed since the node was decided
   (`guidance` < the node's `version`). Re-read it and update the node.
 - **changed**: a done step whose code changed after its file was last
@@ -175,7 +183,8 @@ chosen before anyone writes "technology selection"): give it a file under
   evidence, evidence that names no URL, commit, PR (`#142`) or file that
   exists in the project, or a done step whose Evidence does not show each of
   the blueprint's **Done when** lines holding (`- Holds: <line>. Checked:
-  <file, commit or command>`, one each) or has a `- Fails:` line. Commits, and files on another branch written
+  <file, commit or command>`, one each, quoting the line: most of its words in
+  order) or has a `- Fails:` line. Commits, and files on another branch written
   `production:src/app.ts`, count only when git has them.
   A folder, or a file under `map/`, is not proof.
 - **invalid**: files check cannot trust: no frontmatter, a status that is not
@@ -196,7 +205,7 @@ chosen before anyone writes "technology selection"): give it a file under
 Last comes **NEXT**: the one step to do now, and what to do with it. Invalid
 files come first, then an unfinished `map/MAP.md` (no description yet, or no
 `types`, which decide what counts), then missed, behind, stale, changed, unreviewed, gaps, unknown,
-and only then the earliest step not started. A step whose `depends_on` names a
+(with `--release`) unfinished, and only then the earliest step not started. A step whose `depends_on` names a
 step the project has not decided yet gives way to that step first. When the
 catalog lists tools for a missed or behind NEXT step, the line names the file,
 so the agent offers you the ones that fit before doing the work by hand.
@@ -206,12 +215,24 @@ every list by name, `failing`, and `next` as `{ "step", "action" }`. Without a
 map it prints `{ "error", "fix": "nomiss init", "recovery": "agent" }`.
 
 Exits 1 when anything is missed, behind, stale, changed, unreviewed, invalid, unknown or has a gap,
-so an agent or CI can stop on it. Run it before every merge or deploy: that is
-the moment forgotten work should surface, and it needs no dates.
+so an agent or CI can stop on it. A step `in-progress` does not fail it, since
+work under way is normal between releases. Before a merge to main, a deploy or a
+launch, run `nomiss check --release`, which fails on **unfinished** key steps too:
+that is the moment forgotten work should surface, and it needs no dates.
 
 Run any command from anywhere inside the project: it uses the nearest folder up
 that has `map/MAP.md`. A new map goes at the root of the git repository, one per
 repository, monorepos included.
+
+### What check proves, and what it does not
+
+`check` reads structure: which steps exist, their status, that each Done when
+line has a Holds line naming a file, command, commit or link, that a different
+name wrote the Review, and that watched files have not moved since. It does not
+run the commands, read the links, or judge whether a Decision is right. An agent
+or person who writes false lines, sets `review: none`, a low `stage` or a
+skipped phase, gets a green check. Each of those is a line in git that a
+reviewer can see; read the map's diff in review like the code's.
 
 ## Check every pull request
 
@@ -232,5 +253,7 @@ jobs:
 ```
 
 The tag pins the nomiss version too; use a newer release tag to move up, or
-set `with: version:`. It fetches the full history itself, since
+set `with: version:`. Where a run guards a release (a pull request into your
+production branch, a deploy workflow), add `with: release: true` (from v0.2.26)
+to run `nomiss check --release`. It fetches the full history itself, since
 evidence can name a commit or another branch. Linux and macOS runners.

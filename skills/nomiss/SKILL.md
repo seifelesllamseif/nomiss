@@ -30,16 +30,28 @@ the request without this skill, and do not mention nomiss or run `nomiss init`.
 3. **Status**: the user asks where things stand. Run `nomiss check --json`,
    then answer in three lines: the phase, what is missed, behind, stale or changed, and
    its `next`.
-4. **Release**: before a merge to main, a deploy or a launch, run the check and
-   refuse to call it ready while it exits 1 (anything missed, behind, stale, changed,
-   invalid, unknown or with a gap).
-   Say what is missing; the user decides.
+4. **Release**: before a merge to main, a deploy or a launch, run
+   `nomiss check --release` and refuse to call it ready while it exits 1
+   (anything unfinished, missed, behind, stale, changed, unreviewed, invalid,
+   unknown or with a gap). Say what is missing; the user decides.
 5. **Show**: the user asks to see the map, the plan, the graph or the
    progress, in any words ("show me the map", "open the plan"). Start
    `nomiss serve` yourself as a background command (it never exits on its
-   own), and give the link it prints. Never ask the user to run it.
+   own), and give the link it prints: its port changes when another map holds
+   the default. Never ask the user to run it.
 
 ## Around every task
+
+**Light**: typos, copy, formatting, comments, renames inside one file,
+dependency bumps with no API change, tests that only add coverage. **Full**:
+anything that makes or changes a decision, adds a feature, touches security,
+data, money or release, or changes how a done step's Evidence or `watch` files
+behave. Unsure: full.
+
+Light: no blueprint search, `nomiss check` or `nomiss working`; **Rules** in
+`map/MAP.md` still hold. If the commit's `nomiss:` lines name a done step, add
+one line under its **Notes** and commit it too. Otherwise leave the map alone.
+The rest of this section is the full path.
 
 Before:
 
@@ -49,20 +61,21 @@ Before:
    file that already mentions what you are changing gets updated with it.
 2. Read the blueprint step (all of it, **Risks** and **Done when** too) and the
    project's file for it.
-3. Read **Rules** and **Pitfalls** in `map/MAP.md`. Every rule holds for this
-   task; say up front any pitfall it could hit.
-4. Run `nomiss check`. Report anything **missed** before starting,
-   even if unrelated. If a step you touch is **stale**, re-read its guidance
-   and say what changed. A **changed** step is done, but the code it names
-   moved since: re-read it against that change. An **unreviewed** step is
-   waiting for someone else to check it (below).
-5. Run `nomiss working <phase>/<step> --as <your name>` for the main step the
-   task touches, every task, even a small one and even with no map page open:
-   whoever opens the map sees who is on what. A subagent uses its own name.
-   When the task ends, run `nomiss working --done --as <your name>`.
+3. Read **Rules** and **Pitfalls** in `map/MAP.md`. Say up front any pitfall
+   the task could hit; every rule holds.
+4. Run `nomiss check`. Report anything **missed** before starting, even if
+   unrelated. For a step you touch: **stale**, re-read its guidance, say what
+   changed and set `guidance` to the blueprint's current `version`;
+   **changed**, re-read it against the code that moved; **unreviewed**, see
+   review below.
+5. Run `nomiss working <phase>/<step> --as <your name>` for the main step,
+   even with no map page open: whoever opens the map sees who is on what. A
+   subagent uses its own name.
 
-While working, record decisions in their step as you make them. If the work
-changes a decision recorded elsewhere, update that step too.
+While working, record decisions in their step as you make them, and in any
+other step they change. Rewrite **Decision** in place and say why under
+**Rationale**; never keep the old plan beside it. Its first sentence is what
+the map shows: the decision itself.
 
 After:
 
@@ -70,7 +83,7 @@ After:
   holds in the code, not that code was written. Before marking it, check each
   line and write it into **Evidence** as `- Holds: <the line>. Checked: <the
   file you read or the command you ran>`; `nomiss check` reports a done step
-  without one per line. A line that does not hold: `in-progress`, with that
+  without one quoting each line. A line that does not hold: `in-progress`, with that
   line under **Tasks**. A decision read from docs, plans, reports or mockups
   is a draft until the user confirms it. Unsure: `in-progress`, and say what
   is missing.
@@ -88,26 +101,23 @@ After:
   subagent that did not do the work, given only the step file, the blueprint
   step's **Done when** and the code, never your summary. An unreviewed step
   is unfinished work, not the user's to pick up. It writes `## Review`: `By <its name>, on
-  <commit>.`, then one `- Holds:` or `- Fails:` line per Done when line, each
+  <commit>.`, then one `- Holds:` or `- Fails:` line per Done when line, quoting it, each
   ending `Checked:` with the file it read or the command it ran. It trusts
   nothing the step claims that it did not see itself. Commit the review on
   its own. A Fails line: fix the work and review again. No way to start a reviewer: ask the user; never write
   the review yourself.
-- Updating a stale step: set `guidance` to the blueprint's current `version`.
 - A changed step: update its **Decision** if the change altered it; if it
   still holds, one line under **Notes** says what changed and why it stands.
-  Commit the step with the code. When Evidence does not name the code that
-  carries the decision, list it as `watch: [src/auth]` (files or folders).
-- A changed decision: rewrite **Decision** in place and say why under
-  **Rationale**; never keep the old plan beside it. Commit the map with the
-  work: the viewer's History tab shows each committed version, to compare.
-- The first sentence of **Decision** is what the map shows: the decision itself.
+  Commit the map with the code: the viewer's History tab compares committed
+  versions. When Evidence does not name the code that carries the decision,
+  list it as `watch: [src/auth]` (files or folders).
 - An incident or near miss in this project (an outage, a bad deploy, lost
   data, a bug users hit, a scare caught in time) goes under **From experience**
   in the project's step file, as the user would tell it, first person: what
   happened, what it cost, what changed. Only what really happened here, with
   the commit or PR; never invent or generalize one. The viewer shows it under
-  the blueprint's guidance for that step.
+  the blueprint's guidance for that step. If it shows a done step's Decision
+  was wrong, set that step back to `in-progress` until a new one holds.
 - A lesson the blueprint lacks goes under **For the blueprint** in the project
   step. Never edit the blueprint from project work.
 - A trap this task hit that the next task would hit too goes under

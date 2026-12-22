@@ -1,5 +1,7 @@
 #[derive(Debug, Default)]
 pub struct Report {
+    /// Only in release mode: steps this project has reached and not settled.
+    pub unfinished: Vec<String>,
     pub missed: Vec<String>,
     pub behind: Vec<String>,
     pub stale: Vec<String>,
@@ -17,7 +19,7 @@ pub struct Report {
 
 impl Report {
     pub fn failing(&self) -> bool {
-        [&self.missed, &self.behind, &self.stale, &self.changed, &self.unreviewed, &self.gaps, &self.invalid, &self.unknown].iter().any(|list| !list.is_empty())
+        [&self.missed, &self.behind, &self.stale, &self.changed, &self.unreviewed, &self.gaps, &self.invalid, &self.unknown, &self.unfinished].iter().any(|list| !list.is_empty())
     }
 
     pub fn is_clean(&self) -> bool {

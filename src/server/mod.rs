@@ -6,13 +6,15 @@ mod watch;
 
 use crate::assets;
 use crate::helpers::path::basename;
-use std::net::TcpListener;
-use std::path::PathBuf;
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 use std::sync::Arc;
 use watch::Clients;
 
 pub fn serve(project: PathBuf, port: u16) -> ! {
-    let listener = bind(port);
+    let listener = bind(port, &project);
     let address = listener.local_addr().map_or(port, |a| a.port());
     println!("nomiss map for {}: http://127.0.0.1:{address}  (live)", basename(&project));
     let clients: Clients = Arc::default();
@@ -27,12 +29,35 @@ pub fn serve(project: PathBuf, port: u16) -> ! {
     std::process::exit(1)
 }
 
-fn bind(port: u16) -> TcpListener {
-    (port..=port.saturating_add(20))
-        .find_map(|p| TcpListener::bind(("127.0.0.1", p)).ok())
-        .or_else(|| TcpListener::bind(("127.0.0.1", 0)).ok())
-        .unwrap_or_else(|| {
-            eprintln!("could not listen on 127.0.0.1");
-            std::process::exit(1)
-        })
+/// The first free port from `port` on. A port already showing this project ends here with its link, so one map
+/// gets one server; a port held by another map or program is named, so nobody opens the wrong page.
+fn bind(port: u16, project: &Path) -> TcpListener {
+    for p in port..=port.saturating_add(20) {
+        if let Ok(listener) = TcpListener::bind(("127.0.0.1", p)) {
+            return listener;
+        }
+        match served_project(p) {
+            Some(other) if Path::new(&other).canonicalize().ok() == project.canonicalize().ok() => {
+                println!("nomiss map for {} is already served: http://127.0.0.1:{p}  (live)", basename(project));
+                std::process::exit(0)
+            }
+            Some(other) => println!("port {p} shows the nomiss map for {}, trying the next one", basename(Path::new(&other))),
+            None => println!("port {p} is in use (another program, or a map served by an older nomiss), trying the next one"),
+        }
+    }
+    TcpListener::bind(("127.0.0.1", 0)).unwrap_or_else(|_| {
+        eprintln!("could not listen on 127.0.0.1");
+        std::process::exit(1)
+    })
+}
+
+/// The folder a nomiss server on `port` shows, or None when something else holds it.
+fn served_project(port: u16) -> Option<String> {
+    let mut stream = TcpStream::connect_timeout(&([127, 0, 0, 1], port).into(), Duration::from_millis(300)).ok()?;
+    stream.set_read_timeout(Some(Duration::from_millis(500))).ok()?;
+    stream.write_all(b"GET /project HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n").ok()?;
+    let mut reply = String::new();
+    let _ = stream.read_to_string(&mut reply);
+    let (head, body) = reply.split_once("\r\n\r\n")?;
+    (head.starts_with("HTTP/1.1 200") && !body.is_empty()).then(|| body.to_string())
 }

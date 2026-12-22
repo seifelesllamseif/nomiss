@@ -4,6 +4,7 @@ version: 2
 needs: [backend, accounts, payments, user-content, webhooks]
 required_from: 10
 changeability: moderate
+key: true
 ongoing: true
 depends_on: [07-foundations/logging]
 feeds: [08-implementation/error-handling]

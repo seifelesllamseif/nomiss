@@ -13,3 +13,7 @@ A record in your repo of everything a software project has decided, from idea to
 - Holds: Anyone on the project can say in a sentence or two what the product is for and who it serves, and it matches the written version. Checked: solo project (git log: one author over 158 commits); README.md:14-17, Cargo.toml description and map/MAP.md say the same sentence.
 - Holds: Each likely technical consequence has been raised in an architecture decision, even if the decision is to defer. Checked: local-only and no account: map/06-architecture/architecture-pattern.md (one binary, files unpacked to ~/.nomiss); outside services: map/06-architecture/integrations.md; size: map/06-architecture/scalability.md (deferred with a trigger).
 - Holds: The first-release scope is written separately from the vision. Checked: map/03-product-definition/mvp.md holds the first version (blueprint, format, check), separate from this step.
+
+## Notes
+
+- Still holds after 0.2.26: the README now says the check verifies that proof is written down, not that it is true; the product sentence is unchanged.

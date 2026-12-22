@@ -3,6 +3,7 @@ title: Error tracking
 version: 2
 required_from: 10
 changeability: easy
+key: true
 ongoing: true
 depends_on: [08-implementation/error-handling, 10-deployment/release-pipeline, 10-deployment/deployables]
 feeds: [08-implementation/error-handling, 09-quality/regression-testing]

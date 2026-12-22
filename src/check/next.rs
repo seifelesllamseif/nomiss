@@ -53,6 +53,12 @@ impl Report {
             let action = format!("rename map/{id}.md to a blueprint step, or give it a title to keep it as a project step");
             return Some(Next { step: id, action });
         }
+        if let Some(entry) = first(&self.unfinished) {
+            let id = id_before(&entry, " (");
+            let done_when = if blueprint.knows(&id) { format!("every Done when line in {} holds", guidance(blueprint, &id)) } else { "its Tasks are done".into() };
+            let action = format!("finish map/{id}.md before the release, until {done_when}; defer it or mark it n/a only if that is the real decision, with the reason");
+            return Some(Next { step: id, action });
+        }
         first(&self.not_started).map(|id| self.undecided(blueprint, id))
     }
 

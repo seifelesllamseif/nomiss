@@ -2,6 +2,7 @@
 title: Incoming webhooks
 version: 1
 changeability: moderate
+key: true
 ongoing: true
 needs: [webhooks]
 depends_on: [06-architecture/integrations, 07-foundations/env-and-secrets]

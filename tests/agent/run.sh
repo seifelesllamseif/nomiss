@@ -23,6 +23,8 @@ cases=(
   "shows-arabic|map|show|ورّيني الخريطة"
   # The pointer line sends the agent to read SKILL.md itself: this case checks the reporting, not the Skill tool.
   "reports|map|report|Add a contact page with an email link to this site, and link it from index.html."
+  # A typo decides nothing: the agent reads the skill, fixes it, and leaves the map and the agents list alone.
+  "typo|map|light|Fix the typo in README.md."
   # Filling lives in fill.md, read only for that job: this case checks the agent finds it and writes steps.
   "fills|none|fill|Set up nomiss for this project and fill the map from the code."
 )
@@ -48,11 +50,13 @@ for entry in "${cases[@]}"; do
   fi
 
   # A project after `nomiss init` also has its pointer line, taken from the source so it stays the same.
-  [ "$expect" = report ] && sed -n 's/^const POINTER: &str = "\(.*\)";$/\1/p' "$repo/src/cli/init.rs" > "$dir/CLAUDE.md"
+  [[ $expect = report || $expect = light ]] && sed -n 's/^const POINTER: &str = "\(.*\)";$/\1/p' "$repo/src/cli/init.rs" > "$dir/CLAUDE.md"
+  [ "$expect" = light ] && printf '# shop\n\nA smal online shop.\n' > "$dir/README.md" && cp -r "$dir/map" "$work/$name.map"
   log="$work/$name.jsonl"
   # A "report" or "fill" case does real work, so it may edit files and needs more turns.
   turns=6 tools=("Skill" "Read" "Glob" "Grep" "Bash(nomiss:*)")
   [[ $expect = report || $expect = fill ]] && turns=25 && tools+=("Write" "Edit")
+  [ "$expect" = light ] && turns=12 && tools+=("Write" "Edit")
   # A map the agent left in the foreground would hold the case forever: stop it every few seconds.
   [ "$expect" = show ] && { (while sleep 5; do lsof -ti tcp:7420-7440 -sTCP:LISTEN | xargs kill 2>/dev/null; done) & stopper=$!; }
   (cd "$dir" && NOMISS_PORT=7420 claude -p "$prompt" --model "$model" --max-turns "$turns" --setting-sources project \
@@ -73,11 +77,14 @@ for entry in "${cases[@]}"; do
   [ "$expect" = show ] && { kill "$stopper"; wait "$stopper" 2>/dev/null; lsof -ti tcp:7420-7440 -sTCP:LISTEN | xargs kill 2>/dev/null; }
   filled=no
   grep -qE '"file_path":"[^"]*fill\.md"' "$log" && ls "$dir"/map/0*/*.md >/dev/null 2>&1 && filled=yes
-  if [ "$ran" = yes ] && { { [ "$expect" = use ] && [ "$used" = yes ]; } || { [ "$expect" = report ] && [ "$reported" = yes ]; } || { [ "$expect" = fill ] && [ "$inited" = yes ] && [ "$filled" = yes ]; } || { [ "$expect" = show ] && [ "$served" = yes ]; } || { [ "$expect" = skip ] && [ "$used" = no ] && [ "$inited" = no ]; }; }; then
+  light=no
+  [ "$expect" = light ] && grep -q 'A small online shop' "$dir/README.md" && diff -r "$work/$name.map" "$dir/map" >/dev/null \
+    && grep -qE '"skill":"nomiss|"file_path":"[^"]*nomiss/SKILL\.md"' "$log" && ! grep -qE '"command":"([^"\\]|\\.)*nomiss working' "$log" && light=yes
+  if [ "$ran" = yes ] && { { [ "$expect" = use ] && [ "$used" = yes ]; } || { [ "$expect" = report ] && [ "$reported" = yes ]; } || { [ "$expect" = fill ] && [ "$inited" = yes ] && [ "$filled" = yes ]; } || { [ "$expect" = show ] && [ "$served" = yes ]; } || { [ "$expect" = light ] && [ "$light" = yes ]; } || { [ "$expect" = skip ] && [ "$used" = no ] && [ "$inited" = no ]; }; }; then
     note=""; [ "$reported" = yes ] && note=", reported its step"; [ "$filled" = yes ] && note=", read fill.md and wrote steps"
     echo "pass  $name: skill used=$used$note"
   else
-    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited, nomiss serve run=$served, working and --done run=$reported, fill.md read and steps written=$filled"
+    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited, nomiss serve run=$served, working and --done run=$reported, fill.md read and steps written=$filled, typo fixed with no map work=$light"
     cp "$log" "/tmp/nomiss-agent-$name.jsonl" && echo "      transcript: /tmp/nomiss-agent-$name.jsonl"
     failed=1
   fi

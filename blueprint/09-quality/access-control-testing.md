@@ -2,6 +2,7 @@
 title: Access control tests
 version: 1
 changeability: easy
+key: true
 ongoing: true
 needs: [accounts]
 depends_on: [06-architecture/authorization, 06-architecture/authentication, 08-implementation/api, 08-implementation/auth, 07-foundations/ci-foundations]

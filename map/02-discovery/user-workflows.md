@@ -15,3 +15,7 @@ Install, `nomiss init`, ask the agent to fill the map, then the agent opens the 
 - Holds: Every handoff between people is marked and has a named state. Checked: two handoffs: agent to owner (a question it cannot answer from code stays `in-progress` with a task to confirm with the user, docs/usage.md:50-58, skills/nomiss/fill.md) and author to reviewer (`review: all`, `by:`, `## Review`, reported as `unreviewed`, docs/usage.md:164-171).
 - Holds: Every piece of information in it can be traced to a step that creates it. Checked: map/MAP.md is created by `nomiss init` (src/cli/init.rs), the step files by the agent's fill or task (skills/nomiss/SKILL.md, fill.md), the blueprint ships in the binary (src/assets.rs), and check's report is computed from those (src/check/).
 - Holds: At least one failure or correction case is written for the main job. Checked: docs/usage.md:66-110: the example run where check reports a MISSED authorization step and a BEHIND rollback, with NEXT saying what to do; docs/usage.md:198 the no-map error with `fix: nomiss init`.
+
+## Notes
+
+- Still holds after 0.2.26: a small change (a typo, copy) now takes the light path in the skill, and the release half of the workflow is `nomiss check --release` (skills/nomiss/SKILL.md, docs/usage.md).
