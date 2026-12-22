@@ -20,3 +20,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 ## Notes
 
 - docs/usage.md gained what nomiss costs an agent; the variables are the same.
+- The key in the link `serve` prints is no variable: it is made at each start and kept in the private temp folder.

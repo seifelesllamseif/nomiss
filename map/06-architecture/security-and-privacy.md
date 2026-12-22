@@ -5,7 +5,7 @@ guidance: 2
 
 ## Decision
 
-The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Host header, can be framed only by pages on this computer and by editors, and takes a write only as JSON and never from another origin. Starting an agent from it, or answering one, also takes the key in the link `serve` prints. The page runs only the scripts nomiss put in it: each page carries a random word, and a script without it is refused by the browser. nomiss reads and writes a project's files only inside the project, links followed, and what it keeps in the temp folder is private to the user. The install scripts verify the archive's sha256 from `checksums.txt` before installing; no telemetry; npm packages are published with provenance.
+The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Host header, can be framed only by pages on this computer and by editors, and takes a write only as JSON and never from another origin. Starting an agent from it, or answering one, also takes the key in the link `serve` prints, new for each server. The page runs only the scripts nomiss put in it: each page carries a random word, and a script without it is refused by the browser. nomiss reads and writes a project's files only inside the project, links followed, and what it keeps in the temp folder is private to the user. The install scripts verify the archive's sha256 from `checksums.txt` before installing; no telemetry; npm packages are published with provenance.
 
 ## Evidence
 

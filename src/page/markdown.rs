@@ -10,18 +10,19 @@ pub fn to_html(text: &str) -> String {
 
 fn block(text: &str) -> String {
     let lines: Vec<&str> = text.split('\n').collect();
-    if lines.iter().all(|l| is_bullet(l) || re!(r"^\s{2,}\S").is_match(l)) {
-        return list(&lines);
+    let (mut lines, mut html) = (&lines[..], String::new());
+    while let [line, rest @ ..] = lines && (line.trim().is_empty() || re!(r"^#{1,3} ").is_match(line)) {
+        if !line.trim().is_empty() { html += &format!("<h3>{}</h3>", inline(&re!(r"^#+ ").replace(line, ""))) }
+        lines = rest;
     }
-    if re!(r"^#{1,3} ").is_match(lines[0]) {
-        let rest = if lines.len() > 1 { to_html(&lines[1..].join("\n")) } else { String::new() };
-        return format!("<h3>{}</h3>{rest}", inline(&re!(r"^#+ ").replace(lines[0], "")));
+    let Some(first) = lines.first() else { return html };
+    html + &if is_bullet(first) && lines.iter().all(|l| is_bullet(l) || re!(r"^\s{2,}\S").is_match(l)) {
+        list(lines)
+    } else if first.starts_with("```") {
+        format!("<pre>{}</pre>", escape(&lines[1..lines.len().saturating_sub(1).max(1)].join("\n")))
+    } else {
+        format!("<p>{}</p>", inline(lines.join(" ").trim()))
     }
-    if lines[0].starts_with("```") {
-        let code = &lines[1..lines.len().saturating_sub(1).max(1)];
-        return format!("<pre>{}</pre>", escape(&code.join("\n")));
-    }
-    format!("<p>{}</p>", inline(&lines.join(" ")))
 }
 
 fn is_bullet(line: &str) -> bool {

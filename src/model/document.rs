@@ -1,6 +1,7 @@
 use super::Value;
 use super::value::{split_outside_quotes, unquote};
 use crate::helpers::fs::read;
+use crate::store::ASK;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -59,30 +60,42 @@ impl Document {
     }
 }
 
-/// Where the frontmatter holds a key's value: a list, a word or a number, without the note after it.
-fn value_at(text: &str, key: &str) -> Option<std::ops::Range<usize>> {
-    let value = regex::Regex::new(&format!(r"(?m)^{key}:[ \t]*(\[[^\]\r\n]*\]|[\w-]*)")).ok()?.captures(text)?.get(1)?.range();
-    (re!(r"(?m)^---").find_iter(&text[..value.start]).count() == 1).then_some(value)
+/// The text around the value of a frontmatter key, and the value: whatever is read as it, without the note after it.
+fn around<'a>(text: &'a str, key: &str) -> Option<(&'a str, &'a str, &'a str)> {
+    let (meta, _) = split_meta(text)?;
+    let value = value_in(meta.split('\n').filter_map(|line| line.strip_prefix(key)?.strip_prefix(':')).next_back()?.trim_end_matches('\r'));
+    let start = value.as_ptr() as usize - text.as_ptr() as usize;
+    Some((&text[..start], value, &text[start + value.len()..]))
+}
+
+/// What follows a key's colon, without the note after it.
+fn value_in(rest: &str) -> &str {
+    split_outside_quotes(rest.trim_start(), |previous, c| c == '#' && previous.is_whitespace())[0].trim()
+}
+
+/// A value in the place of `old`. One that was empty may have had no space around it.
+fn put((before, old, after): (&str, &str, &str), value: &str) -> String {
+    let gap = |missing: bool| if old.is_empty() && missing { " " } else { "" };
+    format!("{before}{}{value}{}{after}", gap(before.ends_with(':')), gap(after.starts_with('#')))
 }
 
 /// Puts a word in a frontmatter list or takes it out, and leaves every other character as it was. None when the
 /// frontmatter has no such line.
 pub fn set_in_list(text: &str, key: &str, word: &str, on: bool) -> Option<String> {
-    let at = value_at(text, key)?;
-    let value = &text[at.clone()];
-    let mut words = if value.starts_with('[') { Value::parse(value).list() } else { vec![] };
-    words.retain(|have| have != word);
+    let around = around(text, key)?;
+    let mut words = Value::parse(unquote(around.1)).list();
+    words.retain(|have| have != word && have != ASK);
     if on {
         words.push(word.to_string());
     }
-    Some(format!("{}[{}]{}", &text[..at.start], words.join(", "), &text[at.end..]))
+    Some(put(around, &format!("[{}]", words.join(", "))))
 }
 
 /// Sets a frontmatter line, or adds it as the last one, and leaves every other character as it was. None without a
 /// frontmatter.
 pub fn set_line(text: &str, key: &str, value: &str) -> Option<String> {
-    if let Some(at) = value_at(text, key) {
-        return Some(format!("{}{value}{}", &text[..at.start], &text[at.end..]));
+    if let Some(around) = around(text, key) {
+        return Some(put(around, value));
     }
     let (meta, _) = split_meta(text)?;
     let end = meta.as_ptr() as usize - text.as_ptr() as usize + meta.len();
@@ -122,8 +135,7 @@ fn parse_meta(block: &str) -> Meta {
     let mut meta = Meta::new();
     for line in block.split('\n') {
         let Some((key, value)) = line.split_once(':').filter(|(key, _)| !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) else { continue };
-        let value = split_outside_quotes(value.trim_start(), |previous, c| c == '#' && previous.is_whitespace())[0];
-        meta.insert(key.to_string(), Value::parse(unquote(value.trim())));
+        meta.insert(key.to_string(), Value::parse(unquote(value_in(value))));
     }
     meta
 }

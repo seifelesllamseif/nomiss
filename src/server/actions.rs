@@ -31,10 +31,13 @@ pub struct Answers {
 }
 
 impl Answers {
-    pub fn parse(body: &Value, blueprint: &Blueprint) -> Result<Answers, String> {
+    /// Words the blueprint knows, and any the map at `map` already has: those are the person's own.
+    pub fn parse(body: &Value, blueprint: &Blueprint, map: &Path) -> Result<Answers, String> {
+        let head = Document::load(&map.join("MAP.md"));
         let words = |key: &str, known: Vec<&String>| -> Result<Vec<String>, String> {
+            let own = head.list(key);
             let given: Vec<String> = body.get(key).and_then(Value::as_array).ok_or_else(bad_request)?.iter().filter_map(Value::as_str).map(String::from).collect();
-            if given.iter().all(|word| known.contains(&word)) { Ok(given) } else { Err(bad_request()) }
+            if given.iter().all(|word| known.contains(&word) || own.contains(word) && word != ASK) { Ok(given) } else { Err(bad_request()) }
         };
         Ok(Answers {
             stage: body.get("stage").and_then(Value::as_i64).filter(|stage| (1..=14).contains(stage)),
@@ -48,7 +51,8 @@ impl Answers {
     /// first answered: earlier phases then ask only for their key steps.
     pub fn written(&self, head: &str, all: bool) -> Option<String> {
         let list = |words: &[String]| format!("[{}]", words.join(", "));
-        let first = Document::parse(head).is("situation", ASK);
+        let before = Document::parse(head);
+        let first = before.is("situation", ASK) && !before.has("began");
         let mut text = set_line(head, "steps", if all { "all" } else { "fit" })?;
         for (key, words) in [("types", &self.types), ("features", &self.features), ("situation", &self.situation)] {
             text = set_line(&text, key, &list(words))?;
@@ -122,7 +126,7 @@ impl Action {
                 Ok(Action::Situation { word, on: body.get("on").and_then(Value::as_bool).ok_or_else(bad_request)? })
             }
             "scope" => Ok(Action::Scope {
-                answers: Answers::parse(body, &Blueprint::load(&target.blueprint))?,
+                answers: Answers::parse(body, &Blueprint::load(&target.blueprint), &target.map)?,
                 all: body.get("all").and_then(Value::as_bool).ok_or_else(bad_request)?,
             }),
             _ => Err(bad_request()),

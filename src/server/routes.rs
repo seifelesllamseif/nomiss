@@ -102,7 +102,7 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
     let json = serde_json::from_slice::<Value>(&body).map_err(|e| e.to_string());
     if kind == "fit" {
         let blueprint = Blueprint::installed();
-        let fit = json.and_then(|json| Answers::parse(&json, &blueprint)).ok().and_then(|answers| answers.fitting(&blueprint, project));
+        let fit = json.and_then(|json| Answers::parse(&json, &blueprint, &target.map)).ok().and_then(|answers| answers.fitting(&blueprint, project));
         return respond(&mut stream, if fit.is_some() { 200 } else { 400 }, Some("application/json"), &json!(fit).to_string());
     }
     let result = json.and_then(|json| match kind {
@@ -121,7 +121,7 @@ fn command(kind: &str, body: &Value, project: &Path, clients: &Clients) -> Resul
         run::halt(project, clients);
         return Ok(());
     }
-    if run::key(project).is_ok_and(|key| body["key"] != key.as_str()) {
+    if !run::has_key(body) {
         return Err("Open the map with the whole link nomiss serve prints: only that one can start an agent.".into());
     }
     if kind == "reply" {

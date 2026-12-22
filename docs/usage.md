@@ -164,7 +164,7 @@ button at the top right of the page, or Ctrl-C; the page says so, and goes on on
 you run it there again. The page answers only on your
 computer and has no login, so on one with several accounts the others can open it
 while it runs. Starting an agent and answering it takes the whole link `serve`
-prints, which ends in a key only your account can read.
+prints, which ends in a key only your account can read, a new one each time it runs.
 
 The page also shows who is working. Each agent runs `nomiss working "<its
 task>" --as <name>` when it starts and `--done` when it ends, as the line in
@@ -186,12 +186,13 @@ open step of its phase one after another (each with a fresh agent), the whole
 map, or the questions that wait for you. On a new map the button is **Fill the
 map**. **Start** on a step's card, in an open step and in a phase starts it there.
 
-The first time in a project, it asks which agent should do it and lists the ones
-it finds on this computer; one tap starts it. It remembers your choice, and
+The first time, it asks which agent should do it and lists the ones it finds on
+this computer; one tap starts it. It remembers your choice, and
 **Change** in the same place picks another. The bar above the toolbar says what
 the agent is doing, and its model where the agent tells; the map follows it, and
 a step whose status changes lights up. **Stop** ends it at once; closing the page
-does not, stopping `nomiss serve` does.
+does not, stopping `nomiss serve` does. What an agent left running, such as a dev
+server, ends with its turn.
 
 When it needs to know something, its questions come up in the same place, one at
 a time: pick an answer (or its number on the keyboard), write your own under **Something

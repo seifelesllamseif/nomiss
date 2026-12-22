@@ -12,9 +12,8 @@ use std::collections::hash_map::RandomState;
 use std::fs;
 use std::hash::BuildHasher;
 use std::io;
-use std::path::Path;
-use std::process::ChildStdin;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 
@@ -69,19 +68,39 @@ struct Run {
     asks: Vec<Value>,
     /// What it said at the end of each step before this one.
     before: Vec<(String, String)>,
-    /// Ends the program once it is gone.
-    leash: Option<ChildStdin>,
 }
 
+static KEY: OnceLock<String> = OnceLock::new();
+
 /// What only the link `nomiss serve` prints has, and a page needs to start an agent or to tell it something: the other
-/// accounts of this computer can reach this server too. Kept where only this account reads, so the link stays the same.
-pub fn key(project: &Path) -> io::Result<String> {
-    let file = activity::file(project)?.with_extension("key");
-    if let Some(key) = fs::read_to_string(&file).ok().filter(|key| re!(r"^[0-9a-f]{32}$").is_match(key)) {
-        return Ok(key);
-    }
-    let key: String = (0..2).map(|_| format!("{:016x}", RandomState::new().hash_one(0))).collect();
-    fs::write(&file, &key).map(|()| key)
+/// accounts of this computer can reach this server too. Each server makes a new one, since another account can hold the
+/// port once it is gone and read there what a page kept. An update goes on as the same process, and keeps it.
+pub fn new_key(project: &Path, port: u16) -> &'static str {
+    KEY.get_or_init(|| {
+        let me = format!(" {}", std::process::id());
+        kept_key(project, port).and_then(|kept| kept.strip_suffix(&me).map(String::from)).unwrap_or_else(|| {
+            let key: String = (0..2).map(|_| format!("{:016x}", RandomState::new().hash_one(0))).collect();
+            let _ = key_file(project, port).and_then(|file| fs::write(file, format!("{key}{me}")));
+            key
+        })
+    })
+}
+
+/// The key of the server that shows this project on `port`, for a second `nomiss serve` to print.
+pub fn key_on(project: &Path, port: u16) -> Option<String> {
+    kept_key(project, port)?.split(' ').next().map(String::from)
+}
+
+fn kept_key(project: &Path, port: u16) -> Option<String> {
+    key_file(project, port).and_then(fs::read_to_string).ok().filter(|kept| re!(r"^[0-9a-f]{32} \d+$").is_match(kept))
+}
+
+fn key_file(project: &Path, port: u16) -> io::Result<PathBuf> {
+    Ok(activity::file(project)?.with_extension(format!("{port}.key")))
+}
+
+pub fn has_key(body: &Value) -> bool {
+    KEY.get().is_some_and(|key| body["key"] == key.as_str())
 }
 
 pub fn current() -> Value {
@@ -114,7 +133,7 @@ pub fn start(project: &Path, clients: &Clients, agent: &str, job: Job) -> Result
         Job::Map => (None, vec![], map_brief(project, agent) + &how(agent)),
         Job::Questions => (None, vec![], QUESTIONS.to_string() + &how(agent)),
     };
-    *run = Some(Run { id, program, step, of: left.len() + 1, left, session: String::new(), model: String::new(), state: "working", now: String::new(), said: String::new(), asks: vec![], before: vec![], leash: None });
+    *run = Some(Run { id, program, step, of: left.len() + 1, left, session: String::new(), model: String::new(), state: "working", now: String::new(), said: String::new(), asks: vec![], before: vec![] });
     go(project, clients, id, task);
     Ok(())
 }
@@ -164,14 +183,11 @@ fn turn(project: &Path, clients: &Clients, id: u64, words: String) -> Option<Str
     let first = step.clone().or_else(|| Project::load(project).steps.keys().next().cloned()).unwrap_or("01-idea/problem".into());
     let _ = activity::report(project, program.command, State::On(&first));
     notify(clients, "activity");
-    // Stopped meanwhile: the leash has no run to be kept by, and is let go.
-    let hold = |leash| { with(id, |run| run.leash = Some(leash)); };
-    let heard = program.talk(project, &args, words, hold, |heard| with(id, |run| {
+    let heard = program.talk(project, &args, words, |heard| with(id, |run| {
         if (&run.now, &run.model) != (&heard.now, &heard.model) { (run.now, run.model) = (heard.now.clone(), heard.model.clone()); notify(clients, "activity") }
     }).is_some());
     let settled = step.as_deref().is_none_or(|step| is_settled(project, step));
     let next = with(id, |run| {
-        run.leash = None;
         let heard = heard.unwrap_or_else(|error| Heard { failed: true, error: format!("{} did not start: {error}", program.name), ..Heard::default() });
         if !heard.session.is_empty() { run.session = heard.session.clone() }
         if heard.failed || heard.said.is_empty() {

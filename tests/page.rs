@@ -127,3 +127,11 @@ fn a_map_file_linked_from_outside_the_map_is_not_read() {
     std::os::unix::fs::symlink(yours.join("key.md"), dir.join("map/MAP.md")).unwrap();
     assert!(!build(&Blueprint::installed(), Some(&Project::load(&dir))).to_string().contains("SECRET-KEY"));
 }
+
+#[test]
+fn headings_without_end_and_indented_lines_make_a_page() {
+    let html = nomiss::page::markdown::to_html;
+    assert_eq!(html(&"# a\n".repeat(100_000)).matches("<h3>").count(), 100_000);
+    assert_eq!(html("## A\n  \n# B\n  - one\n    more\n- two"), "<h3>A</h3><h3>B</h3><ul><li>one more</li><li>two</li></ul>");
+    assert_eq!(html("a\n\n  indented"), "<p>a</p><p>indented</p>");
+}

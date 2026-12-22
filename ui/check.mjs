@@ -88,11 +88,12 @@ async function opened(page, name, look) {
 const FOR_AXE = { reducedMotion: "reduce", bypassCSP: true } // axe is a script of ours
 async function violations(page, screen, part) {
   await page.locator("[data-slot=tooltip-content]").waitFor({ state: "detached" }) // one on its way out is not part of the screen
-  await sleep(250) // colours on their way are not the ones people read
+  await sleep(250) // colours on their way are not the ones people read, and a slow computer takes longer
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect.getComputedTiming().endTime === Infinity))
   await page.addScriptTag({ path: axe })
   // skip-link takes the links between steps for skip links.
   const found = await page.evaluate((part) => axe.run(part ? [part] : document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"], rules: { "skip-link": { enabled: false } } }), part)
-  assert.deepEqual(found.violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 160)}`), [], screen)
+  assert.deepEqual(found.violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 160)} ${v.nodes[0].any[0]?.message ?? ""}`), [], screen)
 }
 
 async function noViolations(colorScheme) {

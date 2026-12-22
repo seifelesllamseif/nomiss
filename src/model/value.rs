@@ -29,7 +29,7 @@ impl Value {
     pub fn list(&self) -> Vec<String> {
         match self {
             Value::List(items) => items.clone(),
-            single => vec![single.text()],
+            single => Some(single.text()).filter(|text| !text.is_empty()).into_iter().collect(),
         }
     }
 

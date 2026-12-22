@@ -127,6 +127,12 @@ fn the_page_can_leave_out_the_steps_that_do_not_fit_and_take_them_back() {
     let fitted = head();
     assert_eq!(scope(true), 204);
     assert_eq!(head(), fitted.replace("steps: fit", "steps: all"));
+    // A word the map has from its owner stays, and where the project stood is written once.
+    let own = "---\ntypes: \"kiosk\"  # ours\nsituation: ask\nbegan: [4]\n---\n";
+    fs::write(dir.join("map/MAP.md"), own).unwrap();
+    let body = json!({ "stage": 8, "types": ["kiosk", "web"], "features": [], "situation": ["users"], "all": true });
+    assert_eq!((server.post("fit", body.clone()).0, server.post("scope", body).0), (200, 204));
+    assert_eq!(head(), "---\ntypes: [kiosk, web]  # ours\nsituation: [users]\nbegan: [4]\nsteps: all\nfeatures: []\nstage: 8\n---\n");
     for wrong in [Value::Null, json!(["nope"])] {
         let mut body = answers.clone();
         (body["situation"], body["all"]) = (wrong, true.into());
@@ -156,7 +162,7 @@ const MAP: &str = "---\nstage: 3\nsteps: all\nsituation: ask\n---\n\n# shop\n";
 
 #[test]
 fn an_agent_started_on_the_map_asks_there_and_goes_on_to_the_next_step() {
-    let program = agent(&says("ASK: Who is it for?\n- Shops\n- Buyers"), &says("The audience is written down."), "");
+    let program = agent(&says("ASK: Who is it for?\n- Shops\n- Buyers"), &says("The audience is written down."), if cfg!(windows) { "" } else { "(trap '' TERM; while sleep 0.1; do echo still here; done) &" });
     let settled = fm("status: n/a", "\n## Decision\n\nNo.\n");
     let dir = tree(&[("map/MAP.md", MAP), ("map/01-idea/revenue-model.md", &settled)]);
     let server = Server::start(&dir, &program);
@@ -200,9 +206,9 @@ fn an_agent_that_fails_says_why() {
     assert_eq!(server.run_that("failed")["said"], "<p>Your credit is used up</p>");
 }
 
-/// An agent that would write a file a few seconds from now, at work on a new map.
+/// An agent that would write a file a few seconds from now, whatever it is told, at work on a new map.
 fn at_work() -> (std::path::PathBuf, Server) {
-    let later = if cfg!(windows) { "ping -n 4 127.0.0.1 > nul\r\necho x > \"%~dp0went-on.txt\"" } else { "sleep 3\ntouch \"$here/went-on.txt\"" };
+    let later = if cfg!(windows) { "ping -n 4 127.0.0.1 > nul\r\necho x > \"%~dp0went-on.txt\"" } else { "trap '' TERM\nsleep 5\ntouch \"$here/went-on.txt\"" };
     let program = agent(&says("Working on it."), "", later);
     let server = Server::start(&tree(&[("map/MAP.md", MAP)]), &program);
     let start = || server.post("run", json!({ "key": server.key, "agent": "opencode", "job": "map" }));
@@ -220,7 +226,7 @@ fn a_stopped_agent_does_not_go_on() {
     let (went_on, server) = at_work();
     assert_eq!(server.post("halt", json!({})).0, 204);
     assert_eq!(server.get("/activity")["agents"][0]["state"], "stopped");
-    sleep(Duration::from_millis(4000));
+    sleep(Duration::from_millis(5500));
     assert!(!went_on.exists());
 }
 
@@ -229,6 +235,18 @@ fn a_stopped_agent_does_not_go_on() {
 fn an_agent_does_not_outlive_the_map_it_was_started_from() {
     let (went_on, server) = at_work();
     drop(server);
-    sleep(Duration::from_millis(4000));
+    sleep(Duration::from_millis(5500));
     assert!(!went_on.exists());
+}
+
+/// Another account can hold the port once a server is gone, and read there what a page kept of its key.
+#[test]
+fn a_key_is_of_one_server_and_a_second_serve_prints_it() {
+    let dir = tree(&[("map/MAP.md", MAP)]);
+    let (first, other) = (Server::start(&dir, &dir), Server::start(&dir, &dir));
+    assert_ne!(first.key, other.key);
+    let port = first.address.rsplit(':').next().unwrap();
+    let again = Command::new(env!("CARGO_BIN_EXE_nomiss")).args(["serve", "--port", port]).arg(&dir).output().unwrap();
+    let said = String::from_utf8(again.stdout).unwrap();
+    assert!(said.contains(&format!("already served: http://{}/#k={} ", first.address, first.key)), "{said}");
 }

@@ -27,3 +27,4 @@ Install, `nomiss init`, then fill the map: press Fill the map on the live page a
 - Also in 0.2.26: during a phase `check` asks first for the steps that cannot wait and lists the rest as not started, so a filled map holds fewer files, and `nomiss working all` gives the agent each due step's Done when lines. The order of the workflow is the same.
 - `check`, `scan` and `init` say when a newer nomiss is out, and the agent passes it on once and offers to update. The user decides, and the workflow is the same.
 - The program is smaller and unpacks its files from a compressed stream (src/assets.rs), and the quick start says what they take on disk; the workflow is the same.
+- The agent is asked for once on a computer, not once per project. The workflow is the same.

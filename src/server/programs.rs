@@ -3,12 +3,12 @@
 use crate::helpers::text::{collapse, cut};
 use serde_json::Value;
 use std::env;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::mpsc::{RecvTimeoutError, channel};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{RecvTimeoutError, sync_channel};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The words that start it (the task on stdin, an event a line on stdout) and that go on with a session. Nobody can
 /// answer a permission prompt here, so each runs in the mode its maker has for that. Add one only after running it on a
@@ -50,17 +50,24 @@ pub fn found() -> impl Iterator<Item = &'static Program> {
 
 fn find(command: &str) -> Option<PathBuf> {
     let ends: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat"] } else { &[""] };
-    env::split_paths(&env::var_os("PATH")?).flat_map(|dir| ends.iter().map(move |end| dir.join(format!("{command}{end}")))).find(|file| file.is_file())
+    // A relative folder there, or an empty one, is wherever nomiss runs: a stranger's repository.
+    env::split_paths(&env::var_os("PATH")?).filter(|dir| dir.is_absolute()).flat_map(|dir| ends.iter().map(move |end| dir.join(format!("{command}{end}")))).find(|file| file.is_file())
 }
 
 /// Tells nomiss's own stop hook that the map started this agent: it was told how to finish, and the hook's reminder
 /// would push the questions it ends its turn with out of its last words.
 pub const FROM_THE_MAP: &str = "NOMISS_FROM_THE_MAP";
 
+/// How often it is asked whether to go on while the program is silent.
+const TICK: Duration = Duration::from_millis(200);
+/// What it said last may still be on its way when it is gone.
+const LAST_WORDS: Duration = Duration::from_secs(2);
+/// A longer line comes in pieces: no event is this long, and memory has an end.
+const LONGEST_LINE: u64 = 8 << 20;
+
 impl Program {
-    /// Runs it once with these words. `hold` gets the leash, whose loss ends the program, and `hear` what it printed so
-    /// far, each time there is more; it ends early when `hear` says no.
-    pub fn talk(&self, project: &Path, args: &str, words: String, hold: impl FnOnce(ChildStdin), hear: impl Fn(&Heard) -> bool) -> io::Result<Heard> {
+    /// Runs it once with these words. `hear` gets what it printed so far, again and again, and ends it by saying no.
+    pub fn talk(&self, project: &Path, args: &str, words: String, hear: impl Fn(&Heard) -> bool) -> io::Result<Heard> {
         let (reader, writer) = io::pipe()?;
         // The agent runs the nomiss that started it, whichever is installed.
         let own = env::current_exe()?.parent().map(Path::to_path_buf);
@@ -77,41 +84,45 @@ impl Program {
         // It holds our end of the pipe, which would never close.
         drop(command);
         let mut helper = leash(&mut child)?;
-        helper.stdin.take().map(hold);
         let mut stdin = child.stdin.take();
         thread::spawn(move || stdin.as_mut().map(|stdin| stdin.write_all(words.as_bytes())));
-        let (send, lines) = channel();
-        thread::spawn(move || BufReader::new(reader).split(b'\n').map_while(Result::ok).try_for_each(|line| send.send(line)));
-        let (mut heard, mut gone) = (Heard::default(), false);
-        loop {
-            match lines.recv_timeout(Duration::from_millis(500)) {
-                Ok(line) => {
-                    heard.line(&String::from_utf8_lossy(&line), project);
-                    if !hear(&heard) { break }
-                }
-                Err(RecvTimeoutError::Disconnected) => break,
-                // A program the agent left running can hold the pipe open after it. Its last words may still be on their
-                // way when it is seen gone, so it is over only after another silence.
-                Err(RecvTimeoutError::Timeout) if gone => break,
-                Err(RecvTimeoutError::Timeout) => gone = child.try_wait()?.is_some(),
+        let (send, lines) = sync_channel(64);
+        thread::spawn(move || {
+            let mut reader = BufReader::new(reader);
+            loop {
+                let mut line = vec![];
+                if !reader.by_ref().take(LONGEST_LINE).read_until(b'\n', &mut line).is_ok_and(|read| read > 0) || send.send(line).is_err() { break }
             }
+        });
+        // It is over once it is gone, not once the pipe closes: a program it left running can hold that open and talk on.
+        let (mut heard, mut closed, mut gone) = (Heard::default(), false, None::<Instant>);
+        while hear(&heard) {
+            match lines.recv_timeout(TICK) {
+                Ok(line) => heard.line(String::from_utf8_lossy(&line).trim_end(), project),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => { closed = true; thread::sleep(TICK / 4) }
+            }
+            if gone.is_none() && child.try_wait()?.is_some() { gone = Some(Instant::now()) }
+            if gone.is_some_and(|since| closed || since.elapsed() > LAST_WORDS) { break }
         }
+        drop(helper.stdin.take());
         let ended = child.wait()?;
-        let _ = helper.kill();
-        let _ = helper.wait();
+        helper.wait()?;
         heard.failed |= !ended.success();
         Ok(heard)
     }
 }
 
-/// A helper that ends the agent once the pipe to it closes: when the agent is stopped, and also when nomiss itself ends
-/// in any way, so that none goes on where nobody sees it.
+/// A helper that ends the agent and all it started once the pipe to it closes: when its turn is over or stopped, and also
+/// when nomiss itself ends in any way, so that nothing goes on where nobody sees it.
 fn leash(agent: &mut Child) -> io::Result<Child> {
     let id = agent.id();
     #[cfg(unix)]
     let mut helper = Command::new("sh");
     #[cfg(unix)]
-    helper.args(["-c", r#"trap '' INT HUP; read _; kill -TERM "-$0"; for i in 1 2 3 4 5; do sleep 1; kill -0 "-$0" || exit; done; kill -9 "-$0""#, &id.to_string()]);
+    // In a group of its own, so that what ends nomiss and its group leaves it time to do this.
+    std::os::unix::process::CommandExt::process_group(&mut helper, 0)
+        .args(["-c", r#"read _; kill -TERM "-$0" || exit; for i in 1 2 3; do sleep 1; kill -0 "-$0" || exit; done; kill -9 "-$0""#, &id.to_string()]);
     #[cfg(windows)]
     let mut helper = Command::new("cmd");
     #[cfg(windows)]
@@ -150,7 +161,7 @@ impl Heard {
 
     fn line(&mut self, line: &str, project: &Path) {
         let Ok(event) = serde_json::from_str::<Value>(line) else {
-            if !line.trim().is_empty() && !line.starts_with("YOLO mode is enabled") { self.plain.push(line.to_string()) }
+            if !line.trim().is_empty() && !line.starts_with("YOLO mode is enabled") { self.plain.push(cut(line, 1500)) }
             if self.plain.len() > 12 { self.plain.remove(0); }
             return;
         };
@@ -208,7 +219,6 @@ impl Heard {
     /// What a tool call does, in a few words.
     fn does(&mut self, tool: &str, input: &Value, project: &Path) {
         let text = |keys: &[&str]| keys.iter().find_map(|key| input[key].as_str()).filter(|text| !text.is_empty());
-        let here = format!("{}{}", project.display(), std::path::MAIN_SEPARATOR);
         let now = if let Some(said) = text(&["description"]) {
             said.to_string()
         } else if let Some(command) = text(&["command"]) {
@@ -216,7 +226,7 @@ impl Heard {
             let first = re!(r"\d?[<>]|[;|&\n]").split(command).map(str::trim).find(|part| !part.is_empty() && !part.starts_with("cd ")).unwrap_or("");
             format!("Runs {}", if re!(r"^[\w./~-]+( |$)").is_match(first) && !re!(r"^(for|while|until|if|case) ").is_match(first) { first } else { "a script" })
         } else if let Some(file) = text(&["file_path", "filePath", "path"]) {
-            format!("{} {}", if tool.to_ascii_lowercase().starts_with("read") { "Reads" } else { "Writes" }, file.trim_start_matches(&here))
+            format!("{} {}", if tool.to_ascii_lowercase().starts_with("read") { "Reads" } else { "Writes" }, Path::new(file).strip_prefix(project).map_or(file.into(), Path::to_string_lossy))
         } else if let Some(pattern) = text(&["pattern", "query"]) {
             format!("Looks for {pattern}")
         } else {

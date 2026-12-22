@@ -1,3 +1,4 @@
+use nomiss::model::document::{set_in_list, set_line};
 use nomiss::model::{Document, Value};
 
 fn meta(block: &str) -> Document {
@@ -37,4 +38,25 @@ fn fences_may_carry_trailing_spaces_and_the_block_may_be_empty() {
 fn body_drops_frontmatter_with_crlf_line_endings() {
     let text = "---\r\nstage: 1\r\n---\r\n\r\n# Shop\r\n\r\nA small shop.\r\n";
     assert_eq!(nomiss::model::document::body(text).trim(), "# Shop\r\n\r\nA small shop.");
+}
+
+#[test]
+fn a_value_is_changed_whole_and_its_note_stays() {
+    for (line, after) in [
+        ("types: \"cli\"  # ours", "types: [web]  # ours"),
+        ("types: cli, web", "types: [web]"),
+        ("types: # none yet", "types: [web] # none yet"),
+        ("types:", "types: [web]"),
+        ("types: ['a # b']   # ours", "types: [web]   # ours"),
+        ("types: [cli]\ntypes: [game]", "types: [cli]\ntypes: [web]"),
+    ] {
+        for eol in ["\n", "\r\n"] {
+            let file = |lines: &str| format!("---\nstage: \"3\"\n{lines}\n---\n\ntypes: in the text\n").replace('\n', eol);
+            assert_eq!(set_line(&file(line), "types", "[web]").unwrap(), file(after), "{line}");
+        }
+    }
+    let situation = |value: &str| set_in_list(&format!("---\nsituation: {value}\n---\n"), "situation", "team", true).unwrap();
+    for (value, after) in [("ask   # who", "[team]   # who"), ("users", "[users, team]"), ("[users, team]", "[users, team]")] {
+        assert_eq!(situation(value), format!("---\nsituation: {after}\n---\n"));
+    }
 }

@@ -55,9 +55,9 @@ const prompt = ({ steps: ids = [], job }: Offer) => job === "questions" ? "Ask m
   : ids.length === 1 ? `Finish the step ${ids[0]} of this project's nomiss map: run \`nomiss working ${ids[0]} "finish this step" --as <your name>\` and do what is open in it, in the code as well as on the map.`
   : `Finish these steps of this project's nomiss map, one after another: ${ids.join(", ")}. Before each, run \`nomiss working <step> "finish this step" --as <your name>\`, then do what is open in it, in the code as well as on the map.`
 
-// Which agent this project's work goes to, as the person said: nothing here guesses. The card is what they are asked now,
+// Which agent the work goes to, as the person said: nothing here guesses. The card is what they are asked now,
 // and the offer what a start waits with until they have said which agent.
-const AGENT = "nomiss-agent:" + key(), COPY = "copy"
+const AGENT = "nomiss-agent", COPY = "copy"
 interface Starting { agent: string | null; card: "start" | "agent" | null; offer: Offer | null; note: string; wrong: boolean }
 let starting: Starting = { agent: localStorage.getItem(AGENT), card: null, offer: null, note: "", wrong: false }
 const watching = new Set<() => void>()

@@ -86,5 +86,7 @@ pub fn respond(stream: &mut TcpStream, code: u16, content_type: Option<&str>, bo
 }
 
 pub fn open_event_stream(stream: &mut TcpStream) -> io::Result<()> {
+    // A page that stopped reading must not hold up the others: it is dropped, and asks again when it wakes.
+    stream.set_write_timeout(Some(Duration::from_secs(1)))?;
     stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: keep-alive\r\n\r\n: connected\n\n")
 }

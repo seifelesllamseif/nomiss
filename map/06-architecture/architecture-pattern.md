@@ -21,3 +21,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - The daily look for a newer release changes no boundary: it is git, which nomiss runs already, left to finish by itself.
 - `nomiss working`, `review` and `skill` are commands of the same binary; no boundary moved.
 - The page can start an agent program: src/server runs it as a child process and ends it with nomiss. No boundary moved.
+- The fixes to starting an agent stay inside src/server; no boundary moved.

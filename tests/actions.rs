@@ -44,7 +44,7 @@ fn a_situation_switch_changes_that_list_and_nothing_else() {
     assert_eq!(turn(&grown, "team", true).unwrap(), grown);
     assert_eq!(turn(&grown, "team", false).unwrap(), head);
     assert_eq!(turn("---\nsituation: ask   # answer\n---\n", "money", true).unwrap(), "---\nsituation: [money]   # answer\n---\n");
-    assert_eq!(turn("---\nsituation:\n---\n", "money", true).unwrap(), "---\nsituation:[money]\n---\n");
+    assert_eq!(turn("---\nsituation:\n---\n", "money", true).unwrap(), "---\nsituation: [money]\n---\n");
     assert!(turn("---\nstage: 8\n---\n\nsituation: [users]\n", "team", true).is_err());
 }
 

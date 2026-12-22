@@ -7,7 +7,7 @@ import { goHere } from "@/canvas"
 import { useStarting } from "@/run"
 import { Tip } from "@/tip"
 import { cn } from "@/lib/utils"
-import { DATA, canWrite, key, steps, write } from "@/data"
+import { DATA, canWrite, steps, write } from "@/data"
 
 type Word = { word: string; means: string; shown: string | null }
 type Question = { ask: string; many: boolean; choices: [string, number, string[]][] }
@@ -40,13 +40,13 @@ export function FitButton({ onOpen }: { onOpen: () => void }) {
 export function FitHint({ onOpen }: { onOpen: () => void }) {
   const { agents, run } = useActivity()
   const { card, note } = useStarting()
-  const [later, setLater] = useState(() => localStorage.getItem(LATER) === key())
+  const [later, setLater] = useState(() => localStorage.getItem(LATER) === DATA.project?.name)
   if (scope.asked || later || run || card || note || agents.some((a) => a.state !== "idle")) return null
   return (
     <div className="agent-strip flex min-h-10 items-center gap-2 rounded-t-xl border border-b-0 bg-muted py-1 ps-3.5 pe-1 dark:bg-card">
       <p className="text-muted-foreground">Are {scope.total} steps too many?</p>
       <Button variant="outline" size="sm" onClick={onOpen}>See which fit</Button>
-      <Tip label="Not now"><Button variant="ghost" size="icon-sm" aria-label="Not now" onClick={() => { localStorage.setItem(LATER, key()); setLater(true) }} className="text-muted-foreground"><X /></Button></Tip>
+      <Tip label="Not now"><Button variant="ghost" size="icon-sm" aria-label="Not now" onClick={() => { localStorage.setItem(LATER, DATA.project!.name); setLater(true) }} className="text-muted-foreground"><X /></Button></Tip>
     </div>
   )
 }
@@ -91,17 +91,22 @@ export function FitCard({ onFits, onClose }: { onFits: (ids: Set<string> | null)
   /** A question without an answer counts with all it could be, so the number only falls while someone answers. */
   const answers = () => {
     const { questions, team, said } = scan!
-    const words = questions.flatMap((q, i) => q.choices.filter(([answer]) => !given[i].length || given[i].includes(answer)).flatMap(([, , w]) => w))
+    // What a map says can be finer than these answers, so an answer left as it was leaves the map's own words.
+    const before = choicesIn(questions, said), same = (i: number) => !!said.situation && given[i].join() === before[i].join()
+    const own = (said.situation ?? []).filter((w) => !questions.some((q) => q.choices.some(([, , words]) => words.includes(w))))
+    const words = questions.flatMap((q, i) => {
+      const about = q.choices.flatMap(([, , w]) => w)
+      if (same(i)) return said.situation!.filter((w) => about.includes(w))
+      return q.choices.filter(([answer]) => !given[i].length || given[i].includes(answer)).flatMap(([, , w]) => w)
+    })
     const stage = questions[0].choices.find(([answer]) => given[0].includes(answer))?.[1]
-    // The stage a map has can be finer than these answers.
-    const same = given[0][0] === choicesIn(questions, said)[0][0]
-    return { ...on, stage: same ? said.stage : stage ?? null, situation: [...new Set(team ? [...words, "team"] : words)] }
+    return { ...on, stage: same(0) ? said.stage : stage ?? null, situation: [...new Set([...words, ...(team ? ["team"] : []), ...own])] }
   }
   const body = scan && JSON.stringify(answers())
   useEffect(() => {
     if (!body) return
     let late = false
-    fetch("/api/fit", { method: "POST", headers: { "Content-Type": "application/json" }, body }).then((r) => r.json()).then((ids: string[]) => { if (!late) { setFits(ids); onFits(new Set(ids)) } }, () => {})
+    fetch("/api/fit", { method: "POST", headers: { "Content-Type": "application/json" }, body }).then((r) => (r.ok ? r.json() : Promise.reject())).then((ids: string[]) => { if (!late) { setWhy(""); setFits(ids); onFits(new Set(ids)) } }, () => { if (!late) setWhy("The server could not count them.") })
     return () => { late = true }
   }, [body, onFits])
 
