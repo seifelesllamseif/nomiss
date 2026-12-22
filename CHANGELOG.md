@@ -3,7 +3,7 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
-## 0.2.22
+## 0.2.22 (2026-12-22)
 
 - **A security review run more than once, and security events logged.** The security testing step (now version 3) asks to run the review again after each large feature and before each launch, more than once since each run finds different holes, and to have a separate reviewer confirm or dismiss each finding before acting on it. It names what must never be downloadable from the live site: env files, the repository folder, backups and source maps. The logs step (now version 2) asks to log failed sign-ins, denied requests, rate limits hit and admin actions, with who tried and no secret, and to alert on a sudden rise. The catalog adds Cloudflare's security audit skill. Maps that decided these steps on the old versions show them as stale.
 
