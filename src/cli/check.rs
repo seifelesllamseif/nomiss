@@ -61,8 +61,9 @@ fn per_phase(ids: &[String]) -> String {
     cells.chunks(4).map(|row| row.join(", ")).collect::<Vec<_>>().join("\n  ") + "\n  (nomiss check --json lists each step)"
 }
 
-fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 11] {
+fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 12] {
     [
+        ("older", "OLDER NOMISS: these steps were decided on newer guidance than this nomiss has, so someone on the team runs a newer one. Run `nomiss update`: until then this check can differ from theirs", &report.older),
         ("invalid", "INVALID: fix these files first, check cannot read them", &report.invalid),
         ("missed", "MISSED: not opened, in a phase this project has already reached", &report.missed),
         ("behind", "BEHIND: still not started, in a phase this project has moved past. Start it. Defer it or mark it n/a only if that is the real decision, with the reason", &report.behind),
@@ -72,7 +73,7 @@ fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 11]
         ("gaps", "GAPS", &report.gaps),
         ("blocked", "BLOCKED", &report.blocked),
         ("for_blueprint", "FOR THE BLUEPRINT: lessons waiting to be promoted", &report.for_blueprint),
-        ("unknown", "UNKNOWN: no such blueprint step (a typo, or a renamed step)", &report.unknown),
+        ("unknown", "UNKNOWN: no such blueprint step (a typo, a renamed step, or one from a newer nomiss: `nomiss update`)", &report.unknown),
         ("not_started", "NOT STARTED", &report.not_started),
     ]
 }

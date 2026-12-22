@@ -46,7 +46,7 @@ export interface Phase {
 
 export interface Data {
   project: { name: string; stage: number; about: string; github: string | null } | null
-  summary: { missed: number; stale: number; changed?: number; unreviewed?: number; gaps: number; blocked: number } | null
+  summary: { missed: number; stale: number; changed?: number; unreviewed?: number; gaps: number; blocked: number; older?: number } | null
   phases: Phase[]
   version: string
 }

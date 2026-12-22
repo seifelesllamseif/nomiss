@@ -507,8 +507,11 @@ function Version() {
   const check = (fresh: boolean) => fetch(fresh ? "/update?fresh" : "/update").then((r) => r.json()).then(setInfo)
     .catch(() => setInfo({ version: DATA.version, problem: "The server did not answer." }))
   useEffect(() => { if (canWrite) check(false) }, [])
+  const older = DATA.summary?.older ?? 0
+  const olderText = `${plural(older, "step")} on this map ${older === 1 ? "was" : "were"} decided with a newer nomiss. Update it to see the check your teammates see.`
+  const warn = older > 0 && <span aria-hidden className="size-1.5 rounded-full bg-warning" />
   const label = <span className="tabular-nums">v{DATA.version}</span>
-  if (!canWrite) return <span className="px-2 text-xs text-muted-foreground">{label}</span>
+  if (!canWrite) return <Tip label={older ? olderText : `nomiss ${DATA.version}`} side="top"><span tabIndex={older ? 0 : undefined} className="flex items-center gap-1.5 px-2 text-xs text-muted-foreground">{label}{warn}</span></Tip>
   const busy = state === "checking" || state === "updating" || state === "restarting"
   const recheck = () => { setState("checking"); check(true).finally(() => setState("")) }
   const update = async () => {
@@ -537,9 +540,9 @@ function Version() {
     : info?.newer ? `nomiss ${info.latest} is out` : "Up to date"
   return (
     <Popover onOpenChange={(open) => { if (open && !busy) recheck() }}>
-      <Tip label={info?.newer ? `nomiss ${info.latest} is out` : "Check for updates"} side="top">
+      <Tip label={older ? olderText : info?.newer ? `nomiss ${info.latest} is out` : "Check for updates"} side="top">
         <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={`Version ${DATA.version}, check for updates`} className="gap-1.5 px-2 text-xs text-muted-foreground" />}>
-          {label}{info?.newer && <span aria-hidden className="size-1.5 rounded-full bg-info" />}
+          {label}{warn || (info?.newer && <span aria-hidden className="size-1.5 rounded-full bg-info" />)}
         </PopoverTrigger>
       </Tip>
       <PopoverContent side="top" align="start" className="w-96 max-w-[calc(100vw-2rem)] gap-0 p-0">
@@ -550,6 +553,7 @@ function Version() {
         <div className="max-h-[min(24rem,55vh)] overflow-y-auto px-4 pb-3">
           {state === "failed" && <pre className="mb-3 max-h-48 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">{output}</pre>}
           {state === "gone" && <p className="mb-3 text-sm">The update ran. Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> to open the map again.</p>}
+          {older > 0 && <p className="mb-3 text-sm text-warning">{olderText}</p>}
           {info?.problem && <p className="mb-3 text-sm text-muted-foreground">{info.problem}</p>}
           {info?.newer && !info.run && <p className="mb-3 text-sm text-muted-foreground">Update it with: <code className="rounded bg-muted px-1.5 py-0.5 break-words">{info.how}</code></p>}
           <div className="grid gap-4">

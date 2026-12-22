@@ -179,9 +179,15 @@ chosen before anyone writes "technology selection"): give it a file under
   `production:src/app.ts`, count only when git has them.
   A folder, or a file under `map/`, is not proof.
 - **invalid**: files check cannot trust: no frontmatter, a status that is not
-  one of the six, a `stage` that is not a phase number.
-- **unknown**: map files that match no step, written or planned (a typo, or a
-  renamed step).
+  one of the six, a `stage` that is not a phase number, or merge conflict
+  markers left in the file.
+- **unknown**: map files that match no step, written or planned (a typo, a
+  renamed step, or a step from a newer nomiss).
+- **older nomiss**: steps decided on newer guidance than the installed nomiss
+  has (`guidance` > the step's `version`), so someone on the team runs a newer
+  one. It does not fail the check, but until you run `nomiss update` your
+  check can differ from theirs. The map page marks its version with an amber
+  dot.
 - **blocked**, and **for the blueprint** notes waiting to be promoted.
 - **not started**: steps ahead of the stage, or in the current phase, counted
   per phase (`--json` lists each one). A phase marked `scope: later` is never

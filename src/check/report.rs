@@ -11,6 +11,8 @@ pub struct Report {
     pub blocked: Vec<String>,
     pub for_blueprint: Vec<String>,
     pub not_started: Vec<String>,
+    /// Steps decided on guidance newer than this nomiss has: someone on the team runs a newer nomiss.
+    pub older: Vec<String>,
 }
 
 impl Report {
@@ -19,6 +21,6 @@ impl Report {
     }
 
     pub fn is_clean(&self) -> bool {
-        !self.failing() && self.blocked.is_empty() && self.for_blueprint.is_empty() && self.not_started.is_empty()
+        !self.failing() && self.older.is_empty() && self.blocked.is_empty() && self.for_blueprint.is_empty() && self.not_started.is_empty()
     }
 }

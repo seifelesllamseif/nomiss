@@ -609,3 +609,18 @@ fn a_step_left_with_merge_conflict_markers_is_invalid() {
     ]);
     assert_eq!(run_check(&project, &blueprint).invalid, ["map/01-idea/problem.md: an unresolved merge conflict: keep the right text and delete the <<<<<<<, ======= and >>>>>>> lines"]);
 }
+
+#[test]
+fn a_step_decided_on_newer_guidance_than_this_nomiss_has_warns_without_failing() {
+    let blueprint = tree(&[
+        ("01-idea/_phase.md", &fm("title: x\nnodes: [problem]", "")),
+        ("01-idea/problem.md", &fm("title: Problem\nversion: 2", "## Done when\n- x")),
+    ]);
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 1", "")),
+        ("map/01-idea/problem.md", &fm("status: in-progress\nguidance: 3", "## Decision\nx\n## Tasks\n- y")),
+    ]);
+    let report = run_check(&project, &blueprint);
+    assert_eq!(report.older, ["01-idea/problem (decided on v3, this nomiss has v2)"]);
+    assert!(report.stale.is_empty() && !report.failing() && !report.is_clean());
+}

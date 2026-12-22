@@ -200,6 +200,8 @@ fn check_step_files(scope: &Scope, report: &mut Report) {
             let have = step.get("guidance").cloned().unwrap_or(Value::Number(1.0));
             if have.number() < want.number() {
                 report.stale.push(format!("{id} (decided on v{}, blueprint is v{})", have.text(), want.text()));
+            } else if have.number() > want.number() {
+                report.older.push(format!("{id} (decided on v{}, this nomiss has v{})", have.text(), want.text()));
             }
         }
         if status == "done" && let Some(guidance) = guidance {

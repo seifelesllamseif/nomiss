@@ -48,7 +48,7 @@ fn name_in(text: &str, project: &Project) -> String {
 }
 
 fn summary(report: &Report) -> Value {
-    json!({ "missed": report.missed.len() + report.behind.len(), "stale": report.stale.len(), "changed": report.changed.len(), "unreviewed": report.unreviewed.len(), "gaps": report.gaps.len(), "blocked": report.blocked.len() })
+    json!({ "missed": report.missed.len() + report.behind.len(), "stale": report.stale.len(), "changed": report.changed.len(), "unreviewed": report.unreviewed.len(), "gaps": report.gaps.len(), "blocked": report.blocked.len(), "older": report.older.len() })
 }
 
 fn phases(blueprint: &Blueprint, project: Option<&Project>, steps: &Steps) -> Vec<Value> {
