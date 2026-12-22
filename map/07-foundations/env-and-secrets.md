@@ -23,3 +23,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - The key in the link `serve` prints is no variable: it is made at each start and kept in the private temp folder.
 - docs/usage.md gained a line on the folders an agent may open; the variables are the same.
 - The live page and the look for updates changed; neither reads a new variable.
+- docs/usage.md gained a line on hiding phases that wait; the variables are the same.
