@@ -249,7 +249,7 @@ function Doc({ scope, v, base }: { scope: string; v: Snap; base: Snap | null }) 
     <article className="paper">
       {pages && !scope ? (
         <header className="cover">
-          <img alt="" src={flower(brand(), "#fafafa")} />
+          <img alt="" src={flower(brand(), "#fafafa", 1)} />
           <p className="top">{day}</p>
           <h1 dir="auto">{brand()}</h1>
           {P?.about && <div className="about" dir="auto" dangerouslySetInnerHTML={{ __html: lead(P.about) }} />}
@@ -279,7 +279,7 @@ function Doc({ scope, v, base }: { scope: string; v: Snap; base: Snap | null }) 
           <section key={ph.id}>
             {pages && (
               <div className="opener">
-                <img alt="" src={flower(brand(), "#171717", (DATA.phases.indexOf(ph) + 1) / DATA.phases.length, 120)} />
+                <img alt="" src={flower(brand(), "#171717", (DATA.phases.indexOf(ph) + 1) / DATA.phases.length)} />
                 <p className="number">{num(ph.num)}</p>
                 <h2>{ph.title}</h2>
                 <div className="about" dir="auto" dangerouslySetInnerHTML={{ __html: lead(ph.body) }} />

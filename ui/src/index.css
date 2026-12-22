@@ -175,8 +175,8 @@
     & figure svg:not(svg svg) { width: 100%; height: auto; max-height: 200mm; }
 
     & .cover { --muted-foreground: #a3a3a3; position: relative; overflow: hidden; display: flex; flex-direction: column; height: 100vh; padding: 22mm 20mm 18mm; background: #0a0a0a; color: #fafafa; break-after: page; }
-    & .cover > img { position: absolute; top: -14mm; inset-inline-end: -30mm; width: 132mm; }
-    & .cover :is(h1, .about) { position: relative; max-width: 96mm; overflow-wrap: anywhere; }
+    & .cover > img { position: absolute; top: 20mm; inset-inline-end: 20mm; width: 52mm; }
+    & .cover :is(h1, .about) { max-width: 112mm; overflow-wrap: anywhere; }
     & .cover h1 { font-size: 46pt; letter-spacing: -0.04em; }
     & .cover .top, & .cover .about { color: #a3a3a3; }
     & .total { margin-top: auto; padding-top: 20pt; font-size: 12pt; color: #a3a3a3; }

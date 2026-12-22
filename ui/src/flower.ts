@@ -6,9 +6,9 @@ const DITHER = Array.from({ length: 64 }, (_, i) => {
 })
 
 /** A dithered flower of a project's own: its name says how many petals and how they turn. `open`, from 0 to 1, is how many have opened. */
-export function flower(name: string, ink: string, open = 1, cells = 180) {
+export function flower(name: string, ink: string, open: number) {
   const seed = [...name].reduce((n, c) => n + c.codePointAt(0)!, 0), petals = 5 + ((seed + 2) % 8), turn = (seed % 7) / 7
-  const dot = 5, canvas = document.createElement("canvas"), g = canvas.getContext("2d")!
+  const cells = 120, dot = 5, canvas = document.createElement("canvas"), g = canvas.getContext("2d")!
   canvas.width = canvas.height = cells * dot
   g.fillStyle = ink
   for (let row = 0; row < cells; row++) for (let col = 0; col < cells; col++) {
