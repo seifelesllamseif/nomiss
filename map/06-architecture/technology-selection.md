@@ -24,3 +24,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - `nomiss working` finds the steps for a task with a word search of its own, in one small file (src/cli/find.rs): no search library.
 - Starting agents added no library: child processes and pipes of Rust's own, and a shell (or cmd) that ends the agent once nomiss is gone.
 - The fixes to starting an agent add no library, and changing a line of MAP.md no longer builds a pattern for it.
+- The page was rebuilt with the same tools for a click it now ignores.

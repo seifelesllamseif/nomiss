@@ -31,3 +31,4 @@ Tests run the commands against map folders and small git repositories built on d
 - tests/server.rs also starts a stand-in agent through the server: it asks, is answered, goes on to the next step, fails, is stopped, and ends with nomiss.
 - tests/server.rs also runs an agent that leaves a program talking, and one that ignores being told to end; tests/frontmatter.rs changes a value in each way a person writes one.
 - The stand-in agent of tests/server.rs also hears which folder is the project, and links a file by its path, which the page shows by name.
+- `agents` in ui/check.mjs also double clicks slowly, which once started an agent on a slow machine of CI.

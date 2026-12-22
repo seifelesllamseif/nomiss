@@ -22,3 +22,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - `nomiss working` and `nomiss review` have a file each in src/cli, the word search beside them in find.rs. The skill is a short SKILL.md with a file for each job, and `nomiss skill` prints them. No new folder.
 - Starting an agent is two files in src/server (run.rs what the map does with one, programs.rs each program), and three in ui/src (ask.tsx the card, run.tsx, fit.tsx). No new folder.
 - The fixes to starting an agent add no file or folder.
+- The page was rebuilt; nothing moved.
