@@ -1,7 +1,7 @@
 ---
 title: Recovery checks
 version: 1
-needs: [backend, accounts, payments, user-content, webhooks]
+needs: [database, accounts, payments, user-content]
 when: [money, critical]
 changeability: easy
 ongoing: true

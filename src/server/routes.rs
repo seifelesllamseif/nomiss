@@ -13,7 +13,7 @@ use std::net::TcpStream;
 use std::path::Path;
 
 /// The page's line to this server: it hears that the map changed, and that the server is gone.
-const LIVE: &str = r#"<script>window.NOMISS_LIVE = new EventSource("/events")</script>"#;
+const LIVE: &str = r#"<script nonce="__NONCE__">window.NOMISS_LIVE = new EventSource("/events")</script>"#;
 
 pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::Result<()> {
     let Some(request) = Request::read(&mut stream)? else { return Ok(()) };

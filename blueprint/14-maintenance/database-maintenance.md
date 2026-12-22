@@ -1,7 +1,7 @@
 ---
 title: Database maintenance
 version: 1
-needs: [backend, accounts, payments, user-content, webhooks]
+needs: [database, accounts, payments, user-content]
 when: [critical, scale]
 changeability: moderate
 ongoing: true

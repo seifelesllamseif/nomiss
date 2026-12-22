@@ -2,7 +2,7 @@
 title: Security and privacy
 version: 2
 changeability: moderate
-key: true
+key: first
 ongoing: true
 depends_on: [06-architecture/api-contracts, 06-architecture/authorization, 06-architecture/integrations]
 feeds: [06-architecture/personal-data, 08-implementation/api, 09-quality/security-testing, 10-deployment/production-secrets]

@@ -1,9 +1,10 @@
 # 10-deployment: Deployment and release
 
-Every step is required before the first real user. When `stage` is 10 or more,
-each unopened step here is missed. So are the steps elsewhere marked `required_from: 10`:
-error-tracking, alerting, availability, logs, backups-and-restore and
-event-tracking. Production needs them from the first user, not after.
+From `stage: 10` on, the steps here that do damage when skipped or are hard to
+change later are due, and so are the ones production needs from its first user,
+such as error-tracking, alerting, availability, logs, backups-and-restore and
+event-tracking (`required_from: 10`). The rest of the phase is due once the
+project is past it. `nomiss check` lists what is due.
 
 - **production-infrastructure**: Look: hosting project, regions, database plan. Ask: which account owns it?
 - **dns**: Ask: where the domain is registered and who has access. Missed when only one person can log in.
@@ -20,7 +21,7 @@ event-tracking. Production needs them from the first user, not after.
 - **vulnerability-reports**: Look: a security contact, a `security.txt`, a security policy file. Ask: where does someone send a security problem, and who answers? Missed at launch when there is nowhere to report one.
 - **rollback**: Look: host rollback or promotion, migration down files, store staged rollout, over-the-air rollback. Ask: how do you undo a bad deploy of each deployable, and has it been tried? Missed when a migration that breaks the previous code version (a drop or rename) lands before the code, or nobody has said that a store binary cannot be rolled back and old binaries keep calling old APIs.
 - **release-notes**: Look: CHANGELOG, release pages, in-app "what's new". Ask: where do users learn what changed and what breaks? Missed when breaking changes ship with only commit messages.
-- **release-checklist**: The map itself can be the checklist: run `nomiss check` before release.
+- **release-checklist**: The map itself can be the checklist: run `nomiss check --release`.
 - **package-publishing**: (libraries, CLIs) Look: publish workflow in CI, provenance, `files` or manifest include list, a fresh-install test. Ask: who can publish, from where? Missed when releases are published from a laptop token, or a package once shipped a secret or test fixtures.
 - **app-versioning**: Look: `app.json` or `app.config` version, `versionCode` and `buildNumber`, `eas.json` `appVersionSource` and `autoIncrement`, git tags on builds, a minimum-version check on the server. `n/a` without an installed app. Ask: what bumps the build number, and can the server force an update? Missed when the number in config is stale because the build service keeps it remotely, builds are not tagged, or an in-app updater offers an APK to Play users.
 - **signing-keys**: Look: `credentials.json`, `.easignore`, CI secrets for the Play service account and App Store Connect `.p8` key, Play App Signing status. `n/a` without a store app. Ask: where do the upload key and store credentials live, who has them, how are they rotated? Missed when a key exists only on one laptop or in one build service with no backup, or key files sit in the folder sent to remote builders.

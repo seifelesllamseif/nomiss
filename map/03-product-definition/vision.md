@@ -17,3 +17,4 @@ A record in your repo of everything a software project has decided, from idea to
 ## Notes
 
 - Still holds after 0.2.26: the README now says the check verifies that proof is written down, not that it is true; the product sentence is unchanged. The quick start now says the map starts with the steps that fit and grows with the project; the blueprint is still the whole life, all 195 steps.
+- The licences of what nomiss is built from now travel with it (THIRD-PARTY.md, listed in Cargo.toml): a part of the package, not of the promise.

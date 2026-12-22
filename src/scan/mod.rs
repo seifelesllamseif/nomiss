@@ -1,7 +1,7 @@
 //! What a codebase shows about its project: what it ships, what it does, and whether more than one person builds it.
 //! Every finding names the file that shows it, so whoever reads it can look before believing it.
 use crate::helpers::fs::read;
-use crate::helpers::git;
+use crate::helpers::{git, path::skills};
 use regex::{Regex, RegexBuilder};
 use serde_json::Value;
 use std::path::Path;
@@ -37,14 +37,18 @@ const SOURCE: [&str; 21] = ["*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs", "*.vue", 
 
 static SIGNS: LazyLock<Vec<Sign>> = LazyLock::new(|| {
     let mut signs: Vec<Sign> = Vec::new();
+    let mut from = 0;
     for line in include_str!("signs.txt").lines() {
-        if let Some((kind, word)) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')).and_then(|l| l.split_once(' ')) {
-            signs.push(Sign { is_type: kind == "type", word, ..Sign::default() });
-        } else if let (Some((by, what)), Some(sign)) = (line.split_once(' '), signs.last_mut()) {
-            match by {
-                "dependency" => sign.dependencies.extend(what.split(' ')),
-                "path" => sign.paths.push(what),
-                _ => sign.code.push(what),
+        if let Some((kind, words)) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')).and_then(|l| l.split_once(' ')) {
+            from = signs.len();
+            signs.extend(words.split(' ').map(|word| Sign { is_type: kind == "type", word, ..Sign::default() }));
+        } else if let Some((by, what)) = line.split_once(' ') {
+            for sign in &mut signs[from..] {
+                match by {
+                    "dependency" => sign.dependencies.extend(what.split(' ')),
+                    "path" => sign.paths.push(what),
+                    _ => sign.code.push(what),
+                }
             }
         }
     }
@@ -61,16 +65,13 @@ impl Sign {
     }
 }
 
-/// The features the code can show. The rest of the blueprint's are for whoever reads the code.
-pub fn features() -> Vec<&'static str> {
-    SIGNS.iter().filter(|sign| !sign.is_type).map(|sign| sign.word).collect()
-}
-
 /// None outside git: its file list is what leaves out installed and generated code.
 pub fn scan(dir: &Path) -> Option<Scan> {
     let list = git::output(dir, &["ls-files", "--cached", "--others", "--exclude-standard"])?;
-    let own: Vec<&str> = list.lines().filter(|file| !re!(ASIDE).is_match(file)).collect();
-    let mut out = Scan { people: people(dir), ..Scan::default() };
+    let skills = skills(&list);
+    let aside = |file: &str| re!(ASIDE).is_match(file) || skills.iter().any(|folder| file.starts_with(folder));
+    let own: Vec<&str> = list.lines().filter(|file| !aside(file)).collect();
+    let mut out = Scan { people: people(dir, &skills), ..Scan::default() };
     let mut names: Vec<(String, &str)> = Vec::new();
     for file in &own {
         let Some(pattern) = manifest(base(file)) else { continue };
@@ -88,7 +89,10 @@ pub fn scan(dir: &Path) -> Option<Scan> {
             out.add(sign.is_type, sign.word, shown_by);
         }
     }
-    in_code(dir, &mut out);
+    in_code(dir, &mut out, aside);
+    if let Some(shown_by) = out.types.iter().find(|t| t.word == "service").map(|t| t.shown_by.clone()) {
+        out.add(false, "backend", shown_by);
+    }
     // A page library or a bare index.html is a site only when nothing else here would hold it, as an app or a game does.
     if out.types.iter().all(|t| t.word == "service") {
         let library = names.iter().find(|(name, _)| ["react-dom", "vue", "svelte", "@angular/core", "solid-js", "preact"].contains(&name.as_str())).map(|(name, file)| format!("{file}: {name}"));
@@ -114,24 +118,27 @@ impl Scan {
 }
 
 /// One search of the source for the text of every sign not found yet.
-fn in_code(dir: &Path, out: &mut Scan) {
+fn in_code(dir: &Path, out: &mut Scan, aside: impl Fn(&str) -> bool) {
     let left: Vec<&Sign> = SIGNS.iter().filter(|sign| !out.list(sign.is_type).iter().any(|found| found.word == sign.word)).collect();
     let mut args = vec!["grep", "--untracked", "-IFo"];
     args.extend(left.iter().flat_map(|sign| &sign.code).flat_map(|text| ["-e", text]));
     args.push("--");
     args.extend(SOURCE);
     for line in git::output(dir, &args).unwrap_or_default().lines() {
-        let Some((file, text)) = line.split_once(':').filter(|(file, _)| !re!(ASIDE).is_match(file)) else { continue };
-        if let Some(sign) = left.iter().find(|sign| sign.code.contains(&text)) {
+        let Some((file, text)) = line.split_once(':').filter(|(file, _)| !aside(file)) else { continue };
+        for sign in left.iter().filter(|sign| sign.code.contains(&text)) {
             out.add(sign.is_type, sign.word, format!("{file}: {}", text.trim_matches(['(', '.'])));
         }
     }
 }
 
 /// One person under several names and addresses counts once: a shared one joins them, and so does the login in
-/// GitHub's private address (123+login@users.noreply.github.com). Bots and agents do not count.
-fn people(dir: &Path) -> usize {
-    let log = git::output(dir, &["log", "-200", "--no-merges", "--format=%aN%x00%aE", "--", "."]).unwrap_or_default().to_lowercase().replace(' ', "");
+/// GitHub's private address (123+login@users.noreply.github.com). Bots and agents do not count, and neither do commits
+/// to the skills kept here.
+fn people(dir: &Path, skills: &[&str]) -> usize {
+    let aside: Vec<String> = skills.iter().map(|folder| format!(":(exclude,literal){folder}")).collect();
+    let args: Vec<&str> = ["log", "-200", "--no-merges", "--format=%aN%x00%aE", "--", "."].into_iter().chain(aside.iter().map(String::as_str)).collect();
+    let log = git::output(dir, &args).unwrap_or_default().to_lowercase().replace(' ', "");
     let mut groups: Vec<(Vec<&str>, usize)> = Vec::new();
     for line in log.lines().filter(|line| !re!(r"\[bot\]|noreply@anthropic|cursoragent|copilot|github-actions").is_match(line)) {
         let (name, address) = line.split_once('\0').unwrap_or((line, line));

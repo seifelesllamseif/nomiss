@@ -2,7 +2,7 @@
 title: Payments
 version: 4
 changeability: hard
-key: true
+key: first
 ongoing: true
 needs: [payments]
 depends_on: [06-architecture/integrations, 07-foundations/environments, 08-implementation/webhooks]

@@ -109,4 +109,4 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) first. Everyone here follows the
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). What it holds of other people's work, with their licences: [THIRD-PARTY.md](THIRD-PARTY.md).

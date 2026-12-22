@@ -6,6 +6,6 @@
 - **non-functional-requirements**: Ask: languages and RTL, accessibility level, speed, uptime, privacy obligations, supported devices. Missed when nothing is written and the app has users.
 - **user-stories**: Look: issues, PR titles. Rarely worth its own file for a small project: link the tracker.
 - **prioritization**: Ask: what comes first and what was cut?
-- **mvp**: Look: what is actually built. Ask: what is the smallest version worth launching? Usually `key: true`.
+- **mvp**: Look: what is actually built. Ask: what is the smallest version worth launching?
 - **scope-boundaries**: Ask: what is explicitly not in v1? Missed when scope keeps growing with no list.
 - **acceptance-criteria**: Look: e2e tests, QA docs. Ask: how will you know a feature is finished?

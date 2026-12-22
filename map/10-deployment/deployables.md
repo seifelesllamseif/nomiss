@@ -1,16 +1,22 @@
 ---
-status: in-progress
+status: done
 guidance: 1
 ---
 
 ## Decision
 
-The binary for five targets and the install scripts; npm packages (a launcher and one per platform); a Homebrew formula with bottles for two macOS builds; a Nix flake; the GitHub Action (a Marketplace listing, installing the matching release); the skill and blueprint, inside the binary. The landing page is a separate repository.
+One `v*` tag ships everything below through `.github/workflows/release.yml`, but for one tick by hand.
 
-## Tasks
+| What | Where it runs | How it ships | Which version is live |
+|---|---|---|---|
+| The binary, five targets, and the install scripts | the user's computer, from GitHub's releases | the tag | `gh release view --repo seifelesllamseif/nomiss` |
+| npm: a launcher and one package per target | the user's computer, from npm | the tag | `npm view nomiss version` |
+| The Homebrew formula, with bottles for two Macs | the user's computer, from the tap | the tag | `Formula/nomiss.rb` in the tap |
+| The GitHub Action | the user's workflow, at the tag it names | the tag | the newest `v*` tag |
+| Its Marketplace listing | GitHub's page | the newest release shows by itself; the versions to pick from are ticked by hand (10-deployment/release-pipeline) | <https://github.com/marketplace/actions/nomiss-check> |
+| The Nix flake | the user's computer | every push to `main` | the commit |
 
-- For every deployable, someone other than the author can say where it runs, ship it and roll it back using only the list: the list names each deployable but not where each runs (GitHub releases, npm, the tap, the Marketplace), how each is shipped (a `v*` tag; the Marketplace listing by hand) or how each is rolled back; the pull-a-release commands are still a task in 10-deployment/rollback.
-- The live version of each can be compared with main, and the ones shipped by hand are marked as such: the Marketplace listing is shipped by hand and not marked: its page lists only v0.2.16 as published to the Marketplace while the latest release is v0.2.22 (`curl https://github.com/marketplace/actions/nomiss-check`, `releases` array); the list does not say how to read each live version (npm `version`, the tap's Formula/nomiss.rb, the release tag).
+The skill, blueprint, catalog and page travel inside the binary. How each is pulled back is in CONTRIBUTING.md, A bad release (10-deployment/rollback). The landing page is a separate repository.
 
 ## Evidence
 
@@ -19,3 +25,6 @@ The binary for five targets and the install scripts; npm packages (a launcher an
 - packaging/homebrew/formula.sh
 - action.yml
 - flake.nix
+- CONTRIBUTING.md
+- Holds: For every deployable, someone other than the author can say where it runs, ship it and roll it back using only the list. Checked: the table names where each runs and what ships it; the section of CONTRIBUTING.md it points at has the commands for the release and its install scripts, npm and the tap, and says why the Action's tag stays; the flake follows `main`, so reverting there is its way back. Trying them is a task in 10-deployment/rollback.
+- Holds: The live version of each can be compared with main, and the ones shipped by hand are marked as such. Checked: each command in the last column was run: the release, npm, the formula and the newest tag all say 0.2.25, as Cargo.toml on `main` does. The Marketplace page names v0.2.25 as the latest and offers only v0.2.16 to pick; its row says that part is by hand.

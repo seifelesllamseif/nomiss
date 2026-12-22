@@ -21,9 +21,9 @@ A node's id is its path without `.md`: `11-production-operations/error-tracking`
 ---
 title: Error tracking
 version: 2              # bump when the guidance changes in a way that matters
-required_from: 10       # missed from this stage on, when earlier than its own phase
-changeability: easy     # easy | moderate | hard: how painful to change later
-key: true               # optional: skipping it hurts users, their data or the money; these come first in check
+required_from: 10       # due from this stage on, whatever its own phase
+changeability: easy     # easy | moderate | hard: how painful to change later; a hard one is due while its phase runs
+key: true               # optional: skipping it hurts users, their data or the money, so a release waits for it; first when it lets someone in or loses data for good
 ongoing: true           # set up once, then keeps running after it is "done"
 for: [web, mobile]      # optional: only for these project types
 needs: [accounts]       # optional: only when the product has one of these features
@@ -85,12 +85,12 @@ The product map can list the others back with `parts: [../backend]`. Either
 way, the viewer shows the linked map's decision and status for the same step
 under this one's, so one map reads as the whole product.
 
-`features` says what the product does: any of backend, accounts, payments,
-email, notifications, llm, user-content, webhooks. A step with `needs:` applies
-only when the project has one of them, so a command-line tool with
-`features: []` never sees payments or email delivery, and a site served as
-static files never sees the database or backup steps. Until `features` is set every step
-applies, and `check` asks for it.
+`features` says what the product does: any of backend, database, accounts,
+payments, email, notifications, llm, user-content, webhooks. A step with
+`needs:` applies only when the project has one of them, so a command-line tool
+with `features: []` never sees payments or email delivery, and a site that
+keeps no data never sees the database or backup steps. Until `features` is set
+every step applies, and `check` asks for it.
 
 `situation` says who uses it and what hangs on it: any of users, public, money,
 client, team, critical, scale (`blueprint/_types.md` says what each means). A
@@ -100,8 +100,8 @@ person joins, `team` goes on the list, and branching and code review count from
 then on. `check` lists the waiting steps under **not yet**, the viewer in its
 Not yet tab, and they fail nothing. A step the project already opened counts
 whatever is true. `nomiss scan` reads the code and has the questions that set
-this line; `init` writes `situation: ask` until they are answered, and until
-then, or with no such line, every step counts.
+this line; `init` writes `situation: ask`, and until they are answered `check`
+asks for that and nothing else. With no such line every step counts.
 
 `began: [11, web, backend, users]` is for a project that was under way when its
 map began: the phase it was in, and the types, features and situation it had.
@@ -132,7 +132,9 @@ belongs to, where the full decision lives, and `check` flags a step that does
 not exist. How agents should work stays in `AGENTS.md`.
 
 A blueprint node with no file in `map/` is **not started**. That is how an
-unopened branch stays visible instead of silently skipped.
+unopened branch stays visible instead of silently skipped. `check` reports it as
+**missed** once it is due: when the project is past its phase, or in it and the
+step is key, hard to change later or has `required_from`.
 
 ```markdown
 ---
@@ -186,11 +188,11 @@ note under **Notes** that it still holds, clears it: in the same commit as the
 code or a later one, not an earlier one. Commits listed in the repository's
 `.git-blame-ignore-revs`, such as a formatting pass, do not count.
 
-`review: all` in `MAP.md`, which `init` writes, makes every done, deferred and n/a step wait for a
-check by someone who did not do the work; `review: key` asks it only of steps
-with `key: true` or that the blueprint marks hard to change; `review: none`
-turns it off. The reviewer reads
-the code and the step file, not the worker's account of it, and writes:
+`review: all` in `MAP.md`, which `init` writes, makes every done step, and
+every key step deferred or n/a, wait for a check by someone who did not do the
+work; `review: key` asks it only of key steps; `review: none` turns it off. The
+reviewer reads the code and the step file, not the worker's account of it, and
+writes:
 
 ```markdown
 ## Review

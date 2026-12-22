@@ -4,7 +4,7 @@ version: 2
 for: [mobile, desktop, game, extension]
 when: [users]
 changeability: hard
-key: true
+key: first
 ongoing: true
 depends_on: [10-deployment/accounts-and-access, 10-deployment/production-secrets]
 feeds: [10-deployment/app-store, 11-production-operations/secret-rotation]

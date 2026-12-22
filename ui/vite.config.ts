@@ -30,6 +30,7 @@ const sample = (): Plugin => ({
 export default defineConfig({
   root: here,
   plugins: [react(), tailwindcss(), viteSingleFile(), sample()],
+  html: { cspNonce: "__NONCE__" },
   resolve: { alias: { "@": path.resolve(here, "src") } },
-  build: { outDir: "dist", emptyOutDir: false, rollupOptions: { input: path.resolve(here, "view.html") } },
+  build: { outDir: "dist", emptyOutDir: false, license: { fileName: "licenses.md" }, rollupOptions: { input: path.resolve(here, "view.html") } },
 })

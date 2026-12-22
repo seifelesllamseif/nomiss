@@ -2,7 +2,7 @@
 title: Production secrets
 version: 1
 changeability: moderate
-key: true
+key: first
 ongoing: true
 depends_on: [07-foundations/env-and-secrets, 10-deployment/environment-config]
 feeds: [11-production-operations/secret-rotation, 10-deployment/signing-keys]

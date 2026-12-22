@@ -1,7 +1,7 @@
 ---
 title: Database design
 version: 1
-needs: [backend, accounts, payments, user-content, webhooks]
+needs: [database, accounts, payments, user-content]
 changeability: hard
 key: true
 ongoing: true

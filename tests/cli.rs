@@ -79,6 +79,33 @@ fn check_fails_on_unfinished_work_only_before_a_release() {
     }
 }
 
+/// People and scripts type these: whoever renames or drops one changes it here too, on purpose (CONTRIBUTING.md, What stays stable).
+#[test]
+fn commands_options_and_inputs_keep_their_names() {
+    let help = std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).arg("--help").output().unwrap().stdout;
+    let help = String::from_utf8(help).unwrap();
+    let listed: Vec<&str> = help.lines().filter(|line| line.starts_with("  ")).flat_map(|line| line.split("  ").nth(1).unwrap().split(", ")).collect();
+    assert_eq!(listed, [
+        "init", "i", "scan", "check", "c", "serve", "s", "view", "data", "working", "hook", "name", "path", "self check", "update",
+        "--json", "--agents", "--staged", "--release", "--port <n>", "--as <name>", "--done", "-h", "--help", "-V", "--version",
+    ]);
+    let action = include_str!("../action.yml");
+    assert!(["version", "release"].iter().all(|input| action.contains(&format!("\n  {input}:\n"))));
+}
+
+/// Agents and scripts read these by name: whoever renames or drops one changes it here too, on purpose.
+#[test]
+fn the_json_keeps_its_names() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 2\ntypes: [web]\nfeatures: []\nsituation: []", "\n# demo\n\nA demo.\n"))]);
+    let names = |json: &serde_json::Value| json.as_object().unwrap().keys().cloned().collect::<Vec<_>>().join(" ");
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).args(["check", "--json"]).arg(&dir).output().unwrap().stdout;
+    let check: serde_json::Value = serde_json::from_slice(&out).unwrap();
+    assert_eq!(names(&check), "project stage failing next older invalid unfinished missed behind stale changed unreviewed gaps blocked for_blueprint unknown not_started set_aside open guides not_yet key");
+    assert_eq!(names(&check["next"]), "step action");
+    let guide = check["guides"].as_object().unwrap().values().next().unwrap();
+    assert!(names(guide) == "version done_when" && !guide["done_when"].as_array().unwrap().is_empty(), "{guide}");
+}
+
 #[test]
 fn a_reader_that_stops_early_gets_no_panic() {
     let dir = tree(&[("map/MAP.md", &fm("stage: 11\ntypes: [web]", "\n# demo\n"))]);

@@ -2,7 +2,7 @@
 title: Firmware updates
 version: 1
 changeability: hard
-key: true
+key: first
 ongoing: true
 for: [embedded]
 when: [users]

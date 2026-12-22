@@ -2,6 +2,7 @@
 title: Legal pages
 version: 1
 changeability: easy
+key: true
 when: [public]
 ongoing: true
 depends_on: [06-architecture/personal-data, 10-deployment/dns]

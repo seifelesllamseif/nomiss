@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Only the page's own scripts run, whatever a map from someone else's repository brings along. render.rs writes the nonce. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__NONCE__'; style-src 'unsafe-inline'; img-src data: blob: https://avatars.githubusercontent.com; font-src data:; connect-src 'self'; manifest-src data:; base-uri 'none'; form-action 'none'">
 <title>nomiss</title>
 <meta name="description" content="An engineering lifecycle map: what this project decided at each step, with evidence, and what it has not decided yet.">
 <meta name="application-name" content="nomiss">

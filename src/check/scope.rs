@@ -1,4 +1,4 @@
-use super::{Report, is_key};
+use super::{Report, is_key, says};
 use crate::model::Value;
 use crate::model::value::leading_int;
 use crate::store::blueprint::applies;
@@ -87,6 +87,13 @@ impl<'a> Scope<'a> {
 
     pub fn reached(&self, id: &str) -> bool {
         self.phase_number(id).is_some_and(|n| n <= self.stage)
+    }
+
+    /// Whether a step nobody opened is missed: its phase is over, or the project is in it and the step cannot wait for
+    /// its end: it is key, is hard to change later, or names the stage it is required from.
+    pub fn due(&self, id: &str) -> bool {
+        let now = || is_key(self.blueprint, id, None) || says(self.blueprint, id, "changeability", "hard") || self.blueprint.step_meta(id).is_some_and(|meta| meta.contains_key("required_from"));
+        self.passed(id) || self.reached(id) && now()
     }
 
     pub fn passed(&self, id: &str) -> bool {

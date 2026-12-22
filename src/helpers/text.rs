@@ -11,6 +11,15 @@ pub fn first_sentence(text: &str) -> String {
     re!(r"\.\s*$").replace(sentence, "").into_owned()
 }
 
+/// A long line cut short, for a list: after a word, so a path in it stays whole, unless its words are as long as a
+/// language without spaces makes them.
+pub fn cut(line: &str, chars: usize) -> String {
+    line.char_indices().nth(chars).map_or(line.to_string(), |(at, _)| {
+        let end = line[..at].rfind(' ').filter(|&space| space > at / 2).unwrap_or(at);
+        format!("{}...", line[..end].trim_end())
+    })
+}
+
 pub fn utf16_len(text: &str) -> usize {
     text.encode_utf16().count()
 }

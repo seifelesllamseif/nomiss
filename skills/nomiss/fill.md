@@ -23,8 +23,9 @@ cannot.
      a document. Leave out one the user has answered already. No question
      prompt? Send them all as your reply and end your turn there: the answers
      come in the next message. Never answer them yourself, unless you were told
-     that nobody will: then take what the code, the README and the history point
-     to, the wider answer when unsure, and say in the report which you took.
+     that nobody will: then take what the user has said, before anything the
+     code, the README and the history point to, the wider answer when unsure, and
+     say in the report which you took.
 3. Write the answers into the head of `map/MAP.md`:
    - `stage`: the furthest phase reached. The first question gives it; what runs
      can show more: deployed to production → at least 10, real users → 11,
@@ -35,10 +36,11 @@ cannot.
    - `types` and `features`: what the repository ships and does, as you found it.
      `features: []` for none.
    - `situation`: every word an answer set, `[]` when none did.
-   - `began`, for a project already under way: the stage, then every word of the
-     three lists, such as `began: [11, web, backend, users]`. Earlier phases
-     then ask only for their key steps, and for what the project grows into
-     later. Leave it out when the user wants the earlier phases on the map too.
+   - `began`, for a project already under way: the stage, then every word of
+     `types`, `features` and `situation`, such as `began: [11, web, backend,
+     users]`. Earlier phases then ask only for their key steps, and for what the
+     project grows into later. Leave it out when the user wants the earlier
+     phases on the map too.
 
    `nomiss check` now counts the steps that fit. Those under NOT YET wait until
    the project grows: write none of them.
@@ -47,29 +49,27 @@ cannot.
    if they did, skip 01-idea and 02-discovery (`map/<phase>/_phase.md` with
    `status: skipped` and that reason). Product definition and planning stay:
    scope, expectations and the delivery agreement are yours.
-4. Write the key steps first: `nomiss check --json` lists them under `key`, the
-   most damaging to skip first (who can read what, secrets, backups, the way
-   back from a bad release). Then walk the phases from 01 up to `stage` for the
-   rest. Report to the live map as you go: run `nomiss working <phase>/<step> --as <your name>` before writing
-   each step's file, in the loop too when a script writes them, so whoever
-   has the map open sees where the fill is. A subagent uses its own name.
-   For each step of the phase that counts, use the phase's file in
-   [phases/](phases/) to find the evidence, then
-   write the step's file (`map/<phase>/<step>.md`). Writing many at once from a
-   script? `nomiss data` lists every step that counts, in order, under
-   `phases[].items[]` with its `id`, `version` and `status` (those that wait
-   are under `waiting`); leave out a phase with `skipped` set. Each
-   file's `guidance` is that step's `version` from `nomiss data`, never a guess:
-   a lower one shows as stale.
+4. Write a step file, `map/<phase>/<step>.md`, for each step that
+   `nomiss check --json` lists under `missed`, in that order: the ones that do
+   the most damage when skipped come first (who can read what, secrets,
+   backups). Write none for those under `not_started`: they are not due yet, and
+   check lists them without a file. Run `nomiss working <phase>/<step> --as
+   <your name>` when you start on a phase, with its first step, so whoever has
+   the map open sees where the fill is. A subagent uses its own name.
+   For each step, use the phase's file in [phases/](phases/) to find the
+   evidence. `nomiss check --json` has what its file has to say under
+   `guides`: the step's `version`, which is the file's `guidance`, and its
+   **Done when** lines. Read the blueprint step itself where the code leaves you
+   in doubt.
    - Found it in the code: the decision in one sentence, the files or commits
      as **Evidence**. Write what the code does, not what the README or the
      design says it does: before all, only, every, no, never, a number or a
-     list, search the whole code for the exception. Then read the blueprint step's **Done when** and check
-     each line against the code. **Done only when every line holds**, each
-     written into Evidence as `- Holds: <the line>. Checked: <the file you
-     read or the command you ran>`. A file that exists, a server that starts,
-     or a page that renders is not proof that the line holds. Any line that
-     does not hold: `in-progress`, with that line under **Tasks**.
+     list, search the whole code for the exception. Then check each of the
+     step's **Done when** lines against the code. **Done only when every line
+     holds**, each written into Evidence as `- Holds: <the line>. Checked: <the
+     file you read or the command you ran>`. A file that exists, a server that
+     starts, or a page that renders is not proof that the line holds. Any line
+     that does not hold: `in-progress`, with that line under **Tasks**.
    - Found it only in docs, plans, notes, generated reports, mockups or a
      prototype: a draft, not a decision. `in-progress`, its Decision as the
      draft says it, and under **Tasks** `- Confirm with the user: <the
@@ -80,7 +80,9 @@ cannot.
    - Chosen to leave for later: `status: deferred`, one line why and when it
      would matter (a size, a load, an event; never a date).
    - Not done, and it should be: `status: not-started` or `in-progress` with
-     **Tasks**. This is the point of the map: say it plainly. In a phase the
+     **Tasks**, the worst first: what is wrong, where, and who it hurts, not
+     "review authorization". This is the point of the map: say it plainly, and
+     check shows it. In a phase the
      project has moved past, check reports a not-started step as **behind**.
      Leave it that way until it is really started or decided; that report is
      the point.
@@ -98,8 +100,8 @@ cannot.
    tenth: open its step as `in-progress` with `- Ask the user: <the question>`
    under **Tasks** and no Decision. The map then shows it waiting on the user,
    not missed.
-6. Mark `key: true` on the few decisions that shape everything else: the stack,
-   the architecture, the MVP scope, the data model.
+6. Mark `key: true` only on a step the blueprint does not mark and that hurts
+   users, their data or the money here when skipped: a release waits for it.
 7. Move what existing TODO or checklist files say into the steps they belong
    to, then tell the user which files are now redundant. Delete them only when
    asked. Conventions any change could break (money in cents, one source of

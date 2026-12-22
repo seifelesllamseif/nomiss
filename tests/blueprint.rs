@@ -9,8 +9,9 @@ fn every_link_type_and_listed_step_is_real() {
     let mut problems = vec![];
     problems.extend(blueprint.situations.iter().filter(|(word, means)| word == means).map(|(word, _)| format!("situation {word}: _types.md does not say what it means")));
     for sign in include_str!("../src/scan/signs.txt").lines().filter_map(|line| line.strip_prefix('[')?.strip_suffix(']')) {
-        let (kind, word) = sign.split_once(' ').unwrap_or_default();
-        if !(if kind == "type" { &known } else { &features }).iter().any(|name| name == word) {
+        let (kind, words) = sign.split_once(' ').unwrap_or_default();
+        let known = if kind == "type" { &known } else { &features };
+        if !words.split(' ').all(|word| known.iter().any(|name| name == word)) {
             problems.push(format!("signs.txt: [{sign}]"));
         }
     }
@@ -28,6 +29,9 @@ fn every_link_type_and_listed_step_is_real() {
         }
         if !blueprint.has_phase(id.split('/').next().unwrap()) {
             problems.push(format!("{id}: no phase"));
+        }
+        if step.get("key").is_some_and(|key| !key.is("true") && !key.is("first")) {
+            problems.push(format!("{id}: key is neither true nor first"));
         }
     }
     assert!(problems.is_empty(), "{problems:#?}");

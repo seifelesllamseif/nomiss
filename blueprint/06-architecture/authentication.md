@@ -2,7 +2,7 @@
 title: Authentication
 version: 1
 changeability: hard
-key: true
+key: first
 ongoing: true
 needs: [accounts]
 depends_on: [06-architecture/technology-selection, 03-product-definition/personas]

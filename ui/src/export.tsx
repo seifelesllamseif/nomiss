@@ -236,6 +236,7 @@ function downloadHtml(name: string) {
   const page = document.documentElement.cloneNode(true) as HTMLElement
   page.classList.remove("dark")
   page.querySelector("link[rel=manifest]")?.remove()
+  for (const script of page.querySelectorAll("script")) script.setAttribute("nonce", script.nonce ?? "") // the browser hides it
   for (const el of [...page.querySelector("body")!.children]) {
     if (el.id === "root") el.replaceChildren()
     else if (el.tagName !== "SCRIPT" || el.textContent?.includes("EventSource")) el.remove()

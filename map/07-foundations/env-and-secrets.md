@@ -1,19 +1,18 @@
 ---
-status: in-progress
+status: done
 guidance: 1
 ---
 
 ## Decision
 
-No `.env` files. The product reads only `NOMISS_PORT`, `NOMISS_VERSION` and `NOMISS_INSTALL_DIR`. CI holds one secret, `HOMEBREW_TAP_KEY`; npm publishes through the workflow's OIDC identity with no stored token.
-
-## Tasks
-
-- Every env read in the code is in its app's env example, and every variable there is read somewhere: there is no env example or full list. The code reads NOMISS_PORT (src/cli/args.rs:32), NO_COLOR (src/cli/mod.rs:46), HOME or USERPROFILE (src/helpers/path.rs:21), and the installers NOMISS_INSTALL_DIR and NOMISS_VERSION (packaging/install.sh:5, 25; install.ps1:6). The Decision leaves out NO_COLOR and HOME, and NOMISS_VERSION is documented nowhere in docs/ or README.md.
-- Starting an app with a required variable removed fails at startup, naming the variable: with HOME and USERPROFILE unset, `nomiss path` printed `.nomiss`, a folder relative to the working directory, and exited 0: src/helpers/path.rs:20-22 falls back to an empty path instead of stopping and naming the variable. The other variables are optional with defaults.
+No `.env` files. nomiss needs no variable to run. The five it or its installers read are listed in docs/usage.md, Environment variables. CI holds one secret, `HOMEBREW_TAP_KEY`; npm publishes through the workflow's OIDC identity with no stored token.
 
 ## Evidence
 
 - .github/workflows/release.yml
 - .gitignore
+- docs/usage.md
+- src/helpers/path.rs
 - Holds: The code has no fallback from one secret to another, and no production URL as a default. Checked: `env::var` in src/ reads only NOMISS_PORT, NO_COLOR, PATH, HOME and USERPROFILE, none a secret; release.yml reads `secrets.HOMEBREW_TAP_KEY` with no fallback; the URLs hard-coded in src/install/channel.rs, src/install/release.rs, src/server/update.rs and packaging/install.sh are the public release endpoints, which have no non-production counterpart.
+- Holds: Every env read in the code is in its app's env example, and every variable there is read somewhere. Checked: the table in docs/usage.md stands in for an env example, since there is no env file. `grep -rn 'env::var' src` finds NOMISS_PORT, NO_COLOR and HOME, all in it, and PATH, which the system sets; NOMISS_INSTALL_DIR and NOMISS_VERSION are read in packaging/install.sh, the first also in install.ps1.
+- Holds: Starting an app with a required variable removed fails at startup, naming the variable. Checked: none is required. Without NOMISS_PORT it takes 6420; without HOME it takes the account's home folder, and where there is none `user_home` (src/helpers/path.rs) stops and says to set HOME. That last branch was read, not seen running: every account here has a home.

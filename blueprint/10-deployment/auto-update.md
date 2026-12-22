@@ -2,7 +2,7 @@
 title: Auto-update
 version: 1
 changeability: hard
-key: true
+key: first
 ongoing: true
 for: [desktop]
 when: [users]

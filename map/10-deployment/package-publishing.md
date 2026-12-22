@@ -5,11 +5,11 @@ guidance: 1
 
 ## Decision
 
-CI publishes to npm with provenance from the tag, skipping versions already there; the package lists only `bin/`; the README's relative links are rewritten and the release stops if one is left; the `verify` job installs the published package fresh.
+CI publishes to npm with provenance from the tag, skipping versions already there; the package lists only `bin/`; the README's relative links are rewritten and the release stops if one is left; the `verify` job installs the published package fresh on a machine for each of the five builds.
 
 ## Tasks
 
-- A fresh install of the published version ran on each supported platform: the `verify` job (.github/workflows/release.yml lines 147-167) runs on ubuntu-latest, macos-latest and windows-latest only, so the published linux arm64 (aarch64-unknown-linux-musl, nomiss-linux-arm64) and macOS x64 (x86_64-apple-darwin, nomiss-darwin-x64) builds are never installed fresh.
+- [ ] See the fresh install pass on all five builds with the next release: the `verify` job in release.yml now also runs on Linux ARM and on an Intel Mac, which no release has gone through yet.
 
 ## Evidence
 

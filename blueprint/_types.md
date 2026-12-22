@@ -1,6 +1,6 @@
 ---
 types: [web, mobile, desktop, service, library, cli, game, ml, embedded, extension]
-features: [backend, accounts, payments, email, notifications, llm, user-content, webhooks]
+features: [backend, database, accounts, payments, email, notifications, llm, user-content, webhooks]
 situations: [users, public, money, client, team, critical, scale]
 ---
 
@@ -35,15 +35,18 @@ project lists them in `map/MAP.md`: `features: [accounts, email]`, or
 projects that have one of those features. No `features` line means every step
 applies, and check asks for one.
 
-- **backend**: it has code or data of its own on a server, run by you or by a
-  host: API routes, server functions, jobs, a database or file storage. A
-  database on the device counts too. A site served as static files is not a
-  backend, even when a third party handles its forms. Accounts, payments,
-  user content and webhooks imply one, so the steps that need a backend apply
-  to those too.
+- **backend**: it has code of its own on a server, run by you or by a host: API
+  routes, server functions or jobs. A site served as static files is not a
+  backend, even when a third party handles its forms. Accounts, payments, user
+  content and webhooks imply one, so the steps that need a backend apply to
+  those too.
+- **database**: it keeps data of its own: in a database, a content system or
+  file storage, run by you or by a host, or on the device. Accounts, payments
+  and user content imply one.
 - **accounts**: people or client apps sign in, or calls carry a key that says
   who is calling.
-- **payments**: it takes money: one-off payments, subscriptions or payouts.
+- **payments**: it takes money, pays it out or keeps count of it: one-off
+  payments, subscriptions, payouts, credit or invoices.
 - **email**: it sends email: sign-in links, receipts, alerts or newsletters.
 - **notifications**: it sends push, SMS or in-app notifications.
 - **llm**: it calls a hosted language model or other AI service.

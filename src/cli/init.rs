@@ -1,7 +1,7 @@
 use crate::assets;
 use crate::helpers::fs::{link_dir, write_in};
 use crate::helpers::git;
-use crate::helpers::path::{basename, user_home};
+use crate::helpers::path::{basename, skills, user_home};
 use crate::helpers::text::collapse;
 use crate::store::{ASK, Blueprint, DESCRIBE_ME, Project};
 use std::fs;
@@ -84,7 +84,7 @@ fn write_head(dir: &Path) -> io::Result<()> {
     }
     let types = Blueprint::installed().known_types.unwrap_or_default().join(", ");
     let name = package_name(dir).unwrap_or_else(|| basename(dir));
-    write_in(dir, &head, &format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\ntypes: []   # what it ships, any of: {types}\nsituation: {ASK}   # who uses it and what hangs on it: nomiss scan reads the code and has the questions for the user\nreview: all   # every decided step counts once someone who did not do the work checks it; key or none to relax\n---\n\n# {name}\n\n{DESCRIBE_ME}\n"))?;
+    write_in(dir, &head, &format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\ntypes: []   # what it ships, any of: {types}\nsituation: {ASK}   # who uses it and what hangs on it: nomiss scan reads the code and has the questions for the user\nreview: all   # every done step, and every key step left out, counts once someone who did not do the work checks it; key or none to relax\n---\n\n# {name}\n\n{DESCRIBE_ME}\n"))?;
     println!("created {}", head.display());
     Ok(())
 }
@@ -96,8 +96,9 @@ fn package_name(dir: &Path) -> Option<String> {
 }
 
 fn agent_files(dir: &Path) -> Vec<String> {
-    let tracked: Vec<String> = git::output(dir, &["ls-files", "--", "AGENTS.md", "CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.md"])
-        .unwrap_or_default().lines().filter(|l| !l.is_empty()).map(String::from).collect();
+    let list = git::output(dir, &["ls-files", "--", "AGENTS.md", "CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.md", "**/SKILL.md"]).unwrap_or_default();
+    let skills = skills(&list);
+    let tracked: Vec<String> = list.lines().filter(|file| !file.ends_with("SKILL.md") && !skills.iter().any(|folder| file.starts_with(folder))).map(String::from).collect();
     let root = ["AGENTS.md", "CLAUDE.md"].into_iter().find(|f| dir.join(f).exists()).unwrap_or("AGENTS.md");
     let mut files = vec![root.to_string()];
     for file in &tracked {

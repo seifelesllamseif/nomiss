@@ -1,7 +1,7 @@
 ---
 title: Data relationships
 version: 1
-needs: [backend, accounts, payments, user-content, webhooks]
+needs: [database, accounts, payments, user-content]
 changeability: hard
 ongoing: true
 depends_on: [06-architecture/database-design]

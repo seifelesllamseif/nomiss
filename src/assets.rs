@@ -12,11 +12,12 @@ static FOLDERS: [(&str, Dir); 3] = [
     ("catalog", include_dir!("$CARGO_MANIFEST_DIR/catalog")),
     ("skills", include_dir!("$CARGO_MANIFEST_DIR/skills")),
 ];
-static FILES: [(&str, &[u8]); 4] = [
+static FILES: [(&str, &[u8]); 5] = [
     ("AGENTS.md", include_bytes!("../AGENTS.md")),
     ("README.md", include_bytes!("../README.md")),
     ("FORMAT.md", include_bytes!("../FORMAT.md")),
     ("LICENSE", include_bytes!("../LICENSE")),
+    ("THIRD-PARTY.md", concat!(include_str!("../THIRD-PARTY.md"), "\n", include_str!("../ui/dist/licenses.md")).as_bytes()),
 ];
 const PAGE: &str = include_str!("../ui/dist/view.html");
 const FONT: &[u8] = include_bytes!("../ui/fonts/inter-latin-wght-normal.woff2");

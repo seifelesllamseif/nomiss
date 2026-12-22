@@ -23,3 +23,4 @@ Tests run the commands against map folders and small git repositories built on d
 ## Notes
 
 - Still holds after 0.2.26: tests/cli.rs adds `check_fails_on_unfinished_work_only_before_a_release`, run on map folders on disk like the rest, and tests/scan.rs runs the scan on small repositories, one per thing it has to tell apart. tests/server.rs starts the real server and speaks to it as a website would. The `page` job in ci.yml adds ui/check.mjs, with a project and a server of its own for each check, and uses no secrets either. The test of a repository git refuses to read runs without the machine's own git settings: GitHub's machines trust every folder, so git never refused there.
+- tests/cli.rs now also holds the names of the commands, the options, the Action's inputs and the `check --json` fields, and tests/page.rs that a page runs only its own scripts; `scripts` in ui/check.mjs shows it in Chrome.

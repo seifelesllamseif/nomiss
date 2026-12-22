@@ -1,9 +1,9 @@
 ---
 title: Backups
 version: 2
-needs: [backend, accounts, payments, user-content, webhooks]
+needs: [database, accounts, payments, user-content]
 changeability: moderate
-key: true
+key: first
 ongoing: true
 depends_on: [10-deployment/production-infrastructure, 06-architecture/personal-data]
 feeds: [11-production-operations/backups-and-restore]

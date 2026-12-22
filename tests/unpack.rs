@@ -38,6 +38,11 @@ fn an_update_replaces_the_installed_copy_whole_even_when_runs_overlap() {
     assert!(nomiss::assets::edited(&installed).is_empty());
     assert!(installed.join("skills/nomiss/SKILL.md").exists() && installed.join("blueprint/_types.md").exists());
     assert_ne!(fs::read_to_string(installed.join(".stamp")).unwrap(), "0.0.0 old\n");
+    // Their licences ask for it: every copy carries the notices of what is inside, the crates and the page's packages.
+    let notices = fs::read_to_string(installed.join("THIRD-PARTY.md")).unwrap();
+    let crates = include_str!("../Cargo.lock").lines().filter_map(|line| line.strip_prefix("name = \"")?.strip_suffix('"')).filter(|name| *name != "nomiss");
+    let missing: Vec<&str> = crates.filter(|name| !notices.contains(&format!("`{name}`"))).collect();
+    assert!(missing.is_empty() && notices.contains("## react - "), "add these crates to THIRD-PARTY.md, each with its copyright line: {missing:?}");
     let names: Vec<String> = fs::read_dir(&installed).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
     assert!(names.iter().all(|n| ![".unpack", ".old", ".lock"].contains(&n.as_str())), "{names:?}");
 }

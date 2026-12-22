@@ -1,19 +1,27 @@
 ---
-status: in-progress
+status: done
 guidance: 1
 ---
 
 ## Decision
 
-No specific law identified: nomiss collects no personal data and sends no telemetry; it runs on the user's machine. It is open source under MIT.
+No law asks anything of the build today. An agent's reading of what nomiss is, not a lawyer's:
 
-## Tasks
+- Data protection: does not apply to nomiss. It runs on the user's computer, has no accounts and sends no telemetry, so nobody's data reaches the maintainer. What leaves the computer goes to others: names typed into `nomiss name` to registries, stores and social sites, and the GitHub username of a commit's author to GitHub, for a picture. SECURITY.md lists all of it.
+- Rules for software products (the EU's Cyber Resilience Act): does not apply while nomiss is free and earns nothing. It covers open source only when it is supplied as part of a business. Selling support or a paid version, or taking more in sponsorship than nomiss costs, would need another look.
+- Sector rules: none. It is a tool for developers, in no regulated field.
+- Age rules: do not apply. It is not made for children and collects nothing about anyone.
+- Accessibility law: does not apply to a free developer tool; the page aims for WCAG all the same (05-design/accessibility).
+- Payment, consumer and tax rules: do not apply. Nothing is sold.
+- Export and data location: do not apply. nomiss holds no data and contains no encryption; git and curl make its connections.
 
-- Every area above is marked applies or does not, with a reason: the Decision says "No specific law identified" without going through the areas: data protection where users live, sector rules, age rules, accessibility law, payment, consumer and tax rules, export or data-location rules; none is marked applies or not.
-- Every requirement points at the step that builds it: cannot check until the areas are assessed: no requirement is recorded, and whether there are none depends on the line above.
-- The list was checked against the markets and data in the current plan: no markets are named, and the data it rests on does not match the code: it says nomiss "collects no personal data", but ui/src/avatar.ts sends commit author emails to avatars.githubusercontent.com, and `nomiss name` sends typed names to registries and stores (map/06-architecture/personal-data).
+The licences of what it is built from do ask for something, their notices, and 04-planning/legal-and-compliance keeps those.
 
 ## Evidence
 
 - SECURITY.md
 - LICENSE
+- https://digital-strategy.ec.europa.eu/en/policies/cra-open-source
+- Holds: Every area above is marked applies or does not, with a reason. Checked: the list in the Decision against the areas in the step: data protection, sector, age, accessibility, payment with consumer and tax, export and data location, and one it does not name, rules for software products.
+- Holds: Every requirement points at the step that builds it. Checked: no area applies, so no law leaves a requirement; the licences' notices are kept in 04-planning/legal-and-compliance (THIRD-PARTY.md).
+- Holds: The list was checked against the markets and data in the current plan. Checked: the plan is anyone, anywhere, through GitHub, npm and Homebrew, free (04-planning/business-model). For the data, every address in the code was listed (`grep -rhoE 'https?://…' src ui/src`) and matches what SECURITY.md says nomiss contacts.

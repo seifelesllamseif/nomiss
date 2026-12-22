@@ -25,7 +25,7 @@ pub fn unreviewed(dir: &Path, steps: &[(&String, &Document, Vec<String>)]) -> Ve
         let review = step.section("Review");
         let by = step.text("by").unwrap_or_default();
         if review.is_empty() {
-            let author = if by.is_empty() { " and no author; set by: to who did the work" } else { "" };
+            let author = if by.is_empty() { " and no by: line that says who did the work" } else { "" };
             out.push(format!("{id}: {status} with no review{author}"));
             continue;
         }

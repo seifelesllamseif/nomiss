@@ -2,6 +2,7 @@
 title: Hardware certification
 version: 1
 changeability: hard
+key: true
 ongoing: true
 for: [embedded]
 when: [public, money]

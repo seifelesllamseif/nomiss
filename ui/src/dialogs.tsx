@@ -273,7 +273,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
   const facts = [
     P && ["Status", "Where this project stands on it.", <span key="s" className="inline-flex items-center gap-2"><StatusIcon status={step.status} />{STATUS[step.status]}</span>],
     ["Phase", "The part of the lifecycle it belongs to.", <button key="p" type="button" onClick={() => onOpen(ph.id)} className="underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">{num(ph.num)} {ph.title}</button>],
-    step.key && ["Key step", "Skipping it does real damage, or it is hard to change later.", "Yes"],
+    step.key && ["Key step", "Skipping it hurts users, their data or the money.", "Yes"],
     step.changeability && ["Change later", "How painful it is to change once built.", <span key="c" className={cn("capitalize", step.changeability === "hard" && "font-medium text-warning")}>{step.changeability}</span>],
     step.ongoing && ["Ongoing", "Set up once, then keeps running after it is done.", "Yes"],
     step.written && ["Guidance version", step.stale ? `This project decided against an older version (${step.stale.replace(/[()]/g, "")}).` : "The version of the guidance in the blueprint.", `v${step.version ?? 1}`],
@@ -569,7 +569,7 @@ function Overview({ tab = "summary", onTab, onOpen }: { tab?: string; onTab: (t:
         </TabsContent>
         <TabsContent value="key">
           <Pane title="Key steps">
-            <Row title="" hint="Skipping one does real damage, or it is hard to change later." stack><div className="-mx-2 grid">{keys.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || STATUS[s.status]} />)}</div></Row>
+            <Row title="" hint="Skipping one hurts users, their data or the money." stack><div className="-mx-2 grid">{keys.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || STATUS[s.status]} />)}</div></Row>
           </Pane>
         </TabsContent>
         <TabsContent value="waiting">

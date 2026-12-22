@@ -1,6 +1,7 @@
 ---
 title: App store release
 version: 2
+required_from: 10
 for: [mobile, desktop, game, extension]
 when: [users]
 changeability: moderate

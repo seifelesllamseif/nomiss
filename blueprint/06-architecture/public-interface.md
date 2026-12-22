@@ -2,6 +2,7 @@
 title: Public interface and versioning
 version: 1
 changeability: hard
+key: true
 ongoing: true
 for: [library, cli]
 when: [users]

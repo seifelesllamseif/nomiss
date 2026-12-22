@@ -64,15 +64,30 @@ fn the_skill_is_linked_on_a_fresh_machine() {
 }
 
 #[test]
-fn check_sums_up_the_phases_not_reached() {
+fn a_new_map_asks_one_thing_and_then_sums_up_the_phases_not_reached() {
     let (home, dir) = (tree(&[]), tree(&[]));
     init(&dir, &home);
-    let out = Command::new(env!("CARGO_BIN_EXE_nomiss")).arg("check").arg(&dir).env("HOME", &home).output().unwrap();
-    let text = String::from_utf8(out.stdout).unwrap();
+    let check = || String::from_utf8(Command::new(env!("CARGO_BIN_EXE_nomiss")).arg("check").arg(&dir).env("HOME", &home).output().unwrap().stdout).unwrap();
+    let text = check();
+    assert!(!text.contains("MISSED") && !text.contains("NOT STARTED") && text.contains("NEXT: MAP\n  fix map/MAP.md: not answered yet; run nomiss scan"), "{text}");
+    let head = dir.join("map/MAP.md");
+    fs::write(&head, fs::read_to_string(&head).unwrap().replace("situation: ask", "situation: []")).unwrap();
+    let text = check();
     let rest = &text[text.find("NOT STARTED (").expect(&text)..];
     let block: Vec<&str> = rest.lines().take_while(|l| !l.is_empty()).collect();
     assert!(block.len() <= 6 && block.iter().skip(1).all(|l| !l.contains('/') || l.contains("--json")), "{rest}");
-    assert!(text.contains("NEXT: MAP\n  fix map/MAP.md: not answered yet; run nomiss scan"), "{text}");
+}
+
+#[test]
+fn every_part_of_the_project_points_at_the_map_and_someone_elses_skill_does_not() {
+    let home = tree(&[]);
+    let dir = tree(&[("AGENTS.md", "# Shop\n"), ("packages/api/AGENTS.md", "# API\n"), ("skills/pay/AGENTS.md", "# Pay\n"), ("skills/pay/SKILL.md", "")]);
+    for args in [&["init", "-q"][..], &["add", "."]] {
+        assert!(Command::new("git").arg("-C").arg(&dir).args(args).status().unwrap().success());
+    }
+    init(&dir, &home);
+    let points = |file: &str| fs::read_to_string(dir.join(file)).unwrap().contains("keeps a nomiss map");
+    assert!(points("AGENTS.md") && points("packages/api/AGENTS.md") && !points("skills/pay/AGENTS.md"));
 }
 
 #[test]

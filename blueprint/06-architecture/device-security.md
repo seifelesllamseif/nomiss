@@ -2,7 +2,7 @@
 title: Device security
 version: 1
 changeability: hard
-key: true
+key: first
 ongoing: true
 for: [embedded]
 depends_on: [06-architecture/technology-selection, 06-architecture/system-design, 06-architecture/threat-model]

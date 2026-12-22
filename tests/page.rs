@@ -15,6 +15,18 @@ fn fills_the_built_page_with_a_project() {
 }
 
 #[test]
+fn only_scripts_with_this_pages_own_word_run() {
+    let project = Project::load(&tree(&[("map/MAP.md", &fm("stage: 3", "\n# __NONCE__\n"))]));
+    let page = || render(&build(&Blueprint::installed(), Some(&project)), r#"<script nonce="__NONCE__">1</script>"#).unwrap();
+    let word = |html: &str| html.split("'nonce-").nth(1).unwrap().split('\'').next().unwrap().to_string();
+    let (html, again) = (page(), page());
+    assert_eq!(html.matches(&format!(r#"nonce="{}">"#, word(&html))).count(), html.matches(r#"nonce=""#).count());
+    assert!(html.contains(&format!(r#"<script nonce="{}">1</script>"#, word(&html))));
+    // A map that names the placeholder does not learn the word.
+    assert!(html.contains("\"name\":\"__NONCE__\"") && word(&html) != word(&again));
+}
+
+#[test]
 fn shows_a_projects_own_experience_under_the_step() {
     let story = "## Decision\nx\n\n## From experience\n\nOur first deploy wiped the sessions table.\n";
     let project = Project::load(&tree(&[

@@ -5,14 +5,16 @@ guidance: 2
 
 ## Decision
 
-Pushing a `v*` tag runs CI's checks on that commit, builds five targets, publishes a release with checksums and the CHANGELOG section, then npm, the Homebrew formula and bottles, and verifies the install on three OSes.
+Pushing a `v*` tag runs CI's checks on that commit, builds five targets, publishes a release with checksums and the CHANGELOG section, then npm, the Homebrew formula and bottles, and installs the result on a machine for each of the five builds.
+
+One thing is done by hand: ticking the release for the GitHub Marketplace, since GitHub offers no command for it. On the release's page: Edit, tick Publish this Action to the GitHub Marketplace, Update release. Little waits for it: the page names the newest release by itself and a workflow gets the Action from the tag; only the versions to pick from on that page are the ticked ones. The first three npm versions (0.0.0-stage, 0.1.0 and 0.1.1) were published by hand, before the workflow existed.
 
 ## Tasks
 
-- Every deployable reaches production only through its pipeline, and any manual step has a recorded reason and exact command: the Marketplace listing is published by hand outside release.yml (its page lists only v0.2.16 as published while the latest release is v0.2.22) with no recorded reason or command; npm nomiss 0.0.0-stage, 0.1.0 and 0.1.1 were published by hand (no provenance, `_npmUser` the maintainer), not recorded.
 - A failing test on main blocks the production deploy: since 0.2.26 release.yml runs ci.yml first and `build` waits for it; see it happen on the next release. Tags are still unprotected, and the only ruleset on main (30028656) blocks deletion and force-push and requires no status checks.
 
 ## Evidence
 
 - .github/workflows/release.yml
 - Holds: The live version of each deployable can be matched to a commit. Checked: npm nomiss@0.2.22 provenance names refs/tags/v0.2.22 at acf8ebe; `git log -1 v0.2.22` is acf8ebe; the tap's Formula/nomiss.rb is version 0.2.22 with urls and bottle root_url on the v0.2.22 release; release run 50957194607 head_sha acf8ebe; the Action and the flake are the repo at a tag.
+- Holds: Every deployable reaches production only through its pipeline, and any manual step has a recorded reason and exact command. Checked: release.yml publishes the binaries, npm, the formula and its bottles; `npm view nomiss time` shows every version since 0.2.0 minutes after its tag. The one manual step, the Marketplace tick, has its reason and its clicks in the Decision and in CONTRIBUTING.md, Release.

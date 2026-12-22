@@ -4,8 +4,8 @@ pub struct Report {
     pub key: Vec<String>,
     /// Only before a release: key steps up to deployment that are not settled. It fails.
     pub unfinished: Vec<String>,
-    /// Only before a release: what was decided away (key steps n/a or deferred, skipped phases, reviews off),
-    /// for whoever approves it. It never fails.
+    /// Only before a release: what it goes out without (key steps n/a, deferred or not needed yet, skipped phases, reviews
+    /// off), for whoever approves it. It never fails.
     pub set_aside: Vec<String>,
     pub missed: Vec<String>,
     pub behind: Vec<String>,
@@ -16,6 +16,8 @@ pub struct Report {
     pub invalid: Vec<String>,
     pub unknown: Vec<String>,
     pub blocked: Vec<String>,
+    /// Steps under way, blocked or overdue that say what is left, the most damaging first, each with its open tasks. It never fails.
+    pub open: Vec<(String, Vec<String>)>,
     pub for_blueprint: Vec<String>,
     pub not_started: Vec<String>,
     /// Steps that fit the project but do not count yet, each with what it waits for. It never fails.
@@ -30,6 +32,6 @@ impl Report {
     }
 
     pub fn is_clean(&self) -> bool {
-        !self.failing() && self.older.is_empty() && self.blocked.is_empty() && self.for_blueprint.is_empty() && self.not_started.is_empty()
+        !self.failing() && self.older.is_empty() && self.blocked.is_empty() && self.for_blueprint.is_empty() && self.not_started.is_empty() && self.open.is_empty()
     }
 }

@@ -1,4 +1,4 @@
-use nomiss::helpers::text::{base64, slug};
+use nomiss::helpers::text::{base64, cut, slug};
 
 #[test]
 fn encodes_base64() {
@@ -13,6 +13,13 @@ fn encodes_base64() {
 fn makes_slugs() {
     assert_eq!(slug("Data Migration!"), "data-migration");
     assert!(slug("سلام").starts_with("x-"));
+}
+
+#[test]
+fn cuts_after_a_word_so_a_path_stays_whole() {
+    assert_eq!(cut("Rotate the key in app/api/orders/route.ts", 30), "Rotate the key in...");
+    assert_eq!(cut("short", 30), "short");
+    assert_eq!(cut(&"字".repeat(40), 30), format!("{}...", "字".repeat(30)));
 }
 
 #[cfg(windows)]

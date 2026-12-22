@@ -1,7 +1,7 @@
 ---
 title: Production migrations
 version: 1
-needs: [backend, accounts, payments, user-content, webhooks]
+needs: [database, accounts, payments, user-content]
 when: [users, money, critical]
 changeability: hard
 key: true

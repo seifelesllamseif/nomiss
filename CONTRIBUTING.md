@@ -29,3 +29,48 @@ catalog/      tools and services to consider, one file per step
 packaging/    the installers, npm launcher and Homebrew formula the release uses
 ui/           the page (React), built into ui/dist/view.html
 ```
+
+## What stays stable
+
+Agents, scripts and CI build on these: the commands and their options, the exit
+codes, the names in the `--json` output, the map's file format (`FORMAT.md`), the
+environment variables and the GitHub Action's inputs. Breaking means that one of
+them goes, or means something else. A release that breaks one says so first in
+its changelog section and raises the second number of the version while nomiss is
+at 0.x, the first one after that. `tests/cli.rs` holds the commands, options and
+inputs and the names in `nomiss check --json`, so losing one by accident fails the
+build.
+
+Everything else may change in any release: the text meant for people, the page,
+`nomiss data`, which is what the page reads, and the Rust code, which is not a
+library.
+
+## Release
+
+1. Set the version in `Cargo.toml`, in the workflow example in `docs/usage.md`
+   and as a dated heading in `CHANGELOG.md`; commit, push, and wait for CI.
+2. `git tag v<version> && git push origin v<version>`. The release workflow runs
+   CI again, builds, publishes to GitHub, npm and Homebrew, and installs the
+   result on every platform.
+3. By hand, since GitHub has no command for it: on the release's page, **Edit**,
+   tick **Publish this Action to the GitHub Marketplace**, **Update release**, so
+   the listing offers this version too.
+
+## A bad release
+
+New installs get the last good version back first, then everyone gets a fix.
+
+```sh
+bad=0.0.2 good=0.0.1   # the real versions
+gh release edit "v$good" --latest              # the install scripts take the release marked latest
+npm login && npm dist-tag add "nomiss@$good" latest
+npm deprecate "nomiss@$bad" "broken: use $good"
+git clone git@github.com:seifelesllamseif/homebrew-tap.git && cd homebrew-tap
+git log --oneline -3                           # the bad version is the last two commits: the formula, then its bottles
+git revert --no-edit HEAD~2..HEAD && git push
+```
+
+Then revert the cause on `main` and release a new version: `nomiss update` goes
+by the newest tag, so that is what reaches the people who already have the bad
+one. Leave the bad tag, since workflows may be pinned to it, and say at the top
+of its release notes what was wrong.

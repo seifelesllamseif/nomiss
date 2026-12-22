@@ -2,6 +2,7 @@
 title: Accessibility
 version: 1
 changeability: hard
+key: true
 when: [users]
 ongoing: true
 depends_on: [03-product-definition/non-functional-requirements, 05-design/ui-design, 05-design/design-system]

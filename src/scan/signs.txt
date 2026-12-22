@@ -1,5 +1,6 @@
 # What shows that a project ships a type or does a feature: a dependency's name (* stands for anything), a path
-# (a regex), or text in its source. mod.rs reads this and adds what a manifest says about itself.
+# (a regex), or text in its source. A sign of two features names both. mod.rs reads this and adds what a manifest
+# says about itself.
 # `check` asks about every sign MAP.md does not list, so a sign that is often wrong costs more than a missing one.
 
 [type web]
@@ -59,20 +60,29 @@ path \.ino$
 dependency wxt plasmo @crxjs/vite-plugin @vscode/vsce obsidian @raycast/api @figma/plugin-typings
 
 [feature backend]
-dependency prisma @prisma/client drizzle-orm typeorm sequelize knex kysely mongoose mongodb pg postgres mysql2 better-sqlite3
-dependency @supabase/* supabase* firebase firebase-admin cloud_firestore @react-native-firebase/firestore convex appwrite
-dependency node-appwrite pocketbase @neondatabase/serverless @planetscale/database @libsql/client expo-sqlite sqflite hive isar
-dependency drift realm @nozbe/watermelondb sqlalchemy sqlmodel psycopg* asyncpg pymongo sqlx diesel sea-orm rusqlite ecto_sql
-dependency gorm.io/gorm github.com/jackc/pgx* androidx.room:* com.google.firebase:firebase-firestore*
 path (^|/)(app|pages)/api/.*\.[jt]sx?$
 path (^|/)app/(.*/)?[^./]+/route\.[jt]sx?$
 path \+(page\.|layout\.)?server\.[jt]s$
 path (^|/)server/(api|routes)/.*\.[jt]s$
-path (^|/)(supabase|netlify)/(functions|migrations)/.*\.\w+$
-path (^|/)schema\.prisma$
-path \.xcdatamodeld/
+path (^|/)(supabase|netlify)/functions/.*\.\w+$
 code 'use server'
 code "use server"
+
+[feature backend database]
+dependency prisma @prisma/client drizzle-orm typeorm sequelize knex kysely mongoose mongodb pg postgres mysql2
+dependency @supabase/* supabase* firebase firebase-admin cloud_firestore @react-native-firebase/firestore convex appwrite
+dependency node-appwrite pocketbase @neondatabase/serverless @planetscale/database @libsql/client
+dependency sqlalchemy sqlmodel psycopg* asyncpg pymongo sqlx diesel sea-orm ecto_sql laravel/framework
+dependency gorm.io/gorm github.com/jackc/pgx* github.com/lib/pq github.com/go-sql-driver/mysql
+dependency *spring-boot-starter-data* microsoft.entityframeworkcore* com.google.firebase:firebase-firestore*
+path (^|/)supabase/migrations/.*\.\w+$
+path (^|/)schema\.prisma$
+path (^|/)db/(migrate/.*|schema)\.rb$
+path (^|/)migrations/0001_\w+\.py$
+
+[feature database]
+dependency expo-sqlite better-sqlite3 sqflite hive isar drift realm @nozbe/watermelondb rusqlite androidx.room:*
+path \.xcdatamodeld/
 
 [feature accounts]
 dependency next-auth @auth/* @clerk/* better-auth lucia passport @supabase/ssr @supabase/auth-* auth0 auth0-* @auth0/* @workos-inc/*
@@ -148,3 +158,5 @@ code openrouter.ai/api
 dependency svix standardwebhooks @octokit/webhooks
 path (^|/)(api|routes?|functions|controllers|handlers|server)/(.*/)?[\w.-]*webhooks?[\w.-]*(/.*)?\.(ts|js|mjs|py|rb|php|go|rs|java|kt|cs|exs?|dart)$
 code webhooks.constructEvent
+code WEBHOOK_SECRET
+code webhookSecret

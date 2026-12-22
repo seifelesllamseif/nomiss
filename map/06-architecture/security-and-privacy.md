@@ -1,15 +1,11 @@
 ---
-status: in-progress
+status: done
 guidance: 2
 ---
 
 ## Decision
 
-The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Host header, can be framed only by pages on this computer and by editors, and accepts writes only from its own origin as JSON. nomiss reads and writes a project's files only inside the project, links followed, and what it keeps in the temp folder is private to the user. The install scripts verify the archive's sha256 from `checksums.txt` before installing; no telemetry; npm packages are published with provenance.
-
-## Tasks
-
-- A header scanner shows transport security, a content security policy and frame protection on the production site: not checked: this repo has no production site (the landing page is in nomiss-site, not scanned here). The live page sends frame protection (`FRAMED_BY` in src/server/http.rs) and no script policy: it is one file with its script inside.
+The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Host header, can be framed only by pages on this computer and by editors, and takes a write only as JSON and never from another origin. The page runs only the scripts nomiss put in it: each page carries a random word, and a script without it is refused by the browser. nomiss reads and writes a project's files only inside the project, links followed, and what it keeps in the temp folder is private to the user. The install scripts verify the archive's sha256 from `checksums.txt` before installing; no telemetry; npm packages are published with provenance.
 
 ## Evidence
 
@@ -17,5 +13,8 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 - packaging/install.sh
 - packaging/npm/publish.sh
 - SECURITY.md
-- Holds: Every public write endpoint has auth or a rate limit, and a scripted burst against one is cut off. Checked: vacuous: there is no public write endpoint. src/server/mod.rs binds 127.0.0.1 only, `handle` in src/server/routes.rs refuses every request without a 127.0.0.1 or localhost Host, and `write` refuses any POST /api/* without a same-origin Origin and a JSON content type (tests/server.rs); nomiss runs no other server.
+- src/page/render.rs
+- ui/check.mjs
+- Holds: Every public write endpoint has auth or a rate limit, and a scripted burst against one is cut off. Checked: vacuous: there is no public write endpoint. src/server/mod.rs binds 127.0.0.1 only, `handle` in src/server/routes.rs refuses every request without a 127.0.0.1 or localhost Host, and `write` refuses any POST /api/* that comes from another origin or is not JSON (tests/server.rs); a program on the same computer that sends no Origin gets through, which SECURITY.md names under Known limits. nomiss runs no other server.
 - Holds: Searching the production bundle finds no server-only key. Checked: grep for private-key, GitHub token, npm token, AWS, Slack and `sk-` patterns in ui/dist/view.html and the released binary /opt/homebrew/Cellar/nomiss/0.2.22/bin/nomiss: 0 matches each; the code reads no secret (the only one, HOMEBREW_TAP_KEY, is used in release.yml).
+- Holds: A header scanner shows transport security, a content security policy and frame protection on the production site. Checked: the only site this repository serves is the live page (the landing page has its own map in nomiss-site). `curl -D -` against a running server for 0.2.26 shows `Content-Security-Policy: frame-ancestors 'self' http://localhost:* http://127.0.0.1:* …`, and the page itself carries `default-src 'none'; script-src 'nonce-…'`; `scripts` in ui/check.mjs plants a script in a map and fails if it runs, and did fail with the policy taken out. Transport security does not apply: the page is plain HTTP on 127.0.0.1 and never leaves the computer.

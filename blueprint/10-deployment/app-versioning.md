@@ -3,7 +3,7 @@ title: App versioning
 version: 1
 for: [mobile, desktop, game, extension, embedded]
 when: [users]
-changeability: moderate
+changeability: hard
 ongoing: true
 depends_on: [10-deployment/deployables, 10-deployment/release-pipeline]
 feeds: [10-deployment/app-store, 10-deployment/ota-updates, 10-deployment/rollback, 11-production-operations/error-tracking]

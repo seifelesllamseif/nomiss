@@ -2,6 +2,7 @@
 title: Training data
 version: 1
 changeability: hard
+key: true
 ongoing: true
 for: [ml]
 depends_on: [02-discovery/technical-feasibility, 06-architecture/database-design, 06-architecture/personal-data]

@@ -12,12 +12,13 @@ pub use scope::LOOK_BACK;
 
 use crate::helpers::fs::read;
 use crate::helpers::git;
-use crate::helpers::text::first_sentence;
+use crate::helpers::text::{cut, first_sentence};
 use crate::model::document::body;
 use crate::model::step_file::tasks;
 use crate::model::value::leading_int;
 use crate::model::{Document, Value};
 use crate::scan::scan;
+use crate::store::blueprint::applies;
 use crate::store::{ASK, Blueprint, DESCRIBE_ME, Project, phase_of};
 use scope::Scope;
 use std::collections::BTreeSet;
@@ -32,7 +33,7 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     let mut report = Report::default();
     let scope = Scope::new(blueprint, project, &mut report);
     check_head(blueprint, project, &mut report);
-    check_growth(project, &mut report);
+    check_growth(blueprint, project, &mut report);
     check_phase_files(blueprint, project, &mut report);
     check_unopened(&scope, &mut report);
     check_step_files(&scope, &mut report);
@@ -54,37 +55,62 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     if mode == "all" || mode == "key" {
         let decided: Vec<_> = project.steps.iter()
             .filter(|(id, step)| !scope.is_out(id) && step.problem.is_none() && ["done", "n/a", "deferred"].iter().any(|s| step.is("status", s)))
-            .filter(|(id, step)| mode == "all" || is_key(blueprint, id, Some(step)))
-            .map(|(id, step)| (id, step, items(blueprint.steps.get(id).unwrap_or(step).section("Done when"))))
+            // Leaving out a step nobody is hurt by takes no second opinion.
+            .filter(|(id, step)| mode == "all" && step.is("status", "done") || is_key(blueprint, id, Some(step)))
+            .map(|(id, step)| (id, step, done_when(blueprint.steps.get(id).unwrap_or(step))))
             .collect();
         report.unreviewed = review::unreviewed(&project.dir, &decided);
     }
     let ids: BTreeSet<&String> = blueprint.planned.iter().chain(blueprint.steps.keys()).chain(project.steps.keys()).collect();
     report.not_yet = scope.not_yet(ids.iter().copied());
     report.key = ids.into_iter().filter(|id| scope.counts(id) && is_key(blueprint, id, project.steps.get(*id))).cloned().collect();
-    report.key.sort_by_key(|id| !hurts(blueprint, id));
-    let Report { key, missed, behind, stale, changed, unreviewed, gaps, not_started, .. } = &mut report;
-    for list in [missed, behind, stale, changed, unreviewed, gaps] {
-        list.sort_by_key(|entry| rank(key, entry));
+    report.key.sort_by_key(|id| !is_first(blueprint, id));
+    report.open = project.steps.iter()
+        .filter(|(id, step)| !scope.is_out(id) && step.problem.is_none() && (["in-progress", "blocked"].iter().any(|s| step.is("status", s)) || report.behind.contains(id)))
+        .map(|(id, step)| (id.clone(), open_tasks(step))).filter(|(_, tasks)| !tasks.is_empty()).collect();
+    // Until MAP.md is answered nobody knows which steps count: answering is the one thing to do.
+    if unanswered(project) {
+        report.missed.clear();
+        report.behind.clear();
+        report.not_started.clear();
     }
-    not_started.sort_by(|a, b| (phase_of(a), rank(key, a)).cmp(&(phase_of(b), rank(key, b))));
+    let Report { key, missed, behind, stale, changed, unreviewed, gaps, not_started, open, .. } = &mut report;
+    open.sort_by_key(|(id, _)| rank(blueprint, key, id));
+    for list in [missed, behind, stale, changed, unreviewed, gaps] {
+        list.sort_by_key(|entry| rank(blueprint, key, entry));
+    }
+    not_started.sort_by(|a, b| (phase_of(a), rank(blueprint, key, a)).cmp(&(phase_of(b), rank(blueprint, key, b))));
     report
 }
 
-/// Where a report line comes in its list: the map's own head, then key steps, the most damaging to skip first.
-fn rank(key: &[String], entry: &str) -> usize {
+/// Where a report line comes in its list: the map's own head, key steps, the most damaging to skip first, what is hard to
+/// change later, and the rest.
+fn rank(blueprint: &Blueprint, key: &[String], entry: &str) -> usize {
     let id = step_of(entry);
-    if id == "MAP" { 0 } else { 1 + key.iter().position(|k| k == id).unwrap_or(key.len()) }
+    if id == "MAP" { return 0 }
+    1 + key.iter().position(|k| k == id).unwrap_or(key.len() + usize::from(!says(blueprint, id, "changeability", "hard")))
 }
 
-/// A key step: skipping it hurts users, their data or the project's money (`key: true` in the blueprint), or it
-/// is hard to change later. A project can mark its own with `key: true`.
+fn says(blueprint: &Blueprint, id: &str, key: &str, value: &str) -> bool {
+    blueprint.steps.get(id).is_some_and(|guide| guide.is(key, value))
+}
+
+/// A step that hurts users, their data or the money when skipped: `key: true` in the blueprint or on the project's own
+/// step, or `key: first`, which lets someone in or loses data for good.
 pub fn is_key(blueprint: &Blueprint, id: &str, step: Option<&Document>) -> bool {
-    hurts(blueprint, id) || step.is_some_and(|step| step.is("key", "true")) || blueprint.steps.get(id).is_some_and(|g| g.is("changeability", "hard"))
+    is_first(blueprint, id) || says(blueprint, id, "key", "true") || step.is_some_and(|step| step.is("key", "true"))
 }
 
-fn hurts(blueprint: &Blueprint, id: &str) -> bool {
-    blueprint.steps.get(id).is_some_and(|g| g.is("key", "true"))
+fn is_first(blueprint: &Blueprint, id: &str) -> bool {
+    says(blueprint, id, "key", "first")
+}
+
+fn open_tasks(step: &Document) -> Vec<String> {
+    tasks(step.section("Tasks")).into_iter().filter(|task| !task.done).map(|task| task.text).collect()
+}
+
+fn unanswered(project: &Project) -> bool {
+    project.head.as_ref().is_some_and(|head| head.is("situation", ASK))
 }
 
 /// The step a report line is about: `id`, `id: what` or `id (what)`.
@@ -96,34 +122,36 @@ fn review_mode(project: &Project) -> String {
     project.head.as_ref().and_then(|head| head.text("review")).unwrap_or_default()
 }
 
-/// `check` before a release: every key step up to deployment that is not settled (done, deferred or n/a, or its
-/// phase skipped) fails too, opened or not, in one list. What was set aside is listed for whoever approves it.
-/// ponytail: key only, since a live product has reached every phase and other steps are rightly in progress.
+/// `check` before a release: every key step up to deployment that is not settled (done, deferred or n/a, or its phase
+/// skipped) fails too, opened or not, in one list. What the release goes out without is listed for whoever approves it.
 pub fn release(blueprint: &Blueprint, project: &Project) -> Report {
     let mut report = check(blueprint, project);
+    if unanswered(project) { return report }
     let scope = Scope::new(blueprint, project, &mut Report::default()).at_least(DEPLOYMENT);
     let why = |text: &str| Some(first_sentence(text)).filter(|s| !s.is_empty()).unwrap_or("no reason written".into());
     // A file check cannot read or place fails on its own already.
     let broken = |id: &String| report.unknown.contains(id) || report.invalid.iter().any(|entry| entry.starts_with(&format!("map/{id}.md: ")));
     for id in report.key.iter().filter(|id| scope.reached(id) && !broken(id)) {
-        let Some(step) = project.steps.get(id) else {
-            report.unfinished.push(format!("{id} (not opened)"));
+        let step = project.steps.get(id);
+        let status = step.map_or("not opened".into(), |step| step.text("status").unwrap_or("not-started".into()));
+        if status == "done" { continue }
+        if let Some(step) = step.filter(|_| ["deferred", "n/a"].contains(&status.as_str())) {
+            report.set_aside.push(format!("{id} ({status}): {}", why(step.section("Decision"))));
             continue;
+        }
+        let tasks = step.map(open_tasks).unwrap_or_default();
+        let open = match tasks.len() {
+            0 => String::new(),
+            1 => ", 1 open task".into(),
+            n => format!(", {n} open tasks"),
         };
-        let status = step.text("status").unwrap_or("not-started".into());
-        match status.as_str() {
-            "done" => {}
-            "deferred" | "n/a" => report.set_aside.push(format!("{id} ({status}): {}", why(step.section("Decision")))),
-            _ => {
-                let open = match tasks(step.section("Tasks")).iter().filter(|task| !task.done).count() {
-                    0 => String::new(),
-                    1 => ", 1 open task".into(),
-                    n => format!(", {n} open tasks"),
-                };
-                report.unfinished.push(format!("{id} ({status}{open})"));
-            }
+        report.unfinished.push(format!("{id} ({status}{open})"));
+        if !tasks.is_empty() && !report.open.iter().any(|(listed, _)| listed == id) {
+            report.open.push((id.clone(), tasks));
         }
     }
+    let Report { key, open, .. } = &mut report;
+    open.sort_by_key(|(id, _)| rank(blueprint, key, id));
     let waiting: BTreeSet<&str> = report.unfinished.iter().map(|entry| step_of(entry)).collect();
     for list in [&mut report.missed, &mut report.behind, &mut report.not_started] {
         list.retain(|id| !waiting.contains(id.as_str()));
@@ -196,7 +224,7 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
         report.invalid.push(format!("map/MAP.md: {problem}"));
         return;
     }
-    let unanswered = project.head.as_ref().is_some_and(|head| head.is("situation", ASK));
+    let unanswered = unanswered(project);
     if unanswered {
         report.gaps.push("MAP: not answered yet; run nomiss scan: it shows the types and features the code has, and has the questions for the user that set stage, situation and began".into());
     }
@@ -239,23 +267,36 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     }
 }
 
-/// The project grew: the code shows something MAP.md does not list, so its steps are not asked for. `without` names
-/// what was looked at and is not so.
-fn check_growth(project: &Project, report: &mut Report) {
+/// The project grew: the code shows something MAP.md does not list, so steps are not asked for. `without` names what
+/// was looked at and is not so.
+fn check_growth(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     let types = Some(project.types()).filter(|types| !types.is_empty());
     let (features, situation) = (project.features(), project.situation());
     if types.is_none() && features.is_none() && situation.is_none() { return }
     let (Some(found), Some(head)) = (scan(&project.dir), &project.head) else { return };
     let without = head.list("without");
-    let mut ask = |key: &str, word: &str, shown_by: &str| if !without.iter().any(|w| w == word) {
-        report.gaps.push(format!("MAP: the code shows {word} ({shown_by}) and {key} does not list it; add it, so its steps count, or write without: [{word}] if it is not so"));
+    // Whether any step counts with the word that does not count without it.
+    let opens = |word: &str| {
+        let with = |list: &[String]| [list, &[word.to_string()]].concat();
+        let (types, features) = (types.as_deref().unwrap_or_default(), features.as_deref());
+        blueprint.steps.values().any(|step| !applies(Some(&step.meta), types, features) && applies(Some(&step.meta), &with(types), features.map(with).as_deref()))
     };
-    for (key, have, found) in [("types", types, &found.types), ("features", features, &found.features)] {
+    let mut ask = |word: &str, why: String| if !without.iter().any(|w| w == word) {
+        report.gaps.push(format!("MAP: {why}; add it, so its steps count, or write without: [{word}] if it is not so"));
+    };
+    for (key, have, found) in [("types", &types, &found.types), ("features", &features, &found.features)] {
         let Some(have) = have else { continue };
-        found.iter().filter(|f| !have.iter().any(|word| word == f.word)).for_each(|f| ask(key, f.word, &f.shown_by));
+        for f in found.iter().filter(|f| !have.iter().any(|word| word == f.word) && opens(f.word)) {
+            ask(f.word, format!("the code shows {} ({}) and {key} does not list it", f.word, f.shown_by));
+        }
+    }
+    // The code cannot always show where data is kept, and leaving it out leaves out the backups.
+    let listed = |word: &str| features.iter().flatten().any(|f| f == word);
+    if listed("backend") && !listed("database") && !found.features.iter().any(|f| f.word == "database") && opens("database") {
+        ask("database", "features lists backend but not database (any place the project keeps data of its own)".into());
     }
     if found.people > 1 && situation.is_some_and(|now| !now.iter().any(|word| word == "team")) {
-        ask("situation", "team", &format!("{} people commit here", found.people));
+        ask("team", format!("the code shows team ({} people commit here) and situation does not list it", found.people));
     }
 }
 
@@ -280,7 +321,7 @@ fn check_unopened(scope: &Scope, report: &mut Report) {
     let ids: BTreeSet<&String> = blueprint.planned.iter().chain(blueprint.steps.keys()).collect();
     for id in ids.into_iter().filter(|id| scope.counts(id)) {
         match project.steps.get(id) {
-            None if scope.reached(id) => report.missed.push(id.clone()),
+            None if scope.due(id) => report.missed.push(id.clone()),
             None => report.not_started.push(id.clone()),
             Some(step) if step.get("status").is_none_or(|s| s.is("not-started")) => {
                 if scope.passed(id) { report.behind.push(id.clone()) } else { report.not_started.push(id.clone()) }
@@ -329,10 +370,15 @@ fn check_step_files(scope: &Scope, report: &mut Report) {
             }
         }
         if status == "done" && let Some(guidance) = guidance {
-            check_proof(id, step, items(guidance.section("Done when")), report);
+            check_proof(id, step, done_when(guidance), report);
         }
         check_sections(id, &status, step, &scope.project.dir, report);
     }
+}
+
+/// What has to hold before a step is done, a `- ` line each.
+pub fn done_when(step: &Document) -> Vec<String> {
+    items(step.section("Done when"))
 }
 
 /// A section's `- ` bullets, each with its indented continuation lines joined on.
@@ -375,11 +421,7 @@ fn unquoted<'a>(done_when: &'a [String], claims: &[String]) -> Vec<&'a String> {
 /// Done when lines named in a message: quoted, long ones cut short.
 fn named(lines: &[&String]) -> String {
     lines.iter().map(|line| {
-        let line = line.trim_start_matches("- ");
-        match line.char_indices().nth(60) {
-            Some((cut, _)) => format!("\"{}...\"", line[..cut].trim_end()),
-            None => format!("\"{line}\""),
-        }
+        format!("\"{}\"", cut(line.trim_start_matches("- "), 60))
     }).collect::<Vec<_>>().join(", ")
 }
 

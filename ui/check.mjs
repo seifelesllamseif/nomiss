@@ -7,6 +7,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSyn
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
+import { pathToFileURL } from "node:url"
 import { chromium } from "playwright-core"
 
 const nomiss = resolve(import.meta.dirname, process.argv[2] ?? "../target/debug/nomiss")
@@ -75,7 +76,7 @@ async function opened(page, name, look) {
 }
 
 async function noViolations(colorScheme) {
-  const { page } = await open(`axe-${colorScheme}`, { colorScheme, reducedMotion: "reduce" })
+  const { page } = await open(`axe-${colorScheme}`, { colorScheme, reducedMotion: "reduce", bypassCSP: true }) // axe is a script of ours
   const scan = async (screen) => {
     await page.locator("[data-slot=tooltip-content]").waitFor({ state: "detached" }) // one on its way out is not part of the screen
     await page.addScriptTag({ path: axe })
@@ -187,7 +188,26 @@ async function stopped() {
   assert.equal(await page.getByLabel("Name").inputValue(), "Data migration")
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped }
+/** Only the page's own scripts run, here and in the copy someone downloads. */
+async function scripts() {
+  const { page } = await open("scripts")
+  const foreign = async (on, where) => {
+    await on.evaluate(() => document.body.insertAdjacentHTML("beforeend", "<img src=x onerror='window.ran = 1'>"))
+    await sleep(300)
+    assert.equal(await on.evaluate(() => window.ran), undefined, `a script that is not ours runs in ${where}`)
+  }
+  await foreign(page, "the page")
+  await button(page, "Export").click()
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Download the page as HTML" }).click()])
+  const file = join(temp, "copy.html")
+  await download.saveAs(file)
+  const copy = await browser.newPage()
+  await copy.goto(pathToFileURL(file).href)
+  await copy.locator("[data-hit]").first().waitFor({ timeout: 5000 })
+  await foreign(copy, "a downloaded copy")
+}
+
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts }
 const results = await Promise.allSettled(Object.entries(checks).map(async ([name, check]) => {
   try { await check(); console.log("ok  ", name) } catch (error) { console.log("FAIL", name, "\n", (error.message ?? String(error)).split("\n").slice(0, 12).join("\n")); throw error }
 }))

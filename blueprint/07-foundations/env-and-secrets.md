@@ -2,7 +2,7 @@
 title: Environment variables and secrets
 version: 1
 changeability: moderate
-key: true
+key: first
 ongoing: true
 depends_on: [07-foundations/environments, 06-architecture/integrations]
 feeds: [10-deployment/environment-config, 10-deployment/production-secrets, 11-production-operations/secret-rotation]

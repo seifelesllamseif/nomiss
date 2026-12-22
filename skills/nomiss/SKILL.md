@@ -28,19 +28,26 @@ No `map/MAP.md` in the project and the user did not ask for nomiss: stop, do
 the request without this skill, and do not mention nomiss or run `nomiss init`.
 
 1. **Fill**: the user asked for a map and the project has none, or it has a
-   thin one. Read [fill.md](fill.md) and follow it, reporting each step with
-   `nomiss working` as you write it and `--done` when the fill ends.
+   thin one. Read [fill.md](fill.md) and follow it.
 2. **Work**: you are about to change code. Go to "Around every task".
 3. **Status**: the user asks where things stand. Run `nomiss check --json`,
    then answer in three lines: the phase; what is missed, behind, stale or
-   changed (steps under `key` by name, the rest as a count); and its `next`.
-   Steps under `not_yet` are not missing: they wait until the project grows.
+   changed (steps under `key` by name, the rest as a count) with the first
+   tasks under `open`, the worst; and its `next`. Say what is wrong, not which
+   step it is in. Steps under `not_yet` are not missing: they wait until the
+   project grows.
    What waits on the user: `grep -rnE '(Ask|Confirm with) the user' map/`.
-4. **Release**: before a deploy or a launch, and before a merge to a branch
-   that deploys by itself, run `nomiss check --release`. It asks for every key
-   step up to deployment, whatever `stage` says. Refuse to call it ready while
-   it exits 1; say what is missing, the first ones first, and what it lists as
-   set aside. The user decides. Any other merge: `nomiss check`.
+4. **Release**: before a deploy or a launch, and before a merge to a branch that
+   deploys by itself, run `nomiss check --release`. Whatever `stage` says, it
+   asks for every step that hurts users, their data or the money when skipped,
+   up to deployment and the later ones a launch needs. Before a first launch, or
+   when asked what was missed, also read the code with the map closed: where
+   does it take the wrong amount, show or keep the wrong thing, let the wrong
+   person in, or fail without a word? Each find goes under **Tasks** in its
+   step; write the step if it has no file yet. Refuse to call it ready while
+   `nomiss check --release` exits 1: tell the user the open tasks, the worst
+   first, and what it lists as set aside. The user decides. Any other merge:
+   `nomiss check`.
 5. **Show**: the user asks to see the map, the plan, the graph or the
    progress, in any words ("show me the map", "open the plan"). Start
    `nomiss serve` yourself as a background command (it never exits on its
@@ -104,13 +111,14 @@ After:
   dashboard links; for decision records, the commits that recorded them.
   Commits and branch files are checked with git: one that does not exist is
   not evidence.
-- `review` set in `map/MAP.md` (`all`, or `key` for key steps): put your name
-  in `by:` on each step you decide, and never review your own work. Commit
-  the work, then start the reviewer yourself, before you report: a fresh
-  subagent that did not do the work, given only the step files, their
-  blueprint steps' **Done when** and the code, never your summary. One reviewer
-  can take every step that waits. An unreviewed step is unfinished work, not
-  the user's to pick up. Have it write `## Review` in each step:
+- `review` set in `map/MAP.md` (`all`: done steps, and key steps deferred or
+  n/a; `key`: key steps only): put your name in `by:` on each step you decide,
+  and never review your own work. Commit the work, then start the reviewer
+  yourself, before you report: a fresh subagent that did not do the work, given
+  only the step files, their blueprint steps' **Done when** and the code, never
+  your summary. One reviewer can take every step that waits. An unreviewed step
+  is unfinished work, not the user's to pick up. Have it write `## Review` in
+  each step:
   1. `By <its name>, on <commit>.`
   2. The Decision, which it tries to prove wrong: for each all, only, every,
      no, never, number and list in it, it searches the whole code for the
@@ -123,7 +131,8 @@ After:
   Deferred and n/a take one line: whether the reason holds. It trusts nothing
   the step claims that it did not see itself. Commit the review on its own. A
   Fails line: fix the work, or the Decision, and review again. No way to start
-  a reviewer: ask the user; never write the review yourself.
+  a reviewer: ask the user, and with nobody to ask leave the step unreviewed and
+  say so. Never write the review yourself.
 - A changed step: update its **Decision** if the change altered it; if it
   still holds, one line under **Notes** says what changed and why it stands.
   Commit the map with the code: the viewer's History tab compares committed
@@ -134,8 +143,11 @@ After:
   in the project's step file, as the user would tell it, first person: what
   happened, what it cost, what changed. Only what really happened here, with
   the commit or PR; never invent or generalize one. The viewer shows it under
-  the blueprint's guidance for that step. If it shows a done step's Decision
-  was wrong, set that step back to `in-progress` until a new one holds.
+  the blueprint's guidance for that step. Then reopen what it proved wrong: a
+  done step whose Decision or Done when line did not hold goes back to
+  `in-progress`, its false Holds line removed and the fix under **Tasks**. So
+  does each step that should have stopped it or noticed it sooner: grep the map
+  for what failed.
 - A lesson the blueprint lacks goes under **For the blueprint** in the project
   step. Never edit the blueprint from project work.
 - A trap this task hit that the next task would hit too goes under
@@ -216,18 +228,20 @@ like `n/a`.
 ```markdown
 ---
 status: in-progress   # not-started | in-progress | done | deferred | n/a | blocked
+by: <your name>       # who decided it; the reviewer has to be someone else
 key: true             # only for this project's own few; the blueprint marks the rest
 stack: [Next.js, React, Tailwind CSS]  # optional: the tools this step chose, by name
-guidance: 1           # the step's `version`, as `nomiss data` lists it; 0 if it has no guidance file yet
+guidance: 1           # the `version` of its blueprint step; 0 if that has no guidance written yet
 ---
 
 ## Decision
 
-One sentence: what was decided. Then the details that matter.
+One sentence: what was decided. Then the details that matter. Leave this
+section out while the step only waits on the user's answer.
 
 ## Tasks
 
-- What is left, each item checkable.
+- What is left, each item checkable, the worst first: check shows that one.
 
 ## Evidence
 

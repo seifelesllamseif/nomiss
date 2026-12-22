@@ -1,7 +1,8 @@
-use super::{Report, rank, step_of};
+use super::{Report, is_first, rank, step_of};
 use crate::store::Blueprint;
 use std::collections::BTreeSet;
 
+#[derive(Clone)]
 pub struct Next {
     pub step: String,
     pub action: String,
@@ -31,10 +32,18 @@ impl Report {
             let id = step_of(&entry).to_string();
             let verb = if entry.ends_with("(not opened)") { "write" } else { "finish" };
             let done_when = if blueprint.knows(&id) { format!("every Done when line in {} holds", guidance(blueprint, &id)) } else { "its Tasks are done".into() };
-            let action = format!("{verb} map/{id}.md before the release, until {done_when}; defer it or mark it n/a only if that is the real decision, with the reason");
+            let start = self.open.iter().find(|(open, _)| *open == id).map(|(_, tasks)| format!(", starting with \"{}\"", tasks[0])).unwrap_or_default();
+            let action = format!("{verb} map/{id}.md before the release{start}, until {done_when}; defer it or mark it n/a only if that is the real decision, with the reason");
             return Some(Next { step: id, action });
         }
-        if let Some(id) = self.missed.iter().chain(&self.behind).min_by_key(|id| rank(&self.key, id)) {
+        let due = self.missed.iter().chain(&self.behind).min_by_key(|id| rank(blueprint, &self.key, id));
+        let open = self.open.iter().find(|(id, _)| self.key.contains(id) && !self.blocked.contains(id))
+            .map(|(id, tasks)| Next { step: id.clone(), action: format!("in map/{id}.md, still to do: {}", tasks[0]) });
+        // A hole already found in a step that lets someone in or loses data comes before the steps nobody opened.
+        if let Some(open) = open.as_ref().filter(|open| is_first(blueprint, &open.step)) && due.is_none_or(|id| rank(blueprint, &self.key, &open.step) < rank(blueprint, &self.key, id)) {
+            return Some(open.clone());
+        }
+        if let Some(id) = due {
             return Some(self.undecided(blueprint, id.clone()));
         }
         if let Some(entry) = first(&self.stale) {
@@ -64,7 +73,7 @@ impl Report {
             let action = format!("rename map/{id}.md to a blueprint step, or give it a title to keep it as a project step");
             return Some(Next { step: id, action });
         }
-        first(&self.not_started).map(|id| self.undecided(blueprint, id))
+        open.or_else(|| first(&self.not_started).map(|id| self.undecided(blueprint, id)))
     }
 
     fn undecided(&self, blueprint: &Blueprint, wanted: String) -> Next {
@@ -83,7 +92,7 @@ impl Report {
             let read = if blueprint.steps.contains_key(&id) { format!(" (guidance in {read})") } else { String::new() }; // none for the project's own
             format!("start map/{id}.md{read}; defer it or mark it n/a only if that is the real decision")
         } else {
-            format!("when the project gets there, read {read} and write map/{id}.md")
+            format!("nothing is overdue. Next in line: read {read} and write map/{id}.md when the project gets to it")
         };
         if id != wanted {
             action.push_str(&format!(" ({wanted} depends on it)"));

@@ -1,10 +1,10 @@
 ---
 title: Backups and restore
 version: 1
-needs: [backend, accounts, payments, user-content, webhooks]
+needs: [database, accounts, payments, user-content]
 required_from: 10
 changeability: hard
-key: true
+key: first
 ongoing: true
 depends_on: [10-deployment/backups]
 feeds: [06-architecture/database-design, 11-production-operations/incident-response]
