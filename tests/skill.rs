@@ -6,7 +6,8 @@ use nomiss::assets;
 fn what_agents_read_stays_small() {
     let skill = assets::home().join("skills/nomiss");
     for (file, most) in [("SKILL.md", 4_500), ("work.md", 2_000), ("review.md", 1_800), ("more.md", 3_500), ("fill.md", 9_800)] {
-        let size = std::fs::metadata(skill.join(file)).unwrap().len();
+        // Windows checks files out with line endings a byte longer.
+        let size = std::fs::read_to_string(skill.join(file)).unwrap().replace('\r', "").len();
         assert!(size <= most, "{file} is {size} bytes, over its {most}");
     }
 }
