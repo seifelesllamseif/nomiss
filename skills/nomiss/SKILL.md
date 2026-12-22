@@ -9,7 +9,7 @@ A project's map, `map/` next to the code, records what it decided at each step o
 
 No `map/MAP.md` in the project and the user did not ask for nomiss: stop, do the request without this skill, and do not mention nomiss or run `nomiss init`.
 
-Work that is left goes under **Tasks** in the step it belongs to. The map replaces TODO.md, CHECKLIST.md, PLAN.md and NOTES.md: never create those.
+Work that is left goes under **Tasks** in the step it belongs to. The map is the project's plan: start no TODO.md, PLAN.md or NOTES.md of your own beside it. One the user or another tool asks for is theirs: use it as they say.
 
 ## Pick the job
 

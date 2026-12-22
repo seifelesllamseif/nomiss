@@ -20,12 +20,13 @@ use std::thread;
 /// What every agent started here is told after its task.
 const HOW: &str = "
 # How this run works
+The project is the folder you are in, PROJECT, and its map is in map/ there. Work in no other project, whatever else you may open.
 You were started from the project's live map. Nobody can approve a command, and the person at the map reads only the last message of your turn.
 - You have no question prompt. To ask what only they can answer or decide, end your turn with the questions and nothing else, all of them at once, each like this:
-  ASK: <the question, in plain words>
+  ASK: <one thing, in plain words>
   - <a likely answer, the one you suggest first>
   - <another>
-  Two to four answers each, or none where only their own words will do; ASK ANY: in place of ASK: when more than one can be true. What they say comes as your next message. Never guess it. The map adds \"You decide\" to every question. Where they pick it, a choice is yours: take the one you suggest and say in its step that they left it to you; a fact only they know stays a task there.
+  Two to four answers each: real ones, complete as they stand, no blank in them and none that hands the question back. Give none where only their own words will do; ASK ANY: in place of ASK: when more than one can be true. What they say comes as your next message. Never guess it, and never finish with it only written down as a task: ask first. The map itself adds \"You decide\" and a field for their own words to every question. Where they pick it, a choice is yours: take the one you suggest and say in its step that they left it to you; a fact only they know stays a task there.
 - They see the description you give a command: say in plain words what it is for.
 - A command that is refused: do without it, and say so at the end.
 - Leave the work uncommitted. Do not push, publish, deploy or spend money.
@@ -130,8 +131,8 @@ pub fn start(project: &Path, clients: &Clients, agent: &str, job: Job) -> Result
             let task = finish(project, agent, &step);
             (Some(step), steps, task)
         }
-        Job::Map => (None, vec![], map_brief(project, agent) + &how(agent)),
-        Job::Questions => (None, vec![], QUESTIONS.to_string() + &how(agent)),
+        Job::Map => (None, vec![], map_brief(project, agent) + &how(project, agent)),
+        Job::Questions => (None, vec![], QUESTIONS.to_string() + &how(project, agent)),
     };
     *run = Some(Run { id, program, step, of: left.len() + 1, left, session: String::new(), model: String::new(), state: "working", now: String::new(), said: String::new(), asks: vec![], before: vec![] });
     go(project, clients, id, task);
@@ -166,11 +167,11 @@ fn go(project: &Path, clients: &Clients, id: u64, mut words: String) {
 }
 
 fn finish(project: &Path, agent: &str, step: &str) -> String {
-    format!("Finish one step of this project's nomiss map: {step}. Do what is open in it, in the code as well as on the map, the worst first, until every Done when line holds, and record it as below. The step and what it asks are at the end; there is no need to open map/ or a skill for them.\n\n{}{}", step_brief(project, step, agent), how(agent))
+    format!("Finish one step of this project's nomiss map: {step}. Do what is open in it, in the code as well as on the map, the worst first, until every Done when line holds, and record it as below. The step and what it asks are at the end; there is no need to open map/ or a skill for them.\n\n{}{}", step_brief(project, step, agent), how(project, agent))
 }
 
-fn how(agent: &str) -> String {
-    HOW.replace("AGENT", agent)
+fn how(project: &Path, agent: &str) -> String {
+    HOW.replace("AGENT", agent).replace("PROJECT", &project.to_string_lossy())
 }
 
 /// One turn of the agent, to its end. Returns the next step's task when there is one to go on with.
@@ -198,7 +199,8 @@ fn turn(project: &Path, clients: &Clients, id: u64, words: String) -> Option<Str
         run.asks = asks.iter().map(|q| json!({ "ask": q.ask, "many": q.many, "answers": q.answers })).collect();
         // Not every agent keeps to the form when it asks.
         run.state = if !asks.is_empty() || !settled && said.ends_with('?') { "asks" } else { "done" };
-        run.said = said;
+        // A link to a file on this computer leads nowhere from the page: its name says enough.
+        run.said = re!(r"\[([^\]]+)\]\((?:/|\.|file:|[A-Za-z]:[/\\])[^)]*\)").replace_all(&said, "$1").into_owned();
         while let Some(next) = run.left.pop_if(|_| run.state == "done") {
             if is_settled(project, &next) { continue }
             run.before.push((run.step.replace(next.clone()).unwrap_or_default(), std::mem::take(&mut run.said)));

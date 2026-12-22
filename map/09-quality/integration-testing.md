@@ -30,3 +30,4 @@ Tests run the commands against map folders and small git repositories built on d
 - tests/working.rs runs `nomiss working` and `nomiss review` on small repositories: what a task in words finds, what `--done` says is missing, and what a reviewer gets after the code changed.
 - tests/server.rs also starts a stand-in agent through the server: it asks, is answered, goes on to the next step, fails, is stopped, and ends with nomiss.
 - tests/server.rs also runs an agent that leaves a program talking, and one that ignores being told to end; tests/frontmatter.rs changes a value in each way a person writes one.
+- The stand-in agent of tests/server.rs also hears which folder is the project, and links a file by its path, which the page shows by name.

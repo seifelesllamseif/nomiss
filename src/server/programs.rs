@@ -40,7 +40,13 @@ const PROGRAMS: [Program; 4] = [
         start: "--output-format stream-json --skip-trust --approval-mode yolo",
         resume: "--output-format stream-json --skip-trust --approval-mode yolo --resume SESSION",
     },
-    Program { command: "opencode", name: "OpenCode", start: "run --format json", resume: "run --format json --session SESSION" },
+    // It tries again without a word when a limit is reached: only its log says so.
+    Program {
+        command: "opencode",
+        name: "OpenCode",
+        start: "run --format json --print-logs --log-level ERROR",
+        resume: "run --format json --print-logs --log-level ERROR --session SESSION",
+    },
 ];
 
 /// Those this computer has.
@@ -153,7 +159,9 @@ pub struct Heard {
 
 impl Heard {
     pub fn why(&self) -> String {
-        let said = [self.error.clone(), self.said.clone(), self.plain.join("\n")].into_iter().find(|text| !text.trim().is_empty()).unwrap_or("it ended without a word".into());
+        // Warnings come before what stopped it.
+        let from = self.plain.iter().rposition(|line| re!(r"(?i)error[^:]*:").is_match(line)).unwrap_or(0);
+        let said = [self.error.clone(), self.said.clone(), self.plain[from..].join("\n")].into_iter().find(|text| !text.trim().is_empty()).unwrap_or("it ended without a word".into());
         // Some hand on the answer of the model's server as it came.
         let inner = re!(r#""message":\s*("(?:[^"\\]|\\.)+")"#).captures(&said).and_then(|found| serde_json::from_str(&found[1]).ok());
         cut(&inner.unwrap_or(said), 1500)
@@ -161,7 +169,12 @@ impl Heard {
 
     fn line(&mut self, line: &str, project: &Path) {
         let Ok(event) = serde_json::from_str::<Value>(line) else {
-            if !line.trim().is_empty() && !line.starts_with("YOLO mode is enabled") { self.plain.push(cut(line, 1500)) }
+            let line = match re!(r#"error\.error="(?:\w+: )?((?:[^"\\]|\\.)+)""#).captures(line) {
+                Some(found) => { self.now = cut(&found[1], 140); found.get(1).unwrap().as_str() }
+                None => line,
+            };
+            // A stack trace is for the program's makers.
+            if !line.trim().is_empty() && !line.starts_with("YOLO mode is enabled") && !re!(r"^\s+at ").is_match(line) { self.plain.push(cut(line, 1500)) }
             if self.plain.len() > 12 { self.plain.remove(0); }
             return;
         };
@@ -222,7 +235,8 @@ impl Heard {
         let now = if let Some(said) = text(&["description"]) {
             said.to_string()
         } else if let Some(command) = text(&["command"]) {
-            // A line says enough: what runs first, not the script around it.
+            // A line says enough: what runs first, not the shell or the script around it.
+            let command = re!(r#"(?s)^\S*sh -l?c ['"](.*)['"]$"#).captures(command).map_or(command, |found| found.get(1).unwrap().as_str());
             let first = re!(r"\d?[<>]|[;|&\n]").split(command).map(str::trim).find(|part| !part.is_empty() && !part.starts_with("cd ")).unwrap_or("");
             format!("Runs {}", if re!(r"^[\w./~-]+( |$)").is_match(first) && !re!(r"^(for|while|until|if|case) ").is_match(first) { first } else { "a script" })
         } else if let Some(file) = text(&["file_path", "filePath", "path"]) {
@@ -295,6 +309,8 @@ mod tests {
             r#"{"type":"text","sessionID":"ses_3","part":{"text":"All pass."}}"#,
         ]);
         assert_eq!((opencode.session.as_str(), opencode.said.as_str()), ("ses_3", "All pass."));
+        let limit = hear(&[r#"level=ERROR message="stream error" agent=build error.error="AI_APICallError: Free usage limit reached.""#]);
+        assert_eq!((limit.now.as_str(), limit.why().as_str()), ("Free usage limit reached.", "Free usage limit reached."));
         let gemini = [
             r#"{"type":"init","session_id":"d-4","model":"auto"}"#,
             r#"{"type":"message","role":"user","content":"finish it"}"#,
@@ -312,12 +328,13 @@ mod tests {
         assert_eq!((gemini.said.as_str(), gemini.asked.lines().count(), gemini.failed), ("ASK: Is it live?\n- Yes\n- No", 3, false));
         let ended = hear(&["YOLO mode is enabled. All tool calls will be automatically approved.", r#"{"type":"result","status":"error","error":{"message":"[API Error: {\"error\":{\"code\":400,\"message\":\"API key not valid.\"}}]"}}"#]);
         assert!(ended.failed && ended.plain.is_empty() && ended.why() == "API key not valid.");
-        for (command, now) in [("cd map && ls -la 2>/dev/null | head", "Runs ls -la"), ("cat <<'E' > a.md\nx\nE", "Runs cat"), ("mk(){ echo $1; }; mk a", "Runs a script"), ("for f in *; do cat $f; done", "Runs a script")] {
+        for (command, now) in [("cd map && ls -la 2>/dev/null | head", "Runs ls -la"), ("/bin/zsh -lc \"pwd\nls\"", "Runs pwd"), ("/bin/zsh -lc 'cat README.md'", "Runs cat README.md"), ("cat <<'E' > a.md\nx\nE", "Runs cat"), ("mk(){ echo $1; }; mk a", "Runs a script"), ("for f in *; do cat $f; done", "Runs a script")] {
             assert_eq!(hear(&[&json!({ "type": "tool_use", "part": { "tool": "bash", "state": { "input": { "command": command } } } }).to_string()]).now, now);
         }
         // A session goes back on a command line, and what did not start says why in plain text.
         assert_eq!(hear(&[r#"{"type":"system","session_id":"--settings=x"}"#]).session, "");
         assert_eq!(hear(&["error: unknown option '--json'"]).why(), "error: unknown option '--json'");
+        assert_eq!(hear(&["Ripgrep is not available.", "A critical error occurred:TierError: Not for this account.", "    at setup (file:///x.js:1:2)"]).why(), "A critical error occurred:TierError: Not for this account.");
     }
 
     #[test]

@@ -207,6 +207,8 @@ Nobody can approve commands from the page, so each runs in the mode its maker
 has for that: Claude Code checks each action itself (`auto`), Codex is kept to
 the project's folder and off the network, OpenCode follows your own settings,
 and Gemini CLI runs every command it decides on (`yolo`), since it runs none otherwise.
+Folders your agent's own settings open to it stay open here too; it is told to work
+only in this project.
 It is told to leave its work uncommitted and not to push, publish or deploy. Look
 at the changes before you commit, and start one only in a project you trust: it
 reads and follows what is in there. **Another one** copies the prompt instead, for

@@ -145,9 +145,9 @@ fn the_page_can_leave_out_the_steps_that_do_not_fit_and_take_them_back() {
 fn agent(first: &str, second: &str, then: &str) -> std::path::PathBuf {
     let dir = tree(&[("first.jsonl", first), ("second.jsonl", second)]);
     if cfg!(windows) {
-        fs::write(dir.join("opencode.cmd"), format!("@echo off\r\nmore > \"%~dp0heard.txt\"\r\nif \"%4\"==\"--session\" (type \"%~dp0second.jsonl\") else (type \"%~dp0first.jsonl\")\r\n{then}\r\n")).unwrap();
+        fs::write(dir.join("opencode.cmd"), format!("@echo off\r\nmore > \"%~dp0heard.txt\"\r\nif \"%7\"==\"--session\" (type \"%~dp0second.jsonl\") else (type \"%~dp0first.jsonl\")\r\n{then}\r\n")).unwrap();
     } else {
-        fs::write(dir.join("opencode"), format!("#!/bin/sh\nhere=$(dirname \"$0\")\ncat > \"$here/heard.txt\"\nif [ \"$4\" = --session ]; then cat \"$here/second.jsonl\"; else cat \"$here/first.jsonl\"; fi\n{then}\n")).unwrap();
+        fs::write(dir.join("opencode"), format!("#!/bin/sh\nhere=$(dirname \"$0\")\ncat > \"$here/heard.txt\"\nif [ \"$7\" = --session ]; then cat \"$here/second.jsonl\"; else cat \"$here/first.jsonl\"; fi\n{then}\n")).unwrap();
         #[cfg(unix)]
         fs::set_permissions(dir.join("opencode"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     }
@@ -162,7 +162,7 @@ const MAP: &str = "---\nstage: 3\nsteps: all\nsituation: ask\n---\n\n# shop\n";
 
 #[test]
 fn an_agent_started_on_the_map_asks_there_and_goes_on_to_the_next_step() {
-    let program = agent(&says("ASK: Who is it for?\n- Shops\n- Buyers"), &says("The audience is written down."), if cfg!(windows) { "" } else { "(trap '' TERM; while sleep 0.1; do echo still here; done) &" });
+    let program = agent(&says("ASK: Who is it for?\n- Shops\n- Buyers"), &says("The [audience](/shop/map/a.md) is written down."), if cfg!(windows) { "" } else { "(trap '' TERM; while sleep 0.1; do echo still here; done) &" });
     let settled = fm("status: n/a", "\n## Decision\n\nNo.\n");
     let dir = tree(&[("map/MAP.md", MAP), ("map/01-idea/revenue-model.md", &settled)]);
     let server = Server::start(&dir, &program);
@@ -180,7 +180,7 @@ fn an_agent_started_on_the_map_asks_there_and_goes_on_to_the_next_step() {
     assert_eq!((&run["step"], &run["at"], &run["of"]), (&json!("01-idea/target-audience"), &json!(1), &json!(3)));
     assert_eq!(run["asks"], json!([{ "ask": "Who is it for?", "many": false, "answers": ["Shops", "Buyers"] }]));
     let heard = || fs::read_to_string(program.join("heard.txt")).unwrap();
-    assert!(heard().contains("01-idea/target-audience") && heard().contains("ASK:") && heard().contains("--as opencode"), "{}", heard());
+    assert!(heard().contains("01-idea/target-audience") && heard().contains("ASK:") && heard().contains("--as opencode") && heard().contains("folder you are in"), "{}", heard());
     assert_eq!(server.get("/activity")["agents"][0]["step"], "01-idea/target-audience", "the map shows it on its step");
 
     assert_eq!(server.post("reply", json!({ "key": "", "text": "Shops" })).0, 400);

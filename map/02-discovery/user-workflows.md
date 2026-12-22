@@ -28,3 +28,4 @@ Install, `nomiss init`, then fill the map: press Fill the map on the live page a
 - `check`, `scan` and `init` say when a newer nomiss is out, and the agent passes it on once and offers to update. The user decides, and the workflow is the same.
 - The program is smaller and unpacks its files from a compressed stream (src/assets.rs), and the quick start says what they take on disk; the workflow is the same.
 - The agent is asked for once on a computer, not once per project. The workflow is the same.
+- An agent still starts no plan of its own beside the map, but writes a notes or todo file the user or another tool asks for. The workflow is the same.
