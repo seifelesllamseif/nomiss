@@ -223,8 +223,9 @@ steps that fit as you answer. Take only those, or keep them all: until you say,
 nothing changes, and the same button changes it back. In
 `map/MAP.md` it is the line `steps: all` or `steps: fit`.
 
-Under each phase, a line such as "4 not yet" opens the steps that wait until the
-project grows. Click the project's name at the top left for its overview: the
+Under each phase, a line such as "4 not yet" stands for the steps that wait until
+the project grows: point at it to see which, click it to read them. The eye in
+the toolbar hides the phases that have nothing else, and shows them again. Click the project's name at the top left for its overview: the
 **Not yet** tab has a switch for each thing that can be true of the project,
 such as "More than one person builds it", with the steps that wait for it.
 Turning one on writes the word into `map/MAP.md`, and its steps join the map.

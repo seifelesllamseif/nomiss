@@ -75,6 +75,8 @@ export let reached: Phase | null
 /** Where the work is: the first phase, up to the one reached, that still has an open step. */
 export let stage: Phase | null
 export let fedBy: Record<string, string[]>, neededBy: Record<string, string[]>
+/** The phases with nothing but steps that wait. The one the work is in is never one of them, and the map is never left empty. */
+export let idle: Phase[]
 let NOW: Map<string, Status>
 
 /** What was added on a page that cannot write to the map. */
@@ -137,6 +139,8 @@ function take(next: Data) {
   }
   reached = P ? DATA.phases.find((p) => p.num === P!.stage) ?? null : null
   stage = reached && (DATA.phases.find((p) => p.num <= reached!.num && p.skipped == null && p.items.some((s) => OPEN.has(s.status))) ?? reached)
+  idle = DATA.phases.filter((p) => p !== stage && !outOfScope(p) && !p.items.length && p.waiting!.length > 0)
+  if (idle.length === DATA.phases.length) idle = []
   NOW = new Map(steps.map((s) => [s.id, s.status]))
   for (const s of steps) s.status = statusAt(s, viewing)
   works.forEach((work) => work())
@@ -148,11 +152,12 @@ let asked = 0, shown = 0, last = ""
 /** Takes in the map as it is now. What someone is writing stays: nothing on the page is thrown away. */
 export async function load() {
   const mine = ++asked, r = await fetch("/data").catch(() => null), text = r?.ok ? await r.text() : ""
-  if (!text || mine < shown || text === last) return
+  if (!text || mine < shown) return
+  shown = mine // the same map too: an older answer still on its way must not win over it
+  if (text === last) return
   const next: Data = JSON.parse(text)
   // Another nomiss answers now: its page is another one too.
   if (next.version !== DATA.version) return reload()
-  shown = mine
   last = text
   take(next)
 }

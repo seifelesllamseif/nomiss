@@ -2,7 +2,7 @@ const EASE = "cubic-bezier(0.2, 0.1, 0.3, 1)"
 export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 /** React has taken `el` out of `parent`: puts it back where it was, out of reach, while it fades. */
-function leave(el: HTMLElement, parent: HTMLElement, place: Partial<CSSStyleDeclaration>, y = 0) {
+export function leave(el: Element, parent: HTMLElement, place: Partial<CSSStyleDeclaration>, y = 0) {
   const ghost = document.createElement("div")
   ghost.className = "leaving"
   ghost.inert = true
@@ -49,20 +49,22 @@ export const smooth = (el: HTMLElement | null) => {
 }
 
 /** Where each phase and what is in it stands. Positions are those of the layout: a move under way does not count. */
-export type Places = Map<HTMLElement, { top: number; parent: HTMLElement }>
+export type Places = Map<HTMLElement, { top: number; left: number; width: number; parent: HTMLElement }>
 export const placesIn = (world: HTMLElement): Places =>
-  new Map([...world.querySelectorAll<HTMLElement>("[id^='f:'], [id^='f:'] > :not(.leaving)")].map((el) => [el, { top: el.offsetTop, parent: el.parentElement! }]))
+  new Map([...world.querySelectorAll<HTMLElement>("[id^='f:'], [id^='f:'] > :not(.leaving)")].map((el) => [el, { top: el.offsetTop, left: el.offsetLeft, width: el.offsetWidth, parent: el.parentElement! }]))
 
-/** From one set of steps to the next: those that go fade where they stood, those that come fade in, the rest glide to their new place. */
+/** From one set of phases and steps to the next: those that go fade where they stood, those that come fade in, the rest glide to their new place. */
 export function settle(was: Places, now: Places) {
-  for (const [el, { top, parent }] of was) if (!now.has(el) && !el.isConnected) {
-    el.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"))
-    leave(el, parent, { top: top + "px", left: "0", width: "100%" })
+  for (const [el, { top, left, width, parent }] of was) if (!now.has(el) && !el.isConnected) {
+    const phase = !was.has(parent)
+    for (const e of [el, ...el.querySelectorAll("[id]")]) e.removeAttribute("id")
+    if (phase) Object.assign(el.style, { left: "", top: "" }) // `left` and `top` here count where it was dragged to
+    leave(el, parent, { top: top + "px", left: left + "px", width: width + "px" }, phase ? 10 : 0)
   }
-  for (const [el, { top }] of now) {
-    const before = was.get(el)
-    if (!before) el.animate({ opacity: [0, 1] }, { duration: 200, delay: 80, easing: "ease-out", fill: "backwards" })
+  for (const [el, { top, left, parent }] of now) {
+    const before = was.get(el), phase = !now.has(parent)
+    if (!before) { if (phase || was.has(parent)) el.animate({ opacity: [0, 1], ...(phase && !still() && { transform: ["translateY(10px) scale(0.98)", "none"] }) }, { duration: phase ? 280 : 200, delay: 80, easing: phase ? EASE : "ease-out", fill: "backwards" }) }
     // Added to a glide under way, so that a quick second answer does not make it jump.
-    else if (before.top !== top && !still()) el.animate({ transform: [`translateY(${before.top - top}px)`, "none"] }, { duration: 280, easing: EASE, composite: "add" })
+    else if ((before.top !== top || before.left !== left) && !still()) el.animate({ transform: [`translate(${before.left - left}px, ${before.top - top}px)`, "none"] }, { duration: 280, easing: EASE, composite: "add" })
   }
 }

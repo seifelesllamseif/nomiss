@@ -244,12 +244,14 @@ function Doc({ scope, v, base }: { scope: string; v: Snap; base: Snap | null }) 
   const shown = changed ? list.filter((s) => changed.has(s.id)) : list
   const phases = one ? [phaseOf(scope)] : scope ? [phaseById.get(scope)!] : DATA.phases
   const states = (Object.keys(STATUS) as Status[]).map((s) => [s, list.filter((x) => statusAt(x, newer) === s).length] as const).filter(([, n]) => n)
+  /** Its project's flower, as far open as these steps are settled. */
+  const bloom = (of: Step[], ink: string) => <img alt="" src={flower(brand(), ink, P ? of.filter((s) => !open(s, newer)).length / of.length : 1)} />
   const day = when(v) || new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
   return (
     <article className="paper">
       {pages && !scope ? (
         <header className="cover">
-          <img alt="" src={flower(brand(), "#fafafa", 1)} />
+          {bloom(list, "#fafafa")}
           <p className="top">{day}</p>
           <h1 dir="auto">{brand()}</h1>
           {P?.about && <div className="about" dir="auto" dangerouslySetInnerHTML={{ __html: lead(P.about) }} />}
@@ -279,7 +281,7 @@ function Doc({ scope, v, base }: { scope: string; v: Snap; base: Snap | null }) 
           <section key={ph.id}>
             {pages && (
               <div className="opener">
-                <img alt="" src={flower(brand(), "#171717", (DATA.phases.indexOf(ph) + 1) / DATA.phases.length)} />
+                {bloom(items, "#171717")}
                 <p className="number">{num(ph.num)}</p>
                 <h2>{ph.title}</h2>
                 <div className="about" dir="auto" dangerouslySetInnerHTML={{ __html: lead(ph.body) }} />

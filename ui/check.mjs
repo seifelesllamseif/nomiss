@@ -179,7 +179,8 @@ async function writing() {
     await page.getByRole("group").getByRole("button", { name: "Dictate a note" }).click()
     await page.getByText("Ask about refunds").waitFor()
   }
-  await page.locator(CARD).click()
+  await page.locator(CARD).focus() // the new phase moved it, maybe under the sidebar
+  await page.keyboard.press("Enter")
   await dictate()
   await page.evaluate(() => dropLine())
   await page.getByText("Not saved: Dictation could not reach the speech service.").waitFor()
@@ -321,6 +322,36 @@ async function exporting() {
   assert.doesNotMatch(paper, /nomiss/i)
 }
 
+/** What waits is a look away: a phase says which of its steps do, and those with nothing else can be hidden and stay so. */
+async function waiting() {
+  const { page, dir } = await open("waiting", { reducedMotion: "reduce", bypassCSP: true })
+  writeFileSync(join(dir, "map/MAP.md"), "---\nstage: 1\ntypes: [web]\nfeatures: []\nsituation: []\nsteps: fit\n---\n\n# shop\n\nSells tea.\n")
+  const phases = page.locator("section[id^='f:']"), eye = (word) => button(page, new RegExp(`^${word} \\d+ not yet phases$`))
+  await eye("Hide").waitFor()
+  const all = await phases.count(), many = Number(/\d+/.exec(await eye("Hide").getAttribute("aria-label"))[0])
+  await button(page, /^Go to phase/).click()
+  await still(page)
+  const pile = page.locator("[id='f:02-discovery']").getByRole("button", { name: /not yet$/ }), list = page.locator("li.from-pile")
+  await pile.hover()
+  await list.first().waitFor()
+  assert.equal(`${await list.count()} not yet`, await pile.innerText())
+  await violations(page, "the steps that wait", "[data-side]")
+  const name = await list.first().innerText()
+  await list.first().click()
+  await page.getByRole("dialog").getByRole("heading", { name }).first().waitFor()
+  await page.keyboard.press("Escape")
+  await page.getByRole("dialog").waitFor({ state: "detached" })
+  await eye("Hide").click()
+  assert.equal(await phases.count(), all - many)
+  await page.waitForFunction(() => !document.querySelector(".leaving"))
+  assert.equal(await page.locator("path.flow-line").count(), all - many - 1, "the arrows join what is left")
+  await page.reload()
+  await eye("Show").waitFor()
+  assert.equal(await phases.count(), all - many, "hidden after a visit too")
+  await eye("Show").click()
+  assert.equal(await phases.count(), all)
+}
+
 /** Only the page's own scripts run, here and in the copy someone downloads. */
 async function scripts() {
   const { page } = await open("scripts")
@@ -432,7 +463,7 @@ async function fitting() {
   await page.getByText("as it is now").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, exporting, going, moving, dragging,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, exporting, waiting, going, moving, dragging,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))

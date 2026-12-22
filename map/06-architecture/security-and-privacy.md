@@ -34,3 +34,4 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 - The path on every dialog reads what the page already holds and sends nothing.
 - The redrawn menus send nothing.
 - The page fetches the map from `/data` instead of loading again: the same content as the page, on the same address, with the same check of the host (src/server/routes.rs; both path lists in tests/server.rs). The PDF and picture are made in the browser and sent nowhere.
+- The steps that wait, shown under the pointer, are already in the page; that the phases that wait are hidden is kept in this browser only.

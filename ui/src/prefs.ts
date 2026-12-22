@@ -8,6 +8,8 @@ export interface Prefs {
   links: Tone
   animate: "off" | "here" | "all"
   minimap: boolean
+  /** Phases with nothing but steps that wait are on the map too. */
+  idle: boolean
 }
 
 export const TONES: Record<Tone, string> = {
@@ -16,7 +18,7 @@ export const TONES: Record<Tone, string> = {
 }
 
 const KEY = "nomiss-prefs"
-const DEFAULTS: Prefs = { background: "dots", flow: "gray", links: "blue", animate: "here", minimap: true }
+const DEFAULTS: Prefs = { background: "dots", flow: "gray", links: "blue", animate: "here", minimap: true, idle: true }
 const listeners = new Set<() => void>()
 let prefs: Prefs = (() => {
   try {

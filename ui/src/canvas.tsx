@@ -5,9 +5,11 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStor
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { Plus } from "lucide-react"
-import { DATA, OPEN, P, STATUS, addStep, canWrite, derive, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
-import { TONES, usePrefs } from "@/prefs"
-import { placesIn, settle, type Places } from "@/motion"
+import { DATA, OPEN, idle, type Phase, type Step, P, STATUS, addStep, canWrite, derive, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
+import { TONES, setPref, usePrefs } from "@/prefs"
+import { flushSync } from "react-dom"
+import { PreviewCard, PreviewCardContent, PreviewCardTrigger } from "@/components/ui/preview-card"
+import { leave, placesIn, settle, type Places } from "@/motion"
 
 export type Tool = "move" | "hand"
 export type Filter = "all" | "open" | "key"
@@ -105,8 +107,9 @@ const union = (bs: Rect[]): Rect => {
   const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y))
   return { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y }
 }
-// The overview is drawn before a phase that was just added is on the page.
-const all = () => union(DATA.phases.flatMap((p) => col(p.id) ?? []).map(box))
+// Not those hidden for now, nor one that was just added: the overview is drawn before it is on the page.
+const drawn = () => DATA.phases.filter((p) => col(p.id))
+const all = () => union(drawn().map((p) => box(col(p.id)!)))
 const fitZoom = () => { const a = area(), r = all(); return Math.min((a.w - 96) / r.w, (a.h - 152) / r.h) }
 export const fitAll = () => fit(all())
 export function zoomTo(id: string | null) {
@@ -135,13 +138,19 @@ function show(el: Element, anim = false) {
   apply(anim)
 }
 
-export function goHere() {
-  if (!stage) return fitAll()
-  // The phase before and the one after too, where they can be read.
-  const i = DATA.phases.indexOf(stage), rs = i - (i % PER_ROW), n = area().w < 640 ? 1 : 3
+export const goHere = () => (stage ? look(stage) : fitAll())
+/** The phase before and the one after too, where they can be read. */
+function look(p: Phase) {
+  const ps = drawn(), i = ps.indexOf(p), rs = i - (i % PER_ROW), n = area().w < 640 ? 1 : 3
   const start = n === 1 ? i : Math.max(rs, Math.min(i - 1, rs + PER_ROW - 3))
-  const bs = DATA.phases.slice(start, start + n).map((p) => box(col(p.id)!))
+  const bs = ps.slice(start, start + n).map((p) => box(col(p.id)!))
   fit(union(bs), 1, true)
+}
+/** Shows or hides the phases that wait. The view stays, unless there would be nothing to see of it. */
+export function showIdle(on: boolean) {
+  flushSync(() => setPref("idle", on))
+  const seen = (p: Phase) => { const a = area(), r = col(p.id)!.getBoundingClientRect(); return r.right > a.x && r.left < a.x + a.w && r.bottom > a.y && r.top < a.y + a.h }
+  if (!(on ? idle : drawn()).some(seen)) on ? look(idle[0]) : goHere()
 }
 /** The phase the project is in can be read where the view is now: going there would change nothing. */
 function isHere() {
@@ -270,8 +279,8 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
 type Wire = { d: string; feed?: boolean; here?: boolean }
 
 function phaseWires(): Wire[] {
-  const bs = DATA.phases.map((p) => box(col(p.id)!)), out: Wire[] = []
-  const at = stage ? DATA.phases.indexOf(stage) : -1
+  const ps = drawn(), bs = ps.map((p) => box(col(p.id)!)), out: Wire[] = []
+  const at = stage ? ps.indexOf(stage) : -1
   for (let i = 0; i < bs.length - 1; i++) {
     const a = bs[i], b = bs[i + 1], y = (r: Rect) => r.y + 18, here = i === at - 1 || i === at
     if (Math.abs(a.y - b.y) < 1 && b.x > a.x) out.push({ here, d: `M${a.x + a.w + 8},${y(a)} L${b.x - 8},${y(b)}` })
@@ -336,20 +345,25 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
   }
   const related = new Set(sel ? links(sel).flatMap(([, ids]) => ids) : [])
 
-  const now = `${turn} ${fits && [...fits]}`, drawn = useRef(now), places = useRef<Places>(new Map())
+  const now = `${turn} ${prefs.idle} ${fits && [...fits]}`, before = useRef(now), places = useRef<Places>(new Map())
   useLayoutEffect(() => {
     viewport.world = ref.current
     const draw = () => { const wires = phaseWires(); setFlow(wires); places.current = placesIn(ref.current!); return wires }
-    const was = places.current, wires = draw()
-    if (drawn.current !== now) {
+    const was = places.current, svg = lines.current!, old = svg.cloneNode(true) as SVGElement, wires = draw()
+    if (before.current !== now) {
       settle(was, places.current)
+      if (wires.length !== old.querySelectorAll("path.flow-line").length) {
+        old.querySelector("defs")!.remove()
+        leave(old, ref.current!, { left: "0", top: "0" })
+        svg.animate({ opacity: [0, 0, 1] }, 400)
+      }
       // A line whose ends moved comes back once they are there.
-      lines.current!.querySelectorAll("path.flow-line").forEach((p, i) => p.getAttribute("d") !== wires[i]?.d && p.animate({ opacity: [0, 0, 1] }, 400))
+      svg.querySelectorAll("path.flow-line").forEach((p, i) => p.getAttribute("d") !== wires[i]?.d && p.animate({ opacity: [0, 0, 1] }, 400))
     }
     document.fonts.ready.then(draw)
   }, [layout, now])
   // The view stays; the overview draws the steps left. Not at first: where the view starts is not known yet.
-  useEffect(() => { if (drawn.current !== now) apply(); drawn.current = now }, [now])
+  useEffect(() => { if (before.current !== now) apply(); before.current = now }, [now])
 
   useLayoutEffect(() => {
     // A step that does not count yet has no card.
@@ -392,8 +406,9 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
         ))}
       </svg>
       {DATA.phases.map((phase) => {
+        if (!prefs.idle && !fits && idle.includes(phase)) return null
         const here = phase === stage, ph = fits ? { ...phase, items: phase.items.filter((s) => fits.has(s.id) || !s.version) } : phase
-        const later = outOfScope(ph) ? 0 : phase.items.length - ph.items.length + (ph.waiting?.length ?? 0)
+        const later = outOfScope(ph) ? [] : [...phase.items.filter((s) => !ph.items.includes(s)), ...ph.waiting ?? []]
         const { written, settled: n } = settled(ph)
         return (
           <section key={ph.id} id={"f:" + ph.id} aria-label={`${num(ph.num)} ${ph.title}`} style={{ left: layout[ph.id]?.x ?? 0, top: layout[ph.id]?.y ?? 0 }} className={cn("group/phase relative flex flex-col gap-2 rounded-xl data-dragging:z-10 data-dragging:outline-2 data-dragging:outline-offset-8 data-dragging:outline-ring", outOfScope(ph) && "hatched -m-3 p-3")}>
@@ -412,7 +427,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
               <span className="flex max-w-full items-center gap-2 group-data-far/world:hidden">
                 {here && <span className="pulse shrink-0 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">You are here</span>}
                 {outOfScope(ph) ? <span className="text-xs text-muted-foreground">Skipped</span>
-                  : !written ? !later && <span className="text-xs text-muted-foreground">No guidance yet</span>
+                  : !written ? !later.length && <span className="text-xs text-muted-foreground">No guidance yet</span>
                   : <Progress items={ph.items} label={P ? `${n}/${written}` : `${written}/${ph.items.length}`} />}
               </span>
             </button>
@@ -454,12 +469,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
                 </div>
               )
             })}
-            {later > 0 && (
-              // A phase with nothing in it yet shows the pile that waits, so its place does not look forgotten.
-              <button type="button" data-hit onClick={() => !viewport.moved && onWaiting(ph.id)} className={cn("relative flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", !ph.items.length && PILE)}>
-                <StatusIcon status="not-yet" />{later} not yet
-              </button>
-            )}
+            {later.length > 0 && <Later steps={later} pile={!ph.items.length} onStep={onStep} onAll={() => !viewport.moved && onWaiting(ph.id)} />}
             {!outOfScope(ph) && <AddInline label="Add step" onAdd={(t) => canWrite && !ph.id.startsWith("mine-") ? write("step", { phase: ph.id, title: t }) : addStep(ph.id, t)} className="transition-opacity opacity-0 pointer-coarse:opacity-100 group-hover/phase:opacity-100 focus-within:opacity-100 has-[input]:opacity-100" />}
           </section>
         )
@@ -467,6 +477,31 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
     </div>
   )
 })
+
+/** How many steps of a phase wait, and which under the pointer. A phase with nothing in it yet shows them as a pile, so its place does not look forgotten. */
+function Later({ steps, pile, onStep, onAll }: { steps: Step[]; pile: boolean; onStep: (id: string) => void; onAll: () => void }) {
+  const [open, setOpen] = useState(false)
+  // The list stays where it opened: it goes when the map moves under it.
+  useEffect(() => (open ? subscribe(() => setOpen(false)) : undefined), [open])
+  return (
+    <PreviewCard open={open} onOpenChange={(o) => setOpen(o && !viewport.moved)}>
+      <PreviewCardTrigger delay={120} closeDelay={120} render={<button type="button" data-hit />} onClick={onAll} className={cn("relative flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", pile && PILE)}>
+        <StatusIcon status="not-yet" />{steps.length} not yet
+      </PreviewCardTrigger>
+      <PreviewCardContent sideOffset={pile ? 16 : 4}>
+        <ul>
+          {steps.map((s, i) => (
+            <li key={s.id} className="from-pile" style={{ animationDelay: `${(i / steps.length) * 160}ms` }}>
+              <button type="button" onClick={() => { setOpen(false); onStep(s.id) }} className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left leading-5 outline-none hover:bg-muted focus-visible:bg-muted">
+                <StatusIcon status="not-yet" className="mt-0.5" /><span className="min-w-0 wrap-anywhere">{s.title}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </PreviewCardContent>
+    </PreviewCard>
+  )
+}
 
 export function AddInline({ label, onAdd, className }: { label: string; onAdd: (title: string) => unknown; className?: string }) {
   const [editing, setEditing] = useState(false)
@@ -534,7 +569,7 @@ export function Minimap() {
     apply()
   }
   return (
-    <div id="minimap" className="absolute right-3 bottom-3 z-10 hidden rounded-xl border bg-sidebar p-1.5 shadow-md sm:block">
+    <div id="minimap" className="absolute right-3 bottom-3 z-10 hidden rounded-xl border bg-sidebar p-1.5 shadow-md max-[1500px]:bottom-18 sm:block">
       <svg width={W} height={H} viewBox={`${m.x} ${m.y} ${m.w} ${m.h}`} aria-label="Map overview" role="img"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); go(e) }} onPointerMove={go} className="block cursor-pointer touch-none rounded-lg">
         {cards.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} rx={6} className="fill-muted-foreground/25" />)}

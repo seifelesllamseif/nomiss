@@ -2,7 +2,7 @@ import type { Tab } from "@/dialogs"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor,
-  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, Route, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, RefreshCw, ChevronsDownUp, ChevronsUpDown, ListFilter, Play } from "lucide-react"
+  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, Route, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, RefreshCw, ChevronsDownUp, ChevronsUpDown, ListFilter, Play, Eye, EyeOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Palette, type PaletteAction } from "@/palette"
@@ -24,13 +24,13 @@ import { Tip } from "@/tip"
 import { fades, smooth, still } from "@/motion"
 import { cn, plural } from "@/lib/utils"
 import { StatusIcon } from "@/status"
-import { AddInline, Canvas, Minimap, World, autoLayout, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
+import { AddInline, Canvas, Minimap, World, autoLayout, showIdle, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
 import { Details, Logo, type Open } from "@/dialogs"
 import { ExportDialog, quickExport, scopeKind } from "@/export"
 import { beside, SettingsPanel } from "@/settings"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
-import { CURRENT, DATA, P, canWrite, changedIn, derive, differsNow, linkTo, load, server, stopServer, write, num, outOfScope, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useMap, useViewing, viewAt } from "@/data"
+import { CURRENT, DATA, P, canWrite, changedIn, derive, differsNow, idle, linkTo, load, server, stopServer, write, num, outOfScope, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useMap, useViewing, viewAt } from "@/data"
 import { toggleTheme, useDark } from "@/theme"
 
 const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -203,7 +203,9 @@ export function App() {
     { id: "p:settings", label: "Settings", icon: Settings, keys: "preferences theme", run: () => setSettings(true) },
     { id: "p:add", label: "Add a phase", icon: Plus, keys: "new phase", run: () => setAdding(true) },
   ]
+  const idleText = `${prefs.idle ? "Hide" : "Show"} ${idle.length} not yet ${idle.length === 1 ? "phase" : "phases"}`
   const actions: PaletteAction[] = [
+    ...(idle.length ? [{ id: "a:idle", label: idleText, icon: prefs.idle ? EyeOff : Eye, keys: "toggle waiting later empty", run: () => showIdle(!prefs.idle) }] : []),
     ...offers.map((o) => ({ id: `a:start:${o.title}`, label: o.hint ? `Start an agent: ${o.title}, ${o.hint}` : o.title, icon: Play, keys: "run work agent claude codex opencode", run: () => start(o) })),
     ...(canFit ? [{ id: "a:fit", label: "Which steps fit", icon: ListFilter, keys: "scan all reduce fewer questions scope", run: () => setFitting(true) }] : []),
     { id: "a:theme", label: dark ? "Light theme" : "Dark theme", icon: SunMoon, keys: "theme mode toggle", run: () => toggleTheme() },
@@ -309,6 +311,14 @@ export function App() {
             </Tip>
           ))}
         </ToggleGroup>
+        <Slide on={idle.length > 0} className={cn("max-lg:hidden", !idle.length && "-ms-2")}>
+          <Tip label={idleText}>
+            <Button variant="ghost" aria-label={idleText} onClick={() => showIdle(!prefs.idle)} className="gap-0 px-2 text-muted-foreground tabular-nums">
+              <Swap on={!prefs.idle} from={<Eye />} to={<EyeOff />} />
+              <Slide on={!prefs.idle}><span className="ps-1.5 pe-0.5">{idle.length}</span></Slide>
+            </Button>
+          </Tip>
+        </Slide>
         {canFit && <FitButton onOpen={() => setFitting(true)} />}
         <Slide on={moved} className={cn("max-lg:hidden", !moved && "-ms-2")}>
           <span className="flex items-center gap-2">

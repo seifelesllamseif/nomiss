@@ -5,7 +5,7 @@ const DITHER = Array.from({ length: 64 }, (_, i) => {
   return (n + 0.5) / 64
 })
 
-/** A dithered flower of a project's own: its name says how many petals and how they turn. `open`, from 0 to 1, is how many have opened. */
+/** A dithered flower of a project's own: its name says how many petals and how they turn. They open one after the other, from the middle out, as `open` goes from 0 to 1. */
 export function flower(name: string, ink: string, open: number) {
   const seed = [...name].reduce((n, c) => n + c.codePointAt(0)!, 0), petals = 5 + ((seed + 2) % 8), turn = (seed % 7) / 7
   const cells = 120, dot = 5, canvas = document.createElement("canvas"), g = canvas.getContext("2d")!
@@ -19,7 +19,7 @@ export function flower(name: string, ink: string, open: number) {
       const along = (x * Math.cos(a) + y * Math.sin(a)) / long, across = Math.abs(y * Math.cos(a) - x * Math.sin(a))
       if (along < 0.12 || along > 1) continue
       const width = (0.85 / petals) * Math.sin(Math.PI * along ** 0.85), t = across / width
-      if (t < 1) light = Math.max(light, (i < open * petals ? 1 : 0.2) * (0.5 + 0.55 * along) * (1 - 0.6 * Math.exp(-((t / 0.16) ** 2)) - 0.45 * t ** 3))
+      if (t < 1) light = Math.max(light, (along < open * petals - i ? 1 : 0.2) * (0.5 + 0.55 * along) * (1 - 0.6 * Math.exp(-((t / 0.16) ** 2)) - 0.45 * t ** 3))
     }
     if (r < 0.12) light = r < 0.045 || r > 0.095 ? 0 : 0.9
     if (light > DITHER[(row % 8) * 8 + (col % 8)]) g.fillRect(col * dot, row * dot, dot, dot)

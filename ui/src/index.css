@@ -285,6 +285,9 @@
 @keyframes strip-in { from { transform: translateY(100%); opacity: 0; } }
 .agent-strip-text { animation: pill-in 0.3s ease-out both; }
 .card-in { animation: card-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* A step out of its phase's pile, one after the other. */
+@media (prefers-reduced-motion: no-preference) { .from-pile { animation: from-pile 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards; } }
+@keyframes from-pile { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
 /* What takes the place of something waits until that is gone (`swaps` in motion.ts). */
 [data-swapped] [data-slot=tabs-content] { animation: swap-in 0.25s 0.1s ease-in-out backwards; }
