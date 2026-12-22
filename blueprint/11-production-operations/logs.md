@@ -1,6 +1,6 @@
 ---
 title: Application logs
-version: 1
+version: 2
 needs: [backend, accounts, payments, user-content, webhooks]
 required_from: 10
 changeability: moderate
@@ -28,12 +28,17 @@ Logs are how you trace one request or user when something goes wrong.
 - Ship logs somewhere searchable, with retention longer than users take to
   report problems.
 - Redact secrets and personal data at the logger, not at each call.
+- Log security events: failed sign-ins, denied requests, rate limits hit,
+  admin actions and role changes, with who tried and no secret. Alert on a
+  sudden rise (see 11-production-operations/alerting).
 
 ## Risks
 
 - Secrets or personal data in logs, the most common way logs become a breach.
 - Noise that hides the line you need and costs money.
 - Inconsistent fields that make cross-service search impossible.
+- An attack running unseen because failed sign-ins and denied requests were
+  never logged.
 
 ## Deliverables
 
@@ -45,6 +50,8 @@ Logs are how you trace one request or user when something goes wrong.
 - Given a user's complaint and rough time, you can quickly find their requests
   and what happened to them.
 - Searching a day of logs for known secret patterns and emails finds nothing.
+- A failed sign-in and a denied request each show up in the logs, with who
+  tried and no secret.
 
 ## From experience
 

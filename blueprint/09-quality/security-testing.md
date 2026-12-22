@@ -1,6 +1,6 @@
 ---
 title: Security testing
-version: 2
+version: 3
 changeability: moderate
 ongoing: true
 depends_on: [06-architecture/security-and-privacy, 06-architecture/authorization, 08-implementation/api, 08-implementation/auth]
@@ -28,10 +28,15 @@ Most breaches in small apps come from a few ordinary holes, each checkable.
 - List public endpoints, and check each validates input and has a rate limit
   that triggers.
 - Check what a scanner sees: HTTPS only, security headers, cookie flags,
-  CORS, nothing debug or private served publicly.
+  CORS, nothing debug or private served publicly: env files, the repository
+  folder, backups, source maps.
 - If it accepts uploads, check them on the server and serve them so they
   cannot run as pages. If it has AI features, try prompt injection against
   what the model can reach (08-implementation/ai-features).
+- Run the review again after each large feature and before each launch. An
+  automated or agent review finds different holes on each run: run it more
+  than once, and have a separate reviewer confirm or dismiss each finding
+  before acting on it.
 - Re-test after each fix. If it handles money, health or many people's
   personal data, consider an outside penetration test before launch.
 
@@ -41,6 +46,8 @@ Most breaches in small apps come from a few ordinary holes, each checkable.
 - Testing an environment whose access rules differ from production.
 - Audit warnings piling up until all are ignored.
 - Findings recorded and never fixed, or secrets deleted and never rotated.
+- One review treated as complete, when another run would have found other
+  holes, or its unchecked findings sending the fixes the wrong way.
 
 ## Deliverables
 
@@ -53,6 +60,8 @@ Most breaches in small apps come from a few ordinary holes, each checkable.
   anonymous caller reach any.
 - CI runs a dependency audit and secret scan, and blocks on the agreed level.
 - Every finding is fixed and re-tested, or accepted in writing.
+- The review has run since the last large feature, and each of its findings
+  was confirmed or dismissed by a second check.
 
 ## From experience
 
