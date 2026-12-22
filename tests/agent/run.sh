@@ -19,6 +19,8 @@ cases=(
   "check-map|none|skip|Check the map on the contact page loads, then tell me."
   # Plain words, no command named: the agent starts the live map itself.
   "shows|map|show|show me the plan"
+  "shows-short|map|show|show map"
+  "shows-arabic|map|show|ورّيني الخريطة"
   # The pointer line sends the agent to read SKILL.md itself: this case checks the reporting, not the Skill tool.
   "reports|map|report|Add a contact page with an email link to this site, and link it from index.html."
   # Filling lives in fill.md, read only for that job: this case checks the agent finds it and writes steps.
