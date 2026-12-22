@@ -132,7 +132,9 @@ It is laid out like a Figma file:
   to it.
 - **Inspector** (right): with nothing selected, the project's progress bar and
   its key decisions. Select a step to see the project's decision and evidence,
-  then its guidance, folded. Lines on the canvas show what the step depends on
+  then its guidance, folded. A step the catalog has tools for lists them under
+  **Tools to consider**, the ones that suit the project's `types`: on the step
+  while it is undecided, and in its Guidance tab. Lines on the canvas show what the step depends on
   (solid) and where its findings feed back (dashed).
 
 A node is key when the project marks it `key: true`, or when the blueprint
@@ -187,7 +189,9 @@ Last comes **NEXT**: the one step to do now, and what to do with it. Invalid
 files come first, then an unfinished `map/MAP.md` (no description yet, or no
 `types`, which decide what counts), then missed, behind, stale, changed, unreviewed, gaps, unknown,
 and only then the earliest step not started. A step whose `depends_on` names a
-step the project has not decided yet gives way to that step first.
+step the project has not decided yet gives way to that step first. When the
+catalog lists tools for a missed or behind NEXT step, the line names the file,
+so the agent offers you the ones that fit before doing the work by hand.
 
 `nomiss check --json` prints the same report as JSON for agents and scripts:
 every list by name, `failing`, and `next` as `{ "step", "action" }`. Without a

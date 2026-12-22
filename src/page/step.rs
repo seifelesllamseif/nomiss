@@ -93,6 +93,7 @@ impl<'a> Steps<'a> {
             "changed": self.changed.get(&id),
             "unreviewed": self.unreviewed.get(&id),
             "gaps": self.gaps.get(&id).cloned().unwrap_or_default(),
+            "tools": to_html(&self.blueprint.catalog(&id, &self.project.map(Project::types).unwrap_or_default()).join("\n")),
             "key": !decision.is_empty() && (decided.is_some_and(|d| d.is("key", "true")) || guide.is_some_and(|g| g.is("changeability", "hard"))),
             "gist": gist(decision),
             "linked": self.linked.iter().filter_map(|(name, other)| {

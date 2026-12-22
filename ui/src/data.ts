@@ -26,6 +26,7 @@ export interface Step {
   changed?: string | null
   unreviewed?: string | null
   gaps: string[]
+  tools?: string
   key: boolean
   gist: string
   linked?: { name: string; status: Status; decision: string }[]

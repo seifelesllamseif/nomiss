@@ -7,6 +7,7 @@ checks for updates, and each release on GitHub carries its section.
 
 - **Done means proven, line by line.** A done step's Evidence now shows each of its blueprint step's Done when lines holding, one `- Holds: <the line>. Checked: <the file or command>` line each, and `nomiss check` reports a done step that has fewer, or a `- Fails:` line, as a gap. A file that exists, a server that starts or a mockup that renders is no longer enough. Maps whose done steps were marked on the old rule show these gaps until each step is checked, or set back to in-progress with the missing lines as Tasks.
 - **Filling a map no longer decides for you.** An agent filling a map marks a step done only where the code meets every Done when line. A decision it reads from docs, plans, reports or mockups stays in-progress with a task to confirm it with you, until you answer.
+- **The catalog shows up where you decide.** A step the catalog has tools for now lists them on the map, under Tools to consider, filtered to what the project ships. When `nomiss check` names such a step as NEXT, it points at the list, and the skill has the agent offer you two or three that fit when it starts a step, not only when you ask it to pick a tool.
 - **New maps ask for a second look.** `nomiss init` now writes `review: all`, so every decided step waits for a check by someone who did not do the work. Set `key` or `none` in `map/MAP.md` to relax it; existing maps keep what they have.
 
 ## 0.2.22 (2026-12-22)

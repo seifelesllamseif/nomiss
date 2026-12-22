@@ -76,6 +76,10 @@ impl Report {
         if id != wanted {
             action.push_str(&format!(" ({wanted} depends on it)"));
         }
+        let tools = blueprint.catalog_file(&id);
+        if !self.not_started.contains(&id) && tools.exists() {
+            action.push_str(&format!("; before the work, offer the user the two or three tools in {} that fit the project", tools.display()));
+        }
         Next { step: id, action }
     }
 }

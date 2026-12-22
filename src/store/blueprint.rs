@@ -51,6 +51,18 @@ impl Blueprint {
     pub fn knows(&self, id: &str) -> bool {
         self.steps.contains_key(id) || self.planned.contains(id)
     }
+
+    /// Where the catalog lists tools for a step; the file may not exist.
+    pub fn catalog_file(&self, id: &str) -> PathBuf {
+        self.dir.with_file_name("catalog").join(format!("{id}.md"))
+    }
+
+    /// The catalog's entries for a step that suit a project of these types, one markdown line each.
+    pub fn catalog(&self, id: &str, types: &[String]) -> Vec<String> {
+        let text = std::fs::read_to_string(self.catalog_file(id)).unwrap_or_default();
+        let suits = |line: &str| re!(r"^- \*\*[^*]+\*\* \(([a-z, ]+)\):").captures(line).is_none_or(|c| c[1].split(", ").any(|t| types.iter().any(|have| have == t)));
+        text.lines().filter(|line| line.starts_with("- ") && (types.is_empty() || suits(line))).map(String::from).collect()
+    }
 }
 
 pub fn applies(step: Option<&Meta>, types: &[String], features: Option<&[String]>) -> bool {

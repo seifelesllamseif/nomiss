@@ -574,3 +574,28 @@ fn a_done_step_shows_each_done_when_line_holding() {
         "08-implementation/auth: done, but its Evidence shows 1 of its 2 Done when lines holding (- Holds: <line>. Checked: <file or command>)",
     ]);
 }
+
+#[test]
+fn the_catalog_shows_the_tools_that_suit_the_project_and_next_points_at_them() {
+    let root = tree(&[
+        ("blueprint/09-quality/_phase.md", &fm("title: x\nnodes: [security-testing, unit-testing]", "")),
+        ("blueprint/09-quality/security-testing.md", &fm("version: 1", "")),
+        ("blueprint/09-quality/unit-testing.md", &fm("version: 1", "")),
+        ("catalog/09-quality/security-testing.md", "# Security testing\n\n- **Any**: for all. Fits when: always. https://a.dev\n- **Web** (web, service): for sites. Fits when: a site. https://b.dev\n- **Phone** (mobile): for apps. Fits when: an app. https://c.dev\n"),
+    ]);
+    let blueprint = Blueprint::load(&root.join("blueprint"));
+    let names = |types: &[&str]| blueprint.catalog("09-quality/security-testing", &types.iter().map(|t| t.to_string()).collect::<Vec<_>>()).len();
+    assert_eq!((names(&["web"]), names(&["mobile", "web"]), names(&["cli"]), names(&[])), (2, 3, 1, 3));
+    assert!(blueprint.catalog("09-quality/unit-testing", &[]).is_empty());
+
+    let project = tree(&[("map/MAP.md", &fm("stage: 10", ""))]);
+    let report = run_check(&project, &root.join("blueprint"));
+    let next = report.next(&blueprint).unwrap();
+    assert_eq!(next.step, "09-quality/security-testing");
+    assert!(next.action.contains("offer the user the two or three tools in") && next.action.contains("catalog/09-quality/security-testing.md"), "{}", next.action);
+    std::fs::create_dir_all(project.join("map/09-quality")).unwrap();
+    std::fs::write(project.join("map/09-quality/security-testing.md"), fm("status: in-progress\nguidance: 1", "## Decision\nx")).unwrap();
+    let next = run_check(&project, &root.join("blueprint")).next(&blueprint).unwrap();
+    assert_eq!(next.step, "09-quality/unit-testing");
+    assert!(!next.action.contains("catalog"), "{}", next.action);
+}

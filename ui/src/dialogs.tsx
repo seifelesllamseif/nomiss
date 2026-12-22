@@ -233,6 +233,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
   }
   const conns = links(step).filter(([, ids]) => ids.length)
   const [talking, setTalking] = useState(false)
+  const tools = step.tools ? <Row title="Tools to consider" hint="Options from the nomiss catalog, not advice. Ask your agent to compare them for this project." stack><Html html={step.tools} /></Row> : null
   const readGuide = <Button variant="outline" onClick={() => onTab("guidance")}>Read the guidance</Button>
   const counts: Partial<Record<Tab, number>> = { connections: conns.reduce((n, [, ids]) => n + ids.length, 0), history: step.history.length > 1 ? step.history.length : 0 }
   const facts = [
@@ -302,6 +303,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
                 {readGuide}
               </Row>
             )}
+            {!p?.sections.length && tools}
             {!p?.sections.length && linked}
           </Pane>
         </TabsContent>
@@ -315,6 +317,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
                   {v ? <Html html={v} className={TONE[k]} /> : <Empty>Nothing yet. Your agent adds this project's incidents and near misses here, under From experience in its map step.</Empty>}
                 </Row>
               ))}
+              {tools}
             </>}
           </Pane>
         </TabsContent>

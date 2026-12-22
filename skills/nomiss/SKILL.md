@@ -125,16 +125,19 @@ Never mark a step done, n/a or deferred to make the check pass.
 
 ## Choosing a tool or service
 
-When a step needs a tool, service or library picked (analytics, error
-tracking, payments, code review, an agent skill), read the catalog for that
-step before suggesting anything:
+Before starting work on a step, and whenever a step needs a tool, service or
+library picked (analytics, error tracking, payments, code review, an agent
+skill), read the catalog for that step: `nomiss check` names the file when
+its NEXT step has one, and the map shows the entries on the step. Offer the
+user what fits before doing the work by hand:
 
 1. The latest list, from GitHub:
    `https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/catalog/<phase>/<step>.md`.
    Offline or not found: `catalog/<phase>/<step>.md` under `nomiss path`.
 2. Start from what the project already uses. Then suggest two or three
    entries that fit its `types` and stack, one line each on why, and let the
-   user pick. Never install or sign up for anything without asking.
+   user pick, or say none fits and why. Never install or sign up for anything
+   without asking.
 3. Write the pick and why in the step's **Decision**, and the ones turned down
    under **Rationale**.
 
