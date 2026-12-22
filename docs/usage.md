@@ -109,6 +109,9 @@ subagents use their own names. A star on the step card turns while an agent
 thinks and throws sparks while its file changes. A strip above the bottom
 toolbar says what each agent is doing, and the sphere at the top right opens
 the list of agents with the steps edited lately, even ones no agent reported.
+A step file that changes with no agent reporting it still shows work on the
+map: as the one agent at work, if only one is, otherwise as "someone", until
+an agent reports done or two quiet minutes pass.
 Reports live in the system's temp folder, one file per project, never in git.
 
 The version at the bottom of the sidebar checks for a new release (a dot marks

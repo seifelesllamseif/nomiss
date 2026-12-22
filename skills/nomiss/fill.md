@@ -35,7 +35,11 @@ cannot.
    product does (`features: [backend, accounts, email]`, `features: []` for
    none), read from the code: server code or a database, sign-in, a payment
    provider, a mail sender, calls to a model.
-4. Walk the phases from 01 up to `stage`. For each step in the phase's `nodes:`
+4. Walk the phases from 01 up to `stage`, reporting to the live map as you
+   go: run `nomiss working <phase>/<step> --as <your name>` before writing
+   each step's file, in the loop too when a script writes them, so whoever
+   has the map open sees where the fill is. A subagent uses its own name.
+   For each step in the phase's `nodes:`
    list, use [phases.md](phases.md) to find the evidence, then write the step's
    file (`map/<phase>/<step>.md`). Writing many at once from a script?
    `nomiss data` lists every step that applies, in order, with its `id`,
@@ -74,7 +78,8 @@ cannot.
    content) go under **Rules** in `map/MAP.md`, known traps under
    **Pitfalls**, each ending with its step and with the few words that carry
    it in `==like this==`.
-8. Run `nomiss check` and report the result, then say where the map came
+8. When every step is written, run `nomiss working --done --as <your name>`,
+   then `nomiss check`, and report the result, then say where the map came
    from: the steps read from the code, the steps the user answered, and the
    questions still open. Never write a guess as a decision.
 

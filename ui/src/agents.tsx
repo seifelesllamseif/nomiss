@@ -12,7 +12,9 @@ export interface Agent { name: string; step: string | null; state: AgentState; a
 interface Report { agent: string; step: string | null; state: "working" | "done"; at: number }
 interface Snap { agents: Agent[]; written: Record<string, number>; now: number }
 
-const DONE_FOR = 8e3, WRITING_FOR = 8e3, EDITED_FOR = 10 * 60e3, IDLE_AFTER = 15 * 60e3, GONE_AFTER = 2 * 3600e3
+const DONE_FOR = 8e3, WRITING_FOR = 8e3, UNREPORTED_FOR = 2 * 60e3, EDITED_FOR = 10 * 60e3, IDLE_AFTER = 15 * 60e3, GONE_AFTER = 2 * 3600e3
+/** Who an edit no agent reported is shown as. */
+const SOMEONE = "someone"
 let raw: { reports: Report[]; written: Record<string, number>; skew: number } = { reports: [], written: {}, skew: 0 }
 let snap: Snap = { agents: [], written: {}, now: Date.now() }
 const listeners = new Set<() => void>()
@@ -28,6 +30,18 @@ function derive() {
       : "thinking"
     return state ? [{ name: r.agent, step: r.step, state, at: Math.max(r.at, wrote ?? 0) }] : []
   })
+  // A step file changed with no agent reporting that step: still show someone at work, so a fill
+  // or a script that never runs `nomiss working` does not leave the map looking still.
+  // An edit is accounted for when an agent reported its step before it, or any agent said it was done after it.
+  const reported = (id: string, at: number) => raw.reports.some((r) => r.state === "working" ? r.step === id && r.at <= at : r.at >= at)
+  const loose = Object.entries(raw.written).filter(([id, w]) => now - w < UNREPORTED_FOR && !reported(id, w)).sort((a, b) => b[1] - a[1])[0]
+  if (loose) {
+    const moved: Agent = { name: SOMEONE, step: loose[0], state: now - loose[1] < WRITING_FOR ? "writing" : "thinking", at: loose[1] }
+    // One agent at work since before the edit: most likely its own, reported once and then not again.
+    const busy = agents.filter((a) => a.state === "thinking" || a.state === "writing")
+    if (busy.length === 1 && busy[0].at <= loose[1]) agents[agents.indexOf(busy[0])] = { ...moved, name: busy[0].name }
+    else agents.push(moved)
+  }
   snap = { agents, written: Object.fromEntries(Object.entries(raw.written).filter(([, at]) => now - at < EDITED_FOR)), now }
   listeners.forEach((l) => l())
 }

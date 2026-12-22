@@ -24,7 +24,8 @@ No `map/MAP.md` in the project and the user did not ask for nomiss: stop, do
 the request without this skill, and do not mention nomiss or run `nomiss init`.
 
 1. **Fill**: the user asked for a map and the project has none, or it has a
-   thin one. Read [fill.md](fill.md) and follow it.
+   thin one. Read [fill.md](fill.md) and follow it, reporting each step with
+   `nomiss working` as you write it and `--done` when the fill ends.
 2. **Work**: you are about to change code. Go to "Around every task".
 3. **Status**: the user asks where things stand. Run `nomiss check --json`,
    then answer in three lines: the phase, what is missed, behind, stale or changed, and
