@@ -599,3 +599,13 @@ fn the_catalog_shows_the_tools_that_suit_the_project_and_next_points_at_them() {
     assert_eq!(next.step, "09-quality/unit-testing");
     assert!(!next.action.contains("catalog"), "{}", next.action);
 }
+
+#[test]
+fn a_step_left_with_merge_conflict_markers_is_invalid() {
+    let blueprint = tree(&[("01-idea/_phase.md", &fm("title: x\nnodes: [problem]", ""))]);
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 1", "")),
+        ("map/01-idea/problem.md", &fm("status: in-progress", "## Decision\n<<<<<<< HEAD\nSolo founders.\n=======\nSmall teams.\n>>>>>>> be61d3e\n")),
+    ]);
+    assert_eq!(run_check(&project, &blueprint).invalid, ["map/01-idea/problem.md: an unresolved merge conflict: keep the right text and delete the <<<<<<<, ======= and >>>>>>> lines"]);
+}

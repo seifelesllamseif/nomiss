@@ -20,6 +20,9 @@ impl Document {
 
     pub fn parse(text: &str) -> Self {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text).replace("\r\n", "\n").replace('\r', "\n");
+        if re!(r"(?m)^<{7}( |$)").is_match(&text) && re!(r"(?m)^>{7}( |$)").is_match(&text) {
+            return Document { problem: Some("an unresolved merge conflict: keep the right text and delete the <<<<<<<, ======= and >>>>>>> lines".into()), ..Default::default() };
+        }
         let Some(parts) = re!(r"(?s)\A---[ \t]*\n(?:(.*?)\n)?---[ \t]*(?:\n(.*))?\z").captures(&text) else {
             return Document { problem: Some("no frontmatter (the file must start with a --- block)".into()), ..Default::default() };
         };
