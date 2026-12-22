@@ -47,3 +47,4 @@ Tests run the commands against map folders and small git repositories built on d
 - tests/server.rs takes a skip back, does it again, and finds a file changed since left alone; `undoing` in ui/check.mjs does it with the keys and the arrows.
 - tests/server.rs reads the history after the temp folder lost its reports; `undoing` in ui/check.mjs finds the page's and an agent's lines in it.
 - `keyboard` and `tabbing` failed on GitHub by looking too early or too late: the first now waits for the map to stop where the focus went, the second slows the page fifty times.
+- `dragging` failed once 0.3.0 was tagged: the page then lists what changed in it, with the words the check looked for. It now takes only the exact sentence.

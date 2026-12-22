@@ -303,7 +303,7 @@ async function dragging() {
   await page.waitForFunction(() => document.documentElement.classList.contains("dark") && !document.querySelector("main > canvas"))
   await page.context().setOffline(true)
   await button(page, /^v\d/).click()
-  await page.getByText("You are offline.").waitFor()
+  await page.getByText("You are offline.", { exact: true }).waitFor() // what changed in a release can say so too
 }
 
 /** The picture holds every phase in a shape that can be read; the document carries the project's name and never ours. */
