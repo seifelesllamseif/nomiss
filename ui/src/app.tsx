@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
   ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor,
-  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, RefreshCw } from "lucide-react"
+  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, Route, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, RefreshCw, ChevronsDownUp, ChevronsUpDown } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -378,6 +378,8 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
   onAddPhase: () => void
 }) {
   const [expanded, setExpanded] = useState(() => new Set(stage ? [stage.id] : []))
+  const allOpen = DATA.phases.every((p) => expanded.has(p.id))
+  const fold = allOpen ? "Fold all phases" : "Unfold all phases"
   const current = selected ? phaseOf(selected).id : null
   useEffect(() => {
     if (current) setExpanded((s) => (s.has(current) ? s : new Set(s).add(current)))
@@ -408,11 +410,16 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
                   <Button variant="ghost" size="icon-sm" aria-label="Search" onClick={onSearch} className="text-muted-foreground"><Search /></Button>
                 </Tip>
               </div>
-              <div data-selected className={row} aria-current="page"><File className="size-4 text-muted-foreground" />Lifecycle</div>
+              <div data-selected className={row} aria-current="page"><Route className="size-4 text-muted-foreground" />Lifecycle</div>
             </div>
             <Separator />
             <nav aria-label="Phases and steps" className="flex flex-col gap-0.5 p-2">
-              <h2 className="flex h-8 items-center ps-2 text-sm font-medium">Layers</h2>
+              <div className="flex h-8 items-center justify-between ps-2">
+                <h2 className="text-sm font-medium">Layers</h2>
+                <Tip label={fold} side="bottom">
+                  <Button variant="ghost" size="icon-sm" aria-label={fold} onClick={() => setExpanded(new Set(allOpen ? [] : DATA.phases.map((p) => p.id)))} className="text-muted-foreground">{allOpen ? <ChevronsDownUp /> : <ChevronsUpDown />}</Button>
+                </Tip>
+              </div>
               {DATA.phases.map((ph) => {
                 const isOpen = expanded.has(ph.id)
                 const toggle = () => setExpanded((s) => { const n = new Set(s); if (n.has(ph.id)) n.delete(ph.id); else n.add(ph.id); return n })
@@ -539,7 +546,7 @@ function Version() {
       <PopoverContent side="top" align="start" className="w-96 max-w-[calc(100vw-2rem)] gap-0 p-0">
         <div className="grid gap-0.5 px-4 pt-4 pb-3">
           <p className="font-semibold" aria-live="polite">{title}</p>
-          <p className="text-xs text-muted-foreground">nomiss {DATA.version}</p>
+          <p className="text-xs text-muted-foreground">nomiss {DATA.version} · <a href="https://github.com/seifelesllamseif/nomiss" target="_blank" rel="noreferrer" className="underline decoration-foreground/40 hover:text-foreground hover:decoration-foreground">Source, issues and releases on GitHub</a></p>
         </div>
         <div className="max-h-[min(24rem,55vh)] overflow-y-auto px-4 pb-3">
           {state === "failed" && <pre className="mb-3 max-h-48 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">{output}</pre>}

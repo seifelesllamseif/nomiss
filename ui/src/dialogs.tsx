@@ -580,9 +580,10 @@ export function Details({ open, onClose, onOpen, onTab }: {
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <svg aria-hidden viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3" className={cn("size-4.5", className)}>
-      <circle cx="4" cy="4" r="2" /><circle cx="14" cy="4" r="2" /><circle cx="4" cy="14" r="2" /><circle cx="14" cy="14" r="2" />
-      <path d="M6 4h6M4 6v6M14 6v6M6 14h6" />
+    <svg aria-hidden viewBox="0 0 48 48" fill="currentColor" className={cn("size-4.5", className)}>
+      {[0, 90, 180, 270].map((r) => <path key={r} transform={`rotate(${r} 24 24)`} d="M24 21C20.6 15.5 21.4 6 24 1.5C26.6 6 27.4 15.5 24 21Z" />)}
+      {[45, 135, 225, 315].map((r) => <path key={r} transform={`rotate(${r} 24 24)`} d="M24 18C22 15.5 22.3 10.8 24 8C25.7 10.8 26 15.5 24 18Z" />)}
+      <circle cx="24" cy="24" r="2.4" />
     </svg>
   )
 }

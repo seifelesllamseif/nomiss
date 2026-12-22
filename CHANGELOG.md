@@ -3,6 +3,13 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
+## 0.2.25
+
+- **The nomiss star in the sidebar.** The map's header and overview wear the real logo, not a placeholder.
+- **Fold or unfold every phase at once.** A button at the end of the Layers heading.
+- **A way to the source.** The update popup links to the repository on GitHub, for issues and releases.
+- **A clearer Lifecycle icon.** A route, in place of a blank page.
+
 ## 0.2.24 (2026-12-22)
 
 - **Ask to see the map.** Say "show me the map" or "open the plan" in any words, and the agent starts the live map and gives you the link. No command to remember.
