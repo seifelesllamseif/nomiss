@@ -136,6 +136,24 @@ by: worker              # who did the work; needed when MAP.md sets review
 
 Deferred and n/a are decisions, not misses: say why in **Decision**.
 
+Done means every **Done when** line of the blueprint step holds in the code,
+not that code exists. A done step's **Evidence** shows each one, beside the
+files and commits:
+
+```markdown
+## Evidence
+
+- src/session.ts, 39c158e
+- Holds: Sessions expire. Checked: src/session.ts sets a 30-minute expiry.
+- Holds: Roles are checked on the server. Checked: src/api/orders.ts, `npm test orders`.
+```
+
+A line that does not hold yet keeps the step in-progress, with that line under
+**Tasks**. `check` reports a done step with fewer Holds lines than the
+blueprint's Done when lines, or with a `- Fails:` line, as a gap. A decision
+read from a doc, a mockup or a plan the user has not confirmed is not done
+either: it is in-progress with a task to confirm it.
+
 A done step is **changed** when the code it follows changes after the step's
 file was last committed: the files its **Evidence** names, or its `watch` list.
 Deleting one counts. Committing the step again, with the Decision updated or a
@@ -143,9 +161,10 @@ note under **Notes** that it still holds, clears it: in the same commit as the
 code or a later one, not an earlier one. Commits listed in the repository's
 `.git-blame-ignore-revs`, such as a formatting pass, do not count.
 
-`review: all` in `MAP.md` makes every done, deferred and n/a step wait for a
+`review: all` in `MAP.md`, which `init` writes, makes every done, deferred and n/a step wait for a
 check by someone who did not do the work; `review: key` asks it only of steps
-with `key: true` or that the blueprint marks hard to change. The reviewer reads
+with `key: true` or that the blueprint marks hard to change; `review: none`
+turns it off. The reviewer reads
 the code and the step file, not the worker's account of it, and writes:
 
 ```markdown
@@ -186,7 +205,7 @@ user's account.
 ```
 
 Once it is done it gets `## Evidence`: the commit, PR or dashboard that proves
-it.
+it, and a Holds line for each Done when line.
 
 A changed plan replaces the old one in the file. The old one stays in git: the
 viewer's **History** tab lists each commit that changed a step and compares

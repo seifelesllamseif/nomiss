@@ -3,6 +3,12 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
+## 0.2.23
+
+- **Done means proven, line by line.** A done step's Evidence now shows each of its blueprint step's Done when lines holding, one `- Holds: <the line>. Checked: <the file or command>` line each, and `nomiss check` reports a done step that has fewer, or a `- Fails:` line, as a gap. A file that exists, a server that starts or a mockup that renders is no longer enough. Maps whose done steps were marked on the old rule show these gaps until each step is checked, or set back to in-progress with the missing lines as Tasks.
+- **Filling a map no longer decides for you.** An agent filling a map marks a step done only where the code meets every Done when line. A decision it reads from docs, plans, reports or mockups stays in-progress with a task to confirm it with you, until you answer.
+- **New maps ask for a second look.** `nomiss init` now writes `review: all`, so every decided step waits for a check by someone who did not do the work. Set `key` or `none` in `map/MAP.md` to relax it; existing maps keep what they have.
+
 ## 0.2.22 (2026-12-22)
 
 - **A security review run more than once, and security events logged.** The security testing step (now version 3) asks to run the review again after each large feature and before each launch, more than once since each run finds different holes, and to have a separate reviewer confirm or dismiss each finding before acting on it. It names what must never be downloadable from the live site: env files, the repository folder, backups and source maps. The logs step (now version 2) asks to log failed sign-ins, denied requests, rate limits hit and admin actions, with who tried and no secret, and to alert on a sudden rise. The catalog adds Cloudflare's security audit skill. Maps that decided these steps on the old versions show them as stale.

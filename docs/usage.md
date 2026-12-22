@@ -53,7 +53,9 @@ Then ask your agent to fill the map ("fill the nomiss map"). The skill has
 it set `stage`, walk each phase up to it, find the evidence in the code
 (`skills/nomiss/phases.md` says where to look for every step), and ask
 you only what the code cannot answer, one question at a time with likely
-answers to pick from. From there the agent keeps
+answers to pick from. A step is done only where the code meets every one of
+its **Done when** lines; one the docs, a mockup or a plan describe stays
+in-progress, with a task to confirm it with you. From there the agent keeps
 the map current around every task, and runs the check before a release.
 
 ### An example
@@ -157,7 +159,8 @@ chosen before anyone writes "technology selection"): give it a file under
   committing it again, updated or with a note that it still holds, clears it.
   Commits listed in `.git-blame-ignore-revs` (a formatting pass) do not count.
   Without git there is nothing to compare, so nothing is reported.
-- **unreviewed**: with `review: all` (or `key`) in `map/MAP.md`, a done,
+- **unreviewed**: with `review: all` (what `init` writes; `key` for key steps
+  only, `none` for no review) in `map/MAP.md`, a done,
   deferred or n/a step that no one but its author (`by:`) has checked: no
   `## Review`, a review by the author, fewer lines than the step's **Done
   when**, a line that does not say what was checked, a line that fails, a
@@ -165,8 +168,10 @@ chosen before anyone writes "technology selection"): give it a file under
   changed after its review (a merge that brings one in counts).
 - **gaps**: a `map/MAP.md` still holding what `init` wrote (the placeholder
   description, empty `types`), in progress with no decision, done with no
-  evidence, or evidence that names no URL, commit, PR (`#142`) or file that
-  exists in the project. Commits, and files on another branch written
+  evidence, evidence that names no URL, commit, PR (`#142`) or file that
+  exists in the project, or a done step whose Evidence does not show each of
+  the blueprint's **Done when** lines holding (`- Holds: <line>. Checked:
+  <file, commit or command>`, one each) or has a `- Fails:` line. Commits, and files on another branch written
   `production:src/app.ts`, count only when git has them.
   A folder, or a file under `map/`, is not proof.
 - **invalid**: files check cannot trust: no frontmatter, a status that is not

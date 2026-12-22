@@ -34,7 +34,8 @@ cannot.
    site), add its type and say so. Set `features` the same way, to what the
    product does (`features: [backend, accounts, email]`, `features: []` for
    none), read from the code: server code or a database, sign-in, a payment
-   provider, a mail sender, calls to a model.
+   provider, a mail sender, calls to a model, content users publish for
+   others to see.
 4. Walk the phases from 01 up to `stage`, reporting to the live map as you
    go: run `nomiss working <phase>/<step> --as <your name>` before writing
    each step's file, in the loop too when a script writes them, so whoever
@@ -46,8 +47,18 @@ cannot.
    `version` and `status`; a phase with `skipped` set is not counted. Each
    file's `guidance` is that step's `version` from `nomiss data`, never a guess:
    a lower one shows as stale.
-   - Found it in the code: `status: done` or `in-progress`, the decision in one
-     sentence, the files or commits as **Evidence**.
+   - Found it in the code: the decision in one sentence, the files or commits
+     as **Evidence**. Then read the blueprint step's **Done when** and check
+     each line against the code. **Done only when every line holds**, each
+     written into Evidence as `- Holds: <the line>. Checked: <the file you
+     read or the command you ran>`. A file that exists, a server that starts,
+     or a page that renders is not proof that the line holds. Any line that
+     does not hold: `in-progress`, with that line under **Tasks**.
+   - Found it only in docs, plans, notes, generated reports, mockups or a
+     prototype: a draft, not a decision. `in-progress`, its Decision as the
+     draft says it, and under **Tasks** `- Confirm with the user: <the
+     decision>`. Only the user's answer to a question makes it decided; never
+     ask one question and confirm many steps with it.
    - Clearly does not apply (no mobile app, so no app store): `status: n/a`,
      one line why.
    - Chosen to leave for later: `status: deferred`, one line why and when it
@@ -81,7 +92,8 @@ cannot.
 8. When every step is written, run `nomiss working --done --as <your name>`,
    then `nomiss check`, and report the result, then say where the map came
    from: the steps read from the code, the steps the user answered, and the
-   questions still open. Never write a guess as a decision.
+   questions still open. Never write a guess as a decision. Many steps done
+   on a first fill is a sign of thin proof: re-read their Holds lines.
 
 For a new idea with no code, walk phases 01 to 03 as an interview instead:
 one phase at a time, the questions from [phases.md](phases.md), the answers

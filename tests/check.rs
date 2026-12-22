@@ -551,3 +551,26 @@ fn with_review_all_a_decided_step_needs_a_fresh_review_by_someone_else() {
     assert!(report.unreviewed.is_empty());
     assert!(report.gaps.iter().any(|g| g.starts_with("MAP: review is \"yes\"")), "{:?}", report.gaps);
 }
+
+#[test]
+fn a_done_step_shows_each_done_when_line_holding() {
+    let blueprint = tree(&[
+        ("08-implementation/_phase.md", &fm("title: x\nnodes: [auth, api, admin]", "")),
+        ("08-implementation/auth.md", &fm("version: 1", "## Done when\n\n- Sessions expire.\n- Roles are checked on the server.")),
+        ("08-implementation/api.md", &fm("version: 1", "## Done when\n\n- Errors say what to do.")),
+        ("08-implementation/admin.md", &fm("version: 1", "## Done when\n\n- Only admins get in.")),
+    ]);
+    let done = |evidence: &str| fm("status: done\nguidance: 1", &format!("## Decision\nx\n## Evidence\n{evidence}"));
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 8", "")),
+        // A file that exists is not proof that the step holds.
+        ("map/08-implementation/auth.md", &done("- src/a.ts\n- Holds: Sessions expire. Checked: src/a.ts.")),
+        ("map/08-implementation/api.md", &done("- Holds: Errors say what to do. Checked: src/a.ts and npm test.")),
+        ("map/08-implementation/admin.md", &done("- Holds: Only admins get in. Checked: src/a.ts.\n- Fails: admins are not checked on the server.")),
+        ("src/a.ts", ""),
+    ]);
+    assert_eq!(sorted(run_check(&project, &blueprint).gaps), [
+        "08-implementation/admin: done, but its Evidence says a Done when line fails (Fails: admins are not checked on the server.); fix it, or set it back to in-progress",
+        "08-implementation/auth: done, but its Evidence shows 1 of its 2 Done when lines holding (- Holds: <line>. Checked: <file or command>)",
+    ]);
+}

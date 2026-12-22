@@ -62,8 +62,14 @@ changes a decision recorded elsewhere, update that step too.
 
 After:
 
-- `status` honestly: done means the blueprint's **Done when** holds, not that
-  code was written. Unsure: `in-progress`, and say what is missing.
+- `status` honestly: done means every line of the blueprint's **Done when**
+  holds in the code, not that code was written. Before marking it, check each
+  line and write it into **Evidence** as `- Holds: <the line>. Checked: <the
+  file you read or the command you ran>`; `nomiss check` reports a done step
+  without one per line. A line that does not hold: `in-progress`, with that
+  line under **Tasks**. A decision read from docs, plans, reports or mockups
+  is a draft until the user confirms it. Unsure: `in-progress`, and say what
+  is missing.
   Every step whose **Decision** you wrote or changed gets its `status` checked
   in the same edit: work started but not live is `in-progress`, never
   `not-started`.
@@ -186,6 +192,7 @@ One sentence: what was decided. Then the details that matter.
 
 - app/api/contact/route.ts
 - 39c158e: Turnstile verified server-side
+- Holds: <a Done when line>. Checked: app/api/contact/route.ts rejects a missing token.
 ```
 
 Short. A reader should get the decision in five seconds and the proof in ten.

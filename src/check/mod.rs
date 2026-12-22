@@ -40,12 +40,11 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     }
     let mode = project.head.as_ref().and_then(|head| head.text("review")).unwrap_or_default();
     if mode == "all" || mode == "key" {
-        let count = |section: &str| section.lines().filter(|l| l.trim_start().starts_with("- ")).count();
         let key = |id: &str, step: &Document| step.is("key", "true") || blueprint.steps.get(id).is_some_and(|g| g.is("changeability", "hard"));
         let decided: Vec<_> = project.steps.iter()
             .filter(|(_, step)| step.problem.is_none() && ["done", "n/a", "deferred"].iter().any(|s| step.is("status", s)))
             .filter(|(id, step)| mode == "all" || key(id, step))
-            .map(|(id, step)| (id, step, count(blueprint.steps.get(id).unwrap_or(step).section("Done when"))))
+            .map(|(id, step)| (id, step, bullets(blueprint.steps.get(id).unwrap_or(step).section("Done when"))))
             .collect();
         report.unreviewed = review::unreviewed(&project.dir, &decided);
     }
@@ -203,7 +202,29 @@ fn check_step_files(scope: &Scope, report: &mut Report) {
                 report.stale.push(format!("{id} (decided on v{}, blueprint is v{})", have.text(), want.text()));
             }
         }
+        if status == "done" && let Some(guidance) = guidance {
+            check_proof(id, step, bullets(guidance.section("Done when")), report);
+        }
         check_sections(id, &status, step, &scope.project.dir, report);
+    }
+}
+
+/// How many bullets a section has: a Done when section's lines.
+fn bullets(section: &str) -> usize {
+    section.lines().filter(|l| l.trim_start().starts_with("- ")).count()
+}
+
+/// A done step shows in its Evidence that each of the blueprint's Done when lines holds, one
+/// `- Holds: <the line>. Checked: <file, commit or command>` line each. A file that merely exists is not proof.
+fn check_proof(id: &str, step: &Document, want: usize, report: &mut Report) {
+    let lines: Vec<&str> = step.section("Evidence").lines().map(str::trim).collect();
+    if let Some(line) = lines.iter().find(|l| l.starts_with("- Fails:")) {
+        report.gaps.push(format!("{id}: done, but its Evidence says a Done when line fails ({}); fix it, or set it back to in-progress", &line[2..]));
+        return;
+    }
+    let holds = lines.iter().filter(|l| l.starts_with("- Holds:") && l.contains("Checked:")).count();
+    if holds < want {
+        report.gaps.push(format!("{id}: done, but its Evidence shows {holds} of its {want} Done when lines holding (- Holds: <line>. Checked: <file or command>)"));
     }
 }
 
