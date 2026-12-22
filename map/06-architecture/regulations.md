@@ -38,3 +38,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 - The button to the current phase and the smoother motion touch no law.
 - The redrawn sheet for a new phase asks for the same three things as before.
 - The path on every dialog touches no law.
+- The redrawn menus touch no law.

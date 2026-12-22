@@ -9,9 +9,9 @@ const ICON: Record<Status, [LucideIcon, string]> = {
   blocked: [Ban, "text-destructive"],
   deferred: [CircleMinus, "text-muted-foreground"],
   "n/a": [CircleMinus, "text-muted-foreground"],
-  "not-started": [Circle, "text-muted-foreground"],
+  "not-started": [CircleDashed, "text-muted-foreground"],
   "not-yet": [CircleEllipsis, "text-muted-foreground"],
-  unwritten: [CircleDashed, "text-muted-foreground/60"],
+  unwritten: [Circle, "text-muted-foreground/60"],
 }
 
 export function StatusIcon({ status, className }: { status: Status; className?: string }) {

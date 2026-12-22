@@ -31,3 +31,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - The motion uses the browser's own animations and the parts already here: no library added.
 - The redrawn sheet for a new phase uses the parts already here.
 - The path on every dialog uses the menu already here.
+- The menus were redrawn with the parts already here.

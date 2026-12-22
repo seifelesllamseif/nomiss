@@ -38,3 +38,4 @@ Tests run the commands against map folders and small git repositories built on d
 - `fitting` also checks that what fades out is gone afterwards; each motion was looked at frame by frame at a tenth of its speed, in Chrome only.
 - The page check waits for a reload and for what fades out instead of counting on a fast computer: two of its checks failed only on the slower one that runs them on GitHub.
 - `moving` in ui/check.mjs walks the path on every dialog: up, beside and down.
+- The redrawn menus are covered by `moving` and by what opens a menu in the other page checks.

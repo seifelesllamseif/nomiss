@@ -644,7 +644,7 @@ function Waiting({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 const LINK = "rounded-sm text-start underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-const CRUMB = "flex h-8 min-w-0 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current]:font-medium aria-[current]:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground [&_svg]:size-4 [&_svg]:shrink-0"
+const CRUMB = "flex h-8 min-w-0 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current]:font-medium aria-[current]:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground [&_svg]:size-4 [&_svg]:shrink-0"
 
 /** A level of the path: its name goes there, its arrow lists what is beside it. Where you are, both list; with no name, it lists what is inside. */
 function Crumb({ label, name, short, here, onGo, children }: { label: string; name?: string; short?: string; here?: boolean; onGo?: () => void; children: React.ReactNode }) {
@@ -654,14 +654,14 @@ function Crumb({ label, name, short, here, onGo, children }: { label: string; na
     <span className={cn("flex min-w-0", !here && "max-sm:shrink-0")}>
       {name && !here && <button type="button" onClick={onGo} className={cn(CRUMB, "pe-1")}>{title}</button>}
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label={here ? `${name}, ${label}` : label} aria-current={here ? "page" : undefined} className={cn(CRUMB, name && !here && "shrink-0 px-1")}>{(here || !name) && title}<ChevronDown /></DropdownMenuTrigger>
-        <DropdownMenuContent sideOffset={6} className="max-h-[min(28rem,var(--available-height))] w-80 max-w-[calc(100vw-2rem)]">{children}</DropdownMenuContent>
+        <DropdownMenuTrigger aria-label={here ? `${name}, ${label}` : label} aria-current={here ? "page" : undefined} className={cn(CRUMB, name && !here && "w-6 shrink-0 justify-center px-0")}>{(here || !name) && title}<ChevronDown className="size-3.5! opacity-60 transition-[rotate] duration-200 ease-spring in-aria-expanded:rotate-180 motion-reduce:transition-none" /></DropdownMenuTrigger>
+        <DropdownMenuContent sideOffset={6} className="max-h-[min(32rem,var(--available-height))] w-max max-w-[min(24rem,calc(100vw-2rem))] min-w-44">{children}</DropdownMenuContent>
       </DropdownMenu>
     </span>
   </>
 }
 const Pick = ({ on, icon, onClick, children }: { on: boolean; icon: React.ReactNode; onClick: () => void; children: React.ReactNode }) => (
-  <DropdownMenuItem aria-current={on || undefined} onClick={onClick}>{icon}<span className="min-w-0 flex-1">{children}</span>{on && <Check />}</DropdownMenuItem>
+  <DropdownMenuItem aria-current={on || undefined} onClick={onClick} className="text-foreground/75 aria-[current]:font-medium aria-[current]:text-foreground">{icon}<span className="min-w-0 flex-1 pe-4">{children}</span>{on && <Check />}</DropdownMenuItem>
 )
 
 /** What comes before and after: steps go on into the next phase. */
