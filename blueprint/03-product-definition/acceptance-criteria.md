@@ -27,8 +27,8 @@ tests almost word for word.
   failed network, a second attempt.
 - Include the non-functional targets that apply to the feature.
 - Where a criterion is measured rather than passed or failed, set two bars: the
-  level that blocks launch and the level that is good enough to ship. Launch
-  only when every blocking bar is met, not when most are.
+  level below which it cannot launch, and the level past which more work is
+  not worth it. Launch only when every launch bar is met, not when most are.
 - Keep one shared definition of done so stories do not repeat it.
 - Turn the important criteria into automated tests; hand checks stop being
   done.
@@ -53,8 +53,8 @@ tests almost word for word.
 - Every story in progress has checkable criteria, including at least one
   unhappy path.
 - The core flows' criteria each map to an automated test.
-- Every measured criterion has a blocking bar and a good-enough bar, and each
-  blocking bar is met before launch.
+- Every measured criterion has a launch bar and a level past which more work
+  is not worth it, and each launch bar is met before launch.
 - Reviews check the definition of done, visibly in the pull request or review
   notes.
 
