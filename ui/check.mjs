@@ -53,7 +53,7 @@ function project(name) {
   const dir = join(temp, name)
   mkdirSync(join(dir, "map/08-implementation"), { recursive: true })
   writeFileSync(join(dir, "map/MAP.md"), "---\nstage: 8\ntypes: [web]\nfeatures: []\nsituation: [users]\n---\n\n# shop\n\nSells tea.\n")
-  writeFileSync(join(dir, STEP), "---\nstatus: in-progress\nguidance: 1\n---\n\n## Decision\n\nReact.\n\n## Tasks\n\n- [ ] Split the cart.\n")
+  writeFileSync(join(dir, STEP), "---\nstatus: in-progress\nguidance: 1\n---\n\n## Decision\n\nReact, with 01-idea/problem in map/01-idea/problem.md.\n\n## Tasks\n\n- [ ] Split the cart.\n")
   return dir
 }
 
@@ -317,7 +317,7 @@ async function exporting() {
   await button(page, "Export").click()
   await page.getByRole("menuitem", { name: "Save as PDF" }).click()
   const paper = await (await page.waitForFunction(() => window.paper)).jsonValue()
-  assert.match(paper, /shop.*React\./s)
+  assert.match(paper, /shop.*React, with Problem in map\/01-idea\/problem\.md\./s) // a step by its name, a path as it is
   assert.doesNotMatch(paper, /nomiss/i)
 }
 

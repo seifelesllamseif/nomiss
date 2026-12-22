@@ -206,7 +206,7 @@ const scopeKind = (scope: string) => {
 export { scopeKind }
 
 const clean = (t: string) => t.replace(/\s*\n\s*/g, " ").split(/(\*\*.+?\*\*|==.+?==|`[^`]+`)/).map((x, i) =>
-  x.startsWith("`") ? <code key={i}>{x.slice(1, -1)}</code> : i % 2 ? <b key={i}>{x.slice(2, -2)}</b> : x.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\b\d\d-[a-z-]+\/[a-z0-9-]+\b/g, (id) => stepById.get(id)?.title ?? id))
+  x.startsWith("`") ? <code key={i}>{x.slice(1, -1)}</code> : i % 2 ? <b key={i}>{x.slice(2, -2)}</b> : x.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/(?<![\w/])\d\d-[a-z-]+\/[a-z0-9-]+(?![\w/-]|\.\w)/g, (id) => stepById.get(id)?.title ?? id))
 
 function Md({ text }: { text: string }) {
   const blocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)
