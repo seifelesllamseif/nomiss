@@ -4,7 +4,7 @@
 use super::args::Args;
 use super::check::say;
 use super::find::find;
-use crate::activity;
+use crate::activity::{self, State};
 use crate::check::{Report, behind_on, check, done_when, is_key, step_of, unsaid};
 use crate::helpers::fs::read;
 use crate::helpers::text::{cut, first_sentence};
@@ -13,6 +13,7 @@ use crate::model::document::body;
 use crate::store::{Blueprint, Project, phase_of};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
+use std::path::Path;
 
 /// Of the steps a task in words points at, how many are shown whole, and how many more in a line each.
 const WHOLE: usize = 3;
@@ -32,9 +33,10 @@ pub fn run(args: &Args) -> i32 {
     }
     let agent = args.agent.as_deref().unwrap_or("agent");
     let (blueprint, project) = (Blueprint::installed(), Project::load(&args.dir));
-    let all = args.steps == ["all"];
+    // `all`: what is due, everywhere or in the phases named after it. A phase by itself: every step of it that counts.
+    let all = args.steps.first().is_some_and(|step| step == "all");
     // Whoever is done is done, whatever step it names.
-    let (named, task) = match split(if all || args.done { &[] } else { &args.steps }, &blueprint, &project) {
+    let (named, task) = match split(if args.done { &[] } else { &args.steps[usize::from(all)..] }, &blueprint, &project) {
         Ok(split) => split,
         Err(problem) => {
             eprintln!("error: {problem}");
@@ -42,9 +44,9 @@ pub fn run(args: &Args) -> i32 {
         }
     };
     let report = check(&blueprint, &project);
-    let due = |phase: &str| report.missed.iter().chain(&report.behind).filter(|id| phase_of(id) == phase).cloned().collect::<Vec<_>>();
+    let due = |phase: &str| report.missed.iter().chain(&report.behind).chain(if all { &[] } else { &report.not_started[..] }).filter(|id| phase_of(id) == phase).cloned().collect::<Vec<_>>();
     let (mut phases, mut steps): (Vec<_>, Vec<_>) = named.into_iter().partition(|name| !name.contains('/'));
-    if all { phases = report.missed.iter().chain(&report.behind).map(|id| phase_of(id).to_string()).collect::<BTreeSet<_>>().into_iter().collect() }
+    if all && phases.is_empty() { phases = report.missed.iter().chain(&report.behind).map(|id| phase_of(id).to_string()).collect::<BTreeSet<_>>().into_iter().collect() }
     let here: BTreeSet<String> = project.steps.keys().chain(&report.missed).chain(&report.behind).chain(&report.not_started).cloned()
         .chain(report.not_yet.iter().map(|entry| step_of(entry).to_string())).filter(|id| !project.is_skipped(phase_of(id))).collect();
     let mut found = if task.is_empty() { vec![] } else { find(&task, &here, &blueprint, &project) };
@@ -52,7 +54,7 @@ pub fn run(args: &Args) -> i32 {
     let near = found.split_off(found.len().min(WHOLE.saturating_sub(steps.len())));
     steps.extend(found);
     let on = steps.first().cloned().or_else(|| phases.first().map(|phase| due(phase).first().cloned().unwrap_or(phase.clone()))).or_else(|| project.phase(&blueprint).cloned()).unwrap_or("08-implementation".into());
-    if let Err(error) = activity::report(&args.dir, agent, (!args.done).then_some(on.as_str())) {
+    if let Err(error) = activity::report(&args.dir, agent, if args.done { State::Done } else { State::On(&on) }) {
         eprintln!("could not record the activity: {error}");
         return 1;
     }
@@ -73,7 +75,7 @@ pub fn run(args: &Args) -> i32 {
     let _ = writeln!(out, "{agent} is on {on}; the live map shows it");
     // First, not last: an agent in a hurry reads the top of an answer and cuts the rest.
     if !task.is_empty() {
-        let _ = writeln!(out, "\n{}", read(&skill(&blueprint, "work.md")).trim_end().replace("<your name>", agent));
+        out += &how_to_record(&blueprint, agent);
     }
     if (all && phases.is_empty() || here.is_empty()) && let Some(next) = report.next(&blueprint) {
         let _ = writeln!(out, "\n{} {}", if all { "Nothing to write now. First:" } else { "This map has no steps yet. Say so when you report, with what it needs first:" }, next.action);
@@ -81,18 +83,13 @@ pub fn run(args: &Args) -> i32 {
     for (at, phase) in phases.iter().enumerate() {
         // Agents' tools cut a long answer in the middle, without a word on what is gone.
         if out.len() > ROOM {
-            let _ = writeln!(out, "\nWith these written: nomiss working {}", phases[at..].join(" "));
+            let _ = writeln!(out, "\nWith these written: nomiss working {}{}", if all { "all " } else { "" }, phases[at..].join(" "));
             break;
         }
         out += &to_write(&blueprint, &project, phase, &due(phase));
     }
     if !task.is_empty() {
-        for list in ["Rules", "Pitfalls"] {
-            let lines = project.head.as_ref().map(|head| head.section(list)).unwrap_or_default();
-            if !lines.is_empty() {
-                let _ = writeln!(out, "\n# {list} for all work\n{lines}");
-            }
-        }
+        out += &rules(&project);
     }
     for id in &steps {
         out += &brief(&blueprint, &project, &report, id);
@@ -106,6 +103,39 @@ pub fn run(args: &Args) -> i32 {
         out += "\nHow to write the map while you work, if you have not read it yet: nomiss skill work\n";
     }
     say(&out)
+}
+
+/// All an agent needs to finish one step: how to write the map, the project's rules, and the step with what it asks.
+pub fn step_brief(dir: &Path, id: &str, agent: &str) -> String {
+    let (blueprint, project) = (Blueprint::installed(), Project::load(dir));
+    let form = if project.steps.contains_key(id) { String::new() } else { format!("\n# The step file\n{}\n", template(&version_of(blueprint.steps.get(id)))) };
+    how_to_record(&blueprint, agent) + &rules(&project) + &brief(&blueprint, &project, &check(&blueprint, &project), id) + &form
+}
+
+/// All an agent needs to take on the whole map: how to fill it while steps are missing, with what the code shows, and
+/// how to bring the rest up to date.
+pub fn map_brief(dir: &Path, agent: &str) -> String {
+    let (blueprint, project) = (Blueprint::installed(), Project::load(dir));
+    let mut out = String::new();
+    if project.is_unanswered() || !check(&blueprint, &project).missed.is_empty() {
+        let _ = writeln!(out, "Fill this project's nomiss map, as this says:\n\n{}\n\n# What `nomiss scan` says, run just now\n{}", read(&skill(&blueprint, "fill.md")).trim_end(), super::scan::text(dir));
+    }
+    if !project.is_unanswered() {
+        out += "# Bring the map up to date\nRun `nomiss check` and work through every list it prints, the worst first, each as it says, until nothing is left that you can settle.\n";
+        out += &how_to_record(&blueprint, agent);
+        out += &rules(&project);
+    }
+    out
+}
+
+fn how_to_record(blueprint: &Blueprint, agent: &str) -> String {
+    format!("\n{}\n", read(&skill(blueprint, "work.md")).trim_end().replace("<your name>", agent))
+}
+
+/// What binds every task, as the project's head has it.
+fn rules(project: &Project) -> String {
+    let list = |name: &str| project.head.as_ref().map(|head| head.section(name)).filter(|lines| !lines.is_empty()).map(|lines| format!("\n# {name} for all work\n{lines}\n"));
+    ["Rules", "Pitfalls"].into_iter().filter_map(list).collect()
 }
 
 /// What was asked for: steps and phases by id, and the rest as the task in words. A bare step name counts as a step only when
@@ -126,7 +156,7 @@ pub fn skill(blueprint: &Blueprint, file: &str) -> std::path::PathBuf {
 
 /// Step ids and phase names as people and agents write them: `map/05-design/user-flows.md`, `user-flows`, `05-design`.
 pub fn resolve(names: &[String], blueprint: &Blueprint, project: &Project) -> Result<Vec<String>, String> {
-    let all: std::collections::BTreeSet<&String> = blueprint.planned.iter().chain(blueprint.steps.keys()).chain(project.steps.keys()).collect();
+    let all: BTreeSet<&String> = blueprint.ids().chain(project.steps.keys()).collect();
     let mut found: Vec<String> = Vec::new();
     for name in names {
         let id = name.trim_start_matches("./").trim_start_matches("map/").trim_end_matches(".md").trim_end_matches('/');
@@ -225,7 +255,7 @@ fn others(blueprint: &Blueprint, project: &Project, here: &BTreeSet<String>, sho
     }
     let have = project.features().unwrap_or_default();
     let new: Vec<&str> = blueprint.known_features.iter().flatten().filter(|word| !have.contains(word)).map(String::as_str).collect();
-    if project.features().is_some() && !new.is_empty() {
+    if project.limits().1.is_some() && !new.is_empty() {
         let _ = writeln!(out, "\nThis project has no {} yet. If the work brings one in, add the word to features in map/MAP.md first and run this again: its steps then count.", new.join(", "));
     }
     out

@@ -1,13 +1,16 @@
-use super::actions::{Action, Target};
+use super::actions::{Action, Answers, Target};
 use super::http::{Request, open_event_stream, respond};
 use super::watch::Clients;
+use super::programs;
+use super::run::{self, Job};
 use crate::activity;
 use crate::assets;
 use crate::helpers::clock::now_ms;
 use crate::page::markdown::escape;
 use crate::page::{build, render};
+use crate::scan::{Found, QUESTIONS, scan};
 use crate::store::{Blueprint, Project};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::io::{self, Write};
 use std::net::TcpStream;
 use std::path::Path;
@@ -36,8 +39,11 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
     if request.url == "/update" || request.url == "/update?fresh" {
         return super::update::status(stream, request.url.ends_with("fresh"));
     }
+    if request.url == "/scan" {
+        return respond(&mut stream, 200, Some("application/json"), &questions(project).to_string());
+    }
     if let Some(kind) = api_kind(&request) {
-        return write(stream, &request, &kind, project);
+        return write(stream, &request, &kind, project, clients);
     }
     if request.url != "/" && !request.url.starts_with("/?") {
         return apology(&mut stream, 404, "nomiss has no page here.", "Open the map");
@@ -47,22 +53,41 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
 
 const RECENT_MS: u64 = 10 * 60 * 1000;
 
-/// The agents' last reports and the step files changed lately, with the server's clock to compare against.
+/// The agents' last reports and the step files changed lately, with the server's clock to compare against, and the agent
+/// started from the page.
 fn activity(mut stream: TcpStream, project: &Path) -> io::Result<()> {
     let now = now_ms();
     let written: serde_json::Map<String, Value> = super::watch::WRITTEN.lock().unwrap().iter().filter(|(_, at)| now.saturating_sub(**at) < RECENT_MS).map(|(id, at)| (id.clone(), (*at).into())).collect();
-    let body = serde_json::json!({ "now": now, "agents": activity::current(project), "written": written });
+    let programs: Vec<Value> = programs::found().map(|p| json!({ "id": p.command, "name": p.name })).collect();
+    let body = json!({ "now": now, "agents": activity::current(project), "written": written, "run": run::current(), "programs": programs });
     respond(&mut stream, 200, Some("application/json"), &body.to_string())
+}
+
+/// What the code shows, the questions it cannot answer, and what the map says already: what the page asks to find the
+/// steps that fit.
+fn questions(project: &Path) -> Value {
+    let (blueprint, map) = (Blueprint::installed(), Project::load(project));
+    let found = scan(project).unwrap_or_default();
+    let words = |known: &Option<Vec<String>>, shown: &[Found]| known.iter().flatten().map(|word| json!({
+        "word": word, "means": blueprint.means(word), "shown": shown.iter().find(|f| f.word == word).map(|f| &f.shown_by),
+    })).collect::<Vec<_>>();
+    json!({
+        "types": words(&blueprint.known_types, &found.types),
+        "features": words(&blueprint.known_features, &found.features),
+        "questions": QUESTIONS.iter().map(|q| json!({ "ask": q.ask, "many": q.many, "choices": q.choices })).collect::<Vec<_>>(),
+        "team": found.people > 1,
+        "said": { "stage": map.head.as_ref().and_then(|head| head.json("stage")), "types": map.types(), "features": map.features(), "situation": map.situation() },
+    })
 }
 
 fn api_kind(request: &Request) -> Option<String> {
     if request.method != "POST" {
         return None;
     }
-    re!(r"^/api/(task|note|skip|phase|step|situation|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
+    re!(r"^/api/(task|note|skip|phase|step|situation|scope|fit|run|reply|halt|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
 }
 
-fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path) -> io::Result<()> {
+fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, clients: &Clients) -> io::Result<()> {
     if !request.is_from_this_page() {
         return respond(&mut stream, 403, None, "");
     }
@@ -74,14 +99,48 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path) -
         return super::update::run(stream);
     }
     let target = Target { map: project.join("map"), blueprint: assets::home().join("blueprint") };
-    let result = serde_json::from_slice::<Value>(&body)
-        .map_err(|e| e.to_string())
-        .and_then(|json| Action::parse(kind, &json, &target))
-        .and_then(|action| action.apply(&target.map));
+    let json = serde_json::from_slice::<Value>(&body).map_err(|e| e.to_string());
+    if kind == "fit" {
+        let blueprint = Blueprint::installed();
+        let fit = json.and_then(|json| Answers::parse(&json, &blueprint)).ok().and_then(|answers| answers.fitting(&blueprint, project));
+        return respond(&mut stream, if fit.is_some() { 200 } else { 400 }, Some("application/json"), &json!(fit).to_string());
+    }
+    let result = json.and_then(|json| match kind {
+        "run" | "reply" | "halt" => command(kind, &json, project, clients),
+        _ => Action::parse(kind, &json, &target)?.apply(&target.map),
+    });
     match result {
         Ok(()) => respond(&mut stream, 204, None, ""),
         Err(message) => respond(&mut stream, 400, Some("text/plain"), &message),
     }
+}
+
+/// Starts an agent, answers it or stops it. The first two make a program act for the person, so they need the key.
+fn command(kind: &str, body: &Value, project: &Path, clients: &Clients) -> Result<(), String> {
+    if kind == "halt" {
+        run::halt(project, clients);
+        return Ok(());
+    }
+    if run::key(project).is_ok_and(|key| body["key"] != key.as_str()) {
+        return Err("Open the map with the whole link nomiss serve prints: only that one can start an agent.".into());
+    }
+    if kind == "reply" {
+        let words = body["text"].as_str().filter(|text| !text.trim().is_empty()).ok_or("bad request")?;
+        return run::reply(project, clients, words.into());
+    }
+    let job = match body["job"].as_str() {
+        Some("map") => Job::Map,
+        Some("questions") => Job::Questions,
+        _ => {
+            let (blueprint, map) = (Blueprint::installed(), Project::load(project));
+            let steps: Vec<String> = body["steps"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
+            if steps.iter().any(|id| !blueprint.knows(id) && !map.steps.contains_key(id)) {
+                return Err("bad request".into());
+            }
+            Job::Steps(steps)
+        }
+    };
+    run::start(project, clients, body["agent"].as_str().unwrap_or(""), job)
 }
 
 fn stop(mut stream: TcpStream) -> io::Result<()> {

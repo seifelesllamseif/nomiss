@@ -1,11 +1,11 @@
 // Opens the page in Chrome the way `nomiss serve` shows it: no accessibility failures, usable from the keyboard, and
 // nothing someone is writing gets lost. `cargo build` first, then `npm run check` here.
 import assert from "node:assert/strict"
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { delimiter, join, resolve } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
 import { chromium } from "playwright-core"
@@ -16,8 +16,18 @@ const temp = mkdtempSync(join(tmpdir(), "nomiss-page-"))
 const browser = await chromium.launch({ channel: "chrome" })
 const running = new Set()
 
+// Stands in for Claude Code, whose name it has: asks twice, and once it is answered keeps the answer and says it is done.
+mkdirSync(join(temp, "bin"))
+writeFileSync(join(temp, "bin/claude"), `#!/usr/bin/env node
+const { readFileSync, writeFileSync } = require("node:fs")
+const told = readFileSync(0, "utf8"), again = process.argv.includes("--resume")
+writeFileSync(again ? "answers.txt" : "told.txt", told)
+console.log(JSON.stringify({ type: "result", session_id: "s-1", is_error: false, result: again ? "People sign in by a link." : "ASK: How should people sign in?\\n- With a password\\n- With a link\\n\\nASK: How long may they stay?\\n- One day\\n- One week" }))
+`, { mode: 0o755 })
+const env = { ...process.env, HOME: temp, PATH: join(temp, "bin") + delimiter + process.env.PATH }
+
 function start(dir, port = 0) {
-  const run = spawn(nomiss, ["serve", dir, "--port", String(port)], { env: { ...process.env, HOME: temp } })
+  const run = spawn(nomiss, ["serve", dir, "--port", String(port)], { env })
   running.add(run)
   return new Promise((ok, no) => {
     run.once("error", no)
@@ -75,15 +85,19 @@ async function opened(page, name, look) {
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label") ?? document.activeElement.innerText), name, "a closed dialog gives the focus back")
 }
 
+const FOR_AXE = { reducedMotion: "reduce", bypassCSP: true } // axe is a script of ours
+async function violations(page, screen, part) {
+  await page.locator("[data-slot=tooltip-content]").waitFor({ state: "detached" }) // one on its way out is not part of the screen
+  await sleep(250) // colours on their way are not the ones people read
+  await page.addScriptTag({ path: axe })
+  // skip-link takes the links between steps for skip links.
+  const found = await page.evaluate((part) => axe.run(part ? [part] : document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"], rules: { "skip-link": { enabled: false } } }), part)
+  assert.deepEqual(found.violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 160)}`), [], screen)
+}
+
 async function noViolations(colorScheme) {
-  const { page } = await open(`axe-${colorScheme}`, { colorScheme, reducedMotion: "reduce", bypassCSP: true }) // axe is a script of ours
-  const scan = async (screen) => {
-    await page.locator("[data-slot=tooltip-content]").waitFor({ state: "detached" }) // one on its way out is not part of the screen
-    await page.addScriptTag({ path: axe })
-    // skip-link takes the links between steps for skip links.
-    const found = await page.evaluate(() => axe.run({ runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"], rules: { "skip-link": { enabled: false } } }))
-    assert.deepEqual(found.violations.map((v) => `${v.id}: ${v.nodes[0].html.slice(0, 160)}`), [], screen)
-  }
+  const { page } = await open(`axe-${colorScheme}`, { colorScheme, ...FOR_AXE })
+  const scan = (screen) => violations(page, screen)
   const tabs = async (screen) => {
     for (const tab of await page.getByRole("tab").all()) { await tab.click(); await sleep(200); await scan(`${screen}, ${await tab.innerText()}`) }
     await page.keyboard.press("Escape")
@@ -104,7 +118,7 @@ async function keyboard() {
     await page.keyboard.press("Tab")
     const card = await page.evaluate(() => {
       const e = document.activeElement, r = e.getBoundingClientRect(), look = getComputedStyle(e)
-      const clear = [[r.left + 3, r.top + 3], [r.right - 3, r.bottom - 3]].every(([x, y]) => e.contains(document.elementFromPoint(x, y)))
+      const clear = [[r.left + 4, r.top + 4], [r.right - 4, r.bottom - 4]].every(([x, y]) => e.contains(document.elementFromPoint(x, y)))
       return { name: e.getAttribute("aria-label") ?? e.innerText, clear, ring: look.boxShadow !== "none" }
     })
     assert.ok(card.clear && card.ring, `focus is hidden on ${JSON.stringify(card)}`)
@@ -207,7 +221,81 @@ async function scripts() {
   await foreign(copy, "a downloaded copy")
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts }
+/** A row or a button of the card above the toolbar. It takes no answer in its first moment, which may be a second click. */
+async function press(page, name) { await sleep(350); await page.locator("#above > section").getByRole("button", { name }).first().click() }
+
+const ABOVE = "#above" // the map behind it is looked at on its own, and is partly covered here
+/** An agent is started, asks and is answered, all in the one card; which one is asked once and never assumed. */
+async function agents(colorScheme, viewport) {
+  const { page, dir } = await open(`agents-${colorScheme}`, { colorScheme, viewport, ...FOR_AXE })
+  const card = page.locator("#above > section"), main = page.locator("#start")
+  await main.click()
+  await card.getByRole("button", { name: /Next step/ }).waitFor()
+  await violations(page, "what to start", ABOVE)
+  await sleep(350)
+  await page.keyboard.press("Escape")
+  await card.waitFor({ state: "detached" })
+  assert.equal(await page.evaluate(() => document.activeElement.id), "start", "a closed card gives the focus back")
+  await main.click()
+  await sleep(350)
+  await card.getByRole("button", { name: /Next step/ }).dblclick()
+  await page.getByText("Which agent should do it?").waitFor()
+  await violations(page, "which agent", ABOVE)
+  assert.throws(() => readFileSync(join(dir, "told.txt")), "no agent starts before one is named")
+  await press(page, /^Claude Code/)
+  await page.getByText("How should people sign in?").waitFor()
+  assert.equal(await page.locator("[role=dialog]").count(), 0)
+  await violations(page, "a question", ABOVE)
+  await sleep(350)
+  await page.keyboard.press("2")
+  await page.getByText("How long may they stay?").waitFor()
+  await page.reload()
+  await page.getByText("How long may they stay?").waitFor() // what was answered lives through a reload
+  await press(page, "Something else")
+  await page.getByLabel("In your own words").fill("Three days")
+  await violations(page, "own words", ABOVE)
+  await page.keyboard.press("Enter")
+  await page.getByText("People sign in by a link.").waitFor()
+  await violations(page, "done", ABOVE)
+  assert.match(readFileSync(join(dir, "answers.txt"), "utf8"), /sign in\?\nAnswer: With a link\n[^]*stay\?\nAnswer: Three days/)
+  await press(page, "Close")
+  await main.click()
+  await card.getByRole("button", { name: /With Claude Code/ }).waitFor()
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll("#above > section")].some((e) => e.getBoundingClientRect().right > innerWidth))
+  assert.equal(wide, false, "the card fits the screen")
+}
+
+/** All the steps count until the person takes the smaller map, and they can have them back. */
+async function fitting() {
+  const dir = join(temp, "fitting"), head = () => readFileSync(join(dir, "map/MAP.md"), "utf8")
+  mkdirSync(dir)
+  spawnSync(nomiss, ["init", dir], { env })
+  assert.match(head(), /^steps: all\b/m)
+  const { url } = await start(dir), page = await browser.newPage({ viewport: { width: 390, height: 780 }, ...FOR_AXE })
+  page.setDefaultTimeout(5000)
+  await page.goto(url)
+  await button(page, "See which fit").click()
+  const card = page.locator("#above > section"), done = card.getByRole("button", { name: /^Show only these/ }), next = card.getByRole("button", { name: "Next", exact: true })
+  await press(page, "Web app or site")
+  await violations(page, "what it is", ABOVE)
+  await next.click()
+  for (let i = 0; i < 12 && !await done.count(); i++) {
+    await sleep(400)
+    if (await done.count()) break
+    if (!await next.count() || await next.isDisabled()) await card.locator("li button").first().click()
+    await sleep(100)
+    if (await next.count() && await next.isEnabled()) await next.click()
+  }
+  assert.match(head(), /^steps: all\b/m, "nothing is written before the person says so")
+  await violations(page, "which steps fit", ABOVE)
+  await press(page, /^Show only these/)
+  await page.waitForEvent("load")
+  assert.match(head(), /^steps: fit\b/m)
+  await page.locator("[data-hit]").first().waitFor()
+}
+
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts,
+  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting }
 const results = await Promise.allSettled(Object.entries(checks).map(async ([name, check]) => {
   try { await check(); console.log("ok  ", name) } catch (error) { console.log("FAIL", name, "\n", (error.message ?? String(error)).split("\n").slice(0, 12).join("\n")); throw error }
 }))

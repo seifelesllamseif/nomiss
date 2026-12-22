@@ -1,9 +1,11 @@
 use super::watch::{mark_own_write, mark_tick};
+use crate::check::fitting;
 use crate::helpers::fs::write_in;
 use crate::helpers::text::{collapse, slug, utf16_len};
 use crate::model::Document;
-use crate::model::document::set_in_list;
+use crate::model::document::{set_in_list, set_line};
 use crate::model::step_file::{add_note, set_task};
+use crate::store::{ASK, Blueprint, Project};
 use serde_json::Value;
 use std::fs;
 use std::io;
@@ -17,6 +19,51 @@ pub enum Action {
     Phase { title: String, after: String, about: String },
     Step { title: String, phase: String },
     Situation { word: String, on: bool },
+    Scope { answers: Answers, all: bool },
+}
+
+/// What the project is, as the page's questions have it. No stage while the user has not said how far it is.
+pub struct Answers {
+    stage: Option<i64>,
+    types: Vec<String>,
+    features: Vec<String>,
+    situation: Vec<String>,
+}
+
+impl Answers {
+    pub fn parse(body: &Value, blueprint: &Blueprint) -> Result<Answers, String> {
+        let words = |key: &str, known: Vec<&String>| -> Result<Vec<String>, String> {
+            let given: Vec<String> = body.get(key).and_then(Value::as_array).ok_or_else(bad_request)?.iter().filter_map(Value::as_str).map(String::from).collect();
+            if given.iter().all(|word| known.contains(&word)) { Ok(given) } else { Err(bad_request()) }
+        };
+        Ok(Answers {
+            stage: body.get("stage").and_then(Value::as_i64).filter(|stage| (1..=14).contains(stage)),
+            types: words("types", blueprint.known_types.iter().flatten().collect())?,
+            features: words("features", blueprint.known_features.iter().flatten().collect())?,
+            situation: words("situation", blueprint.situations.iter().map(|(word, _)| word).collect())?,
+        })
+    }
+
+    /// MAP.md with these answers in its head. Where a project already under way stood is written once, when its map is
+    /// first answered: earlier phases then ask only for their key steps.
+    pub fn written(&self, head: &str, all: bool) -> Option<String> {
+        let list = |words: &[String]| format!("[{}]", words.join(", "));
+        let first = Document::parse(head).is("situation", ASK);
+        let mut text = set_line(head, "steps", if all { "all" } else { "fit" })?;
+        for (key, words) in [("types", &self.types), ("features", &self.features), ("situation", &self.situation)] {
+            text = set_line(&text, key, &list(words))?;
+        }
+        let Some(stage) = self.stage else { return Some(text) };
+        text = set_line(&text, "stage", &stage.to_string())?;
+        let stood = [vec![stage.to_string()], self.types.clone(), self.features.clone(), self.situation.clone()].concat();
+        if first && stage > 1 { set_line(&text, "began", &list(&stood)) } else { Some(text) }
+    }
+
+    /// The steps that would count with these answers.
+    pub fn fitting<'a>(&self, blueprint: &'a Blueprint, dir: &Path) -> Option<Vec<&'a String>> {
+        let head = self.written(&fs::read_to_string(dir.join("map/MAP.md")).ok()?, false)?;
+        Some(fitting(blueprint, &Project { head: Some(Document::parse(&head)), ..Project::load(dir) }))
+    }
 }
 
 pub struct Target {
@@ -74,6 +121,10 @@ impl Action {
                 let word = known.into_iter().find(|word| text("word") == Some(word)).ok_or_else(bad_request)?;
                 Ok(Action::Situation { word, on: body.get("on").and_then(Value::as_bool).ok_or_else(bad_request)? })
             }
+            "scope" => Ok(Action::Scope {
+                answers: Answers::parse(body, &Blueprint::load(&target.blueprint))?,
+                all: body.get("all").and_then(Value::as_bool).ok_or_else(bad_request)?,
+            }),
             _ => Err(bad_request()),
         }
     }
@@ -96,6 +147,11 @@ impl Action {
                 let file = map.join("MAP.md");
                 let text = fs::read_to_string(&file).map_err(io_error)?;
                 write_in(map, &file, &set_in_list(&text, "situation", &word, on).ok_or("map/MAP.md has no situation line")?).map_err(io_error)
+            }
+            Action::Scope { answers, all } => {
+                let file = map.join("MAP.md");
+                let text = fs::read_to_string(&file).map_err(io_error)?;
+                write_in(map, &file, &answers.written(&text, all).ok_or_else(bad_request)?).map_err(io_error)
             }
             Action::Skip { phase, reason } => {
                 let file = map.join(&phase).join("_phase.md");

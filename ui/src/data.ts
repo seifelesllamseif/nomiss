@@ -52,6 +52,10 @@ export interface Data {
   situations: [string, string][]
   summary: { missed: number; stale: number; changed?: number; unreviewed?: number; gaps: number; blocked: number; older?: number } | null
   phases: Phase[]
+  /** Whether every step is on the map, whether the user was asked, and how many fit; null until the project says what it is. */
+  scope: { all: boolean; asked: boolean; total: number; fit: number | null } | null
+  /** The step `nomiss check` says comes next, or MAP. */
+  next: string | null
   version: string
 }
 
@@ -140,13 +144,18 @@ export const links = (s: Step) => [
 
 export const linkTo = (id: string) => location.origin + location.pathname + location.search + "#" + id
 
+// The link `nomiss serve` prints ends in a key: only a page that was opened with it may start an agent.
+const KEY = "nomiss-key", given = location.hash.match(/^#k=([0-9a-f]+)$/)?.[1]
+if (given) { localStorage.setItem(KEY, given); history.replaceState(null, "", location.pathname + location.search) }
+export const key = () => localStorage.getItem(KEY) ?? ""
+
 /** The line to `nomiss serve`. An exported page has none, and cannot write. */
 export const server = (window as { NOMISS_LIVE?: EventSource }).NOMISS_LIVE
 export const canWrite = !!server
 
-// A text field is on the page only while someone writes in it, and the note box is busy while it holds words: a
-// reload would lose them, so it waits.
-const WRITING = "form, textarea, input:not([type=checkbox]), .plvoice[data-busy]"
+// A text field is on the page only while someone writes in it, but for one under an agent's question; the note box is busy
+// while it holds words, and a card can hold answers not saved yet: a reload would lose them, so it waits.
+const WRITING = "form:not(#above *), textarea:not(#above *), input:not([type=checkbox]), #above textarea:is(:focus, :not(:placeholder-shown)), #above [data-hold], .plvoice[data-busy]"
 let waits = 0
 export const reload = () => {
   clearTimeout(waits)
@@ -154,7 +163,7 @@ export const reload = () => {
   else location.reload()
 }
 
-export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "stop" | "update", body: Record<string, unknown>) {
+export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "scope" | "run" | "reply" | "halt" | "stop" | "update", body: Record<string, unknown>) {
   const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   if (!r.ok) throw new Error(await r.text())
 }

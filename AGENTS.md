@@ -71,6 +71,9 @@ map, keeping it current around every task, and what to check before a release.
   many ask before they read there, and one nobody watches stops. A command prints it.
 - Never lose what a user wrote. A file nomiss edits keeps its encoding, line
   endings and every line it does not own; one it cannot read is left alone.
+- How the map starts each agent program is `PROGRAMS` in `src/server/programs.rs`.
+  Add one, or change its options, only after running it through the map: asking,
+  answering and stopping included.
 - The project may be a stranger's repository. Write its files with
   `helpers::fs::write_in`, which follows no link out of it, and run git through
   `helpers::git`, which switches off the settings that could mislead it.

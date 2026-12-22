@@ -20,7 +20,7 @@ use crate::model::value::leading_int;
 use crate::model::{Document, Value};
 use crate::scan::scan;
 use crate::store::blueprint::applies;
-use crate::store::{ASK, Blueprint, DESCRIBE_ME, Project, phase_of};
+use crate::store::{Blueprint, DESCRIBE_ME, Project, phase_of};
 use scope::Scope;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -74,7 +74,7 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
             report.review_later = std::mem::take(&mut report.unreviewed);
         }
     }
-    let ids: BTreeSet<&String> = blueprint.planned.iter().chain(blueprint.steps.keys()).chain(project.steps.keys()).collect();
+    let ids: BTreeSet<&String> = blueprint.ids().chain(project.steps.keys()).collect();
     report.not_yet = scope.not_yet(ids.iter().copied());
     report.key = ids.into_iter().filter(|id| scope.counts(id) && is_key(blueprint, id, project.steps.get(*id))).cloned().collect();
     report.key.sort_by_key(|id| !is_first(blueprint, id));
@@ -82,7 +82,7 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
         .filter(|(id, step)| !scope.is_out(id) && step.problem.is_none() && (["in-progress", "blocked"].iter().any(|s| step.is("status", s)) || report.behind.contains(id)))
         .map(|(id, step)| (id.clone(), open_tasks(step))).filter(|(_, tasks)| !tasks.is_empty()).collect();
     // Until MAP.md is answered nobody knows which steps count: answering is the one thing to do.
-    if unanswered(project) {
+    if project.is_unanswered() {
         report.missed.clear();
         report.behind.clear();
         report.not_started.clear();
@@ -94,6 +94,12 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     }
     not_started.sort_by(|a, b| (phase_of(a), rank(blueprint, key, a)).cmp(&(phase_of(b), rank(blueprint, key, b))));
     report
+}
+
+/// The blueprint's steps that count when only those that fit the project do, whatever `steps` in MAP.md says.
+pub fn fitting<'a>(blueprint: &'a Blueprint, project: &Project) -> Vec<&'a String> {
+    let scope = Scope::fitted(blueprint, project, &mut Report::default());
+    blueprint.ids().filter(|id| scope.counts(id)).collect()
 }
 
 /// Where a report line comes in its list: the map's own head, key steps, the most damaging to skip first, what is hard to
@@ -120,10 +126,6 @@ fn is_first(blueprint: &Blueprint, id: &str) -> bool {
 
 fn open_tasks(step: &Document) -> Vec<String> {
     tasks(step.section("Tasks")).into_iter().filter(|task| !task.done).map(|task| task.text).collect()
-}
-
-fn unanswered(project: &Project) -> bool {
-    project.head.as_ref().is_some_and(|head| head.is("situation", ASK))
 }
 
 /// The step a report line is about: `id`, `id: what` or `id (what)`.
@@ -177,7 +179,7 @@ pub fn to_review(blueprint: &Blueprint, project: &Project, report: &Report) -> V
 pub fn release(blueprint: &Blueprint, project: &Project) -> Report {
     let mut report = check(blueprint, project);
     report.unreviewed.append(&mut report.review_later);
-    if unanswered(project) { return report }
+    if project.is_unanswered() { return report }
     let scope = Scope::new(blueprint, project, &mut Report::default()).at_least(DEPLOYMENT);
     let why = |text: &str| Some(first_sentence(text)).filter(|s| !s.is_empty()).unwrap_or("no reason written".into());
     // A file check cannot read or place fails on its own already.
@@ -290,26 +292,32 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
         report.invalid.push(format!("map/MAP.md: {problem}"));
         return;
     }
-    let unanswered = unanswered(project);
-    if unanswered {
-        report.gaps.push("MAP: not answered yet; run nomiss scan: it shows the types and features the code has, and has the questions for the user that set stage, situation and began".into());
+    if project.is_unanswered() {
+        report.gaps.push("MAP: not answered yet; run nomiss scan: it shows the types and features the code has, and has the questions for the user that set stage, steps, situation and began".into());
     }
     if read(&project.map_dir().join("MAP.md")).contains(DESCRIBE_ME) {
         report.gaps.push("MAP: still says \"What this project is\"; write what it is, who uses it, whether it is live".into());
     }
+    // With every step on the map, what it ships and does leaves none out.
+    let limited = !project.is_unanswered() && !project.holds_all();
     if let Some(known) = &blueprint.known_types
         && project.head.is_some()
-        && !unanswered
+        && limited
         && project.types().is_empty()
     {
         report.gaps.push(format!("MAP: types is empty; list what it ships, any of: {}", known.join(", ")));
     }
     if let Some(known) = &blueprint.known_features
         && project.head.is_some()
-        && !unanswered
+        && limited
         && project.features().is_none()
     {
         report.gaps.push(format!("MAP: features is not set; list what the product does, any of: {}, or features: [] for none", known.join(", ")));
+    }
+    if let Some(steps) = project.head.as_ref().and_then(|head| head.text("steps"))
+        && !["all", "fit"].contains(&steps.as_str())
+    {
+        report.gaps.push(format!("MAP: steps is \"{steps}\"; set it to all (every step counts) or fit (only those that fit the types, features and situation)"));
     }
     if let Some(review) = project.head.as_ref().and_then(|head| head.text("review"))
         && !["all", "key", "none"].contains(&review.as_str())
@@ -338,7 +346,7 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
 fn check_growth(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     let types = Some(project.types()).filter(|types| !types.is_empty());
     let (features, situation) = (project.features(), project.situation());
-    if types.is_none() && features.is_none() && situation.is_none() { return }
+    if types.is_none() && features.is_none() && situation.is_none() || project.holds_all() { return }
     let (Some(found), Some(head)) = (scan(&project.dir), &project.head) else { return };
     let without = head.list("without");
     // Whether any step counts with the word that does not count without it.
@@ -384,7 +392,7 @@ fn check_phase_files(blueprint: &Blueprint, project: &Project, report: &mut Repo
 
 fn check_unopened(scope: &Scope, report: &mut Report) {
     let (blueprint, project) = (scope.blueprint, scope.project);
-    let ids: BTreeSet<&String> = blueprint.planned.iter().chain(blueprint.steps.keys()).collect();
+    let ids: BTreeSet<&String> = blueprint.ids().collect();
     for id in ids.into_iter().filter(|id| scope.counts(id)) {
         match project.steps.get(id) {
             None if scope.due(id) => report.missed.push(id.clone()),

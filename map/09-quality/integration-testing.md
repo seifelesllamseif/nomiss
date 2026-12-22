@@ -28,3 +28,4 @@ Tests run the commands against map folders and small git repositories built on d
 - tests/install.rs runs a nomiss installed outside the checkout, with a git of its own that answers for GitHub, so the daily look for a newer release is tested without going online (not on Windows, where that git cannot stand in).
 - ci.yml also fails when the release build passes 2 MB. The integration tests run as before.
 - tests/working.rs runs `nomiss working` and `nomiss review` on small repositories: what a task in words finds, what `--done` says is missing, and what a reviewer gets after the code changed.
+- tests/server.rs also starts a stand-in agent through the server: it asks, is answered, goes on to the next step, fails, is stopped, and ends with nomiss.

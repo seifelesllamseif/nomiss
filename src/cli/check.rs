@@ -1,4 +1,4 @@
-use crate::check::{LOOK_BACK, Report, check, release, step_of};
+use crate::check::{LOOK_BACK, Report, check, fitting, release, step_of};
 use crate::helpers::text::cut;
 use crate::store::{Blueprint, Project};
 use serde_json::{Map, Value, json};
@@ -58,9 +58,12 @@ pub fn run(dir: &Path, as_json: bool, before_release: bool) -> i32 {
         if !report.not_yet.is_empty() {
             println!("\nNOT YET ({}): these fit the project but wait until it grows. Once one of these is true, add its word to situation in map/MAP.md\n  {}\n  (nomiss check --json lists each step)", report.not_yet.len(), openers(&blueprint, &report.not_yet).join("\n  "));
         }
-        let has_line = project.head.as_ref().is_none_or(|head| head.get("situation").is_some());
-        if !has_line && !(report.missed.is_empty() && report.behind.is_empty()) {
-            println!("\nEVERY STEP COUNTS: map/MAP.md has no situation line. nomiss scan has a few questions for the user; from the answers, steps that do not fit yet wait until the project grows");
+        if (project.holds_all() || project.situation().is_none()) && !(report.missed.is_empty() && report.behind.is_empty()) {
+            let fit = match project.situation() {
+                Some(_) => format!("{} fit what map/MAP.md says of the project. With steps: fit only those count, and the others wait until it grows; that is the user's to decide", fitting(&blueprint, &project).len()),
+                None => "nomiss scan has a few questions for the user; the answers say which fit, and with steps: fit the others wait until the project grows".into(),
+            };
+            println!("\nEVERY STEP COUNTS ({}): {fit}", blueprint.ids().count());
         }
         if report.is_clean() {
             println!("map is current");

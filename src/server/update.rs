@@ -65,6 +65,9 @@ pub fn status(mut stream: TcpStream, fresh: bool) -> io::Result<()> {
 
 /// POST /api/update: runs `nomiss update`, then starts the new nomiss in this one's place with the same arguments.
 pub fn run(mut stream: TcpStream) -> io::Result<()> {
+    if super::run::is_working() {
+        return respond(&mut stream, 500, Some("application/json"), &json!({ "output": "An agent is at work on the map. Update once it is done, or stop it first." }).to_string());
+    }
     let exe = env::current_exe()?;
     let out = Command::new(&exe).arg("update").output()?;
     let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));

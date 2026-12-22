@@ -5,6 +5,7 @@ use crate::activity;
 use crate::check::{behind_on, check, uncommitted};
 use crate::helpers::fs::write_in;
 use crate::helpers::path::user_home;
+use crate::server::FROM_THE_MAP;
 use crate::store::{Blueprint, Project};
 use serde_json::{Value, json};
 use std::io::{self, Read};
@@ -27,8 +28,9 @@ pub fn stop(host: &str) -> i32 {
 }
 
 fn reason(event: &Value) -> Option<String> {
-    // One nudge per stop: a turn a stop hook already continued, or one Cursor already followed up, may end.
-    if event["stop_hook_active"] == true || event["loop_count"].as_u64().unwrap_or(0) > 0 || event["status"].as_str().is_some_and(|s| s != "completed") {
+    // One nudge per stop: a turn a stop hook already continued, or one Cursor already followed up, may end. An agent the
+    // map started may end its turn to ask.
+    if std::env::var_os(FROM_THE_MAP).is_some() || event["stop_hook_active"] == true || event["loop_count"].as_u64().unwrap_or(0) > 0 || event["status"].as_str().is_some_and(|s| s != "completed") {
         return None;
     }
     let cwd = event["cwd"].as_str().or_else(|| event["workspace_roots"][0].as_str()).map_or_else(|| PathBuf::from("."), PathBuf::from);

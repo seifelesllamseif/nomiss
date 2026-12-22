@@ -1,8 +1,12 @@
 pub mod actions;
 mod http;
+mod programs;
 mod routes;
+mod run;
 mod update;
 mod watch;
+
+pub use programs::FROM_THE_MAP;
 
 use crate::assets;
 use crate::helpers::path::basename;
@@ -16,7 +20,7 @@ use watch::Clients;
 pub fn serve(project: PathBuf, port: u16) -> ! {
     let listener = bind(port, &project);
     let address = listener.local_addr().map_or(port, |a| a.port());
-    println!("nomiss map for {}: http://127.0.0.1:{address}  (live)", basename(&project));
+    println!("nomiss map for {}: {}  (live)", basename(&project), link(address, &project));
     let clients: Clients = Arc::default();
     let watched = watch::Watched { map: project.join("map"), blueprint: assets::home().join("blueprint"), activity: crate::activity::file(&project).unwrap_or_default() };
     watch::start(watched, clients.clone());
@@ -29,6 +33,11 @@ pub fn serve(project: PathBuf, port: u16) -> ! {
     std::process::exit(1)
 }
 
+/// The map's address, with the key that lets a page start an agent.
+fn link(port: u16, project: &Path) -> String {
+    format!("http://127.0.0.1:{port}{}", run::key(project).map_or(String::new(), |key| format!("/#k={key}")))
+}
+
 /// The first free port from `port` on. A port already showing this project ends here with its link, so one map
 /// gets one server; a port held by another map or program is named, so nobody opens the wrong page.
 fn bind(port: u16, project: &Path) -> TcpListener {
@@ -38,7 +47,7 @@ fn bind(port: u16, project: &Path) -> TcpListener {
         }
         match served_project(p) {
             Some(other) if Path::new(&other).canonicalize().ok() == project.canonicalize().ok() => {
-                println!("nomiss map for {} is already served: http://127.0.0.1:{p}  (live)", basename(project));
+                println!("nomiss map for {} is already served: {}  (live)", basename(project), link(p, project));
                 std::process::exit(0)
             }
             Some(other) => println!("port {p} shows the nomiss map for {}, trying the next one", basename(Path::new(&other))),

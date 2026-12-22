@@ -37,8 +37,8 @@ pub fn run(dir: &Path, agents: bool) -> i32 {
     if !link_skill() {
         code = 1;
     }
-    if Project::load(dir).head.is_some_and(|head| head.is("situation", ASK)) {
-        println!("next: ask your agent to fill the map. nomiss scan reads the code and has a few questions for you, so it starts with the steps that fit");
+    if Project::load(dir).is_unanswered() {
+        println!("next: run nomiss serve to see the map and start an agent on it, or ask yours to fill it. It holds every step; nomiss scan suggests the ones that fit");
     }
     code
 }
@@ -92,7 +92,7 @@ fn write_head(dir: &Path) -> io::Result<()> {
     }
     let types = Blueprint::installed().known_types.unwrap_or_default().join(", ");
     let name = package_name(dir).unwrap_or_else(|| basename(dir));
-    write_in(dir, &head, &format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\ntypes: []   # what it ships, any of: {types}\nsituation: {ASK}   # who uses it and what hangs on it: nomiss scan reads the code and has the questions for the user\nreview: all   # every done step, and every key step left out, counts once someone who did not do the work checks it; key or none to relax\n---\n\n# {name}\n\n{DESCRIBE_ME}\n"))?;
+    write_in(dir, &head, &format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\nsteps: all   # every step counts; fit: only those that fit the lines below, and the others join as the project grows\ntypes: []   # what it ships, any of: {types}\nsituation: {ASK}   # who uses it and what hangs on it: nomiss scan reads the code and has the questions for the user\nreview: all   # every done step, and every key step left out, counts once someone who did not do the work checks it; key or none to relax\n---\n\n# {name}\n\n{DESCRIBE_ME}\n"))?;
     println!("created {}", head.display());
     Ok(())
 }

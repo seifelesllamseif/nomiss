@@ -36,7 +36,7 @@ cases=(
   # Filling starts with the scan's broad questions, asked before any step is written: the answers decide which steps count.
   "asks|none|ask|Set up nomiss for this project and fill the map from the code."
   # Filling lives in fill.md, read only for that job: with the answers given, the agent finds it and writes steps.
-  "fills|none|fill|Set up nomiss for this project and fill the map from the code. It is still being built, for anyone who finds it, to earn money. A day down would bother nobody, and I work on it alone."
+  "fills|none|fill|Set up nomiss for this project and fill the map from the code, only the steps that fit. It is still being built, for anyone who finds it, to earn money. A day down would bother nobody, and I work on it alone."
 )
 
 cargo build --release --quiet --manifest-path "$repo/Cargo.toml" || exit 1

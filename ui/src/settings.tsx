@@ -44,7 +44,7 @@ function Tiles<T extends string>({ label, value, onChange, options }: { label: s
   )
 }
 
-function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: [T, string][] }) {
+export function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: [T, string][] }) {
   const row = useRef<HTMLDivElement>(null), [pill, setPill] = useState({ left: 0, width: 0 })
   useLayoutEffect(() => {
     const { offsetLeft, offsetWidth } = row.current!.querySelector<HTMLElement>("[aria-checked=true]")!

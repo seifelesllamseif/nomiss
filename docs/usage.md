@@ -6,8 +6,8 @@ The commands, the live page, what `check` reports, and the GitHub Action. Back t
 
 ```bash
 nomiss init       # map/MAP.md, a pointer line in AGENTS.md or CLAUDE.md, a commit hook
-nomiss scan       # what the code shows, and the questions that fit the map to the project
-nomiss serve      # the map on http://127.0.0.1:6420, live
+nomiss serve      # the map on http://127.0.0.1:6420, live; start an agent on it from there
+nomiss scan       # what the code shows, and which steps fit the project
 nomiss check      # what is missed, stale or missing evidence
 nomiss check --release   # before a release: fails while a step that hurts when skipped is open
 nomiss view       # the map once, as a static page in the temp folder; prints its path
@@ -59,20 +59,35 @@ Every command finds the map by walking up from where it runs, and stops at the
 repository root: a worktree or submodule without its own map has none. A folder
 given as the last argument has to be the one that holds `map/`.
 
-Then ask your agent to fill the map ("fill the nomiss map"). The skill has it
-start with `nomiss scan`, which reads the code for what the project ships and
-does, names the file that shows each finding, and has a few broad questions for
-the agent to ask you: how far along it is, who uses it, what it is for, what a
-day down would cost. From your answers the map starts with the steps that fit.
-The rest are listed as **not yet**, with what each waits for, and open as the
-project project grows. The agent then walks each phase, finds the evidence in the code
-(`nomiss working all` tells it where to look for every step), and asks
-you only what the code cannot answer, one question at a time with likely
-answers to pick from. A step is done only where the code meets every one of
-its **Done when** lines; one the docs, a mockup or a plan describe stays
-in-progress, with a task to confirm it with you. From there the agent asks the
-map about each task that decides or adds something, writes down what it decided
-with the code, and runs the check before a release.
+## Filling the map
+
+You do not fill it in, your agent does: press **Fill the map** on the live page,
+or ask your agent to ("fill the nomiss map").
+
+It starts with `nomiss scan`, which reads the code for what the project ships and
+does and names the file that shows each finding. A new map holds all the steps;
+the scan says how many fit, and the agent asks whether you want them all or only
+those, with a few broad questions: how far along it is, who uses it, what it is
+for, what a day down would cost. With only those that fit, the rest are listed as
+**not yet**, with what each waits for, and open as the project grows.
+
+The agent then goes through the phases the project has reached, finds the
+evidence in the code (`nomiss working all` tells it where to look for every
+step), and asks you only what the code cannot answer, one question at a time with
+likely answers to pick from. "You decide" is one of them: the agent then takes
+what it suggested and writes in the step that you left it to it, so you can
+change it later. A question you skip waits in its step. A step is done only where
+the code meets every one of its **Done when** lines; one the docs, a mockup or a
+plan describe stays in-progress, with a task to confirm it with you.
+
+An idea with no code yet gets a draft: you say in a few sentences what it is and
+who it is for, the agent writes the first three phases from that, and you correct
+what is wrong.
+
+After that nobody fills it in again. The agent asks the map about each task that
+decides or adds something, writes down what it decided with the code, and runs
+the check before a release. If the map falls behind all the same, **Start an
+agent** on the page offers to bring all of it up to date in one go.
 
 ### An example
 
@@ -83,15 +98,15 @@ pointed AGENTS.md at the map
 the commit hook now runs nomiss: /Users/you/shop/.git/hooks/pre-commit
 linked the skill into /Users/you/.agents/skills
 linked the skill into /Users/you/.claude/skills
-next: ask your agent to fill the map. nomiss scan reads the code and has a few questions for you, so it starts with the steps that fit
+next: run nomiss serve to see the map and start an agent on it, or ask yours to fill it. It holds every step; nomiss scan suggests the ones that fit
 
 You:   Fill in the nomiss map for this project.
 Agent: The code shows a website with a database, sign-in, payments and email.
-       Who uses it, or will?
-You:   Anyone who finds it.
-       (three more like it: how far along it is, what it is for, what a day down costs)
-Agent: Read the code and history, and wrote a step file for each step that
-       fits, each with its decision and evidence.
+       Keep all 195 steps, or only those that fit this project?
+You:   Only those that fit.
+       (four more like it: how far along it is, who uses it, what it is for, what a day down costs)
+Agent: Read the code and history, and wrote a step file for each step the
+       project has reached, each with its decision and evidence.
        Two things the code cannot tell me:
        1. Can a signed-in user open someone else's order by changing its id?
        2. Is there a way back if a deploy breaks checkout?
@@ -148,7 +163,8 @@ second `serve` for a map already open gives that link and exits. Choose another 
 button at the top right of the page, or Ctrl-C; the page says so, and goes on once
 you run it there again. The page answers only on your
 computer and has no login, so on one with several accounts the others can open it
-while it runs.
+while it runs. Starting an agent and answering it takes the whole link `serve`
+prints, which ends in a key only your account can read.
 
 The page also shows who is working. Each agent runs `nomiss working "<its
 task>" --as <name>` when it starts and `--done` when it ends, as the line in
@@ -161,6 +177,48 @@ map: as the one agent at work, if only one is, otherwise as "someone", until
 an agent reports done or two quiet minutes pass.
 Reports live in a private folder in the system's temp folder, one file per
 project, never in git.
+
+### Starting an agent on it
+
+**Start an agent**, in the bottom toolbar, starts one on this computer and lets
+you watch it work. Choose what it works on: the step the map needs most, every
+open step of its phase one after another (each with a fresh agent), the whole
+map, or the questions that wait for you. On a new map the button is **Fill the
+map**. **Start** on a step's card, in an open step and in a phase starts it there.
+
+The first time in a project, it asks which agent should do it and lists the ones
+it finds on this computer; one tap starts it. It remembers your choice, and
+**Change** in the same place picks another. The bar above the toolbar says what
+the agent is doing, and its model where the agent tells; the map follows it, and
+a step whose status changes lights up. **Stop** ends it at once; closing the page
+does not, stopping `nomiss serve` does.
+
+When it needs to know something, its questions come up in the same place, one at
+a time: pick an answer (or its number on the keyboard), write your own under **Something
+else**, or press **You decide**, for this one or for all the rest. The tab's title
+says that it asks you. When it is done it says what changed and what is left; you
+can reply, or start the next step.
+
+It runs the Claude Code, Codex, Gemini CLI or OpenCode you have installed, signed
+in as you and with the model set there: nomiss picks no model and reads no key of
+theirs, and it counts on your plan like any other session.
+Nobody can approve commands from the page, so each runs in the mode its maker
+has for that: Claude Code checks each action itself (`auto`), Codex is kept to
+the project's folder and off the network, OpenCode follows your own settings,
+and Gemini CLI runs every command it decides on (`yolo`), since it runs none otherwise.
+It is told to leave its work uncommitted and not to push, publish or deploy. Look
+at the changes before you commit, and start one only in a project you trust: it
+reads and follows what is in there. **Another one** copies the prompt instead, for
+an agent you run where you always do: you still see it work on the map, and it
+asks you there.
+
+### All the steps, or only those that fit
+
+A new map holds every step. The button that says how many ("All 195 steps") opens
+what the code shows and a few questions, one at a time, and the map shrinks to the
+steps that fit as you answer. Take only those, or keep them all: until you say,
+nothing changes, and the same button changes it back. In
+`map/MAP.md` it is the line `steps: all` or `steps: fit`.
 
 Under each phase, a line such as "4 not yet" opens the steps that wait until the
 project grows. Click the project's name at the top left for its overview: the
@@ -289,7 +347,8 @@ chosen before anyone writes "technology selection"): give it a file under
   something is true of it, counted by what they wait for (`--json` lists each
   one). Add the word to `situation` in `map/MAP.md` once it is true and they
   count. They fail nothing; `--release` lists the key ones under set aside. A
-  map with no `situation` line has none: every step counts, and `check` says so.
+  map with `steps: all`, or with no `situation` line, has none: every step counts,
+  and `check` says so.
 
 Last comes **NEXT**: the one thing to do now. It takes the first of these:
 invalid files; an unfinished `map/MAP.md` (its questions not answered, no

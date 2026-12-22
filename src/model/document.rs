@@ -59,20 +59,35 @@ impl Document {
     }
 }
 
+/// Where the frontmatter holds a key's value: a list, a word or a number, without the note after it.
+fn value_at(text: &str, key: &str) -> Option<std::ops::Range<usize>> {
+    let value = regex::Regex::new(&format!(r"(?m)^{key}:[ \t]*(\[[^\]\r\n]*\]|[\w-]*)")).ok()?.captures(text)?.get(1)?.range();
+    (re!(r"(?m)^---").find_iter(&text[..value.start]).count() == 1).then_some(value)
+}
+
 /// Puts a word in a frontmatter list or takes it out, and leaves every other character as it was. None when the
 /// frontmatter has no such line.
 pub fn set_in_list(text: &str, key: &str, word: &str, on: bool) -> Option<String> {
-    let line = regex::Regex::new(&format!(r"(?m)^{key}:[ \t]*(\[[^\]\r\n]*\]|[\w-]*)")).ok()?;
-    let value = line.captures(text)?.get(1)?;
-    if re!(r"(?m)^---").find_iter(&text[..value.start()]).count() != 1 {
-        return None;
-    }
-    let mut words = if value.as_str().starts_with('[') { Value::parse(value.as_str()).list() } else { vec![] };
+    let at = value_at(text, key)?;
+    let value = &text[at.clone()];
+    let mut words = if value.starts_with('[') { Value::parse(value).list() } else { vec![] };
     words.retain(|have| have != word);
     if on {
         words.push(word.to_string());
     }
-    Some(format!("{}[{}]{}", &text[..value.start()], words.join(", "), &text[value.end()..]))
+    Some(format!("{}[{}]{}", &text[..at.start], words.join(", "), &text[at.end..]))
+}
+
+/// Sets a frontmatter line, or adds it as the last one, and leaves every other character as it was. None without a
+/// frontmatter.
+pub fn set_line(text: &str, key: &str, value: &str) -> Option<String> {
+    if let Some(at) = value_at(text, key) {
+        return Some(format!("{}{value}{}", &text[..at.start], &text[at.end..]));
+    }
+    let (meta, _) = split_meta(text)?;
+    let end = meta.as_ptr() as usize - text.as_ptr() as usize + meta.len();
+    let eol = if meta.contains("\r\n") { "\r\n" } else { "\n" };
+    Some(format!("{}{key}: {value}{eol}{}", &text[..end], &text[end..]))
 }
 
 pub fn body(text: &str) -> String {

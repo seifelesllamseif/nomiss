@@ -15,6 +15,7 @@ import LiquidVoice from "@/components/pinui/LiquidVoice"
 import { face } from "@/avatar"
 import { cn, plural } from "@/lib/utils"
 import { Switch } from "@/settings"
+import { StartHere } from "@/run"
 import { StatusIcon } from "@/status"
 import { DATA, LOOK_BACK, P, STATUS, canWrite, write, linkTo, links, local, removeLocal, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Status, type Step, type Version } from "@/data"
 
@@ -254,6 +255,7 @@ function Dictate({ id, open, onClose }: { id: string; open: boolean; onClose: ()
   )
 }
 
+
 function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (t: Tab) => void; onOpen: (id: string) => void }) {
   const ph = phaseOf(step.id)
   const p = step.project
@@ -306,7 +308,10 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
       </nav>
       <div key={tab} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">
         <TabsContent value="decision">
-          <Pane title="Decision" action={canWrite && p && !step.local && <Tip label="Dictate a note" side="bottom" offset={6}><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => setTalking(true)}><Mic /></Button></Tip>}>
+          <Pane title="Decision" action={<div className="flex items-center gap-2">
+            {canWrite && p && !step.local && <Tip label="Dictate a note" side="bottom" offset={6}><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => setTalking(true)}><Mic /></Button></Tip>}
+            <StartHere id={step.id} />
+          </div>}>
             {p?.sections.length ? <>
               {p.sections.filter(([k]) => k === "Decision").map(([k, v]) => (
                 <Row key={k} title="" stack><Html html={v} className="text-lg leading-8 text-foreground [&_p:first-child]:text-xl [&_p:first-child]:leading-9 [&_p:first-child]:font-medium" /></Row>
@@ -410,7 +415,7 @@ function PhaseView({ id, tab = "steps", onTab, onOpen }: { id: string; tab?: str
       </nav>
       <div key={tab} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">
         <TabsContent value="steps">
-          <Pane title="Steps">
+          <Pane title="Steps" action={ph.skipped == null && <StartHere id={ph.id} />}>
             <Row title="" stack>{ph.items.length ? <div className="-mx-2 grid">{ph.items.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} />)}</div> : <Empty>Nothing here counts for this project yet.</Empty>}</Row>
           </Pane>
         </TabsContent>

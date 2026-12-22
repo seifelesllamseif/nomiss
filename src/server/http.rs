@@ -4,7 +4,7 @@ use std::net::TcpStream;
 use std::time::Duration;
 
 const MAX_HEAD: usize = 64 << 10;
-pub const MAX_BODY: usize = 10_000;
+pub const MAX_BODY: usize = 64 << 10;
 
 pub struct Request {
     pub method: String,

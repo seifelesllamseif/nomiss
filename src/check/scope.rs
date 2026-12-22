@@ -21,6 +21,12 @@ pub struct Scope<'a> {
 
 impl<'a> Scope<'a> {
     pub fn new(blueprint: &'a Blueprint, project: &'a Project, report: &mut Report) -> Self {
+        let scope = Self::fitted(blueprint, project, report);
+        if project.holds_all() { Scope { types: vec![], features: None, situation: None, began: 1, ..scope } } else { scope }
+    }
+
+    /// Only the steps that fit what MAP.md says of the project, even where it asks for every step.
+    pub fn fitted(blueprint: &'a Blueprint, project: &'a Project, report: &mut Report) -> Self {
         let (types, features, situation) = (project.types(), project.features(), project.situation());
         let situations: Vec<String> = blueprint.situations.iter().map(|(word, _)| word.clone()).collect();
         let known_types = blueprint.known_types.as_deref().unwrap_or(&types);

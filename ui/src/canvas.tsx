@@ -1,14 +1,22 @@
 import { StackIcons } from "@/stack"
 import { PhaseAgents, StepAgents } from "@/agents"
+import { StartPill } from "@/run"
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { Plus } from "lucide-react"
-import { DATA, OPEN, P, STATUS, addStep, canWrite, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, type Status } from "@/data"
+import { DATA, OPEN, P, STATUS, addStep, canWrite, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
 import { TONES, usePrefs } from "@/prefs"
 
 export type Tool = "move" | "hand"
 export type Filter = "all" | "open" | "key"
+
+// The page loads anew on every change to the map: the steps whose status is not what the last load showed.
+const SEEN = "nomiss-seen:" + location.pathname
+const seen: Record<string, Status> = JSON.parse(sessionStorage.getItem(SEEN) ?? "{}")
+const turned = new Set(canWrite ? steps.filter((s) => seen[s.id] && seen[s.id] !== s.status).map((s) => s.id) : [])
+if (canWrite) sessionStorage.setItem(SEEN, JSON.stringify(Object.fromEntries(steps.map((s) => [s.id, s.status]))))
+const TURNED: Partial<Record<Status, string>> = { done: "success", "in-progress": "info", missed: "warning", blocked: "destructive" }
 
 const PER_ROW = 7
 const SPOT = "nomiss-view:" + location.pathname
@@ -29,6 +37,7 @@ function apply(anim = false) {
   if (!world) return
   world.toggleAttribute("data-anim", anim)
   world.toggleAttribute("data-far", z < 0.6)
+  world.toggleAttribute("data-tiny", z < 0.17)
   world.style.transform = `translate(${x}px, ${y}px) scale(${z})`
   world.style.setProperty("--z", String(z))
 
@@ -44,8 +53,8 @@ const useView = () => useSyncExternalStore(subscribe, () => tick)
 
 const clamp = (z: number) => Math.min(4, Math.max(viewport.world ? fitZoom() * 0.8 : 0.05, 0.05, z))
 const area = () => {
-  const c = viewport.canvas!, i = viewport.inset
-  return { x: i.left, y: i.top, w: c.clientWidth - i.left - i.right, h: c.clientHeight - i.top - i.bottom }
+  const c = viewport.canvas!, i = viewport.inset, above = document.getElementById("above")?.offsetHeight ?? 0
+  return { x: i.left, y: i.top, w: c.clientWidth - i.left - i.right, h: c.clientHeight - i.top - i.bottom - above }
 }
 export function zoomAt(z: number, px?: number, py?: number, anim = false) {
   const a = area()
@@ -121,9 +130,10 @@ function show(el: Element, anim = false) {
 
 export function goHere() {
   if (!stage) return fitAll()
-  const i = DATA.phases.indexOf(stage), rs = i - (i % PER_ROW)
-  const start = Math.max(rs, Math.min(i - 1, rs + PER_ROW - 3))
-  const bs = DATA.phases.slice(start, start + 3).map((p) => box(col(p.id)!))
+  // The phase before and the one after too, where they can be read.
+  const i = DATA.phases.indexOf(stage), rs = i - (i % PER_ROW), n = area().w < 640 ? 1 : 3
+  const start = n === 1 ? i : Math.max(rs, Math.min(i - 1, rs + PER_ROW - 3))
+  const bs = DATA.phases.slice(start, start + n).map((p) => box(col(p.id)!))
   fit(union(bs), 1, true)
 }
 export function restoreView() {
@@ -255,12 +265,14 @@ function phaseWires(): Wire[] {
   return out
 }
 
-export const World = memo(function World({ selected, filter, onStep, onPhase, onWaiting, version }: {
+export const World = memo(function World({ selected, filter, onStep, onPhase, onWaiting, fits, version }: {
   selected: string | null
   filter: Filter
   onStep: (id: string) => void
   onPhase: (id: string) => void
   onWaiting: (id: string) => void
+  /** Only these are drawn, while the person finds out which steps fit. */
+  fits: Set<string> | null
   version?: string | null
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -307,7 +319,8 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
     const draw = () => setFlow(phaseWires())
     draw()
     document.fonts.ready.then(draw)
-  }, [layout])
+  }, [layout, fits])
+  useEffect(() => { if (fits) fitAll() }, [fits])
 
   useLayoutEffect(() => {
     // A step that does not count yet has no card.
@@ -363,7 +376,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
               className={cn("absolute bottom-full cursor-grab active:cursor-grabbing left-0 flex w-[calc(100%*min(var(--z,1),1))] group-data-far/world:w-[calc((100%+5rem)*min(var(--z,1),1))] origin-bottom-left scale-[calc(1/min(var(--z,1),1))] flex-col items-start gap-1.5 rounded-md pb-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50", outOfScope(ph) && "left-3")}
             >
               <span className="max-w-full text-sm font-medium text-pretty text-muted-foreground group-hover/phase:text-foreground group-data-far/world:line-clamp-3 group-data-far/world:text-[13px] group-data-far/world:leading-4 in-data-hover:text-foreground in-data-selected:text-foreground">
-                {num(ph.num)} {ph.title} <PhaseAgents id={ph.id} />
+                {num(ph.num)} <span className="group-data-tiny/world:hidden">{ph.title}</span> <PhaseAgents id={ph.id} />
               </span>
               <span className="flex max-w-full items-center gap-2 group-data-far/world:hidden">
                 {here && <span className="pulse shrink-0 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">You are here</span>}
@@ -372,15 +385,15 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
                   : <Progress items={ph.items} label={P ? `${n}/${written}` : `${written}/${ph.items.length}`} />}
               </span>
             </button>
-            {ph.items.map((s) => {
+            {ph.items.filter((s) => !fits || fits.has(s.id)).map((s) => {
               const faded = ph.skipped != null || filter === "open" ? !OPEN.has(s.status) : filter === "key" ? !s.key : false
               const unwritten = s.status === "unwritten"
               // Looking at an older version: mark the steps whose status is not what it is now.
               const now = version ? nowOf(s) : null
               const differs = now != null && differsNow(s)
               return (
+                <div key={s.id} className="group/step relative">
                 <button
-                  key={s.id}
                   id={"n:" + s.id}
                   type="button"
                   data-hit
@@ -393,7 +406,9 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
                     "relative flex w-full items-start gap-2 rounded-lg border bg-card px-3 py-2 text-left text-sm text-card-foreground shadow-xs outline-none transition-[opacity,border-color,box-shadow] hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-hover:border-ring data-related:border-info/60 data-selected:border-ring data-selected:ring-3 data-selected:ring-ring/50 data-differs:border-info data-differs:ring-2 data-differs:ring-info/30",
                     unwritten && "border-dashed bg-card/50 text-muted-foreground shadow-none",
                     faded && "bg-transparent text-muted-foreground shadow-none",
+                    turned.has(s.id) && "turned",
                   )}
+                  style={turned.has(s.id) ? { "--turned": `var(--${TURNED[s.status] ?? "muted-foreground"})` } as React.CSSProperties : undefined}
                 >
                   <StatusIcon status={statusOf(s)} className="mt-0.5" />
                   <span className="min-w-0 flex-1 leading-5 wrap-anywhere">
@@ -402,8 +417,10 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
                     {differs && <span className="mt-0.5 flex items-center gap-1 text-xs text-info"><StatusIcon status={now!} className="size-3" />{STATUS[now!]} now</span>}
                   </span>
                   {s.key && <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />}
-                  {canWrite && <StepAgents id={s.id} />}
                 </button>
+                {canWrite && <StepAgents id={s.id} />}
+                {!version && !fits && <StartPill step={s} moved={() => viewport.moved} />}
+                </div>
               )
             })}
             {!outOfScope(ph) && !!ph.waiting?.length && (
@@ -472,7 +489,7 @@ export function Minimap() {
   const c = all(), p = Math.max(c.w, c.h) * 0.05
   const m = { x: c.x - p, y: c.y - p, w: c.w + 2 * p, h: c.h + 2 * p }
   const k = Math.min(168 / m.w, 104 / m.h), W = m.w * k, H = m.h * k
-  const cards = DATA.phases.flatMap((ph) => ph.items.map((s) => box(card(s.id)!)))
+  const cards = [...viewport.world!.querySelectorAll<HTMLElement>("[id^='n:']")].map(box)
   const a = area(), z = viewport.z
 
   const inset = 1.5 / k, v0 = { x: (a.x - viewport.x) / z, y: (a.y - viewport.y) / z }, v1 = { x: v0.x + a.w / z, y: v0.y + a.h / z }

@@ -2,7 +2,7 @@ use super::history::history;
 use super::labels::titleize;
 use super::markdown::to_html;
 use super::step::Steps;
-use crate::check::{Report, check};
+use crate::check::{Report, check, fitting};
 use crate::helpers::fs::read;
 use crate::helpers::path::basename;
 use crate::model::document::body;
@@ -23,6 +23,8 @@ pub fn build(blueprint: &Blueprint, project: Option<&Project>) -> Value {
     data.insert("summary".into(), report.as_ref().map_or(Value::Null, summary));
     data.insert("phases".into(), phases(blueprint, project, &steps).into());
     data.insert("situations".into(), json!(blueprint.situations));
+    data.insert("scope".into(), project.map_or(Value::Null, |p| scope(blueprint, p)));
+    data.insert("next".into(), json!(report.as_ref().and_then(|report| report.next(blueprint)).map(|next| next.step)));
     data.insert("version".into(), env!("CARGO_PKG_VERSION").into());
     Value::Object(data)
 }
@@ -39,6 +41,12 @@ fn about(project: &Project) -> Option<Value> {
         "github": crate::helpers::git::github(&project.dir),
         "situation": project.situation(),
     }))
+}
+
+/// Whether every step counts, whether the user was asked, and how many would count with only those that fit: null until the
+/// project says what it is.
+fn scope(blueprint: &Blueprint, project: &Project) -> Value {
+    json!({ "all": project.holds_all() || project.is_unanswered(), "asked": !project.is_unanswered(), "total": blueprint.ids().count(), "fit": project.situation().map(|_| fitting(blueprint, project).len()) })
 }
 
 fn name(project: &Project) -> String {
@@ -79,8 +87,7 @@ fn blueprint_phase(blueprint: &Blueprint, project: Option<&Project>, steps: &Ste
     let prefix = format!("{name}/");
     let written = blueprint.steps.keys().filter_map(|id| id.strip_prefix(&prefix)).filter(|slug| !listed.iter().any(|l| l == slug)).map(String::from);
     let order: Vec<String> = listed.iter().cloned().chain(written).collect();
-    let types = project.map(Project::types).unwrap_or_default();
-    let features = project.and_then(Project::features);
+    let (types, features) = project.map(Project::limits).unwrap_or_default();
     let (waiting, items): (Vec<Value>, Vec<Value>) = order.iter().cloned().chain(steps.own(name, &order))
         .filter(|slug| {
             let id = format!("{name}/{slug}");

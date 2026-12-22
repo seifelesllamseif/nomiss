@@ -27,7 +27,12 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
 ## Known limits
 
 - The live page has no login. Another account on the same computer can open it
-  while it runs, and change the map from it.
+  while it runs, and change the map from it. Starting an agent, or answering one,
+  takes the key at the end of the link `nomiss serve` prints, which is kept in a
+  file only your account can read.
+- An agent started from the page works as you: it can run commands without asking,
+  as far as its own permission mode allows (docs/usage.md lists them), and it
+  follows what it reads in the project. Start one only in a project you trust.
 - `checksums.txt` is part of the release it describes. It catches a damaged
   download, not a release someone replaced.
 - A folder copied together with its `.git` can name a program (a clean filter)

@@ -877,6 +877,11 @@ fn a_step_waits_until_the_project_grows_into_it() {
     let unanswered = check("situation: ask", &[]);
     assert!(unanswered.failing() && unanswered.missed.is_empty() && unanswered.gaps[0].starts_with("MAP: not answered yet; run nomiss scan"), "{unanswered:?}");
     assert_eq!(check("situation: [user]", &[]).invalid, ["map/MAP.md: situation \"user\" is not one of users, public, team"]);
+    // Kept by the user: every step counts, and the lines that say what the project is leave none out.
+    let all = check("situation: []\nsteps: all\nbegan: [8, web]", &[]);
+    assert_eq!((all.missed.len(), all.not_yet.len(), all.gaps.len(), all.invalid.len()), (5, 0, 0, 0), "{all:?}");
+    assert_eq!(check("situation: []\nsteps: fit", &[]).not_yet, small.not_yet);
+    assert_eq!(check("situation: []\nsteps: some", &[]).gaps, ["MAP: steps is \"some\"; set it to all (every step counts) or fit (only those that fit the types, features and situation)"]);
     // A release says which key steps it goes out without.
     let project = tree(&[("map/MAP.md", &fm("stage: 8\ntypes: [web]\nfeatures: []\nsituation: []", "\n# x\n\nA thing.\n"))]);
     assert!(release(&Blueprint::load(&blueprint), &Project::load(&project)).set_aside.contains(&"08-implementation/help (not yet: users, public)".to_string()));

@@ -89,7 +89,7 @@ pub fn start(watched: Watched, clients: Clients) {
 }
 
 /// A message starting with ":" is an SSE comment: the page ignores it, and a closed page fails the write.
-fn notify(clients: &Clients, message: &str) {
+pub fn notify(clients: &Clients, message: &str) {
     let frame = if message.starts_with(':') { format!("{message}\n\n") } else { format!("data: {message}\n\n") };
     clients.lock().unwrap().retain_mut(|client| client.write_all(frame.as_bytes()).is_ok());
 }

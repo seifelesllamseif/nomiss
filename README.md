@@ -69,10 +69,10 @@ decides something, one answer of two to three thousand
    nomiss serve      # the map on http://127.0.0.1:6420, live
    ```
 
-3. **Ask your agent:** "Fill in the nomiss map for this project." It reads the
-   code, asks you a few broad questions, and starts with the steps that fit; the
-   rest wait until the project grows into them. To see it,
-   "Show me the map." Then run
+3. **Press Fill the map** on that page and pick your agent, or ask it yourself:
+   "Fill in the nomiss map for this project." It reads the code and asks only
+   what it cannot find there; "You decide" is always an answer. The map holds
+   every step, or only those that fit the project now, as you choose. Then run
    `nomiss check` before every merge, `nomiss check --release` before a deploy
    or launch, and `nomiss update` when it says a newer one is out.
 

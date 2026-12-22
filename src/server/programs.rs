@@ -1,0 +1,322 @@
+//! The agent programs the map can start: how each is run without anyone at its prompt, and what it prints as it works.
+//! It is the program the person has, signed in as they are; nomiss reads none of its keys.
+use crate::helpers::text::{collapse, cut};
+use serde_json::Value;
+use std::env;
+use std::io::{self, BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{RecvTimeoutError, channel};
+use std::thread;
+use std::time::Duration;
+
+/// The words that start it (the task on stdin, an event a line on stdout) and that go on with a session. Nobody can
+/// answer a permission prompt here, so each runs in the mode its maker has for that. Add one only after running it on a
+/// project, asking and answering included.
+pub struct Program {
+    pub command: &'static str,
+    pub name: &'static str,
+    pub start: &'static str,
+    pub resume: &'static str,
+}
+
+const PROGRAMS: [Program; 4] = [
+    Program {
+        command: "claude",
+        name: "Claude Code",
+        start: "-p --output-format stream-json --verbose --permission-mode auto --permission-prompts none",
+        resume: "-p --output-format stream-json --verbose --permission-mode auto --permission-prompts none --resume SESSION",
+    },
+    Program {
+        command: "codex",
+        name: "Codex",
+        start: "exec --json --skip-git-repo-check --sandbox workspace-write -",
+        resume: "exec --skip-git-repo-check --sandbox workspace-write resume --json SESSION -",
+    },
+    // Without yolo it runs no command at all here, and in its sandbox it cannot keep the session an answer goes back to.
+    Program {
+        command: "gemini",
+        name: "Gemini CLI",
+        start: "--output-format stream-json --skip-trust --approval-mode yolo",
+        resume: "--output-format stream-json --skip-trust --approval-mode yolo --resume SESSION",
+    },
+    Program { command: "opencode", name: "OpenCode", start: "run --format json", resume: "run --format json --session SESSION" },
+];
+
+/// Those this computer has.
+pub fn found() -> impl Iterator<Item = &'static Program> {
+    PROGRAMS.iter().filter(|program| find(program.command).is_some())
+}
+
+fn find(command: &str) -> Option<PathBuf> {
+    let ends: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat"] } else { &[""] };
+    env::split_paths(&env::var_os("PATH")?).flat_map(|dir| ends.iter().map(move |end| dir.join(format!("{command}{end}")))).find(|file| file.is_file())
+}
+
+/// Tells nomiss's own stop hook that the map started this agent: it was told how to finish, and the hook's reminder
+/// would push the questions it ends its turn with out of its last words.
+pub const FROM_THE_MAP: &str = "NOMISS_FROM_THE_MAP";
+
+impl Program {
+    /// Runs it once with these words. `hold` gets the leash, whose loss ends the program, and `hear` what it printed so
+    /// far, each time there is more; it ends early when `hear` says no.
+    pub fn talk(&self, project: &Path, args: &str, words: String, hold: impl FnOnce(ChildStdin), hear: impl Fn(&Heard) -> bool) -> io::Result<Heard> {
+        let (reader, writer) = io::pipe()?;
+        // The agent runs the nomiss that started it, whichever is installed.
+        let own = env::current_exe()?.parent().map(Path::to_path_buf);
+        let path = env::join_paths(own.into_iter().chain(env::split_paths(&env::var_os("PATH").unwrap_or_default()))).map_err(io::Error::other)?;
+        let file = find(self.command).ok_or(io::ErrorKind::NotFound)?;
+        let mut command = Command::new(file);
+        // A group of its own, so that the helpers it starts itself end with it.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let mut child = command.args(args.split(' ')).current_dir(project).env("PATH", path).env(FROM_THE_MAP, "1")
+            // A map an agent opened has these from it, and they would tie this one to that session.
+            .env_remove("CLAUDECODE").env_remove("CLAUDE_CODE_SESSION_ID").env_remove("CLAUDE_CODE_CHILD_SESSION")
+            .stdin(Stdio::piped()).stdout(writer.try_clone()?).stderr(writer).spawn()?;
+        // It holds our end of the pipe, which would never close.
+        drop(command);
+        let mut helper = leash(&mut child)?;
+        helper.stdin.take().map(hold);
+        let mut stdin = child.stdin.take();
+        thread::spawn(move || stdin.as_mut().map(|stdin| stdin.write_all(words.as_bytes())));
+        let (send, lines) = channel();
+        thread::spawn(move || BufReader::new(reader).split(b'\n').map_while(Result::ok).try_for_each(|line| send.send(line)));
+        let (mut heard, mut gone) = (Heard::default(), false);
+        loop {
+            match lines.recv_timeout(Duration::from_millis(500)) {
+                Ok(line) => {
+                    heard.line(&String::from_utf8_lossy(&line), project);
+                    if !hear(&heard) { break }
+                }
+                Err(RecvTimeoutError::Disconnected) => break,
+                // A program the agent left running can hold the pipe open after it. Its last words may still be on their
+                // way when it is seen gone, so it is over only after another silence.
+                Err(RecvTimeoutError::Timeout) if gone => break,
+                Err(RecvTimeoutError::Timeout) => gone = child.try_wait()?.is_some(),
+            }
+        }
+        let ended = child.wait()?;
+        let _ = helper.kill();
+        let _ = helper.wait();
+        heard.failed |= !ended.success();
+        Ok(heard)
+    }
+}
+
+/// A helper that ends the agent once the pipe to it closes: when the agent is stopped, and also when nomiss itself ends
+/// in any way, so that none goes on where nobody sees it.
+fn leash(agent: &mut Child) -> io::Result<Child> {
+    let id = agent.id();
+    #[cfg(unix)]
+    let mut helper = Command::new("sh");
+    #[cfg(unix)]
+    helper.args(["-c", r#"trap '' INT HUP; read _; kill -TERM "-$0"; for i in 1 2 3 4 5; do sleep 1; kill -0 "-$0" || exit; done; kill -9 "-$0""#, &id.to_string()]);
+    #[cfg(windows)]
+    let mut helper = Command::new("cmd");
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::raw_arg(&mut helper, format!("/C set /p _= & taskkill /T /F /PID {id}"));
+    let held = helper.stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+    if held.is_err() { let _ = agent.kill(); }
+    held
+}
+
+/// What an agent program printed so far.
+#[derive(Default)]
+pub struct Heard {
+    pub session: String,
+    /// The model at work, from the programs that say it.
+    pub model: String,
+    /// What it is doing, in a line.
+    pub now: String,
+    pub said: String,
+    /// The last words with a question in them: a stop hook of the person's own can have it say more after those.
+    pub asked: String,
+    pub error: String,
+    pub failed: bool,
+    /// The message that is still coming in, a piece at a time.
+    pub coming: String,
+    /// Lines that are no events: how a program says that it could not start.
+    pub plain: Vec<String>,
+}
+
+impl Heard {
+    pub fn why(&self) -> String {
+        let said = [self.error.clone(), self.said.clone(), self.plain.join("\n")].into_iter().find(|text| !text.trim().is_empty()).unwrap_or("it ended without a word".into());
+        // Some hand on the answer of the model's server as it came.
+        let inner = re!(r#""message":\s*("(?:[^"\\]|\\.)+")"#).captures(&said).and_then(|found| serde_json::from_str(&found[1]).ok());
+        cut(&inner.unwrap_or(said), 1500)
+    }
+
+    fn line(&mut self, line: &str, project: &Path) {
+        let Ok(event) = serde_json::from_str::<Value>(line) else {
+            if !line.trim().is_empty() && !line.starts_with("YOLO mode is enabled") { self.plain.push(line.to_string()) }
+            if self.plain.len() > 12 { self.plain.remove(0); }
+            return;
+        };
+        let session = ["session_id", "thread_id", "sessionID"].iter().find_map(|key| event[key].as_str());
+        // It goes back on a command line.
+        if let Some(session) = session.filter(|id| re!(r"^[A-Za-z0-9][A-Za-z0-9_-]*$").is_match(id)) {
+            self.session = session.to_string();
+        }
+        // Gemini CLI says "auto" where it picks one itself as it goes.
+        if let Some(model) = event["model"].as_str().filter(|&model| model != "auto") { self.model = cut(model, 60) }
+        let coming = std::mem::take(&mut self.coming);
+        let item = [&event["item"], &event["part"]].into_iter().find(|item| item.is_object()).unwrap_or(&Value::Null);
+        match event["type"].as_str().unwrap_or("") {
+            // Claude Code
+            "assistant" => for part in event["message"]["content"].as_array().into_iter().flatten() {
+                match part["text"].as_str() {
+                    Some(text) if event["parent_tool_use_id"].is_null() => self.say(text),
+                    // One of its own helpers talks to it, not to the person.
+                    Some(_) => {}
+                    None => self.does(part["name"].as_str().unwrap_or(""), &part["input"], project),
+                }
+            },
+            "result" => {
+                self.failed = event["is_error"] == true || event["status"] == "error";
+                if let Some(text) = event["result"].as_str() { self.said = text.trim().to_string() }
+                if let Some(text) = event["error"]["message"].as_str() { self.error = text.to_string() }
+            }
+            // Codex
+            "item.started" | "item.completed" => match item["text"].as_str().filter(|_| item["type"] == "agent_message") {
+                Some(text) => self.say(text),
+                None => self.does("", if item["changes"].is_array() { &item["changes"][0] } else { item }, project),
+            },
+            "turn.failed" => (self.failed, self.error) = (true, event["error"]["message"].as_str().unwrap_or("").to_string()),
+            "error" => self.error = ["/message", "/error/data/message", "/error/message", "/error/name"].iter().find_map(|at| event.pointer(at)?.as_str()).unwrap_or("").to_string(),
+            // OpenCode
+            "text" => self.say(item["text"].as_str().unwrap_or("")),
+            "tool_use" if item.is_object() => self.does(item["tool"].as_str().unwrap_or(""), &item["state"]["input"], project),
+            // Gemini CLI, a message a few words at a time
+            "tool_use" => self.does(event["tool_name"].as_str().unwrap_or(""), &event["parameters"], project),
+            "message" if event["role"] == "assistant" => {
+                self.coming = coming + event["content"].as_str().unwrap_or("");
+                self.say(&self.coming.clone());
+            }
+            _ => {}
+        }
+    }
+
+    fn say(&mut self, text: &str) {
+        if text.trim().is_empty() { return }
+        self.said = text.trim().to_string();
+        self.now = cut(&collapse(text), 140);
+        if !questions(text).1.is_empty() { self.asked = self.said.clone() }
+    }
+
+    /// What a tool call does, in a few words.
+    fn does(&mut self, tool: &str, input: &Value, project: &Path) {
+        let text = |keys: &[&str]| keys.iter().find_map(|key| input[key].as_str()).filter(|text| !text.is_empty());
+        let here = format!("{}{}", project.display(), std::path::MAIN_SEPARATOR);
+        let now = if let Some(said) = text(&["description"]) {
+            said.to_string()
+        } else if let Some(command) = text(&["command"]) {
+            // A line says enough: what runs first, not the script around it.
+            let first = re!(r"\d?[<>]|[;|&\n]").split(command).map(str::trim).find(|part| !part.is_empty() && !part.starts_with("cd ")).unwrap_or("");
+            format!("Runs {}", if re!(r"^[\w./~-]+( |$)").is_match(first) && !re!(r"^(for|while|until|if|case) ").is_match(first) { first } else { "a script" })
+        } else if let Some(file) = text(&["file_path", "filePath", "path"]) {
+            format!("{} {}", if tool.to_ascii_lowercase().starts_with("read") { "Reads" } else { "Writes" }, file.trim_start_matches(&here))
+        } else if let Some(pattern) = text(&["pattern", "query"]) {
+            format!("Looks for {pattern}")
+        } else {
+            return;
+        };
+        self.now = cut(&collapse(&now), 140);
+    }
+}
+
+pub struct Question {
+    pub ask: String,
+    /// More than one answer can be true.
+    pub many: bool,
+    pub answers: Vec<String>,
+}
+
+/// An agent's words apart from its questions: `ASK: <question>`, or `ASK ANY:`, with the answers in the list under it.
+pub fn questions(text: &str) -> (String, Vec<Question>) {
+    let (mut before, mut asks): (Vec<&str>, Vec<Question>) = (vec![], vec![]);
+    for line in text.lines() {
+        if let Some(found) = re!(r"^[\s*#>-]*ASK[ _-]?(ANY)?:[\s*]*(.*?)[\s*]*$").captures(line) {
+            asks.push(Question { ask: found[2].to_string(), many: found.get(1).is_some(), answers: vec![] });
+        } else if let Some(question) = asks.last_mut() {
+            match re!(r"^\s*([-*•]|\d+[.)])\s+(.+?)\s*$").captures(line) {
+                Some(answer) => question.answers.push(answer[2].to_string()),
+                None if question.answers.is_empty() && !line.trim().is_empty() => question.ask = format!("{} {}", question.ask, line.trim()).trim().to_string(),
+                None => {}
+            }
+        } else {
+            before.push(line);
+        }
+    }
+    (before.join("\n").trim().to_string(), asks)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn an_agent_is_understood_whichever_program_it_is() {
+        let hear = |lines: &[&str]| {
+            let mut heard = Heard::default();
+            lines.iter().for_each(|line| heard.line(line, Path::new("/shop")));
+            heard
+        };
+        let claude = hear(&[
+            r#"{"type":"system","subtype":"init","session_id":"a-1","model":"a-model"}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Let me look."},{"type":"tool_use","name":"Grep","input":{"pattern":"rate limit"}}]}}"#,
+            r#"{"type":"assistant","parent_tool_use_id":"t","message":{"content":[{"type":"text","text":"ASK: a helper's own?"}]}}"#,
+        ]);
+        assert_eq!((claude.session.as_str(), claude.now.as_str(), claude.said.as_str(), claude.asked.as_str()), ("a-1", "Looks for rate limit", "Let me look.", ""));
+        assert_eq!(claude.model, "a-model");
+        let ended = hear(&[r#"{"type":"result","subtype":"success","is_error":true,"result":"Not logged in. Please run /login"}"#]);
+        assert!(ended.failed && ended.why().starts_with("Not logged in"));
+        let codex = hear(&[
+            r#"{"type":"thread.started","thread_id":"b_2"}"#,
+            r#"{"type":"item.completed","item":{"type":"agent_message","text":"ASK: Is it live?\n- Yes\n- No"}}"#,
+            r#"{"type":"item.started","item":{"type":"command_execution","command":"cargo test"}}"#,
+        ]);
+        assert_eq!((codex.session.as_str(), codex.now.as_str(), codex.asked.lines().count()), ("b_2", "Runs cargo test", 3));
+        assert_eq!(hear(&[r#"{"type":"turn.failed","error":{"message":"usage limit"}}"#]).why(), "usage limit");
+        let opencode = hear(&[
+            r#"{"type":"tool_use","sessionID":"ses_3","part":{"tool":"bash","state":{"input":{"command":"node --test"}}}}"#,
+            r#"{"type":"text","sessionID":"ses_3","part":{"text":"All pass."}}"#,
+        ]);
+        assert_eq!((opencode.session.as_str(), opencode.said.as_str()), ("ses_3", "All pass."));
+        let gemini = [
+            r#"{"type":"init","session_id":"d-4","model":"auto"}"#,
+            r#"{"type":"message","role":"user","content":"finish it"}"#,
+            r#"{"type":"message","role":"assistant","content":"Let me","delta":true}"#,
+            r#"{"type":"message","role":"assistant","content":" look.","delta":true}"#,
+            r#"{"type":"tool_use","tool_name":"read_file","parameters":{"file_path":"/shop/README.md"}}"#,
+            r#"{"type":"tool_result","status":"success","output":""}"#,
+            r#"{"type":"message","role":"assistant","content":"ASK: Is it live?\n","delta":true}"#,
+            r#"{"type":"message","role":"assistant","content":"- Yes\n- No","delta":true}"#,
+            r#"{"type":"result","status":"success","stats":{}}"#,
+        ];
+        let halfway = hear(&gemini[..5]);
+        assert_eq!((halfway.session.as_str(), halfway.model.as_str(), halfway.said.as_str(), halfway.now.as_str()), ("d-4", "", "Let me look.", "Reads README.md"));
+        let gemini = hear(&gemini);
+        assert_eq!((gemini.said.as_str(), gemini.asked.lines().count(), gemini.failed), ("ASK: Is it live?\n- Yes\n- No", 3, false));
+        let ended = hear(&["YOLO mode is enabled. All tool calls will be automatically approved.", r#"{"type":"result","status":"error","error":{"message":"[API Error: {\"error\":{\"code\":400,\"message\":\"API key not valid.\"}}]"}}"#]);
+        assert!(ended.failed && ended.plain.is_empty() && ended.why() == "API key not valid.");
+        for (command, now) in [("cd map && ls -la 2>/dev/null | head", "Runs ls -la"), ("cat <<'E' > a.md\nx\nE", "Runs cat"), ("mk(){ echo $1; }; mk a", "Runs a script"), ("for f in *; do cat $f; done", "Runs a script")] {
+            assert_eq!(hear(&[&json!({ "type": "tool_use", "part": { "tool": "bash", "state": { "input": { "command": command } } } }).to_string()]).now, now);
+        }
+        // A session goes back on a command line, and what did not start says why in plain text.
+        assert_eq!(hear(&[r#"{"type":"system","session_id":"--settings=x"}"#]).session, "");
+        assert_eq!(hear(&["error: unknown option '--json'"]).why(), "error: unknown option '--json'");
+    }
+
+    #[test]
+    fn questions_come_out_of_an_agents_words() {
+        let (said, asks) = questions("The README says it is live.\n\n**ASK: How far along is it?**\n- Being built\n- Live\n\nASK ANY: What is it for,\nmore than one can be true?\n1. To earn money\n2. A client ordered it\n");
+        let asks: Vec<_> = asks.iter().map(|q| (q.ask.as_str(), q.many, q.answers.join("|"))).collect();
+        assert_eq!(said, "The README says it is live.");
+        assert_eq!(asks, [("How far along is it?", false, "Being built|Live".into()), ("What is it for, more than one can be true?", true, "To earn money|A client ordered it".to_string())]);
+        assert!(questions("Rate limits are in.\n- one\n- two").1.is_empty());
+        assert!(questions("ASKANY: Who may see it?\n- Staff").1[0].many);
+    }
+}

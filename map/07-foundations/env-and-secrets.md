@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-No `.env` files. nomiss needs no variable to run. The ones it or its installers read are listed in docs/usage.md, Environment variables. CI holds one secret, `HOMEBREW_TAP_KEY`; npm publishes through the workflow's OIDC identity with no stored token.
+No `.env` files. nomiss needs no variable to run. The ones it or its installers read are listed in docs/usage.md, Environment variables. CI holds one secret, `HOMEBREW_TAP_KEY`; npm publishes through the workflow's OIDC identity with no stored token. On a user's computer nomiss keeps one key of its own, made at random for each project in its private temp folder: the end of the link `serve` prints.
 
 ## Evidence
 

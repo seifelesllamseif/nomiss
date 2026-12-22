@@ -1,5 +1,7 @@
 use super::{Steps, load_phases, load_steps};
 use crate::assets;
+use crate::helpers::fs::read;
+use crate::helpers::text::first_sentence;
 use crate::model::{Document, Meta, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -50,8 +52,20 @@ impl Blueprint {
         self.steps.get(id).map(|step| &step.meta)
     }
 
+    /// Every step there is, written or only planned.
+    pub fn ids(&self) -> impl Iterator<Item = &String> {
+        self.steps.keys().chain(self.planned.iter().filter(|id| !self.steps.contains_key(*id)))
+    }
+
     pub fn knows(&self, id: &str) -> bool {
         self.steps.contains_key(id) || self.planned.contains(id)
+    }
+
+    /// What a type or a feature is, in the sentence _types.md opens with, so that nobody has to go and read the file.
+    pub fn means(&self, word: &str) -> String {
+        let types = read(&self.dir.join("_types.md"));
+        let said = types.split_once(&format!("- **{word}**: ")).map_or("", |(_, rest)| rest);
+        first_sentence(said.split("\n- **").next().unwrap_or(said))
     }
 
     /// Where the catalog lists tools for a step; the file may not exist.

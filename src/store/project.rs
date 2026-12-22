@@ -39,6 +39,21 @@ impl Project {
         self.head.as_ref().filter(|head| head.has("features")).map(|head| head.list("features"))
     }
 
+    /// Whether every step counts, whatever fits. A new map starts so, and only the user's yes makes it smaller.
+    pub fn holds_all(&self) -> bool {
+        self.head.as_ref().is_some_and(|head| head.is("steps", "all"))
+    }
+
+    /// The types and features that leave steps out, or nothing where every step counts.
+    pub fn limits(&self) -> (Vec<String>, Option<Vec<String>>) {
+        if self.holds_all() { (vec![], None) } else { (self.types(), self.features()) }
+    }
+
+    /// Whether nobody has answered the scan's questions yet.
+    pub fn is_unanswered(&self) -> bool {
+        self.head.as_ref().is_some_and(|head| head.is("situation", ASK))
+    }
+
     /// What is true of the project now, such as `users` or `money`. None until MAP.md says: then every step counts.
     pub fn situation(&self) -> Option<Vec<String>> {
         self.head.as_ref().filter(|head| head.has("situation") && !head.is("situation", ASK)).map(|head| with_users(head.list("situation")))

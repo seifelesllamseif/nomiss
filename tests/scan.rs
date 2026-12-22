@@ -96,7 +96,7 @@ fn the_command_reads_the_code_then_asks_only_what_it_cannot_know() {
     let dir = tree(&[("package.json", r#"{"private": true, "dependencies": {"next": "1"}}"#)]);
     let out = || String::from_utf8(Command::new(env!("CARGO_BIN_EXE_nomiss")).arg("scan").arg(&dir).output().unwrap().stdout).unwrap();
     let outside = out();
-    assert!(outside.contains("not in a git repository") && outside.contains("1. How far along is it?") && outside.contains("5. Who builds it?"), "{outside}");
+    assert!(outside.contains("not in a git repository") && outside.contains("Keep them all, or only those that fit this project?") && outside.contains("2. How far along is it?") && outside.contains("6. Who builds it?"), "{outside}");
     git(&dir, &["init", "-q"]);
     let text = out();
     assert!(text.contains("web: package.json: next") && text.contains("types: [web]") && text.contains("features: []") && !text.contains("without:"), "{text}");

@@ -1,5 +1,9 @@
 //! What a codebase shows about its project: what it ships, what it does, and whether more than one person builds it.
 //! Every finding names the file that shows it, so whoever reads it can look before believing it.
+mod questions;
+
+pub use questions::{QUESTIONS, Question};
+
 use crate::helpers::fs::read;
 use crate::helpers::{git, path::skills};
 use regex::Regex;

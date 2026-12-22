@@ -7,23 +7,33 @@ import { Tip } from "@/tip"
 import { BrushCleaning, ChevronDown, ChevronUp, CircleCheck, CircleDashed, ListChecks, LoaderCircle, LocateFixed } from "lucide-react"
 
 // What agents report with `nomiss working`, and the step files that changed lately, from the live server.
-export type AgentState = "thinking" | "writing" | "done" | "idle"
+export type AgentState = "thinking" | "writing" | "asks" | "done" | "idle"
 export interface Agent { name: string; step: string | null; state: AgentState; at: number }
-interface Report { agent: string; step: string | null; state: "working" | "done"; at: number }
-interface Snap { agents: Agent[]; written: Record<string, number>; now: number }
+interface Report { agent: string; step: string | null; state: "working" | "done" | "stopped"; at: number }
+/** The agent started from this page: at work, or with something to say. */
+export interface Run {
+  agent: string; name: string; model: string; step: string | null; state: "working" | "asks" | "done" | "failed"; now: string; said: string
+  asks: { ask: string; many: boolean; answers: string[] }[]; at: number; of: number; before: [string, string][]; talks: boolean
+}
+interface Started { run: Run | null; programs: { id: string; name: string }[] }
+interface Snap extends Started { agents: Agent[]; written: Record<string, number>; now: number }
 
 const DONE_FOR = 8e3, WRITING_FOR = 8e3, UNREPORTED_FOR = 2 * 60e3, EDITED_FOR = 10 * 60e3, IDLE_AFTER = 15 * 60e3, GONE_AFTER = 2 * 3600e3
 /** Who an edit no agent reported is shown as. */
 const SOMEONE = "someone"
-let raw: { reports: Report[]; written: Record<string, number>; skew: number } = { reports: [], written: {}, skew: 0 }
-let snap: Snap = { agents: [], written: {}, now: Date.now() }
+// What was so before the page reloaded, until the server answers: the map would look still for a moment.
+const RAW = "nomiss-activity"
+let raw: Started & { reports: Report[]; written: Record<string, number>; skew: number } = { reports: [], written: {}, skew: 0, run: null, programs: [], ...(canWrite && JSON.parse(sessionStorage.getItem(RAW) ?? "{}")) }
+let snap: Snap = { agents: [], written: {}, now: Date.now(), run: null, programs: [] }
 const listeners = new Set<() => void>()
 
 function derive() {
   const now = Date.now() + raw.skew
   const agents = raw.reports.flatMap((r): Agent[] => {
     const age = now - r.at, wrote = r.step ? raw.written[r.step] : undefined
-    const state: AgentState | null = r.state === "done" ? (age < DONE_FOR ? "done" : null)
+    const state: AgentState | null = r.state === "stopped" ? null
+      : r.state === "done" ? (age < DONE_FOR ? "done" : null)
+      : raw.run?.state === "asks" && raw.run.agent === r.agent ? "asks"
       : age > GONE_AFTER ? null
       : wrote && wrote >= r.at && now - wrote < WRITING_FOR ? "writing"
       : age > IDLE_AFTER && !(wrote && now - wrote < IDLE_AFTER) ? "idle"
@@ -42,29 +52,35 @@ function derive() {
     if (busy.length === 1 && busy[0].at <= loose[1]) agents[agents.indexOf(busy[0])] = { ...moved, name: busy[0].name }
     else agents.push(moved)
   }
-  snap = { agents, written: Object.fromEntries(Object.entries(raw.written).filter(([, at]) => now - at < EDITED_FOR)), now }
+  snap = { agents, written: Object.fromEntries(Object.entries(raw.written).filter(([, at]) => now - at < EDITED_FOR)), now, run: raw.run, programs: raw.programs }
   listeners.forEach((l) => l())
 }
 
 async function load() {
   try {
     const j = await (await fetch("/activity")).json()
-    raw = { reports: j.agents, written: j.written, skew: j.now - Date.now() }
+    raw = { reports: j.agents, written: j.written, skew: j.now - Date.now(), run: j.run, programs: j.programs }
+    sessionStorage.setItem(RAW, JSON.stringify(raw))
     derive()
   } catch { /* the server stopped; the page says so */ }
 }
 
 if (canWrite) {
+  derive()
   load()
   addEventListener("nomiss-activity", load)
   setInterval(derive, 2000)
 }
 
-const useActivity = () => useSyncExternalStore((l) => (listeners.add(l), () => { listeners.delete(l) }), () => snap)
+export const isBusy = (run: Run | null) => run?.state === "working" || run?.state === "asks"
+export const activity = () => snap
+/** "claude" reports itself so; people know it as Claude Code. */
+export const nameOf = (agent: string) => snap.programs.find((p) => p.id === agent)?.name ?? agent
+export const useActivity = () => useSyncExternalStore((l) => (listeners.add(l), () => { listeners.delete(l) }), () => snap)
 
-export const LABEL: Record<AgentState, string> = { thinking: "Thinking", writing: "Writing", done: "Done", idle: "Quiet" }
+export const LABEL: Record<AgentState, string> = { thinking: "Thinking", writing: "Writing", asks: "Asks you", done: "Done", idle: "Quiet" }
 const ago = (ms: number) => ms < 60e3 ? "just now" : ms < 3600e3 ? `${Math.floor(ms / 60e3)}m ago` : `${Math.floor(ms / 3600e3)}h ago`
-const stepName = (id: string | null) => {
+export const stepName = (id: string | null) => {
   const s = id ? stepById.get(id) : undefined, ph = id ? phaseById.get(id.split("/")[0]) : undefined
   return s && ph ? `${num(ph.num)} ${s.title}` : id ?? "the map"
 }
@@ -89,7 +105,7 @@ export function AgentStar({ state, className }: { state: AgentState; className?:
 }
 
 // The checker sphere: cells on a turning ball, lit by how much they face you.
-const SPIN: Record<AgentState, number> = { idle: 0.25, thinking: 0.9, writing: 2.6, done: 0 }
+const SPIN: Record<AgentState, number> = { idle: 0.25, asks: 0.25, thinking: 0.9, writing: 2.6, done: 0 }
 
 export function PixelSphere({ state, className }: { state: AgentState; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -138,9 +154,9 @@ export function StepAgents({ id }: { id: string }) {
   const edited = written[id] && now - written[id] < WRITING_FOR
   if (!here.length && !edited) return null
   const first = here[0], state = first?.state ?? "writing"
-  const who = here.length > 1 ? `${here.length} agents` : first && first.name !== "agent" ? first.name : ""
+  const who = here.length > 1 ? `${here.length} agents` : first && first.name !== "agent" ? nameOf(first.name) : ""
   return (
-    <span aria-hidden className="agent-pill absolute -top-2.5 right-2 flex items-center gap-1 rounded-full border bg-card py-0.5 ps-1 pe-2 text-[11px] leading-4 shadow-xs">
+    <span aria-hidden className="agent-pill pointer-events-none absolute -top-2.5 right-2 flex items-center gap-1 rounded-full border bg-card py-0.5 ps-1 pe-2 text-[11px] leading-4 shadow-xs">
       <AgentStar state={state} />
       <span className="font-medium">{first ? LABEL[state] : "Edited"}</span>
       {who && <span className="max-w-24 truncate text-muted-foreground">{who}</span>}
@@ -159,15 +175,17 @@ export function PhaseAgents({ id }: { id: string }) {
 // The strip's controls live through the reloads the page does on every map change.
 const STRIP_KEY = "nomiss-strip"
 type StripPrefs = { follow: boolean; list: boolean; cleared: number; min: boolean }
-const savedPrefs = (): StripPrefs => ({ follow: false, list: false, cleared: 0, min: false, ...JSON.parse(sessionStorage.getItem(STRIP_KEY) ?? "{}") })
+let strip: StripPrefs = { follow: false, list: false, cleared: 0, min: false, ...JSON.parse(sessionStorage.getItem(STRIP_KEY) ?? "{}") }
+const setStrip = (p: Partial<StripPrefs>) => { strip = { ...strip, ...p }; sessionStorage.setItem(STRIP_KEY, JSON.stringify(strip)); listeners.forEach((l) => l()) }
+/** Someone who starts an agent wants to see it. */
+export const followAgents = () => setStrip({ follow: true, min: false })
 // One look for every control; a toggle that is on gets a filled background.
 const round = "size-7 rounded-full p-0 text-muted-foreground hover:text-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground [&_svg]:size-3.5"
 
 /** Above the bottom toolbar while agents work: what one of them is doing, taking turns, with follow, the task list, clear and minimize. */
 export function AgentStrip({ onOpen, onFollow }: { onOpen: (id: string) => void; onFollow: (id: string) => void }) {
-  const { agents, now } = useActivity()
-  const [prefs, setPrefs] = useState(savedPrefs)
-  const set = (p: Partial<StripPrefs>) => setPrefs((o) => { const n = { ...o, ...p }; sessionStorage.setItem(STRIP_KEY, JSON.stringify(n)); return n })
+  const { agents, now, run } = useActivity()
+  const prefs = useSyncExternalStore((l) => (listeners.add(l), () => { listeners.delete(l) }), () => strip)
   const busy = agents.filter((a) => a.state !== "idle")
   const listed = agents.filter((a) => a.state === "thinking" || a.state === "writing" || a.at > prefs.cleared)
   const latest = busy.reduce<Agent | undefined>((m, a) => (!m || a.at > m.at ? a : m), undefined)
@@ -180,43 +198,46 @@ export function AgentStrip({ onOpen, onFollow }: { onOpen: (id: string) => void;
   // Following: the canvas goes to the step the latest agent moved to.
   const target = prefs.follow ? latest?.step : undefined
   useEffect(() => { if (target) onFollow(target) }, [target, onFollow])
-  if (!busy.length) return null
-  const a = busy[turn % busy.length]
+  // What the agent started here asks or did takes its place.
+  if (!busy.length || run && run.state !== "working") return null
+  const a = busy[turn % busy.length], own = run?.agent === a.name
   return (
-    <div className={cn("agent-strip absolute bottom-full flex flex-col rounded-t-xl border border-b-0 bg-muted dark:bg-card", prefs.min ? "left-3" : "inset-x-3")}>
+    <div className={cn("agent-strip flex flex-col rounded-t-xl border border-b-0 bg-muted dark:bg-card", prefs.min ? "ms-3 self-start" : "mx-3 self-stretch")}>
       {prefs.list && !prefs.min && (
         <ul className="max-h-[50vh] space-y-1 overflow-y-auto p-1.5 pb-0">
           {listed.map((g) => <AgentTasks key={g.name} agent={g} onOpen={onOpen} />)}
         </ul>
       )}
-      <div className="flex h-9 items-center gap-1 ps-3 pe-1">
-        <button type="button" onClick={() => a.step && onOpen(a.step)} className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <div className="flex min-h-9 items-center gap-1 ps-3 pe-1 max-sm:py-1">
+        <button type="button" onClick={() => a.step && onOpen(a.step)} className="flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <AgentStar state={a.state} />
           {prefs.min ? <span className="text-sm tabular-nums">{plural(busy.length, "agent")} at work</span> : <span key={a.name + a.state} className="agent-strip-text min-w-0 flex-1 truncate">
-            <span className={cn(a.state !== "done" && "shimmer")}>{LABEL[a.state]} {stepName(a.step)}</span>
-            {a.name !== "agent" && <span className="text-muted-foreground"> {a.name}</span>}
+            <span className={cn("max-sm:block max-sm:truncate", a.state !== "done" && "shimmer")}>{LABEL[a.state]} {stepName(a.step)}</span>
+            {own && run.now ? <span className="ms-1 text-muted-foreground max-sm:ms-0 max-sm:block max-sm:truncate max-sm:text-xs"> {run.now}</span> : a.name !== "agent" && <span className="text-muted-foreground"> {nameOf(a.name)}</span>}
           </span>}
+          {own && run.model && !prefs.min && <span className="max-w-48 shrink-0 truncate text-xs text-muted-foreground max-lg:hidden">{run.model}</span>}
+          {own && run.of > 1 && !prefs.min && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">Step {run.at} of {run.of}</span>}
           {busy.length > 1 && !prefs.min && <span className="shrink-0 max-sm:hidden text-xs text-muted-foreground tabular-nums">{(turn % busy.length) + 1}/{busy.length}</span>}
         </button>
         {!prefs.min && <>
           <Tip label={prefs.follow ? "Stop following" : "Follow: the map moves to each step an agent works on"}>
-            <Button variant="ghost" aria-label="Follow the agents" aria-pressed={prefs.follow} onClick={() => set({ follow: !prefs.follow })} className={round}>
+            <Button variant="ghost" aria-label="Follow the agents" aria-pressed={prefs.follow} onClick={() => setStrip({ follow: !prefs.follow })} className={round}>
               <LocateFixed />
             </Button>
           </Tip>
           <Tip label={prefs.list ? "Hide the tasks" : "Show every agent's tasks"}>
-            <Button variant="ghost" aria-label="Tasks" aria-pressed={prefs.list} onClick={() => set({ list: !prefs.list })} className={round}>
+            <Button variant="ghost" aria-label="Tasks" aria-pressed={prefs.list} onClick={() => setStrip({ list: !prefs.list })} className={round}>
               <ListChecks />
             </Button>
           </Tip>
           <Tip label="Clear finished and quiet agents">
-            <Button variant="ghost" aria-label="Clear finished and quiet agents" disabled={!listed.some((g) => g.state === "done" || g.state === "idle")} onClick={() => set({ cleared: now })} className={cn(round, "max-sm:hidden")}>
+            <Button variant="ghost" aria-label="Clear finished and quiet agents" disabled={!listed.some((g) => g.state === "done" || g.state === "idle")} onClick={() => setStrip({ cleared: now })} className={cn(round, "max-sm:hidden")}>
               <BrushCleaning />
             </Button>
           </Tip>
         </>}
         <Tip label={prefs.min ? "Show the agents bar" : "Minimize the agents bar"}>
-          <Button variant="ghost" aria-label={prefs.min ? "Show the agents bar" : "Minimize the agents bar"} onClick={() => set({ min: !prefs.min })} className={round}>
+          <Button variant="ghost" aria-label={prefs.min ? "Show the agents bar" : "Minimize the agents bar"} onClick={() => setStrip({ min: !prefs.min })} className={round}>
             {prefs.min ? <ChevronUp /> : <ChevronDown />}
           </Button>
         </Tip>
@@ -235,7 +256,7 @@ function AgentTasks({ agent, onOpen }: { agent: Agent; onOpen: (id: string) => v
         <summary className="flex h-9 cursor-default list-none items-center gap-2 rounded-lg px-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
           <AgentStar state={agent.state} />
           <button type="button" disabled={!agent.step} onClick={(e) => { e.preventDefault(); if (agent.step) onOpen(agent.step) }} className="min-w-0 flex-1 truncate text-left font-medium hover:underline disabled:no-underline">
-            {stepName(agent.step)}{agent.name !== "agent" && <span className="font-normal text-muted-foreground"> {agent.name}</span>}
+            {stepName(agent.step)}{agent.name !== "agent" && <span className="font-normal text-muted-foreground"> {nameOf(agent.name)}</span>}
           </button>
           {tasks.length > 0 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{done}/{tasks.length}</span>}
           {tasks.length > 0 && <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform -rotate-90 group-open:rotate-0" />}
@@ -258,10 +279,11 @@ function AgentTasks({ agent, onOpen }: { agent: Agent; onOpen: (id: string) => v
 
 /** Top bar: how many agents are working, and on what. */
 export function AgentsButton({ onOpen }: { onOpen: (id: string) => void }) {
-  const { agents, written, now } = useActivity()
+  const { agents, written, now, run } = useActivity()
   const busy = agents.filter((a) => a.state !== "done" && a.state !== "idle")
-  const state: AgentState = agents.some((a) => a.state === "writing") ? "writing" : busy.length ? "thinking" : "idle"
-  const label = busy.length ? `${busy.length} ${busy.length === 1 ? "agent" : "agents"} working` : "No agent working"
+  const asks = busy.some((a) => a.state === "asks")
+  const state: AgentState = asks ? "asks" : agents.some((a) => a.state === "writing") ? "writing" : busy.length ? "thinking" : "idle"
+  const label = asks ? "An agent asks you" : busy.length ? `${busy.length} ${busy.length === 1 ? "agent" : "agents"} working` : "No agent working"
   const edits = Object.entries(written).sort((a, b) => b[1] - a[1])
   const [shown, setShown] = useState(false)
   const go = (id: string) => { setShown(false); onOpen(id) }
@@ -282,7 +304,7 @@ export function AgentsButton({ onOpen }: { onOpen: (id: string) => void }) {
                 <button type="button" disabled={!a.step} onClick={() => a.step && go(a.step)} className="flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50">
                   <PixelSphere state={a.state} className="size-7" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{a.name}</span>
+                    <span className="block truncate font-medium">{nameOf(a.name)}{run?.agent === a.name && run.model && <span className="font-normal text-muted-foreground"> {run.model}</span>}</span>
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">
                       <AgentStar state={a.state} className="size-3" />
                       <span className="truncate">{LABEL[a.state]} {stepName(a.step)}</span>

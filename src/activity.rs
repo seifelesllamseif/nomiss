@@ -16,14 +16,22 @@ pub fn file(project: &Path) -> io::Result<PathBuf> {
     Ok(own_temp("nomiss-activity")?.join(format!("{}.jsonl", name.trim_matches('-'))))
 }
 
+pub enum State<'a> {
+    On(&'a str),
+    Done,
+    /// Ended by the person at the map, or by an error: nothing is done.
+    Stopped,
+}
+
 /// Appends one line; appends from agents running at once do not overwrite each other.
-pub fn report(project: &Path, agent: &str, step: Option<&str>) -> io::Result<()> {
+pub fn report(project: &Path, agent: &str, state: State) -> io::Result<()> {
     let path = file(project)?;
     if fs::metadata(&path).is_ok_and(|m| m.len() > FOLD_PAST_BYTES) {
         let folded: String = current(project).iter().map(|r| format!("{r}\n")).collect();
         fs::write(&path, folded)?;
     }
-    let record = json!({ "agent": agent, "step": step, "state": if step.is_some() { "working" } else { "done" }, "at": now_ms() });
+    let (state, step) = match state { State::On(step) => ("working", Some(step)), State::Done => ("done", None), State::Stopped => ("stopped", None) };
+    let record = json!({ "agent": agent, "step": step, "state": state, "at": now_ms() });
     OpenOptions::new().create(true).append(true).open(&path)?.write_all(format!("{record}\n").as_bytes())
 }
 
@@ -41,11 +49,11 @@ pub fn current(project: &Path) -> Vec<Value> {
     agents.into_iter().map(|(_, r)| r).collect()
 }
 
-/// When the agent's latest piece of work began: the first step it named after it was last done.
+/// When the agent's latest piece of work began: the first step it named after its last one ended.
 pub fn began(project: &Path, agent: &str) -> Option<SystemTime> {
     let text = file(project).and_then(fs::read_to_string).unwrap_or_default();
     let own: Vec<Value> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).filter(|r: &Value| r["agent"] == agent).collect();
-    let first = own.iter().rev().skip_while(|r| r["state"] == "done").take_while(|r| r["state"] != "done").last()?;
+    let first = own.iter().rev().skip_while(|r| r["state"] != "working").take_while(|r| r["state"] == "working").last()?;
     Some(at(first))
 }
 

@@ -103,6 +103,10 @@ whatever is true. `nomiss scan` reads the code and has the questions that set
 this line; `init` writes `situation: ask`, and until they are answered `check`
 asks for that and nothing else. With no such line every step counts.
 
+`steps` says how many of them count: `all`, which is what `init` writes, or `fit`,
+only those that fit the types, features and situation. Only the person's word
+turns `all` into `fit`, on the map or to their agent. With no such line it is `fit`.
+
 `began: [11, web, backend, users]` is for a project that was under way when its
 map began: the phase it was in, and the types, features and situation it had.
 Earlier phases then ask only for their key steps, and for the steps that fit

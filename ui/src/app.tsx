@@ -2,7 +2,7 @@ import type { Tab } from "@/dialogs"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor,
-  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, Route, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, RefreshCw, ChevronsDownUp, ChevronsUpDown } from "lucide-react"
+  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, Route, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, RefreshCw, ChevronsDownUp, ChevronsUpDown, ListFilter, Play } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -14,7 +14,9 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { AgentStrip, AgentsButton } from "@/agents"
+import { AgentStrip, AgentsButton, useActivity } from "@/agents"
+import { FitButton, FitCard, FitHint, canFit } from "@/fit"
+import { RunCard, StartButton, StartCard, StartNote, closeStart, offers, start, useStarting } from "@/run"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tip } from "@/tip"
@@ -40,6 +42,7 @@ const savedOpen = (): Open => JSON.parse(sessionStorage.getItem(OPEN_KEY) ?? "nu
 
 // On a reload (the live page reloads on every map change) the hash is only the selection; what was open is in sessionStorage.
 const reloaded = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload"
+if (reloaded) { document.documentElement.dataset.again = ""; setTimeout(() => delete document.documentElement.dataset.again, 2000) }
 const linked = (hash: string) => !reloaded && known(hash) && (savedOpen() as { id?: string } | null)?.id !== hash
 
 function initialOpen(hash: string | null): Open {
@@ -75,6 +78,9 @@ export function App() {
   const [exporting, setExporting] = useState(false)
   const [settings, setSettings] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [fitting, setFitting] = useState(false)
+  /** The steps that fit, while the person finds out which do. */
+  const [fits, setFits] = useState<Set<string> | null>(null)
   const [stopped, setStopped] = useState(false)
   const [asking, setAsking] = useState(false)
   const stop = () => void stopServer().then(() => setStopped(true))
@@ -137,6 +143,13 @@ export function App() {
     setTimeout(() => setCopied(""), 1200)
   }
 
+  // An agent starts, or the card asks which one: out of its way, and to the step it goes to.
+  useEffect(() => {
+    const started = (e: Event) => { const { detail: id } = e as CustomEvent<string | undefined>; setOpen(null); if (id) { select(id); zoomTo(id) } }
+    addEventListener("nomiss-start", started)
+    return () => removeEventListener("nomiss-start", started)
+  }, [select])
+
   const live = useRef({ open, cmd, selected })
   live.current = { open, cmd, selected }
   useEffect(() => {
@@ -181,6 +194,8 @@ export function App() {
     { id: "p:add", label: "Add a phase", icon: Plus, keys: "new phase", run: () => setAdding(true) },
   ]
   const actions: PaletteAction[] = [
+    ...offers.map((o) => ({ id: `a:start:${o.title}`, label: o.hint ? `Start an agent: ${o.title}, ${o.hint}` : o.title, icon: Play, keys: "run work agent claude codex opencode", run: () => start(o) })),
+    ...(canFit ? [{ id: "a:fit", label: "Which steps fit", icon: ListFilter, keys: "scan all reduce fewer questions scope", run: () => setFitting(true) }] : []),
     { id: "a:theme", label: dark ? "Light theme" : "Dark theme", icon: SunMoon, keys: "theme mode toggle", run: () => toggleTheme() },
     { id: "a:link", label: "Copy link", icon: Link, keys: "share url", run: copy },
     { id: "a:md", label: "Copy as Markdown", icon: Copy, keys: "export", run: () => void quickExport("md", scope ?? "").then(() => flash("Copied")) },
@@ -193,8 +208,8 @@ export function App() {
 
   return (
     <div className="relative h-dvh overflow-hidden bg-muted text-sm dark:bg-background">
-      <Canvas tool={tool} onBackground={() => select(null)}>
-        <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={onPhase} onWaiting={onWaiting} />
+      <Canvas tool={tool} onBackground={() => { select(null); closeStart() }}>
+        <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={onPhase} onWaiting={onWaiting} fits={fits} />
       </Canvas>
 
       <Sidebar min={min} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settingsRef={settingsRef} onSettings={() => setSettings(true)} onAddPhase={() => setAdding(true)} />
@@ -204,7 +219,7 @@ export function App() {
         <ZoomMenu selected={selected} />
         <DropdownMenu>
           <Tip label="Export" side="bottom">
-            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Export" />}><Download /></DropdownMenuTrigger>
+            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Export" className="max-sm:hidden" />}><Download /></DropdownMenuTrigger>
           </Tip>
           <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuGroup>
@@ -255,9 +270,15 @@ export function App() {
         </div>
       )}
 
-      {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap. */}
-      <section aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 max-sm:gap-1 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md", !min && "md:left-[calc(50%+9.75rem)]")}>
-        {canWrite && <AgentStrip onOpen={openStep} onFollow={follow} />}
+      {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap; what is above it has that room too. */}
+      <section aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 max-w-(--room) -translate-x-1/2 items-center gap-2 max-sm:w-full max-sm:gap-1 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md [--room:calc(100vw-1.5rem)]", !min && "md:left-[calc(50%+9.75rem)] md:[--room:calc(100vw-21rem)]")}>
+        {canWrite && (
+          <div id="above" className="pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center *:pointer-events-auto">
+            <Above fitting={fitting} onOpen={openStep} onFits={setFits} onFitted={() => setFitting(false)} />
+            <AgentStrip onOpen={openStep} onFollow={follow} />
+            {canFit && !fitting && <FitHint onOpen={() => setFitting(true)} />}
+          </div>
+        )}
         <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1}>
           <Tip label="Move" keys={["V"]}>
             <ToggleGroupItem value="move" aria-label="Move" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><MousePointer2 /></ToggleGroupItem>
@@ -267,7 +288,8 @@ export function App() {
           </Tip>
         </ToggleGroup>
         <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
-        <Button onClick={() => goHere()} className="px-4 max-sm:px-3"><Target />{goLabel}</Button>
+        <Button variant={canWrite ? "ghost" : "default"} aria-label={goLabel} onClick={() => goHere()} className={canWrite ? "px-3 max-sm:px-2" : "px-4 max-sm:px-3"}><Target /><span className={cn(canWrite && "max-sm:hidden")}>{goLabel}</span></Button>
+        {canWrite && <StartButton quiet={fitting} />}
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-lg:hidden" />
         <ToggleGroup value={[filter]} onValueChange={(v) => v[0] && setFilter(v[0] as Filter)} aria-label="Show" spacing={0} className="rounded-lg bg-muted p-0.5 max-lg:hidden">
           {([["all", "All steps", LayoutGrid], ["open", "Still open", CircleAlert], ["key", "Key steps", Star]] as const).map(([v, label, Icon]) => (
@@ -278,6 +300,7 @@ export function App() {
             </Tip>
           ))}
         </ToggleGroup>
+        {canFit && <FitButton onOpen={() => setFitting(true)} />}
         {moved && <>
           <Separator orientation="vertical" className="mx-1 h-6 self-center! max-lg:hidden" />
           <Tip label="Put the phases you moved back in place">
@@ -299,6 +322,16 @@ export function App() {
   )
 }
 
+/** One card at a time above the toolbar: an agent's questions, then what the person just asked for, then what an agent did. */
+function Above({ fitting, onOpen, onFits, onFitted }: { fitting: boolean; onOpen: (id: string) => void; onFits: (ids: Set<string> | null) => void; onFitted: () => void }) {
+  const { run } = useActivity(), { note, card } = useStarting()
+  const said = run && run.state !== "working" && <RunCard run={run} onOpen={onOpen} />
+  if (run?.state === "asks") return said
+  if (note) return <StartNote />
+  if (card) return <StartCard />
+  return fitting ? <FitCard onFits={onFits} onClose={onFitted} /> : said
+}
+
 /** Cross-fades two icons: scale 0.25 to 1, blur 4px to 0. */
 function Swap({ on, from, to }: { on: boolean; from: React.ReactNode; to: React.ReactNode }) {
   const look = (shown: boolean) => cn("col-start-1 row-start-1 transition-[opacity,scale,filter] duration-200 ease-spring", !shown && "opacity-0 motion-safe:scale-25 motion-safe:blur-xs")
@@ -314,7 +347,7 @@ function Versions() {
   return (
     <DropdownMenu>
       <Tip label={viewing.rev ? `Showing the map on ${day(viewing.date!)}` : "Versions"} side="bottom">
-        <DropdownMenuTrigger render={<Button variant={viewing.rev ? "secondary" : "ghost"} size={viewing.rev ? "default" : "icon"} aria-label="Versions" className={cn(!viewing.rev && "text-muted-foreground")} />}>
+        <DropdownMenuTrigger render={<Button variant={viewing.rev ? "secondary" : "ghost"} size={viewing.rev ? "default" : "icon"} aria-label="Versions" className={cn("max-sm:hidden", !viewing.rev && "text-muted-foreground")} />}>
           <History />{viewing.rev && day(viewing.date!)}
         </DropdownMenuTrigger>
       </Tip>
@@ -398,7 +431,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
   const row = "flex min-h-8 py-1.5 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-selected:bg-sidebar-accent data-selected:font-medium data-selected:text-sidebar-accent-foreground"
 
   return (
-    <aside aria-label="Layers" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80 max-sm:max-w-[calc(100vw-14.5rem)]" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
+    <aside aria-label="Layers" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80 max-sm:max-w-[calc(100vw-12.5rem)]" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
       <header className={cn("flex h-12 shrink-0 items-center gap-1 px-2", !min && "border-b")}>
         <span className="grid size-8 shrink-0 place-items-center max-[359px]:hidden"><Logo /></span>
         <Button variant="ghost" onClick={onOverview} aria-label={`${P?.name ?? "nomiss"}, project overview`} className={cn("min-w-0 shrink justify-start px-2 text-sm font-semibold", !min && "flex-1")}>

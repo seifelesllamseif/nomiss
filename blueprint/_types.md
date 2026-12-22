@@ -62,7 +62,7 @@ what hangs on it. A step with `when:` waits until one of its words is true, so
 a small project starts with the steps that can hurt it now and gets the others
 as it grows. A project lists what is true in `map/MAP.md`:
 `situation: [users, public]`, or `situation: []` when nothing is yet. No
-`situation` line means every step counts.
+`situation` line means every step counts, and so does `steps: all`.
 
 - **users**: people besides its makers use it, or will.
 - **public**: strangers can find it and use it.

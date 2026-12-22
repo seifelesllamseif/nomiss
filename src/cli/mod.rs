@@ -11,6 +11,8 @@ mod update;
 mod view;
 mod working;
 
+pub use working::{map_brief, step_brief};
+
 use crate::assets;
 use crate::model::document::body;
 use crate::store::{Blueprint, Project};

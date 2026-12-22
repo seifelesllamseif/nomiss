@@ -51,9 +51,14 @@ fn a_map_to_fill_is_printed_in_answers_no_tool_cuts() {
     let dir = tree(&[("map/MAP.md", &fm("stage: 11\ntypes: [web, mobile]\nfeatures: [backend, accounts, database, payments]\nsituation: [users, public, money]", "# shop\n\nA shop.\n"))]);
     let (_, all) = nomiss(&dir, &["working", "all", "--as", "main"]);
     assert!(all.contains("Look: ") && all.contains("Done when:") && all.len() < 25_000, "{} bytes", all.len());
-    let rest = all.lines().rev().find_map(|line| line.strip_prefix("With these written: nomiss working ")).expect("more phases than fit in one answer");
-    let (_, next) = nomiss(&dir, &[&["working"][..], &rest.split(' ').collect::<Vec<_>>(), &["--as", "main"]].concat());
+    let rest = all.lines().rev().find_map(|line| line.strip_prefix("With these written: nomiss working all ")).expect("more phases than fit in one answer");
+    let (_, next) = nomiss(&dir, &[&["working", "all"][..], &rest.split(' ').collect::<Vec<_>>(), &["--as", "main"]].concat());
     assert!(next.contains(&format!("# {}: ", rest.split(' ').next().unwrap())) && next.contains("Look: "), "{next}");
+
+    // A phase by itself is every step of it that counts, due or not: an idea is drafted before anything is due.
+    let dir = tree(&[("map/MAP.md", &fm("stage: 1\ntypes: [mobile]\nfeatures: []\nsituation: [users]", "# shop\n\nA shop.\n"))]);
+    let (_, phase) = nomiss(&dir, &["working", "01-idea", "02-discovery"]);
+    assert!(phase.contains("## 01-idea/initial-concept") && phase.contains("## 02-discovery/user-needs") && !nomiss(&dir, &["working", "all"]).1.contains("initial-concept"), "{phase}");
 
     // Before the scan's questions are answered no step counts, and an empty answer would not say why.
     let dir = tree(&[("map/MAP.md", &fm("stage: 1\ntypes: [web]\nsituation: ask", "# shop\n\nA shop.\n"))]);
