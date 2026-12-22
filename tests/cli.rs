@@ -117,7 +117,7 @@ fn what_nomiss_keeps_in_the_temp_folder_is_for_this_user_only() {
 }
 
 /// In a container the folder often belongs to someone else, and git refuses to read it. GIT_TEST_ASSUME_DIFFERENT_OWNER
-/// is git's own way to try that.
+/// is git's own way to try that; the settings of a build machine, which can trust every folder, are left out.
 #[test]
 fn a_repository_git_cannot_read_never_passes_the_check() {
     let dir = tree(&[
@@ -127,7 +127,8 @@ fn a_repository_git_cannot_read_never_passes_the_check() {
         ("cart.js", "a"),
     ]);
     let run = |program: &str, args: &[&str], refuse: &str| {
-        let out = std::process::Command::new(program).args(args).env("GIT_TEST_ASSUME_DIFFERENT_OWNER", refuse).current_dir(&dir).output().unwrap();
+        let out = std::process::Command::new(program).args(args).current_dir(&dir).env("GIT_TEST_ASSUME_DIFFERENT_OWNER", refuse)
+            .env("GIT_CONFIG_NOSYSTEM", "1").env("GIT_CONFIG_GLOBAL", dir.join("none")).output().unwrap();
         String::from_utf8(out.stdout).unwrap()
     };
     let nomiss = |command: &str, refuse: &str| run(env!("CARGO_BIN_EXE_nomiss"), &[command], refuse);

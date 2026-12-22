@@ -77,6 +77,7 @@ async function opened(page, name, look) {
 async function noViolations(colorScheme) {
   const { page } = await open(`axe-${colorScheme}`, { colorScheme, reducedMotion: "reduce" })
   const scan = async (screen) => {
+    await page.locator("[data-slot=tooltip-content]").waitFor({ state: "detached" }) // one on its way out is not part of the screen
     await page.addScriptTag({ path: axe })
     // skip-link takes the links between steps for skip links.
     const found = await page.evaluate(() => axe.run({ runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"], rules: { "skip-link": { enabled: false } } }))
