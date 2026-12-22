@@ -46,7 +46,11 @@ fn inline(text: &str) -> String {
     let html = re!(r"`([^`]+)`").replace_all(&html, "<code>${1}</code>");
     let html = re!(r"\*\*([^*]+)\*\*").replace_all(&html, "<b>${1}</b>");
     let html = re!(r"==([^=]+)==").replace_all(&html, "<mark>${1}</mark>");
-    re!(r"https?://[^\s<]*[^\s<.,;:)]").replace_all(&html, |c: &regex::Captures| format!(r#"<a href="{0}" title="{0}">{1}</a>"#, &c[0], label(&c[0]))).into_owned()
+    let html = re!(r"https?://[^\s<]*[^\s<.,;:)]").replace_all(&html, |c: &regex::Captures| format!(r#"<a href="{0}" title="{0}">{1}</a>"#, &c[0], label(&c[0])));
+    // A step id in the text (08-implementation/payments) links to that step; the page shows its title. Not inside a link or code.
+    re!(r"<a [^>]*>[^<]*</a>|<code>[^<]*</code>|\b(\d{2}-[a-z]+(?:-[a-z]+)*/[a-z\d]+(?:-[a-z\d]+)*)\b")
+        .replace_all(&html, |c: &regex::Captures| c.get(1).map_or_else(|| c[0].to_string(), |id| format!(r##"<a href="#{0}" data-step="{0}">{0}</a>"##, id.as_str())))
+        .into_owned()
 }
 
 fn label(url: &str) -> String {

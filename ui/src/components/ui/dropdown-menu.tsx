@@ -19,7 +19,7 @@ function DropdownMenuContent({
   align = "start",
   alignOffset = 0,
   side = "bottom",
-  sideOffset = 4,
+  sideOffset = 16,
   className,
   ...props
 }: MenuPrimitive.Popup.Props &

@@ -164,7 +164,15 @@ export async function quickExport(kind: "md" | "png" | "svg" | "pdf" | "html", s
   if (kind === "svg") return save(URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), name + ".svg")
   return downloadPng(svg, name)
 }
-export { scopeName }
+/** What a scope covers, for a label: "the Frontend step", "phase 10, Deployment and release", "the whole map". */
+const scopeKind = (scope: string) => {
+  if (!scope) return "the whole map"
+  const s = stepById.get(scope)
+  if (s) return `the ${s.title} step`
+  const ph = phaseById.get(scope)!
+  return `phase ${Math.floor(ph.num)}, ${ph.title}`
+}
+export { scopeKind }
 
 function Md({ text }: { text: string }) {
   const blocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)

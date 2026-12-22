@@ -98,7 +98,9 @@ before it starts, and records what it decided when it is done.
 
 ## Seeing the map, live
 
-Run `nomiss serve` next to your dev server and keep the tab open. It
+Ask your agent to show you the map, in any words ("show me the plan"), and it
+starts the live map and gives you the link. Or run `nomiss serve` next to your
+dev server and keep the tab open. It
 watches the project's `map/` and the blueprint, and the page reloads whenever an
 agent (or you) changes a node. The node you had open stays open. Port 6420, or
 the next free one. Choose another any time with `--port 7000`, or set
@@ -220,7 +222,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: seifelesllamseif/nomiss@v0.2.23
+      - uses: seifelesllamseif/nomiss@v0.2.24
 ```
 
 The tag pins the nomiss version too; use a newer release tag to move up, or

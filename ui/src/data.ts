@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react"
 export type Status = "done" | "in-progress" | "blocked" | "missed" | "deferred" | "n/a" | "not-started" | "unwritten"
 export type Section = [string, string]
 
-export interface Version { rev: string | null; date: string | null; subject: string; text: string; author?: string; email?: string }
+export interface Version { rev: string | null; date: string | null; subject: string; text: string; author?: string; login?: string | null }
 
 export interface Step {
   id: string
@@ -104,7 +104,10 @@ for (const s of steps) {
   for (const f of s.feeds) (fedBy[f] ??= []).push(s.id)
   for (const d of s.dependsOn) (neededBy[d] ??= []).push(s.id)
 }
-export const stage = P ? DATA.phases.find((p) => p.num === P.stage) ?? null : null
+/** The furthest phase the project has reached: `stage` in map/MAP.md. */
+export const reached = P ? DATA.phases.find((p) => p.num === P.stage) ?? null : null
+/** Where the work is: the first phase, up to the one reached, that still has an open step. */
+export const stage = reached && (DATA.phases.find((p) => p.num <= reached.num && !p.later && p.skipped == null && p.items.some((s) => OPEN.has(s.status))) ?? reached)
 
 export const statusOf = (s: Step): Status => (P || s.status === "unwritten" ? s.status : "not-started")
 
@@ -150,6 +153,16 @@ export function versionsOf(list: Step[]): Snap[] {
   const commits = [...seen.values()].sort((a, b) => Date.parse(b.date!) - Date.parse(a.date!))
   return [CURRENT, ...(dirty ? commits : commits.slice(1))]
 }
+
+/** A step's status in the current map, whatever version is on screen. */
+export const nowOf = (s: Step): Status => NOW.get(s.id) ?? s.status
+/** Whether an older version shows a step otherwise than now. Missed is worked out, never written in a file: it counts as not started. */
+export const differsNow = (s: Step) => {
+  const file = (x: Status) => (x === "missed" ? "not-started" : x)
+  return file(nowOf(s)) !== file(s.status)
+}
+/** How many steps a commit changed. */
+export const changedIn = (rev: string) => steps.filter((s) => s.history.some((h) => h.rev === rev)).length
 
 export const at = (s: Step, v: Snap) =>
   v.rev === null ? s.history[0] ?? null : s.history.find((h) => h.rev && Date.parse(h.date!) <= Date.parse(v.date!)) ?? null

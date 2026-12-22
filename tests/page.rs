@@ -61,3 +61,28 @@ fn shows_the_same_step_from_linked_maps() {
     let report = nomiss::check::check(&Blueprint::installed(), &Project::load(&root.join("web")));
     assert!(report.gaps.contains(&"MAP: parts lists ../gone, which has no map/MAP.md".to_string()));
 }
+
+#[test]
+fn history_never_carries_an_email_only_a_github_username() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8", "\n# shop\n\nA shop.\n")), ("map/08-implementation/auth.md", &fm("status: in-progress", "## Decision\nx\n"))]);
+    let commit = |email: &str| {
+        let git = |args: &[&str]| std::process::Command::new("git").arg("-C").arg(&dir).args(["-c", "user.name=Mona", "-c", &format!("user.email={email}")]).args(args).output().unwrap();
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", "x"]);
+    };
+    std::process::Command::new("git").arg("-C").arg(&dir).args(["init", "-q"]).output().unwrap();
+    commit("mona@example.com");
+    std::fs::write(dir.join("map/08-implementation/auth.md"), fm("status: done", "## Decision\ny\n")).unwrap();
+    commit("123+mona-l@users.noreply.github.com");
+    let page = build(&Blueprint::installed(), Some(&Project::load(&dir))).to_string();
+    assert!(!page.contains("example.com") && !page.contains("noreply"), "an email reached the page");
+    assert!(page.contains(r#""login":"mona-l""#) && page.contains(r#""login":null"#));
+}
+
+#[test]
+fn a_step_id_in_the_text_links_to_that_step_but_not_inside_a_link_or_code() {
+    let html = nomiss::page::markdown::to_html("See 14-maintenance/technical-debt and `09-quality/e2e-testing`, or https://github.com/a/b/blob/main/blueprint/08-implementation/payments.md.");
+    assert!(html.contains(r##"<a href="#14-maintenance/technical-debt" data-step="14-maintenance/technical-debt">14-maintenance/technical-debt</a>"##), "{html}");
+    assert!(html.contains("<code>09-quality/e2e-testing</code>"), "{html}");
+    assert_eq!(html.matches("data-step").count(), 1, "{html}");
+}

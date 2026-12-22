@@ -4,7 +4,7 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStor
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { Plus } from "lucide-react"
-import { DATA, OPEN, P, STATUS, addStep, canWrite, outOfScope, write, links, num, phaseById, settled, stage, stepById, statusOf, type Status } from "@/data"
+import { DATA, OPEN, P, STATUS, addStep, canWrite, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, type Status } from "@/data"
 import { TONES, usePrefs } from "@/prefs"
 
 export type Tool = "move" | "hand"
@@ -236,7 +236,7 @@ function phaseWires(): Wire[] {
   return out
 }
 
-export const World = memo(function World({ selected, filter, onStep, onPhase }: {
+export const World = memo(function World({ selected, filter, onStep, onPhase, version }: {
   selected: string | null
   filter: Filter
   onStep: (id: string) => void
@@ -328,7 +328,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
         ))}
       </svg>
       {DATA.phases.map((ph) => {
-        const here = P && ph.num === P.stage
+        const here = ph === stage
         const { written, settled: n } = settled(ph)
         return (
           <section key={ph.id} id={"f:" + ph.id} aria-label={`${num(ph.num)} ${ph.title}`} style={{ left: layout[ph.id]?.x ?? 0, top: layout[ph.id]?.y ?? 0 }} className={cn("group/phase relative flex flex-col gap-2 rounded-xl data-dragging:z-10 data-dragging:outline-2 data-dragging:outline-offset-8 data-dragging:outline-ring", outOfScope(ph) && "hatched -m-3 p-3")}>
@@ -353,6 +353,9 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
             {ph.items.map((s) => {
               const faded = ph.skipped != null || filter === "open" ? !OPEN.has(s.status) : filter === "key" ? !s.key : false
               const unwritten = s.status === "unwritten"
+              // Looking at an older version: mark the steps whose status is not what it is now.
+              const now = version ? nowOf(s) : null
+              const differs = now != null && differsNow(s)
               return (
                 <button
                   key={s.id}
@@ -361,10 +364,11 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
                   data-hit
                   data-selected={selected === s.id || undefined}
                   data-related={related.has(s.id) || undefined}
-                  aria-label={`${s.title}: ${STATUS[statusOf(s)]}${s.key ? ", key decision" : ""}`}
+                  data-differs={differs || undefined}
+                  aria-label={`${s.title}: ${STATUS[statusOf(s)]}${differs ? `, ${STATUS[now!]} now` : ""}${s.key ? ", key decision" : ""}`}
                   onClick={() => !viewport.moved && onStep(s.id)}
                   className={cn(
-                    "relative flex w-full items-start gap-2 rounded-lg border bg-card px-3 py-2 text-left text-sm text-card-foreground shadow-xs outline-none transition-[opacity,border-color,box-shadow] hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-hover:border-ring data-related:border-info/60 data-selected:border-ring data-selected:ring-3 data-selected:ring-ring/50",
+                    "relative flex w-full items-start gap-2 rounded-lg border bg-card px-3 py-2 text-left text-sm text-card-foreground shadow-xs outline-none transition-[opacity,border-color,box-shadow] hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-hover:border-ring data-related:border-info/60 data-selected:border-ring data-selected:ring-3 data-selected:ring-ring/50 data-differs:border-info data-differs:ring-2 data-differs:ring-info/30",
                     unwritten && "border-dashed bg-card/50 text-muted-foreground shadow-none",
                     faded && "bg-transparent text-muted-foreground shadow-none",
                   )}
@@ -373,6 +377,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase }: 
                   <span className="min-w-0 flex-1 leading-5 wrap-anywhere">
                     {s.title}
                     {s.stack.length > 0 && <StackIcons names={s.stack} />}
+                    {differs && <span className="mt-0.5 flex items-center gap-1 text-xs text-info"><StatusIcon status={now!} className="size-3" />{STATUS[now!]} now</span>}
                   </span>
                   {s.key && <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />}
                   {canWrite && <StepAgents id={s.id} />}

@@ -3,6 +3,16 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
+## 0.2.24 (2026-12-22)
+
+- **Ask to see the map.** Say "show me the map" or "open the plan" in any words, and the agent starts the live map and gives you the link. No command to remember.
+- **See what changed between versions.** The versions menu says how many steps each commit changed. While an older version is on screen, a strip says how many steps differ from now, with a way back, and each of those steps is marked with what it is now.
+- **You are where the work is.** "You are here" and "Go to phase" now point at the first phase that still has open steps, not the furthest one reached. The top bar still says how far the project got.
+- **No commit emails on the page.** The map used to look up authors' avatars on GitHub by their commit email, and every downloaded copy of the page carried those emails. Now it holds only a GitHub username, taken from a GitHub no-reply address; other authors get initials.
+- **Steps named in the text are links.** Where guidance, a decision or evidence names another step (14-maintenance/technical-debt), the page shows its title as a link that opens that step's guidance.
+- **The map page wears the nomiss star.** Its tab icon, and its icon when installed as an app, are now the star logo in cream on black, with the app's colours to match.
+- **Clearer controls.** Menus and tooltips open clear of the bars instead of over them. Copy link and the export menu say what they cover: a step, a phase or the whole map. The layout button shows only once you have moved a phase, as Reset layout. Shorter text in the agents list and the stop prompt. Links in the text are white and underlined instead of blue. Tools to consider sits right under a step's guidance, and says so when the catalog has none for it yet.
+
 ## 0.2.23 (2026-12-22)
 
 - **Done means proven, line by line.** A done step's Evidence now shows each of its blueprint step's Done when lines holding, one `- Holds: <the line>. Checked: <the file or command>` line each, and `nomiss check` reports a done step that has fewer, or a `- Fails:` line, as a gap. A file that exists, a server that starts or a mockup that renders is no longer enough. Maps whose done steps were marked on the old rule show these gaps until each step is checked, or set back to in-progress with the missing lines as Tasks.

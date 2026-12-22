@@ -71,5 +71,7 @@ fn fill_texts(project: &Project, versions: &mut BTreeMap<String, Vec<Version>>) 
 
 fn to_json(version: Version) -> Option<Value> {
     let rev = version.rev.get(..7).unwrap_or(&version.rev).to_string();
-    version.text.map(|text| json!({ "rev": rev, "date": version.date, "subject": version.subject, "author": version.author, "email": version.email, "text": text }))
+    // Never the email: only a GitHub username, read from a GitHub no-reply address, for the avatar.
+    let login = re!(r"(?i)^(?:\d+\+)?([a-z\d-]+)@users\.noreply\.github\.com$").captures(&version.email).map(|c| c[1].to_string());
+    version.text.map(|text| json!({ "rev": rev, "date": version.date, "subject": version.subject, "author": version.author, "login": login, "text": text }))
 }

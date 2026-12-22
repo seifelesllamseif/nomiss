@@ -271,7 +271,7 @@ export function AgentsButton({ onOpen }: { onOpen: (id: string) => void }) {
           {busy.length > 0 && <span className="tabular-nums">{busy.length}</span>}
         </PopoverTrigger>
       </Tip>
-      <PopoverContent side="bottom" align="end" sideOffset={12} className="w-88 gap-0 p-0">
+      <PopoverContent side="bottom" align="end" className="w-88 gap-0 p-0">
         <p className="px-4 pt-3 pb-2 text-xs font-medium text-muted-foreground">Agents</p>
         {agents.length ? (
           <ul className="px-1.5 pb-1.5">
@@ -292,7 +292,7 @@ export function AgentsButton({ onOpen }: { onOpen: (id: string) => void }) {
             ))}
           </ul>
         ) : (
-          <p className="px-4 pb-3 text-sm text-muted-foreground">No agent has reported yet. An agent runs <code className="rounded bg-muted px-1.5 py-0.5 text-xs">nomiss working &lt;step&gt;</code> when it starts a step, and shows up here.</p>
+          <p className="px-4 pb-3 text-sm text-muted-foreground">No agent at work right now.</p>
         )}
         {edits.length > 0 && (
           <>

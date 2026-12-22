@@ -1,6 +1,6 @@
 ---
 name: nomiss
-description: Keep a project's nomiss map (map/MAP.md and the map/ folder next to the code) current, so nothing in its lifecycle gets missed. Use in a project that has map/MAP.md: before and after work, when asked where the project stands or what is missing, and before a merge, release or deploy. In a project without map/MAP.md, use it only when the user names nomiss, for example to set it up, fill a map for an existing project or walk a new idea through its phases.
+description: Keep a project's nomiss map (map/MAP.md and the map/ folder next to the code) current, so nothing in its lifecycle gets missed. Use in a project that has map/MAP.md: before and after work, when asked where the project stands or what is missing, when asked to show or open the map, plan, graph or progress, and before a merge, release or deploy. In a project without map/MAP.md, use it only when the user names nomiss, for example to set it up, fill a map for an existing project or walk a new idea through its phases.
 ---
 
 # nomiss
@@ -34,6 +34,10 @@ the request without this skill, and do not mention nomiss or run `nomiss init`.
    refuse to call it ready while it exits 1 (anything missed, behind, stale, changed,
    invalid, unknown or with a gap).
    Say what is missing; the user decides.
+5. **Show**: the user asks to see the map, the plan, the graph or the
+   progress, in any words ("show me the map", "open the plan"). Start
+   `nomiss serve` yourself as a background command (it never exits on its
+   own), and give the link it prints. Never ask the user to run it.
 
 ## Around every task
 

@@ -59,7 +59,8 @@ Or `npm install -g nomiss`. Windows, Homebrew and the rest are in [docs/install.
    nomiss serve      # the map on http://127.0.0.1:6420, live
    ```
 
-3. **Ask your agent:** "Fill in the nomiss map for this project." Then run
+3. **Ask your agent:** "Fill in the nomiss map for this project." To see it,
+   "Show me the map." Then run
    `nomiss check` before every merge or deploy, and `nomiss update` now and then.
 
 <details>

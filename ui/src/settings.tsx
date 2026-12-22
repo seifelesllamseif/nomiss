@@ -66,7 +66,7 @@ function Swatches({ label, value, onChange }: { label: string; value: Tone; onCh
   return (
     <div role="radiogroup" aria-label={label} className="flex gap-2">
       {(Object.keys(TONES) as Tone[]).map((t) => (
-        <Tip key={t} label={t[0].toUpperCase() + t.slice(1)}>
+        <Tip key={t} label={t[0].toUpperCase() + t.slice(1)} offset={6}>
           <button type="button" role="radio" aria-checked={value === t} aria-label={t} onClick={() => onChange(t)}
             className={cn("grid size-6 place-items-center rounded-full outline-none ring-offset-2 ring-offset-popover transition-shadow focus-visible:ring-3 focus-visible:ring-ring/50", value === t && "ring-2 ring-foreground")}
             style={{ background: TONES[t] }}>

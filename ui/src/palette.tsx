@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { CornerDownLeft, Layers2, Search, type LucideIcon } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { useFaces } from "@/avatar"
+import { face } from "@/avatar"
 import { StatusIcon } from "@/status"
 import { DATA, P, STATUS, num, phaseOf, settled, stepById, steps, statusOf, type Status, type Step } from "@/data"
 
@@ -86,7 +86,6 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
   const { scope, term } = parseQuery(query)
   const home = !term && scope === "all"
 
-  const face = useFaces()
   const rows = useMemo<Row[]>(() => {
     if (!open) return []
     const step = (s: Step, group: Group): Row => {
@@ -139,7 +138,7 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
       if (scope !== "all" || items.length <= CAP) return items
       return [...items.slice(0, CAP), { id: `more:${g}`, label: `Show all ${items.length}`, icon: Search, group: g, scope: items[0].scope, more: items[0].scope, run: () => {} } satisfies Row]
     })
-  }, [open, home, term, scope, places, actions, onStep, onPhase, face])
+  }, [open, home, term, scope, places, actions, onStep, onPhase])
 
   useEffect(() => setActive(0), [query])
   useEffect(() => { list.current?.querySelector(`[data-row="${active}"]`)?.scrollIntoView({ block: "nearest" }) }, [active])

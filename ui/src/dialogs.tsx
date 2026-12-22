@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 import { annotate } from "rough-notation"
 import { ArrowRight, BookOpen, Check, CircleAlert, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Star, Trash2, Undo2, Users } from "lucide-react"
 import { diffWords } from "diff"
@@ -11,10 +11,10 @@ import { Stack } from "@/stack"
 import { Tip } from "@/tip"
 import { useDark } from "@/theme"
 import LiquidVoice from "@/components/pinui/LiquidVoice"
-import { useFaces } from "@/avatar"
+import { face } from "@/avatar"
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
-import { DATA, P, STATUS, canWrite, write, linkTo, links, local, removeLocal, num, phaseById, phaseOf, settled, stage, stepById, statusOf, steps, written, type Status, type Step, type Version } from "@/data"
+import { DATA, P, STATUS, canWrite, write, linkTo, links, local, removeLocal, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, written, type Status, type Step, type Version } from "@/data"
 
 export type Tab = "decision" | "guidance" | "connections" | "history" | "details"
 export type Open =
@@ -24,10 +24,17 @@ export type Open =
   | null
 
 const prose =
-  "text-[15px] leading-7 text-foreground/90 *:[unicode-bidi:plaintext] [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:ps-6 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:ps-6 [&_li]:my-1 [&_li]:ps-1 [&_b]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:font-semibold [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-sm [&_code]:break-words [&_pre]:mb-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:font-mono [&_pre]:text-sm [&_a]:font-medium [&_a]:break-words [&_a]:text-info [&_a]:underline-offset-4 [&_a:hover]:underline"
+  "text-[15px] leading-7 text-foreground/90 *:[unicode-bidi:plaintext] [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:ps-6 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:ps-6 [&_li]:my-1 [&_li]:ps-1 [&_b]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:font-semibold [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-sm [&_code]:break-words [&_pre]:mb-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:font-mono [&_pre]:text-sm [&_a]:font-medium [&_a]:break-words [&_a]:text-foreground [&_a]:underline [&_a]:decoration-foreground/40 [&_a:hover]:decoration-foreground [&_a]:underline-offset-4 [&_a:hover]:underline"
 
 function Html({ html, className }: { html: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
+  // A step id in the text reads as the step's title; one this map does not have stays plain text.
+  useEffect(() => {
+    for (const a of ref.current?.querySelectorAll<HTMLAnchorElement>("a[data-step]") ?? []) {
+      const s = stepById.get(a.dataset.step!)
+      if (s) { a.textContent = s.title; a.title = `Open ${s.title}` } else a.replaceWith(a.dataset.step!)
+    }
+  }, [html])
   useEffect(() => {
     const marks = [...(ref.current?.querySelectorAll("mark") ?? [])]
     if (!marks.length) return
@@ -272,7 +279,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
       </nav>
       <div key={tab} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">
         <TabsContent value="decision">
-          <Pane title="Decision" action={canWrite && p && !step.local && <Tip label="Dictate a note"><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => setTalking(true)}><Mic /></Button></Tip>}>
+          <Pane title="Decision" action={canWrite && p && !step.local && <Tip label="Dictate a note" offset={6}><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => setTalking(true)}><Mic /></Button></Tip>}>
             {p?.sections.length ? <>
               {p.sections.filter(([k]) => k === "Decision").map(([k, v]) => (
                 <Row key={k} title="" stack><Html html={v} className="text-lg leading-8 text-foreground [&_p:first-child]:text-xl [&_p:first-child]:leading-9 [&_p:first-child]:font-medium" /></Row>
@@ -313,11 +320,13 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
               {step.story && <Row title="What breaks" stack><Html html={step.story} /></Row>}
               {step.purpose && <Row title="Purpose" stack><Html html={step.purpose} /></Row>}
               {step.guide.map(([k, v]) => (v || k === "From experience") && (
-                <Row key={k} title={k} stack>
-                  {v ? <Html html={v} className={TONE[k]} /> : <Empty>Nothing yet. Your agent adds this project's incidents and near misses here, under From experience in its map step.</Empty>}
-                </Row>
+                <Fragment key={k}>
+                  <Row title={k} stack>
+                    {v ? <Html html={v} className={TONE[k]} /> : <Empty>Nothing yet. Your agent adds this project's incidents and near misses here, under From experience in its map step.</Empty>}
+                  </Row>
+                  {k === "Guidance" && (tools ?? <Row title="Tools to consider" stack><Empty>None listed for this step yet.</Empty></Row>)}
+                </Fragment>
               ))}
-              {tools}
             </>}
           </Pane>
         </TabsContent>
@@ -357,7 +366,7 @@ function PhaseView({ id, onOpen }: { id: string; onOpen: (id: string) => void })
           </div>
           <DialogDescription render={<div />} className="ps-7.5 text-sm leading-6 text-muted-foreground">
             Phase {ph.num} of {DATA.phases.length} · {ph.skipped != null ? `Skipped${ph.skipped ? ": " + ph.skipped : ""}` : ph.later ? "Not in v1: the map is engineering only" : P ? `${n} of ${w} settled` : `${w} of ${ph.items.length} written`}
-            {P && ph.num === P.stage && <> · <span className="text-foreground">{P.name ? <bdi>{P.name}</bdi> : "The project"} is here</span></>}
+            {P && ph === stage && <> · <span className="text-foreground">{P.name ? <bdi>{P.name}</bdi> : "The project"} is here</span></>}
           </DialogDescription>
         </DialogHeader>
         <TabsList className={side.list}>
@@ -433,7 +442,7 @@ function Overview({ onOpen }: { onOpen: (id: string) => void }) {
   const unreviewed = steps.filter((s) => s.unreviewed)
   const keys = steps.filter((s) => s.key)
   const stackAll = [...new Map(steps.flatMap((s) => s.stack).map((n) => [n.toLowerCase(), n])).values()]
-  const people = authors(useFaces())
+  const people = authors(face)
   const attention: [string, string, Step[], (s: Step) => string | undefined][] = [
     ["Missed or behind", "Not started in a phase the project has moved past.", missed, () => undefined],
     ["Guidance changed", "Decided on an older version of the guidance.", stale, (s) => s.stale?.replace(/[()]/g, "")],
@@ -459,7 +468,7 @@ function Overview({ onOpen }: { onOpen: (id: string) => void }) {
             <DialogTitle className="text-lg leading-7 font-semibold wrap-anywhere"><bdi>{P?.name ?? "nomiss"}</bdi></DialogTitle>
           </div>
           <DialogDescription render={<div />} className="ps-7.5 text-sm leading-6 text-muted-foreground">
-            {P ? (stage ? `Phase ${P.stage} of ${DATA.phases.length} · ${stage.title}` : "Not started") : `The blueprint: ${DATA.phases.length} phases, ${written.length} of ${steps.length} steps written`}
+            {P ? (stage ? `Phase ${stage.num} of ${DATA.phases.length} · ${stage.title}${stage !== reached ? `, reached ${P.stage}` : ""}` : "Not started") : `The blueprint: ${DATA.phases.length} phases, ${written.length} of ${steps.length} steps written`}
           </DialogDescription>
         </DialogHeader>
         <TabsList className={side.list}>
@@ -513,7 +522,7 @@ function Overview({ onOpen }: { onOpen: (id: string) => void }) {
                     <button key={ph.id} type="button" onClick={() => onOpen(ph.id)} className={OVERVIEW}>
                       <span className="w-6 text-muted-foreground tabular-nums">{num(ph.num)}</span>
                       <span className="min-w-0 flex-1 truncate">{ph.title}</span>
-                      {P && ph.num === P.stage && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Here</span>}
+                      {ph === stage && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Here</span>}
                       <span className="text-xs text-muted-foreground tabular-nums">{ph.skipped != null ? "Skipped" : P ? `${n}/${w}` : `${w}/${ph.items.length}`}</span>
                     </button>
                   )

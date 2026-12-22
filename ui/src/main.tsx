@@ -9,8 +9,8 @@ const manifest = {
   name: P ? `${P.name}: nomiss` : "nomiss",
   short_name: P?.name ?? "nomiss",
   display: "standalone",
-  background_color: "#ffffff",
-  theme_color: "#171717",
+  background_color: "#0a0a0a",
+  theme_color: "#0a0a0a",
   icons: [{ src: icon, sizes: "any", type: "image/svg+xml" }],
 }
 document.head.append(Object.assign(document.createElement("link"), { rel: "manifest", href: "data:application/manifest+json," + encodeURIComponent(JSON.stringify(manifest)) }))

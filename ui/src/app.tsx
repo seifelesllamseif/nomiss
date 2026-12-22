@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
   ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor,
-  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, RefreshCw, WandSparkles } from "lucide-react"
+  MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, File, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, RefreshCw } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -23,11 +23,11 @@ import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { AddInline, Canvas, Minimap, World, autoLayout, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
 import { Details, Logo, type Open } from "@/dialogs"
-import { ExportDialog, quickExport, scopeName } from "@/export"
+import { ExportDialog, quickExport, scopeKind } from "@/export"
 import { SettingsDialog } from "@/settings"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
-import { CURRENT, DATA, P, canWrite, linkTo, stopServer, write, num, outOfScope, phaseOf, stage, stepById, statusOf, versionsOf, steps, useViewing, viewAt } from "@/data"
+import { CURRENT, DATA, P, canWrite, changedIn, differsNow, linkTo, stopServer, write, num, outOfScope, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useViewing, viewAt } from "@/data"
 import { toggleTheme, useDark } from "@/theme"
 
 const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -35,7 +35,7 @@ const SHIFT = MOD === "⌘" ? "⇧" : "Shift+"
 const OPEN_KEY = "nomiss-open:" + location.pathname
 const MIN_KEY = "nomiss-min"
 const known = (id: string) => stepById.has(id) || isPhase(id)
-const stageText = P ? (stage ? `Phase ${P.stage} of ${DATA.phases.length} · ${stage.title}` : "Not started") : "The blueprint"
+const stageText = P ? (stage ? `Phase ${stage.num} of ${DATA.phases.length} · ${stage.title}${stage !== reached ? `, reached ${P.stage}` : ""}` : "Not started") : "The blueprint"
 
 const savedOpen = (): Open => JSON.parse(sessionStorage.getItem(OPEN_KEY) ?? "null")
 
@@ -112,9 +112,11 @@ export function App() {
   const overview = () => setOpen({ kind: "overview" })
   const toggleMin = () => setMin((m) => !m)
   const flash = (t: string) => { setCopied(t); setTimeout(() => setCopied(""), 1200) }
+  // What Copy link would copy right now: the selected or open step or phase, else the phase in view.
+  const linkTarget = () => selected ?? (open && "id" in open ? open.id : null) ?? phaseInView() ?? ""
+  const [linkFor, setLinkFor] = useState("")
   const copy = async () => {
-
-    const id = selected ?? (open && "id" in open ? open.id : null) ?? phaseInView()
+    const id = linkTarget()
     try { await navigator.clipboard.writeText(id ? linkTo(id) : location.href); setCopied("Copied") } catch { setCopied("Copy failed") }
     setTimeout(() => setCopied(""), 1200)
   }
@@ -138,9 +140,18 @@ export function App() {
       else if (e.key === "h") setTool("hand")
     }
     const hashchange = () => { const id = decodeURIComponent(location.hash.slice(1)); if (known(id)) openStep(id) }
+    // A step named in guidance or a decision opens that step's guidance.
+    const stepLink = (e: MouseEvent) => {
+      const id = (e.target as Element).closest<HTMLAnchorElement>("a[data-step]")?.dataset.step
+      if (!id || !stepById.has(id) || e.metaKey || e.ctrlKey) return
+      e.preventDefault()
+      tab.current = "guidance"
+      openStep(id)
+    }
     addEventListener("keydown", key)
     addEventListener("hashchange", hashchange)
-    return () => { removeEventListener("keydown", key); removeEventListener("hashchange", hashchange) }
+    addEventListener("click", stepLink)
+    return () => { removeEventListener("keydown", key); removeEventListener("hashchange", hashchange); removeEventListener("click", stepLink) }
   }, [select, openStep])
 
   const places: PaletteAction[] = [
@@ -158,7 +169,7 @@ export function App() {
     { id: "a:link", label: "Copy link", icon: Link, keys: "share url", run: copy },
     { id: "a:md", label: "Copy as Markdown", icon: Copy, keys: "export", run: () => void quickExport("md", scope ?? "").then(() => flash("Copied")) },
     { id: "a:min", label: min ? "Expand UI" : "Minimize UI", icon: Minimize2, shortcut: `${SHIFT}${MOD}\\`, run: toggleMin },
-    ...(moved ? [{ id: "a:layout", label: "Auto layout", icon: LayoutDashboard, keys: "reset moved phases", run: autoLayout }] : []),
+    ...(moved ? [{ id: "a:layout", label: "Reset layout", icon: LayoutDashboard, keys: "reset moved phases", run: autoLayout }] : []),
     { id: "a:all", label: "Show all steps", icon: LayoutGrid, keys: "filter clear", run: () => setFilter("all") },
     ...(canWrite ? [{ id: "a:stop", label: "Stop the server", icon: Power, keys: "shut down quit close serve", run: stop }] : []),
   ]
@@ -181,7 +192,7 @@ export function App() {
           </Tip>
           <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuGroup>
-              <DropdownMenuLabel className="truncate">{scope ? scopeName(scope) : "Whole map"}</DropdownMenuLabel>
+              <DropdownMenuLabel className="truncate first-letter:uppercase">{scopeKind(scope ?? "")}</DropdownMenuLabel>
               <DropdownMenuItem onClick={() => quickExport("md", scope ?? "").then(() => flash("Copied"))}><Copy />Copy as Markdown</DropdownMenuItem>
               <DropdownMenuItem onClick={() => quickExport("pdf", scope ?? "")}><FileDown />Save as PDF</DropdownMenuItem>
               <DropdownMenuItem onClick={() => quickExport("png", scope ?? "")}><ImageDown />Download as PNG</DropdownMenuItem>
@@ -192,8 +203,8 @@ export function App() {
             <DropdownMenuItem onClick={() => setExporting(true)}><SlidersHorizontal />More options…</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Tip label={copied || "Copy link"} side="bottom">
-          <Button variant="ghost" size="icon" onClick={copy} aria-label="Copy link"><Swap shown={copied === "Copied" ? "check" : "link"}>{copied === "Copied" ? <Check /> : <Link />}</Swap></Button>
+        <Tip label={copied === "Copied" ? `Link to ${scopeKind(linkFor)} copied` : copied || `Copy link to ${scopeKind(linkFor)}`} side="bottom">
+          <Button variant="ghost" size="icon" onClick={copy} onPointerEnter={() => setLinkFor(linkTarget())} onFocus={() => setLinkFor(linkTarget())} aria-label={`Copy link to ${scopeKind(linkFor)}`}><Swap shown={copied === "Copied" ? "check" : "link"}>{copied === "Copied" ? <Check /> : <Link />}</Swap></Button>
         </Tip>
         <Versions />
         {canWrite && <Separator orientation="vertical" className="mx-1 h-6 self-center!" />}
@@ -203,9 +214,9 @@ export function App() {
             <Tip label="Stop the server" side="bottom">
               <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Stop the server" className="text-muted-foreground" />}><Power /></PopoverTrigger>
             </Tip>
-            <PopoverContent side="bottom" align="end" sideOffset={12} className="w-80 gap-3 p-4">
+            <PopoverContent side="bottom" align="end" className="w-80 gap-3 p-4">
               <p className="font-medium">Stop the server?</p>
-              <p className="text-sm text-muted-foreground">This page stops saving and updating. Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> to open the map again.</p>
+              <p className="text-sm text-muted-foreground">Changes stop saving until you run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> again.</p>
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" size="sm" onClick={() => setAsking(false)}>Cancel</Button>
                 <Button variant="destructive" size="sm" onClick={stop}>Stop</Button>
@@ -214,6 +225,7 @@ export function App() {
           </Popover>
         )}
       </div>
+      <Viewing min={min} />
       <ExportDialog key={String(exporting)} open={exporting} onClose={() => setExporting(false)} initial={scope} />
       <SettingsDialog open={settings} onClose={() => setSettings(false)} />
       {prefs.minimap && <Minimap />}
@@ -250,10 +262,12 @@ export function App() {
             </Tip>
           ))}
         </ToggleGroup>
-        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-lg:hidden" />
-        <Tip label="Auto layout">
-          <Button variant="ghost" size="icon" aria-label="Auto layout" className="max-lg:hidden" disabled={!moved} onClick={autoLayout}><WandSparkles /></Button>
-        </Tip>
+        {moved && <>
+          <Separator orientation="vertical" className="mx-1 h-6 self-center! max-lg:hidden" />
+          <Tip label="Put the phases you moved back in place">
+            <Button variant="ghost" size="icon" aria-label="Reset layout" className="max-lg:hidden" onClick={autoLayout}><LayoutDashboard /></Button>
+          </Tip>
+        </>}
       </div>
 
       <Details
@@ -295,7 +309,7 @@ function Versions() {
           <History />{viewing.rev && day(viewing.date!)}
         </DropdownMenuTrigger>
       </Tip>
-      <DropdownMenuContent side="bottom" align="end" sideOffset={12} className="max-h-96 w-80">
+      <DropdownMenuContent side="bottom" align="end" className="max-h-96 w-80">
         <DropdownMenuGroup>
           <DropdownMenuLabel>Versions</DropdownMenuLabel>
           <DropdownMenuRadioGroup value={String(i)} onValueChange={(v) => viewAt(VERSIONS[Number(v)])}>
@@ -303,7 +317,7 @@ function Versions() {
               <DropdownMenuRadioItem key={v.rev ?? "now"} value={String(n)} closeOnClick className="items-start">
                 <span className="grid min-w-0">
                   <span className="truncate">{v.rev ? v.subject : "Now"}</span>
-                  {v.rev && <span className="text-xs text-muted-foreground tabular-nums">{day(v.date!)} · {v.rev}</span>}
+                  {v.rev && <span className="text-xs text-muted-foreground tabular-nums">{day(v.date!)} · {v.rev} · {plural(changedIn(v.rev), "step")} changed</span>}
                 </span>
               </DropdownMenuRadioItem>
             ))}
@@ -311,6 +325,22 @@ function Versions() {
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
+
+/** While an older version is on screen: which one, how many steps differ from now, and the way back. */
+function Viewing({ min }: { min: boolean }) {
+  const viewing = useViewing()
+  if (!viewing.rev) return null
+  const differ = steps.filter(differsNow).length
+  return (
+    <div role="status" className={cn("absolute bottom-18 left-1/2 z-10 flex h-12 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-xl border bg-sidebar ps-4 pe-2 text-sm text-sidebar-foreground shadow-md", !min && "md:left-[calc(50%+9.75rem)]")}>
+      <History className="size-4 text-muted-foreground" />
+      <span className="truncate">The map on {day(viewing.date!)}: <span className="text-info">{differ ? `${plural(differ, "step")} differ from now` : "same as now"}</span></span>
+      <Button variant="secondary" size="sm" onClick={() => viewAt(CURRENT)}>Back to now</Button>
+    </div>
   )
 }
 
@@ -398,7 +428,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
                       <button type="button" id={"l:" + ph.id} data-selected={selected === ph.id || undefined} onClick={() => { onSelect(ph.id); if (!isOpen) toggle() }} className={cn(row, "ps-1", outOfScope(ph) && "text-muted-foreground")}>
                         <Frame className="size-4 shrink-0 text-muted-foreground" />
                         <span className="min-w-0 flex-1 text-pretty wrap-anywhere">{num(ph.num)} {ph.title}</span>
-                        {P && ph.num === P.stage && <Badge variant="secondary">Here</Badge>}
+                        {ph === stage && <Badge variant="secondary">Here</Badge>}
                       </button>
                     </div>
                     <CollapsibleContent className="flex flex-col gap-0.5 py-0.5">
@@ -506,7 +536,7 @@ function Version() {
           {label}{info?.newer && <span aria-hidden className="size-1.5 rounded-full bg-info" />}
         </PopoverTrigger>
       </Tip>
-      <PopoverContent side="top" align="start" sideOffset={12} className="w-96 max-w-[calc(100vw-2rem)] gap-0 p-0">
+      <PopoverContent side="top" align="start" className="w-96 max-w-[calc(100vw-2rem)] gap-0 p-0">
         <div className="grid gap-0.5 px-4 pt-4 pb-3">
           <p className="font-semibold" aria-live="polite">{title}</p>
           <p className="text-xs text-muted-foreground">nomiss {DATA.version}</p>
@@ -558,7 +588,7 @@ function Help() {
       <Tip label="What the icons mean, and shortcuts" side="top">
         <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Help" className="text-muted-foreground" />}><CircleHelp /></PopoverTrigger>
       </Tip>
-      <PopoverContent side="top" align="start" sideOffset={12} className="w-[25rem] max-w-[calc(100vw-2rem)] gap-3 p-3.5">
+      <PopoverContent side="top" align="start" className="w-[25rem] max-w-[calc(100vw-2rem)] gap-3 p-3.5">
         <StatusLegend />
         <Separator />
         <h2 className="text-xs font-medium text-muted-foreground">Keys</h2>
