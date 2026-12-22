@@ -89,8 +89,7 @@ fn commands_options_and_inputs_keep_their_names() {
         "init", "i", "scan", "check", "c", "serve", "s", "view", "data", "working", "hook", "name", "path", "self check", "update",
         "--json", "--agents", "--staged", "--release", "--port <n>", "--as <name>", "--done", "-h", "--help", "-V", "--version",
     ]);
-    let action = include_str!("../action.yml");
-    assert!(["version", "release"].iter().all(|input| action.contains(&format!("\n  {input}:\n"))));
+    assert!(["  version:", "  release:"].iter().all(|input| include_str!("../action.yml").lines().any(|line| line == *input)));
 }
 
 /// Agents and scripts read these by name: whoever renames or drops one changes it here too, on purpose.
