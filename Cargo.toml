@@ -1,6 +1,6 @@
 [package]
 name = "nomiss"
-version = "0.2.24"
+version = "0.2.25"
 edition = "2024"
 description = "A record, in your repo, of everything your software project has decided, from idea to retirement, kept current by your AI coding agents."
 license = "MIT"
