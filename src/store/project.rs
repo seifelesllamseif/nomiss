@@ -1,6 +1,7 @@
-use super::{Steps, load_phases, load_steps};
+use super::{Blueprint, Steps, load_phases, load_steps};
 use crate::helpers::fs::stays_in;
 use crate::model::Document;
+use crate::model::value::leading_int;
 use std::path::{Path, PathBuf};
 
 pub const DESCRIBE_ME: &str = "What this project is, in two or three sentences.";
@@ -51,6 +52,12 @@ impl Project {
     pub fn linked(&self) -> Vec<String> {
         let parts = self.head.as_ref().map(|head| head.list("parts")).unwrap_or_default();
         self.product().into_iter().chain(parts).filter(|p| !p.is_empty()).collect()
+    }
+
+    /// The phase its `stage` says it is in.
+    pub fn phase<'a>(&self, blueprint: &'a Blueprint) -> Option<&'a String> {
+        let stage = self.head.as_ref()?.get("stage")?.number() as i64;
+        blueprint.phases.keys().find(|name| leading_int(name) == Some(stage))
     }
 
     pub fn is_skipped(&self, phase: &str) -> bool {

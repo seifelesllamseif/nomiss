@@ -22,3 +22,4 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 ## Notes
 
 - Still holds after 0.2.26: once a day `check`, `scan` or `init` lists nomiss's release tags on GitHub, in the background; it sends nothing about the user or the project, and SECURITY.md lists it. A tag counts only when it is three numbers (`parts` in src/install/release.rs), so no tag can put words in front of an agent.
+- `nomiss working`, `review` and `skill` print the project's own map and diff, or nomiss's own texts, to the agent, and change nothing. The page's wording for a step that waits for a review changed, not what it may run.

@@ -1,4 +1,6 @@
+use crate::helpers::fs::read;
 use crate::helpers::git;
+use crate::helpers::text::first_sentence;
 use crate::scan::{Found, scan};
 use crate::store::Blueprint;
 use std::path::Path;
@@ -41,8 +43,12 @@ pub fn run(dir: &Path) -> i32 {
             list.iter().for_each(|f| println!("    {}: {}", f.word, f.shown_by));
         }
         if team { println!("  team: {} people commit here", found.people) }
-        let unseen: Vec<String> = Blueprint::installed().known_features.unwrap_or_default().into_iter().filter(|word| !shown(word)).collect();
-        println!("  Not seen, which is not proof: {}. Look for yourself.", unseen.join(", "));
+        let blueprint = Blueprint::installed();
+        println!("  Not seen, which is not proof. Look for yourself for:");
+        for (label, list) in [("types", blueprint.known_types.iter().flatten().filter(|_| found.types.is_empty()).collect()), ("features", blueprint.known_features.iter().flatten().filter(|word| !shown(word)).collect::<Vec<_>>())] {
+            if !list.is_empty() { println!("  {label}") }
+            list.iter().for_each(|word| println!("    {word}: {}", means(&blueprint, word)));
+        }
     } else {
         let why = if git::unreadable(dir) { "git cannot read this repository (git status here says why)" } else { "this folder is not in a git repository" };
         println!("THE CODE: not read, {why}. Look for yourself what it ships and does.");
@@ -50,7 +56,6 @@ pub fn run(dir: &Path) -> i32 {
     println!("\nASK THE USER now what they have not told you yet, before you write any step: the answers decide which steps count. One at a time, with the choices as they are. No question prompt? Send them all as your reply and stop there, unless you were told that nobody will answer\n{QUESTIONS}");
     if !team { println!("{TEAM}") }
     println!("\nWRITE the answers into the head of map/MAP.md, then run nomiss check: only the steps that fit count, and NOT YET says what the others wait for");
-    println!("  (what each word means: {})", crate::assets::home().join("blueprint/_types.md").display());
     println!("  stage: <from the first answer>");
     println!("  types: [{}]", words(&found.types));
     println!("  features: [{}]", words(&found.features));
@@ -60,4 +65,11 @@ pub fn run(dir: &Path) -> i32 {
     println!("  situation: [{}]   # every word an answer set; [] when none did", if team { "team" } else { "" });
     println!("  began: [<stage>, <every word of types, features and situation>]   # only for a project already under way: earlier phases then ask for their key steps, and for what comes with whatever it grows into later");
     0
+}
+
+/// What a type or a feature is, in the sentence _types.md opens with, so that nobody has to go and read the file.
+fn means(blueprint: &Blueprint, word: &str) -> String {
+    let types = read(&blueprint.dir.join("_types.md"));
+    let said = types.split_once(&format!("- **{word}**: ")).map_or("", |(_, rest)| rest);
+    first_sentence(said.split("\n- **").next().unwrap_or(said))
 }

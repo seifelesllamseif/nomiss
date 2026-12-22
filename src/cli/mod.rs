@@ -1,15 +1,19 @@
 mod args;
 mod check;
+mod find;
 mod hook;
 mod init;
 mod name;
+mod review;
 mod scan;
 mod self_check;
 mod update;
 mod view;
+mod working;
 
 use crate::assets;
-use crate::store::Project;
+use crate::model::document::body;
+use crate::store::{Blueprint, Project};
 use args::Args;
 
 const HELP: &str = "nomiss: keep a project's map current, so nothing in its lifecycle gets missed
@@ -23,7 +27,9 @@ Commands:
   serve, s      Show the map live at http://127.0.0.1:6420
   view          Write the map once, as a static page
   data          Print the map as JSON, as the page reads it
-  working       Tell the live map an agent is on a step: working <step>, then --done
+  working       What the map says about '<a task in words>' or <step>..., before work; with --done, what it still lacks
+  review        The steps that wait for a second look, for a fresh agent that did not do the work
+  skill         What an agent follows: skill, or skill <work|fill|review|more|catalog/<step>>
   hook          What an agent host runs when an agent stops: hook stop <claude|codex|cursor|gemini>
   name          Is a name free as a domain, in the app stores and as social handles?
   path          Print where nomiss and its blueprint live
@@ -65,7 +71,7 @@ pub fn run(args: Vec<String>) -> i32 {
     if let Some(option) = &args.unknown_option {
         return unknown("option", option, &["--json", "--staged", "--release", "--agents", "--port", "--as", "--done", "--help", "--version"]);
     }
-    let needs_map = matches!(args.command.as_deref(), Some("check" | "serve" | "working"));
+    let needs_map = matches!(args.command.as_deref(), Some("check" | "serve" | "working" | "review"));
     if needs_map && !args.staged && !Project::has_map(&args.dir) {
         let problem = format!("No map/MAP.md in {}", args.dir.display());
         if args.json {
@@ -90,7 +96,9 @@ pub fn run(args: Vec<String>) -> i32 {
         Some("view") => view::page(&args.dir),
         Some("data") => view::data(&args.dir),
         Some("serve") => crate::server::serve(args.dir, args.port),
-        Some("working") => working(&args),
+        Some("working") => working::run(&args),
+        Some("review") => review::run(&args),
+        Some("skill") => skill(args.names.first().map_or("SKILL", |name| name.trim_end_matches(".md"))),
         Some("name") => name::run(&args.names, args.json),
         Some("self check") => self_check::run(args.json),
         Some("update") => update::run(),
@@ -102,7 +110,7 @@ pub fn run(args: Vec<String>) -> i32 {
             println!("{}", help());
             0
         }
-        Some(other) => unknown("command", other, &["init", "scan", "check", "serve", "view", "data", "working", "name", "hook", "path", "self check", "update", "help"]),
+        Some(other) => unknown("command", other, &["init", "scan", "check", "serve", "view", "data", "working", "review", "skill", "name", "hook", "path", "self check", "update", "help"]),
     };
     if matches!(args.command.as_deref(), Some("init" | "scan" | "check")) && !args.json && !args.staged && let Some(notice) = update::notice() {
         eprintln!("\n{notice}");
@@ -110,32 +118,16 @@ pub fn run(args: Vec<String>) -> i32 {
     code
 }
 
-fn working(args: &Args) -> i32 {
-    let step = args.step.as_deref().map(|s| s.trim_end_matches(".md").trim_start_matches("map/"));
-    if !args.done {
-        let Some(step) = step else {
-            eprintln!("error: which step? Run: nomiss working <phase>/<step>, or nomiss working --done");
-            return 2;
-        };
-        if !Project::load(&args.dir).steps.contains_key(step) && !crate::store::Blueprint::installed().knows(step) {
-            eprintln!("error: no step '{step}'. Step ids look like 08-implementation/frontend.");
-            return 2;
-        }
-    }
-    if args.agent.as_deref().is_some_and(|a| a.trim().is_empty()) {
-        eprintln!("error: --as needs a name, such as --as main");
-        return 2;
-    }
-    let agent = args.agent.as_deref().unwrap_or("agent");
-    let step = step.filter(|_| !args.done);
-    match crate::activity::report(&args.dir, agent, step) {
-        Ok(()) => {
-            println!("{}", step.map_or(format!("{agent} is done"), |step| format!("{agent} is on {step}; the live map shows it")));
-            0
-        }
-        Err(error) => {
-            eprintln!("could not record the activity: {error}");
-            1
+/// Prints the skill, a file of it, or the catalog's tools for a step. An agent is never sent to nomiss's own folder: it lies
+/// outside the project, where many agents may not read without asking, and one nobody watches stops there.
+fn skill(name: &str) -> i32 {
+    let blueprint = Blueprint::installed();
+    let file = name.strip_prefix("catalog/").map_or_else(|| working::skill(&blueprint, &format!("{name}.md")), |step| blueprint.catalog_file(step));
+    match std::fs::read_to_string(file) {
+        Ok(text) => check::say(body(&text).trim_start()),
+        Err(_) => {
+            eprintln!("error: no text '{name}'. Run: nomiss skill, or nomiss skill <work, fill, review, more or catalog/<phase>/<step>>");
+            2
         }
     }
 }

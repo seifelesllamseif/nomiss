@@ -19,8 +19,8 @@ pub struct Args {
     pub agents: bool,
     pub help: bool,
     pub version: bool,
-    /// For working: the step, the agent's name and whether it is done.
-    pub step: Option<String>,
+    /// For working and review: the steps or phases named, or the task in words. For working: the agent's name and whether it is done.
+    pub steps: Vec<String>,
     pub agent: Option<String>,
     pub done: bool,
     /// For name: the names or domains to look up.
@@ -53,12 +53,17 @@ impl Args {
             "s" => "serve".into(),
             _ => c.clone(),
         });
-        // `working <step> --done` may name the step it ends: a step id, not the project folder.
-        let names_step = |a: &str| !done || (a.contains('/') && !Path::new(a).exists());
-        let step = (command.as_deref() == Some("working") && raw.len() > 1 && names_step(&raw[1])).then(|| raw.remove(1));
-        let names = if matches!(command.as_deref(), Some("name" | "hook")) { raw.drain(1..).collect() } else { vec![] };
+        // `working 'add a webhook' ../shop`: a folder is the project; the rest are steps, or the task in words.
+        let steps = if matches!(command.as_deref(), Some("working" | "review")) {
+            let (folders, steps): (Vec<String>, Vec<String>) = raw.drain(1..).partition(|a| Project::has_map(Path::new(a)) || !a.contains(' ') && (a.starts_with("./") || a.starts_with("..") || a == "." || Path::new(a).is_absolute() && Path::new(a).is_dir()));
+            raw.extend(folders);
+            steps
+        } else {
+            vec![]
+        };
+        let names = if matches!(command.as_deref(), Some("name" | "hook" | "skill")) { raw.drain(1..).collect() } else { vec![] };
         let dir = project_dir(raw.get(1).map(String::as_str), command.as_deref() == Some("init"));
-        Args { command, dir, port, json, staged, release, agents, help, version, step, agent, done, names, unknown_option }
+        Args { command, dir, port, json, staged, release, agents, help, version, steps, agent, done, names, unknown_option }
     }
 }
 

@@ -89,6 +89,7 @@ path /migrations/0001_\w+\.py$
 [feature database]
 dependency expo-sqlite better-sqlite3 sqflite hive isar drift realm @nozbe/watermelondb rusqlite androidx.room:*
 path \.xcdatamodeld/
+code new DatabaseSync(
 
 [feature accounts]
 dependency next-auth @auth/* @clerk/* better-auth lucia passport @supabase/ssr @supabase/auth-* auth0 auth0-* @auth0/* @workos-inc/*

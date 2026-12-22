@@ -5,6 +5,7 @@ mod report;
 mod review;
 mod scope;
 
+pub use changed::{normal, under};
 pub use evidence::{has_evidence, on_branch};
 pub use next::Next;
 pub use report::Report;
@@ -29,6 +30,9 @@ pub const STATUSES: [&str; 6] = ["not-started", "in-progress", "done", "deferred
 /// The phase a release is judged at, whatever `stage` says: deploying is what a release does.
 const DEPLOYMENT: i64 = 10;
 
+/// The steps one reviewer is given. With more in one go the last ones get a tired look.
+pub const AT_ONCE: usize = 8;
+
 pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     let mut report = Report::default();
     let scope = Scope::new(blueprint, project, &mut report);
@@ -51,15 +55,24 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     } else {
         report.changed = changed::changed(&project.dir, &done);
     }
-    let mode = review_mode(project);
-    if mode == "all" || mode == "key" {
-        let decided: Vec<_> = project.steps.iter()
-            .filter(|(id, step)| !scope.is_out(id) && step.problem.is_none() && ["done", "n/a", "deferred"].iter().any(|s| step.is("status", s)))
-            // Leaving out a step nobody is hurt by takes no second opinion.
-            .filter(|(id, step)| mode == "all" && step.is("status", "done") || is_key(blueprint, id, Some(step)))
-            .map(|(id, step)| (id, step, done_when(blueprint.steps.get(id).unwrap_or(step))))
-            .collect();
+    let decided: Vec<_> = project.steps.iter().filter(|(id, step)| !scope.is_out(id) && under_review(blueprint, project, id, step))
+        .map(|(id, step)| (id, step, done_when(blueprint.steps.get(id).unwrap_or(step)))).collect();
+    if !decided.is_empty() {
         report.unreviewed = review::unreviewed(&project.dir, &decided);
+        // Where a reviewer looks at every done step, a change to its files is the reviewer's to weigh, not its author's.
+        for entry in std::mem::take(&mut report.changed) {
+            let to = |list: &[String]| list.iter().any(|e| step_of(e) == step_of(&entry));
+            match decided.iter().any(|(id, ..)| *id == step_of(&entry)) {
+                false => report.changed.push(entry),
+                true if !to(&report.unreviewed) => report.unreviewed.push(entry),
+                true => {}
+            }
+        }
+        // One reviewer for many steps costs a fraction of one for each, so a step that hurts nobody waits: for a key
+        // step, for enough others to fill a review, or for a release.
+        if report.unreviewed.len() < AT_ONCE && !report.unreviewed.iter().any(|entry| is_key(blueprint, step_of(entry), project.steps.get(step_of(entry)))) {
+            report.review_later = std::mem::take(&mut report.unreviewed);
+        }
     }
     let ids: BTreeSet<&String> = blueprint.planned.iter().chain(blueprint.steps.keys()).chain(project.steps.keys()).collect();
     report.not_yet = scope.not_yet(ids.iter().copied());
@@ -74,9 +87,9 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
         report.behind.clear();
         report.not_started.clear();
     }
-    let Report { key, missed, behind, stale, changed, unreviewed, gaps, not_started, open, .. } = &mut report;
+    let Report { key, missed, behind, stale, changed, unreviewed, review_later, gaps, not_started, open, .. } = &mut report;
     open.sort_by_key(|(id, _)| rank(blueprint, key, id));
-    for list in [missed, behind, stale, changed, unreviewed, gaps] {
+    for list in [missed, behind, stale, changed, unreviewed, review_later, gaps] {
         list.sort_by_key(|entry| rank(blueprint, key, entry));
     }
     not_started.sort_by(|a, b| (phase_of(a), rank(blueprint, key, a)).cmp(&(phase_of(b), rank(blueprint, key, b))));
@@ -122,10 +135,48 @@ fn review_mode(project: &Project) -> String {
     project.head.as_ref().and_then(|head| head.text("review")).unwrap_or_default()
 }
 
+/// Whether someone other than its author has to check a step, as `review` in MAP.md says: every done step with `all`, and
+/// with `all` or `key` each key step that is done, deferred or n/a.
+fn under_review(blueprint: &Blueprint, project: &Project, id: &str, step: &Document) -> bool {
+    let mode = review_mode(project);
+    step.problem.is_none() && ["done", "n/a", "deferred"].iter().any(|s| step.is("status", s))
+        // Leaving out a step nobody is hurt by takes no second opinion.
+        && (mode == "all" && step.is("status", "done") || (mode == "all" || mode == "key") && is_key(blueprint, id, Some(step)))
+}
+
+/// A decided step that waits for a reviewer, for the reviewer's brief.
+pub struct Waiting {
+    pub id: String,
+    pub why: String,
+    /// The commit the last review was made on, when what it says still stands apart from what changed after it.
+    pub since: Option<String>,
+    /// What the step follows: only a change to these, or to the step itself, can have broken what was reviewed.
+    pub files: Vec<String>,
+}
+
+/// Every step a reviewer has to look at: with no review that counts, or with code that changed since.
+pub fn to_review(blueprint: &Blueprint, project: &Project, report: &Report) -> Vec<Waiting> {
+    let followed = followed(project);
+    let mut out: Vec<Waiting> = Vec::new();
+    for entry in report.unreviewed.iter().chain(&report.review_later) {
+        let id = step_of(entry);
+        let Some(step) = project.steps.get(id) else { continue };
+        let whole = review::fault(step, &done_when(blueprint.steps.get(id).unwrap_or(step))).is_none();
+        out.push(Waiting {
+            id: id.to_string(),
+            why: entry[id.len()..].trim_start_matches(':').trim().to_string(),
+            since: whole.then(|| review::reviewed_on(&project.dir, step)).flatten(),
+            files: followed.iter().find(|(step, _, _)| step == id).map(|(_, paths, _)| paths.clone()).unwrap_or_default(),
+        });
+    }
+    out
+}
+
 /// `check` before a release: every key step up to deployment that is not settled (done, deferred or n/a, or its phase
 /// skipped) fails too, opened or not, in one list. What the release goes out without is listed for whoever approves it.
 pub fn release(blueprint: &Blueprint, project: &Project) -> Report {
     let mut report = check(blueprint, project);
+    report.unreviewed.append(&mut report.review_later);
     if unanswered(project) { return report }
     let scope = Scope::new(blueprint, project, &mut Report::default()).at_least(DEPLOYMENT);
     let why = |text: &str| Some(first_sentence(text)).filter(|s| !s.is_empty()).unwrap_or("no reason written".into());
@@ -191,30 +242,45 @@ pub fn staged(project: &Project) -> Vec<String> {
     }).collect()
 }
 
-/// For agent stop hooks: what this session's work left the map behind on. `since` is when the session began
-/// (commits after it are this session's); without it only uncommitted work counts. Older backlog is left to
-/// `check`, so a stop is never held up by work this session did not touch.
-pub fn turn(blueprint: &Blueprint, project: &Project, since: Option<std::time::SystemTime>) -> Vec<String> {
-    let git = |args: &[&str]| git::output(&project.dir, args).unwrap_or_default();
-    let mut files: BTreeSet<String> = git(&["diff", "--name-only", "--relative", "HEAD"]).lines()
-        .chain(git(&["ls-files", "--others", "--exclude-standard"]).lines()).map(str::to_string).collect();
+/// What is not committed yet, relative to the project.
+pub fn uncommitted(dir: &Path) -> BTreeSet<String> {
+    let git = |args: &[&str]| git::output(dir, args).unwrap_or_default();
+    git(&["diff", "--name-only", "--relative", "HEAD"]).lines().chain(git(&["ls-files", "--others", "--exclude-standard"]).lines()).map(str::to_string).collect()
+}
+
+/// How many lines of one kind an agent is told in full when it finishes.
+const LISTED: usize = 8;
+
+/// What one piece of work left the map behind on, as `- ` lines: the steps it wrote, and the done steps whose files it
+/// changed. `since` is when the work began (commits after it are its own); without it only uncommitted work counts.
+/// Older backlog is left to `check`, so nobody is held up by work this piece did not touch.
+pub fn behind_on(project: &Project, report: &Report, since: Option<std::time::SystemTime>) -> Vec<String> {
+    let open = uncommitted(&project.dir);
+    let mut files = open.clone();
     if let Some(start) = since.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()) {
-        let log = git(&["log", &format!("--since=@{}", start.as_secs()), "--format=", "--name-only", "--relative", "HEAD"]);
+        let log = git::output(&project.dir, &["log", &format!("--since=@{}", start.as_secs()), "--format=", "--name-only", "--relative", "HEAD"]).unwrap_or_default();
         files.extend(log.lines().filter(|l| !l.is_empty()).map(str::to_string));
     }
-    if files.is_empty() {
-        return Vec::new();
-    }
-    let report = check(blueprint, project);
     let followed = followed(project);
-    let split = |entry: &String| entry.split_once(": ").map(|(id, what)| (id.to_string(), what.to_string())).unwrap_or_default();
-    let touched = |id: &str| followed.iter().any(|(step, paths, _)| step == id && files.iter().any(|f| !f.starts_with("map/") && paths.iter().any(|p| changed::under(f, changed::normal(p)))));
-    let mut out = Vec::new();
-    for (id, what) in report.changed.iter().map(split).filter(|(id, _)| touched(id)) {
-        out.push(format!("- map/{id}.md: {what}. Update its Decision, or say under Notes that it still holds, and commit it."));
+    let wrote = |id: &str| files.contains(&format!("map/{id}.md"));
+    let moved = |id: &str, files: &BTreeSet<String>| followed.iter().any(|(step, paths, _)| step == id && files.iter().any(|f| !f.starts_with("map/") && paths.iter().any(|p| changed::under(f, changed::normal(p)))));
+    let mut out: Vec<String> = report.invalid.iter().filter(|entry| files.iter().any(|f| entry.starts_with(&format!("{f}: "))))
+        .chain(report.gaps.iter().filter(|entry| wrote(step_of(entry)) || files.contains("map/MAP.md") && step_of(entry) == "MAP")).map(|entry| format!("- {entry}")).collect();
+    // A map written in one go has a line for every step; the worst come first, and the rest is `check`'s to list.
+    let more = out.len().saturating_sub(LISTED);
+    out.truncate(LISTED);
+    if more > 0 { out.push(format!("- and {more} more like these; nomiss check lists them all")) }
+    // A done step whose files changed and whose own file did not: it may now say something false.
+    let said = |id: &str| first_sentence(project.steps.get(id).map(|step| step.section("Decision")).unwrap_or_default());
+    let untold: Vec<&str> = followed.iter().map(|(id, _, _)| id.as_str()).filter(|id| !wrote(id) && moved(id, &files)).collect();
+    if !untold.is_empty() {
+        let own = report.changed.iter().any(|entry| untold.contains(&step_of(entry)));
+        out.push(format!("- Done steps whose files it changed. Update the Decision of any it makes wrong{}\n{}", if own { ", and add a line under Notes of the others that they still hold:" } else { "; leave the others alone:" },
+            untold.iter().enumerate().map(|(at, id)| if at < LISTED { format!("  - {id}: {}", cut(&said(id), 200)) } else { format!("  - {id}") }).collect::<Vec<_>>().join("\n")));
     }
-    for (id, what) in report.unreviewed.iter().map(split).filter(|(id, _)| files.contains(&format!("map/{id}.md"))) {
-        out.push(format!("- map/{id}.md: {what}. Start a fresh reviewer for it now, given only the step, its Done when lines and the code, to try to prove its Decision wrong and check each line."));
+    if report.unreviewed.iter().any(|entry| wrote(step_of(entry)) || moved(step_of(entry), &files)) {
+        let (when, uncommitted) = if open.is_empty() { ("Before this is pushed or merged", "") } else { ("Once this is committed, and before it is pushed or merged", " Nobody asked for a commit? Say in your report that the review waits.") };
+        out.push(format!("- {} for a second look. {when}, start one fresh subagent and tell it only: run `nomiss review` in {} and do what it prints.{uncommitted}", if report.unreviewed.len() == 1 { "1 step waits".into() } else { format!("{} steps wait", report.unreviewed.len()) }, project.dir.display()));
     }
     out
 }
@@ -416,6 +482,12 @@ fn unquoted<'a>(done_when: &'a [String], claims: &[String]) -> Vec<&'a String> {
         let fit = claims.iter().position(|c| c.as_ref().is_some_and(|c| line.iter().filter(|w| c.contains(w)).count() * 5 >= line.len() * 4 && negations(c) >= negations(&line)));
         fit.map(|i| claims[i] = None).is_none()
     }).collect()
+}
+
+/// The Done when lines a step says nothing about yet, neither as proof nor as what is left.
+pub fn unsaid(done_when: &[String], step: &Document) -> Vec<String> {
+    let said: Vec<String> = items(step.section("Tasks")).into_iter().chain(items(step.section("Evidence"))).map(|line| format!("{line} Checked: -")).collect();
+    unquoted(done_when, &said).into_iter().cloned().collect()
 }
 
 /// Done when lines named in a message: quoted, long ones cut short.

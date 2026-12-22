@@ -12,7 +12,8 @@ nomiss is a command-line tool, a blueprint of lifecycle steps and an agent skill
 ## Rules
 
 - ==The blueprint is reminders, not tutorials==; named tools and services go in `catalog/`, never in a step. (03-product-definition/scope-boundaries)
-- ==No hooks or harness settings== in the skill, and `SKILL.md` stays under 20 KB. (03-product-definition/scope-boundaries)
+- ==No hooks or harness settings== in the skill. (03-product-definition/scope-boundaries)
+- What an agent reads stays small, but ==never save tokens by saying less than the job needs==; `tests/skill.rs` holds the sizes. (03-product-definition/non-functional-requirements)
 - ==Never lose what a user wrote==: a file nomiss edits keeps its encoding, line endings and every line it does not own. (08-implementation/error-handling)
 - After changing `ui/`, ==run `npm run build` there and commit `ui/dist/view.html`==, then `cargo build` and `npm run check`. (07-foundations/tooling)
 - A change a user would notice gets a line in CHANGELOG.md under the next version. (10-deployment/release-notes)

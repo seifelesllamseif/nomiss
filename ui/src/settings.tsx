@@ -1,5 +1,4 @@
-import { useId } from "react"
-import { motion } from "motion/react"
+import { useId, useLayoutEffect, useRef, useState } from "react"
 import { Check } from "lucide-react"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -9,8 +8,6 @@ import { local, saveLocal } from "@/data"
 import { autoLayout, useLayout } from "@/canvas"
 import { Tip } from "@/tip"
 import { cn } from "@/lib/utils"
-
-const spring = { type: "spring", visualDuration: 0.3, bounce: 0.15 } as const
 
 function Mini({ dark, pattern }: { dark?: boolean; pattern?: Background }) {
   const bg = dark ? "#0a0a0a" : "#fafafa", card = dark ? "#1c1c1c" : "#fff", edge = dark ? "#2e2e2e" : "#e5e5e5", ink = dark ? "#3a3a3a" : "#d4d4d4"
@@ -48,14 +45,18 @@ function Tiles<T extends string>({ label, value, onChange, options }: { label: s
 }
 
 function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: [T, string][] }) {
-  const id = useId()
+  const row = useRef<HTMLDivElement>(null), [pill, setPill] = useState({ left: 0, width: 0 })
+  useLayoutEffect(() => {
+    const { offsetLeft, offsetWidth } = row.current!.querySelector<HTMLElement>("[aria-checked=true]")!
+    setPill({ left: offsetLeft, width: offsetWidth })
+  }, [value])
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-full bg-muted p-0.5">
+    <div ref={row} role="radiogroup" aria-label={label} className="relative inline-flex rounded-full bg-muted p-0.5">
+      <span style={pill} className="absolute inset-y-0.5 rounded-full bg-background shadow-sm transition-[left,width] duration-300 ease-spring motion-reduce:transition-none dark:bg-input" />
       {options.map(([v, name]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
           className={cn("relative rounded-full px-3 py-1 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", value === v && "text-foreground")}>
-          {value === v && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded-full bg-background shadow-sm dark:bg-input" />}
-          <span className="relative">{name}</span>
+          {name}
         </button>
       ))}
     </div>
@@ -81,8 +82,8 @@ function Swatches({ label, value, onChange }: { label: string; value: Tone; onCh
 export function Switch({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
-      className={cn("flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50", on ? "justify-end bg-foreground" : "justify-start bg-muted-foreground/30")}>
-      <motion.span layout transition={spring} className="size-5 rounded-full bg-background shadow-sm" />
+      className={cn("flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50", on ? "bg-foreground" : "bg-muted-foreground/30")}>
+      <span className={cn("size-5 rounded-full bg-background shadow-sm transition-transform duration-300 ease-spring motion-reduce:transition-none", on && "translate-x-4")} />
     </button>
   )
 }

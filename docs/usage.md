@@ -11,29 +11,34 @@ nomiss serve      # the map on http://127.0.0.1:6420, live
 nomiss check      # what is missed, stale or missing evidence
 nomiss check --release   # before a release: fails while a step that hurts when skipped is open
 nomiss view       # the map once, as a static page in the temp folder; prints its path
-nomiss working 08-implementation/frontend --as main   # agents run this; --done when finished
+nomiss working "let buyers cancel an order" --as main   # what the map says about a task; --done when finished
+nomiss review     # the steps that wait for a second look, for an agent that did not do the work
+nomiss skill      # what your agent follows, for one that has not loaded the skill
 nomiss name conjugo conjugo.app   # is the name free as a domain, in the app stores, as handles?
 ```
 
 `init` creates `map/MAP.md` and adds one line to the project's `AGENTS.md` (or
 `CLAUDE.md` if that is what it has), and to every other tracked `AGENTS.md` or
 `CLAUDE.md` in the repo (but not inside an agent skill, a folder with a
-`SKILL.md`), pointing at the skill. The line names no path on your
-machine, so it works for teammates, CI and cloud agents. It also links that skill into `~/.agents/skills`
-(made if missing) and, where Claude Code is installed, `~/.claude/skills`, so Claude Code and Codex load it
-on their own. The
-instructions live here, not in each project, so improving them improves every
-project at once.
+`SKILL.md`), saying when an agent asks the map and how it reads the skill. The
+line sends no agent to a file outside the project, which many may not open
+without asking, so it works for teammates, CI and cloud agents. `init` also
+links the skill into `~/.agents/skills` (made if missing) and, where Claude Code
+is installed, `~/.claude/skills`, so Claude Code and Codex load it on their own.
+The instructions live here, not in each project, so improving them improves
+every project at once.
 
 It also adds one line to the repository's git `pre-commit` hook (made if there
 is none; an existing hook keeps every line, and the nomiss line goes right
 after its first). Git runs it on every commit, whoever commits: any agent or a
 person, so the reminder does not depend on the agent having read the skill.
 It runs `nomiss check --staged`, which names each done step whose files the
-commit changes while the step file is not in it, and asks to update the step
-in the same commit. It never blocks a commit; CI is where the check blocks.
+commit changes while the step file is not in it, and asks to update the decision
+in the same commit if the change alters it. It never blocks a commit; CI is where the check blocks.
 The hook lives in `.git/hooks`, which is not committed: each clone runs
-`nomiss init` once to get it. Run `init` twice and nothing changes.
+`nomiss init` once to get it. Run `init` twice and nothing changes. When an
+update brings a new line for `AGENTS.md`, `nomiss working --done` tells the
+agent to run `init` again.
 
 `nomiss init --agents` also adds a stop hook for the agent hosts this project
 or this machine uses: Claude Code (`.claude/settings.json`), Codex
@@ -43,7 +48,8 @@ is not plain JSON (with comments, say) is left alone, with what to add. When an
 agent tries to end its turn, `nomiss hook stop <host>` looks at what this session
 changed: uncommitted work, and commits since the session began. If that left a
 done step behind its code, or a step it changed waits for a review, the agent is
-asked to go on, once, with the steps named. Older backlog never holds up a stop;
+asked to go on, once, with the steps named. One that ended its work with
+`nomiss working --done` was told then, and is not asked again before it commits. Older backlog never holds up a stop;
 `check` and CI report it. These configs are committed, so teammates get them;
 Codex and Gemini CLI ask each person to trust a project's hooks first. A file it cannot read as
 UTF-8 text is left as it was, and `init` then exits 1, as it does when a link
@@ -59,13 +65,14 @@ does, names the file that shows each finding, and has a few broad questions for
 the agent to ask you: how far along it is, who uses it, what it is for, what a
 day down would cost. From your answers the map starts with the steps that fit.
 The rest are listed as **not yet**, with what each waits for, and open as the
-project grows. The agent then walks each phase, finds the evidence in the code
-(`skills/nomiss/phases/` says where to look for every step), and asks
+project project grows. The agent then walks each phase, finds the evidence in the code
+(`nomiss working all` tells it where to look for every step), and asks
 you only what the code cannot answer, one question at a time with likely
 answers to pick from. A step is done only where the code meets every one of
 its **Done when** lines; one the docs, a mockup or a plan describe stays
-in-progress, with a task to confirm it with you. From there the agent keeps
-the map current around every task, and runs the check before a release.
+in-progress, with a task to confirm it with you. From there the agent asks the
+map about each task that decides or adds something, writes down what it decided
+with the code, and runs the check before a release.
 
 ### An example
 
@@ -90,6 +97,8 @@ Agent: Read the code and history, and wrote a step file for each step that
        2. Is there a way back if a deploy breaks checkout?
 
 $ nomiss check
+The project is in phase 11-production-operations.
+
 MISSED: not opened, and due: the project is past their phase, or they cannot wait for its end (1)
   [key] 06-architecture/authorization
 
@@ -114,14 +123,14 @@ NOT YET (115): these fit the project but wait until it grows. Once one of these 
   (nomiss check --json lists each step)
 
 NEXT: 06-architecture/authorization
-  read /Users/you/.nomiss/blueprint/06-architecture/authorization.md, then write map/06-architecture/authorization.md with what this project decided
+  run `nomiss working 06-architecture/authorization` for its guidance, then write map/06-architecture/authorization.md with what this project decided
 
 $ nomiss serve
 nomiss map for shop: http://127.0.0.1:6420  (live)
 ```
 
 The online store shipped, and nobody had decided who may read which order, or how to
-undo a bad deploy. From then on, the agent opens the steps a task touches
+undo a bad deploy. From then on, the agent asks the map about each task
 before it starts, and records what it decided when it is done. The day a second
 person joins, 21 more steps open, such as branching and code review.
 
@@ -141,9 +150,9 @@ you run it there again. The page answers only on your
 computer and has no login, so on one with several accounts the others can open it
 while it runs.
 
-The page also shows who is working. The skill has each agent run `nomiss
-working <step> --as <name>` when it starts a step and `--done` when it ends;
-subagents use their own names. A star on the step card turns while an agent
+The page also shows who is working. Each agent runs `nomiss working "<its
+task>" --as <name>` when it starts and `--done` when it ends, as the line in
+`AGENTS.md` says; subagents use their own names. A star on the step card turns while an agent
 thinks and throws sparks while its file changes. A strip above the bottom
 toolbar says what each agent is doing, and the sphere at the top right opens
 the list of agents with the steps edited lately, even ones no agent reported.
@@ -205,7 +214,7 @@ chosen before anyone writes "technology selection"): give it a file under
 - **unfinished** (only with `--release`): every key step, up to deployment and
   the later ones a launch needs, that is not settled, whatever the map's `stage`
   says: not opened,
-  `not-started`, `in-progress` or `blocked`, with its open tasks under it. Done,
+  `not-started`, `in-progress` or `blocked`, with its worst open task. Done,
   deferred and n/a steps and skipped phases are settled. A step listed here is
   not repeated under missed or behind.
 - **set aside** (only with `--release`): what the release goes out without, for
@@ -213,9 +222,9 @@ chosen before anyone writes "technology selection"): give it a file under
   project does not need yet with what they wait for, skipped phases, and a map
   nobody but its author has reviewed. It never fails.
 - **open tasks**: what is left in the steps under way, blocked or behind, those
-  that hurt most first: five steps with their first task, every one with
-  `--release`, and every task with `--json` (under `open`). It never fails, since
-  work under way is normal between releases.
+  that hurt most first: five steps with their first task, and every task with
+  `--json` (under `open`). It never fails, since work under way is normal
+  between releases.
 - **stale**: the blueprint's guidance changed since the step was decided
   (`guidance` < the step's `version`), not your code. Re-read it and update the
   step. A step not started yet is never stale.
@@ -227,14 +236,19 @@ chosen before anyone writes "technology selection"): give it a file under
   Commits listed in `.git-blame-ignore-revs` (a formatting pass) do not count.
   Without git there is nothing to compare, so nothing is reported. In a
   repository git cannot read, often in a container where the folder belongs to
-  another user, the check fails and says so.
+  another user, the check fails and says so. A step that is reviewed goes to its
+  reviewer instead: see the next two.
 - **unreviewed**: with `review: all` (what `init` writes; `key` for key steps
   only, `none` for no review) in `map/MAP.md`, a done step, or a key step
-  deferred or n/a, that no one but its author (`by:`) has checked: no
+  deferred or n/a, that no one but its author (`by:`) has checked as it is now: no
   `## Review`, a review by the author, no line for its Decision or for one of
   its **Done when** lines, a line that does not say what was checked, a line that fails, a
-  review committed together with other changes to the step, or a step file
-  changed after its review (a merge that brings one in counts).
+  review committed together with other changes to the step, or a step whose file,
+  or a file it follows, changed after its review (a merge that brings one in
+  counts). One is asked for once a key step waits, or eight steps do: a reviewer
+  that takes several in one go costs a fraction of one for each.
+- **review later**: fewer of them, none of them key. They wait for the next
+  review and fail nothing, except `--release`, which lists them as unreviewed.
 - **gaps**:
   - `map/MAP.md` still holds what `init` wrote (the placeholder description,
     `situation: ask`), or sets no `stage`, `types` or `features`. While it says
@@ -285,12 +299,11 @@ unless a worse step is missed or behind; missed and behind; stale; changed;
 unreviewed; gaps; unknown; a task left in another key step; the earliest step
 not started. In each, key steps come first. A step whose `depends_on` names a
 step the project has not decided yet gives way to that step first. When the
-catalog lists tools for a missed or behind NEXT step, the line names the file,
-so the agent offers you the ones that fit before doing the work by hand.
+catalog lists tools for a missed or behind NEXT step, the line names the command
+that prints them, so the agent offers you the ones that fit before doing the work by hand.
 
 `nomiss check --json` prints the same report as JSON for agents and scripts:
-every list by name, `open` (each step under way, blocked or behind, with its open tasks), the project's `stage`, `key` (every key step that applies, the most damaging to skip first), `guides` (for each
-step under missed, behind or unfinished, its `version` and its Done when lines), `failing`,
+every list by name, `open` (each step under way, blocked or behind, with its open tasks), the project's `stage`, `key` (every key step that applies, the most damaging to skip first), `failing`,
 `next` as `{ "step", "action" }`, and `update`, which says when a newer nomiss is out (else `null`). Without a
 map it prints `{ "error", "fix": "nomiss init", "recovery": "agent" }` and exits 2.
 
@@ -319,6 +332,44 @@ run per model), about a third of the Decisions a mid-size model wrote, and more
 than half of a small model's, had a mistake a reviewer could point to, mostly a
 list that read as complete and was not. Telling the writer to look harder
 changed little; a reviewer told to prove each Decision wrong caught most.
+
+## What it costs your agent
+
+An agent pays for every word it reads, and again, at about a tenth of the price,
+at each further step of the conversation. So nomiss keeps what is always there
+small and gives the rest in one answer, when the work needs it:
+
+- **In every session:** the line in `AGENTS.md`, about 150 tokens, and the
+  skill's description, about 140. They stay the same from session to session, so
+  models that cache what they were sent before read them from there.
+- **Before work that decides something:** one `nomiss working "<the task>"`,
+  about 1,500 to 3,500 tokens on maps of 50 to 130 steps.
+- **After it:** the lines it writes in the map, and `nomiss working --done`,
+  usually under 300 tokens.
+- **For a typo, copy or formatting:** nothing more.
+- **When the map itself is the job** (where the project stands, filling it, a
+  release): the skill, about 1,000 tokens, and the answers it asks for.
+- **A second look:** one fresh agent for several steps at once, when a key step
+  waits, when eight steps do, or before a release.
+
+Measured with Claude Sonnet on a small live web app, the same words with and
+without a map, at API prices:
+
+| Asked | No map | With the map | With 0.2.25 |
+|---|---|---|---|
+| Fix a typo | $0.06 | $0.06 | $0.06 |
+| Let a link expire after 7 days | $0.17 | $0.24 | $0.38, once $0.77 |
+| A second button, with a state of its own | $0.24 | $0.33 | $0.66, once $0.97 |
+| Where does the project stand, what is missing? | $0.26 | $0.25 | $0.19 |
+| Is it ready to release? | $0.18 | $0.19 | $0.16 |
+
+The two features ran five to ten times each, 0.2.25 and the rest two to four
+times. A feature costs about 40% more than with no map (29% with Claude Opus, one
+run), and part of that is work the map pointed at: that app confirms links inside
+its live database, so in five of ten runs with the map the agent also made the
+database refuse an expired link, and tried that on a throwaway one. Without the
+map one of five wrote that change, and none tried it. The features themselves
+worked equally well either way. Your project and model will give other numbers.
 
 ## Check every pull request
 

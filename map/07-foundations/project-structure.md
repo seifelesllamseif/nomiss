@@ -19,3 +19,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - THIRD-PARTY.md, beside LICENSE, holds the notices of what the binary is built from; `ui/dist/licenses.md` holds the page's and is written by its build. No new folder.
 - The daily look for a newer release sits in src/cli/update.rs, beside the command it points at. No new folder.
 - `build.rs`, at the top where cargo looks for it, packs the files the program ships with. No new folder.
+- `nomiss working` and `nomiss review` have a file each in src/cli, the word search beside them in find.rs. The skill is a short SKILL.md with a file for each job, and `nomiss skill` prints them. No new folder.

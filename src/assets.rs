@@ -1,8 +1,9 @@
 use crate::helpers::path::user_home;
+use lzma_rust2::LzmaReader;
 use std::borrow::Cow;
 use std::env;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -13,7 +14,9 @@ static PAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/page"));
 const FONT: &[u8] = include_bytes!("../ui/fonts/inter-latin-wght-normal.woff2");
 
 fn unpacked(stream: &[u8]) -> io::Result<Vec<u8>> {
-    miniz_oxide::inflate::decompress_to_vec(stream).map_err(|error| io::Error::other(format!("this nomiss is damaged: {error}; install it again")))
+    let mut bytes = Vec::new();
+    let read = LzmaReader::new_mem_limit(stream, u32::MAX, None).and_then(|mut reader| reader.read_to_end(&mut bytes));
+    read.map(|_| bytes).map_err(|error| io::Error::other(format!("this nomiss is damaged: {error}; install it again")))
 }
 
 /// What nomiss puts beside itself: each file's path and bytes, as build.rs packed them.

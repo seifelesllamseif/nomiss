@@ -61,8 +61,14 @@ map, keeping it current around every task, and what to check before a release.
   and, opt-in with `init --agents`, one stop hook per host (Claude Code, Codex,
   Cursor, Gemini CLI) running `nomiss hook stop <host>`. No other agent hooks:
   they break per host, platform and version, and each one is a config to keep
-  current. Keep a host's stop hook to its documented event and answer shape. SKILL.md
-  stays under 20 KB (`tests/skill.rs`).
+  current. Keep a host's stop hook to its documented event and answer shape.
+- An agent pays for every line it reads and writes, and for every turn with all
+  it read before. Print what a job needs in one answer, the part that matters
+  first since agents cut the end off; what is needed now and then goes in a file
+  of its own. `tests/skill.rs` holds the size of what agents read. Never save
+  tokens by saying less than the job needs: a map left wrong costs more.
+- Never send an agent to a file outside the project, nomiss's own folder included:
+  many ask before they read there, and one nobody watches stops. A command prints it.
 - Never lose what a user wrote. A file nomiss edits keeps its encoding, line
   endings and every line it does not own; one it cannot read is left alone.
 - The project may be a stranger's repository. Write its files with
@@ -78,4 +84,4 @@ map, keeping it current around every task, and what to check before a release.
 - This repo's own map is a project like any other: a lesson it teaches goes
   under **For the blueprint** in its step first, then gets promoted as above.
 
-This project keeps a nomiss map in map/ at the repository root. Before any work, use the nomiss skill: `nomiss path` prints where it is installed; read skills/nomiss/SKILL.md there and follow it.
+This project keeps a nomiss map in map/ at the repository root: what was decided at each step of the project, with proof. Work that decides or adds something, or touches security, data, money or a release, starts with `nomiss working "<the task in a few words>" --as <your name>`, beside your first look at the code: it prints how to record the work and what the map says about it. Read it whole; there is no need to open map/ or the skill for it. Typos, copy and formatting need none of it. To check, show, fill or release from the map, use the nomiss skill; `nomiss skill` prints it.

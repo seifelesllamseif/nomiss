@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { animate, cancelFrame, frame, motionValue } from "motion/react";
+import { animate, cancelFrame, frame, motionValue } from "motion";
 import "./liquid-voice.css";
 
 export type LiquidVoiceProps = {

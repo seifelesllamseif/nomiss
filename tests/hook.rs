@@ -1,6 +1,8 @@
 mod common;
 
 use common::tree;
+use nomiss::check::done_when;
+use nomiss::store::Blueprint;
 use std::fs;
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -60,7 +62,7 @@ fn the_stop_hook_asks_once_for_what_this_session_left_behind() {
     let claude = stop("claude", "");
     assert_eq!(claude["decision"], "block");
     let reason = claude["reason"].as_str().unwrap();
-    assert!(reason.contains("map/07-foundations/tooling.md: package.json changed in 1 commit") && !reason.contains("repository"), "{reason}");
+    assert!(reason.contains("Update the Decision of any it makes wrong") && reason.contains("07-foundations/tooling: x") && !reason.contains("repository"), "{reason}");
     assert_eq!(stop("codex", "")["decision"], "block");
     assert_eq!(stop("gemini", "")["decision"], "block");
     assert!(stop("cursor", ",\"status\":\"completed\",\"loop_count\":0")["followup_message"].as_str().unwrap().contains("tooling"));
@@ -69,9 +71,14 @@ fn the_stop_hook_asks_once_for_what_this_session_left_behind() {
     assert_eq!(stop("cursor", ",\"status\":\"completed\",\"loop_count\":1"), serde_json::json!({}));
     assert_eq!(stop("cursor", ",\"status\":\"aborted\",\"loop_count\":0"), serde_json::json!({}));
 
-    // The step updated and committed: now it waits for its review.
-    fs::write(dir.join("map/07-foundations/tooling.md"), "---\nstatus: done\nby: a\n---\n## Decision\ny\n## Evidence\n- package.json\n").unwrap();
+    // The step updated and committed: its second look can wait for others, unless skipping the step hurts somebody.
+    let holds: String = done_when(&Blueprint::installed().steps["07-foundations/tooling"]).iter().map(|line| format!("- Holds: {} Checked: package.json\n", &line[2..])).collect();
+    let step = format!("---\nstatus: done\nby: a\n---\n## Decision\ny\n## Evidence\n- package.json\n{holds}");
+    fs::write(dir.join("map/07-foundations/tooling.md"), &step).unwrap();
     git(&["commit", "-q", "-am", "the step"]);
+    assert_eq!(stop("claude", ""), serde_json::json!({}));
+    fs::write(dir.join("map/07-foundations/tooling.md"), step.replace("by: a", "by: a\nkey: true")).unwrap();
+    git(&["commit", "-q", "-am", "a key step"]);
     let reason = stop("claude", "")["reason"].as_str().unwrap().to_string();
-    assert!(reason.contains("map/07-foundations/tooling.md: done with no review") && reason.contains("fresh reviewer") && !reason.contains("changed in"), "{reason}");
+    assert!(reason.contains("wait for a second look") && reason.contains("run `nomiss review`") && !reason.contains("commit?") && !reason.contains("Update the Decision"), "{reason}");
 }

@@ -12,6 +12,8 @@ pub struct Report {
     pub stale: Vec<String>,
     pub changed: Vec<String>,
     pub unreviewed: Vec<String>,
+    /// Steps whose second look can wait for company: none is key, and they are too few to fill a review. It never fails.
+    pub review_later: Vec<String>,
     pub gaps: Vec<String>,
     pub invalid: Vec<String>,
     pub unknown: Vec<String>,
@@ -32,6 +34,6 @@ impl Report {
     }
 
     pub fn is_clean(&self) -> bool {
-        !self.failing() && self.older.is_empty() && self.blocked.is_empty() && self.for_blueprint.is_empty() && self.not_started.is_empty() && self.open.is_empty()
+        !self.failing() && self.older.is_empty() && self.blocked.is_empty() && self.review_later.is_empty() && self.for_blueprint.is_empty() && self.not_started.is_empty() && self.open.is_empty()
     }
 }

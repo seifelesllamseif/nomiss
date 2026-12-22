@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-On every push to main and every PR: clippy and tests on Linux, macOS and Windows, the page (its types, its build, which must give the committed file, and `npm run check` in Chrome), the PowerShell installer under PowerShell 7 and 5.1, and the GitHub Action on a fresh map that must fail. A release runs all of it again before it builds. CI can read the repository and write nothing.
+On every push to main and every PR: clippy and tests on Linux, macOS and Windows, the program people download (packaging/build.sh: it runs on this repository and stays under 2 MB), the page (its types, its build, which must give the committed file, and `npm run check` in Chrome), the PowerShell installer under PowerShell 7 and 5.1, and the GitHub Action on a fresh map that must fail. A release runs all of it again before it builds. CI can read the repository and write nothing.
 
 ## Tasks
 
@@ -14,5 +14,6 @@ On every push to main and every PR: clippy and tests on Linux, macOS and Windows
 ## Evidence
 
 - .github/workflows/ci.yml
+- packaging/build.sh
 - ui/check.mjs
 - Holds: No CI script ends in a command that forces success. Checked: ci.yml, release.yml and action.yml have no `|| true` or `exit 0`; ci.yml's `continue-on-error` on the action step is followed by `test "${{ steps.check.outcome }}" = failure`, action.yml's `set +e` step ends `exit $code`, the `page` job's steps are plain commands and ui/check.mjs exits 1 on any failure, the PowerShell steps end `exit $LASTEXITCODE`, and release.yml's npx retry loop ends `exit 1`.

@@ -71,8 +71,8 @@ the rest.
 the closest idea, from idea to the first release. Keel's gates refuse to move on
 without proof, which nomiss does not do yet. Shipyard ends at the first
 release; Keel adds maintenance after it, and uptime and backups for its project
-website, but no error tracking, incident response or growth for the product. Keel is also one 130 KB skill; nomiss keeps
-its skill under 20 KB, small enough to stay whole in an agent's context.
+website, but no error tracking, incident response or growth for the product. Keel is also one 130 KB skill; nomiss's is
+about 4 KB, and an agent reads the rest only when its work needs it.
 
 **vs. nothing**: the steps that hurt later (no tested restore, no rollback, an
 admin route anyone can call) are the ones nobody thinks to ask about. nomiss

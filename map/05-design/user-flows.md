@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-The CLI flow is init, fill, check, then agents keep it current; the page flow is open a card, read the guidance beside the project's decision, tick tasks, add a note.
+The CLI flow is init, fill, check, then agents keep it current: `nomiss working` before and after a piece of work, `nomiss review` for the second look; the page flow is open a card, read the guidance beside the project's decision, tick tasks, add a note.
 
 ## Tasks
 

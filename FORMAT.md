@@ -186,7 +186,8 @@ file was last committed: the files its **Evidence** names, or its `watch` list.
 Deleting one counts. Committing the step again, with the Decision updated or a
 note under **Notes** that it still holds, clears it: in the same commit as the
 code or a later one, not an earlier one. Commits listed in the repository's
-`.git-blame-ignore-revs`, such as a formatting pass, do not count.
+`.git-blame-ignore-revs`, such as a formatting pass, do not count. A step that
+is reviewed needs no such note: the change is its reviewer's to weigh.
 
 `review: all` in `MAP.md`, which `init` writes, makes every done step, and
 every key step deferred or n/a, wait for a check by someone who did not do the
@@ -211,7 +212,11 @@ each quoting its line as a done step's Evidence does. Every line says what was
 checked. Deferred and n/a take one line: whether the reason holds. `check`
 reports the step as **unreviewed** while it has no review, its review is by its
 `by:`, the Decision or a Done when line has no line, a line has nothing after
-`Checked:`, a line fails, or the step file changed after the review.
+`Checked:`, a line fails, or the step file or the code it follows changed after
+the review. Until a key step waits, or eight steps do, it lists them under
+**review later** instead, which fails nothing before a release: one reviewer
+takes several in one go. `nomiss review` prints what it needs, and for a step
+reviewed before, what changed since.
 The review is a commit of its own, after the work: one that also changes the
 rest of the step, or a merge that brings in a change the review never saw,
 does not count.

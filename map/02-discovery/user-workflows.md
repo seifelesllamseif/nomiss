@@ -5,22 +5,25 @@ guidance: 1
 
 ## Decision
 
-Install, `nomiss init`, ask the agent to fill the map: it runs `nomiss scan`, asks the owner its broad questions, and writes the steps that fit. Then the agent opens the touched steps before each task and records decisions after it, and `nomiss check` runs before a merge or release. When the project grows, the owner or the agent says so in `map/MAP.md` and the steps that waited count.
+Install, `nomiss init`, ask the agent to fill the map: it runs `nomiss scan`, asks the owner its broad questions, and writes the steps that fit. Before work that decides something the agent runs `nomiss working "<the task>"`, which prints how to record it and the steps it touches; it writes the map with the code, and `nomiss working --done` says what the map still lacks. A typo or copy needs none of it. A fresh agent then reviews several steps in one go (`nomiss review`), and `nomiss check` runs before a merge or release. When the project grows, the owner or the agent says so in `map/MAP.md` and the steps that waited count.
 
 ## Evidence
 
 - README.md
 - skills/nomiss/SKILL.md
 - skills/nomiss/fill.md
+- skills/nomiss/work.md
+- src/cli/working.rs
+- src/cli/review.rs
 - src/cli/scan.rs
 - Holds: The workflow runs from a real trigger to a real outcome. Checked: README.md (Quick start) and docs/usage.md (Using it in a project): install, `nomiss init`, the scan and its questions, the agent fills the map, `nomiss check` reports what is missed before a merge or release; tests/init.rs, tests/scan.rs and tests/check.rs run init, scan and check on real temp repos.
-- Holds: Every handoff between people is marked and has a named state. Checked: two handoffs: agent to owner (the scan's questions first, then one the code cannot answer, which stays `in-progress` with a task when nobody answers, docs/usage.md, Using it in a project; skills/nomiss/fill.md) and author to reviewer (`review: all`, `by:`, `## Review`, reported as `unreviewed`, docs/usage.md, What check reports).
-- Holds: Every piece of information in it can be traced to a step that creates it. Checked: map/MAP.md is created by `nomiss init` (src/cli/init.rs), the step files by the agent's fill or task (skills/nomiss/SKILL.md, fill.md), what the project ships and does from its code (src/scan/) and its situation from the owner's answers (src/cli/scan.rs), the blueprint ships in the binary (src/assets.rs), and check's report is computed from those (src/check/).
+- Holds: Every handoff between people is marked and has a named state. Checked: two handoffs: agent to owner (the scan's questions first, then one the code cannot answer, which stays `in-progress` with a task when nobody answers, docs/usage.md, Using it in a project; skills/nomiss/fill.md) and author to reviewer (`review: all`, `by:`, `## Review`, reported as `unreviewed` once a key step or eight steps wait and as `review later` until then, docs/usage.md, What check reports).
+- Holds: Every piece of information in it can be traced to a step that creates it. Checked: map/MAP.md is created by `nomiss init` (src/cli/init.rs), the step files by the agent's fill or task (skills/nomiss/fill.md, work.md), what the project ships and does from its code (src/scan/) and its situation from the owner's answers (src/cli/scan.rs), the blueprint ships in the binary (src/assets.rs), and check's report is computed from those (src/check/).
 - Holds: At least one failure or correction case is written for the main job. Checked: docs/usage.md, An example: the run where check reports a MISSED authorization step and a BEHIND rollback, with NEXT saying what to do; docs/usage.md, What check reports: the no-map error with `fix: nomiss init`.
 
 ## Notes
 
 - Still holds after 0.2.26: a small change (a typo, copy) now takes the light path in the skill, and the release half of the workflow is `nomiss check --release` (skills/nomiss/SKILL.md, docs/usage.md). The review now starts by trying to prove the Decision wrong; who does what, and when, is unchanged. `init` and the page now write only inside the project, and a folder with an apostrophe in its name can commit. Where git refuses to read the project, `scan` and `check` say so.
-- Also in 0.2.26: during a phase `check` asks first for the steps that cannot wait and lists the rest as not started, so a filled map holds fewer files, and `check --json` gives the agent each due step's Done when lines (`guides`). The order of the workflow is the same.
+- Also in 0.2.26: during a phase `check` asks first for the steps that cannot wait and lists the rest as not started, so a filled map holds fewer files, and `nomiss working all` gives the agent each due step's Done when lines. The order of the workflow is the same.
 - `check`, `scan` and `init` say when a newer nomiss is out, and the agent passes it on once and offers to update. The user decides, and the workflow is the same.
 - The program is smaller and unpacks its files from a compressed stream (src/assets.rs); the workflow is the same.

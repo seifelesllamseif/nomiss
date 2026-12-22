@@ -20,3 +20,4 @@ A record in your repo of everything a software project has decided, from idea to
 - The licences of what nomiss is built from now travel with it (THIRD-PARTY.md, listed in Cargo.toml): a part of the package, not of the promise.
 - The quick start now says nomiss tells you when a newer one is out; the promise is the same.
 - Smaller libraries (Cargo.toml) change the size of the program, not the promise.
+- The quick start now says how little of nomiss an agent reads; the promise is the same.

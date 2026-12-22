@@ -86,7 +86,7 @@ fn commands_options_and_inputs_keep_their_names() {
     let help = String::from_utf8(help).unwrap();
     let listed: Vec<&str> = help.lines().filter(|line| line.starts_with("  ")).flat_map(|line| line.split("  ").nth(1).unwrap().split(", ")).collect();
     assert_eq!(listed, [
-        "init", "i", "scan", "check", "c", "serve", "s", "view", "data", "working", "hook", "name", "path", "self check", "update",
+        "init", "i", "scan", "check", "c", "serve", "s", "view", "data", "working", "review", "skill", "hook", "name", "path", "self check", "update",
         "--json", "--agents", "--staged", "--release", "--port <n>", "--as <name>", "--done", "-h", "--help", "-V", "--version",
     ]);
     assert!(["  version:", "  release:"].iter().all(|input| include_str!("../action.yml").lines().any(|line| line == *input)));
@@ -99,10 +99,8 @@ fn the_json_keeps_its_names() {
     let names = |json: &serde_json::Value| json.as_object().unwrap().keys().cloned().collect::<Vec<_>>().join(" ");
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).args(["check", "--json"]).arg(&dir).output().unwrap().stdout;
     let check: serde_json::Value = serde_json::from_slice(&out).unwrap();
-    assert_eq!(names(&check), "project stage failing next update older invalid unfinished missed behind stale changed unreviewed gaps blocked for_blueprint unknown not_started set_aside open guides not_yet key");
+    assert_eq!(names(&check), "project stage failing next update older invalid unfinished missed behind stale changed unreviewed review_later gaps blocked for_blueprint unknown not_started set_aside open not_yet key");
     assert_eq!(names(&check["next"]), "step action");
-    let guide = check["guides"].as_object().unwrap().values().next().unwrap();
-    assert!(names(guide) == "version done_when" && !guide["done_when"].as_array().unwrap().is_empty(), "{guide}");
 }
 
 #[test]

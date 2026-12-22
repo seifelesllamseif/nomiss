@@ -8,12 +8,12 @@ repository = "https://github.com/seifelesllamseif/nomiss"
 include = ["build.rs", "src/", "blueprint/", "catalog/", "skills/", "ui/dist/", "ui/fonts/", "AGENTS.md", "README.md", "FORMAT.md", "CHANGELOG.md", "LICENSE", "THIRD-PARTY.md"]
 
 [dependencies]
-miniz_oxide = "0.8"
+lzma-rust2 = { version = "0.26", default-features = false, features = ["std"] }
 regex = { package = "regex-lite", version = "0.1" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [build-dependencies]
-miniz_oxide = "0.8"
+lzma-rust2 = { version = "0.26", default-features = false, features = ["std", "encoder"] }
 
 [profile.release]
 strip = true

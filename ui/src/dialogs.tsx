@@ -317,7 +317,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
                 ? <Row key={k} title="Tasks" stack><Tasks step={step} /></Row>
                 : <Row key={k} title={k} stack><Html html={v} /></Row>)}
               {step.gaps.map((g) => <Row key={g} title="Evidence missing" hint={g}><span /></Row>)}
-              {step.unreviewed && <Row key="unreviewed" title="Not reviewed" hint={`${step.unreviewed}. Someone who did not do the work checks it against the Done when lines and writes its Review.`}><span /></Row>}
+              {step.unreviewed && <Row key="unreviewed" title="Waits for a review" hint={`${step.unreviewed}. Someone who did not do the work checks it against the code and writes its Review.`}><span /></Row>}
               {step.changed && <Row key="changed" title="Code changed" hint={`${step.changed}. Re-read the decision: update it if it no longer holds, or say under Notes that it still does.`}><span /></Row>}
               {step.stale && (
                 <Row title="" stack>
@@ -482,7 +482,7 @@ function Overview({ tab = "summary", onTab, onOpen }: { tab?: string; onTab: (t:
     ["Missed or behind", "Not started in a phase the project has moved past.", missed, () => undefined],
     ["Guidance changed", "Decided on an older version of the guidance.", stale, (s) => s.stale?.replace(/[()]/g, "")],
     ["Code changed", "The code a done step names changed after it was decided.", changed, (s) => s.changed ?? undefined],
-    ["Not reviewed", "Decided, but no one else has checked it against its Done when lines.", unreviewed, (s) => s.unreviewed ?? undefined],
+    ["Wait for a review", "No one but its author has checked it as it is now.", unreviewed, (s) => s.unreviewed ?? undefined],
     ["Gaps", "Something the step needs is not filled in.", gaps, (s) => s.gaps.join(" · ")],
   ]
   const needs = missed.length + stale.length + changed.length + unreviewed.length + gaps.length

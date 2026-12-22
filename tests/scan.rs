@@ -100,6 +100,8 @@ fn the_command_reads_the_code_then_asks_only_what_it_cannot_know() {
     git(&dir, &["init", "-q"]);
     let text = out();
     assert!(text.contains("web: package.json: next") && text.contains("types: [web]") && text.contains("features: []") && !text.contains("without:"), "{text}");
+    // What each word means is said here, so nobody has to open the file that defines them.
+    assert!(text.contains("    accounts: people or client apps sign in") && !text.contains("mobile: "), "{text}");
     // A form's server function: the head says at once that there is no data behind it, or asks for the word.
     std::fs::create_dir_all(dir.join("app/api/join")).unwrap();
     std::fs::write(dir.join("app/api/join/route.ts"), "").unwrap();

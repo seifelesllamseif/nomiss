@@ -15,6 +15,7 @@ Tests run the commands against map folders and small git repositories built on d
 - tests/actions.rs
 - tests/server.rs
 - tests/unpack.rs
+- tests/working.rs
 - ui/check.mjs
 - Holds: CI builds a fresh database from the migrations and runs the integration tests on every pull request. Checked: nomiss has no database or migrations (map/MAP.md `features: []`, no migrations folder), so the database half is vacuous; .github/workflows/ci.yml runs on pull_request, and its test job runs `cargo test --locked --no-fail-fast`, which runs tests/cli.rs, init.rs, actions.rs, unpack.rs and the rest on Linux, macOS and Windows.
 - Holds: A test proves one user cannot reach another's data on every endpoint that takes an id. Checked: vacuous; nomiss has no accounts or users (map/MAP.md `features: []`), and its only server listens on 127.0.0.1 for the one person running it; tests/server.rs shows a website gets nothing from it.
@@ -26,3 +27,4 @@ Tests run the commands against map folders and small git repositories built on d
 - tests/cli.rs now also holds the names of the commands, the options, the Action's inputs and the `check --json` fields, and tests/page.rs that a page runs only its own scripts; `scripts` in ui/check.mjs shows it in Chrome. A test that reads one of the repository's files goes line by line: Windows checks them out with its own line endings, which CI caught.
 - tests/install.rs runs a nomiss installed outside the checkout, with a git of its own that answers for GitHub, so the daily look for a newer release is tested without going online (not on Windows, where that git cannot stand in).
 - ci.yml also fails when the release build passes 2 MB. The integration tests run as before.
+- tests/working.rs runs `nomiss working` and `nomiss review` on small repositories: what a task in words finds, what `--done` says is missing, and what a reviewer gets after the code changed.

@@ -2,13 +2,15 @@ use crate::assets;
 use crate::helpers::fs::{link_dir, write_in};
 use crate::helpers::git;
 use crate::helpers::path::{basename, skills, user_home};
-use crate::helpers::text::collapse;
+use crate::helpers::text::{collapse, quoted};
 use crate::store::{ASK, Blueprint, DESCRIBE_ME, Project};
 use std::fs;
 use std::io;
 use std::path::Path;
 
-const POINTER: &str = "This project keeps a nomiss map in map/ at the repository root. Before any work, use the nomiss skill: `nomiss path` prints where it is installed; read skills/nomiss/SKILL.md there and follow it.";
+const POINTER: &str = "This project keeps a nomiss map in map/ at the repository root: what was decided at each step of the project, with proof. Work that decides or adds something, or touches security, data, money or a release, starts with `nomiss working \"<the task in a few words>\" --as <your name>`, beside your first look at the code: it prints how to record the work and what the map says about it. Read it whole; there is no need to open map/ or the skill for it. Typos, copy and formatting need none of it. To check, show, fill or release from the map, use the nomiss skill; `nomiss skill` prints it.";
+
+const REMINDER: &str = "nomiss check --staged";
 
 pub fn run(dir: &Path, agents: bool) -> i32 {
     if let Err(error) = write_head(dir) {
@@ -41,6 +43,12 @@ pub fn run(dir: &Path, agents: bool) -> i32 {
     code
 }
 
+/// Whether this clone has the commit reminder, which git does not clone, and an agents file that says what this nomiss says.
+pub fn is_set_up(dir: &Path) -> bool {
+    let hooked = git::output(dir, &["rev-parse", "--git-path", "hooks"]).is_none_or(|hooks| fs::read_to_string(dir.join(hooks.trim()).join("pre-commit")).is_ok_and(|text| text.contains(REMINDER)));
+    hooked && ["AGENTS.md", "CLAUDE.md"].iter().filter_map(|file| fs::read_to_string(dir.join(file)).ok()).all(|text| pointer(&text).is_none_or(|line| line == POINTER))
+}
+
 /// A git pre-commit hook that names the done steps a commit touches. Git runs it whoever commits (any
 /// agent, any person), so the reminder does not depend on the agent having read the skill. It never blocks.
 fn hook(dir: &Path) -> io::Result<()> {
@@ -49,13 +57,13 @@ fn hook(dir: &Path) -> io::Result<()> {
     };
     // Hooks run at the top of the repository; a map in a subfolder is named.
     let at = prefix.trim().trim_end_matches('/');
-    let line = format!("command -v nomiss >/dev/null 2>&1 && nomiss check --staged{}; true # nomiss: names the map steps a commit touches", if at.is_empty() { String::new() } else { format!(" '{}'", at.replace('\'', r"'\''")) });
+    let line = format!("command -v nomiss >/dev/null 2>&1 && {REMINDER}{}; true # nomiss: names the map steps a commit touches", if at.is_empty() { String::new() } else { format!(" {}", quoted(at)) });
     let file = dir.join(hooks.trim()).join("pre-commit");
     let current = match fs::read_to_string(&file) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
         read => read?,
     };
-    if current.contains("nomiss check --staged") {
+    if current.contains(REMINDER) {
         println!("the commit hook already runs nomiss");
         return Ok(());
     }
@@ -111,6 +119,11 @@ fn agent_files(dir: &Path) -> Vec<String> {
     files
 }
 
+/// The line of an agents file that points at the map, whichever nomiss wrote it.
+fn pointer(text: &str) -> Option<&str> {
+    text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).find(|l| re!(r"keeps an? (engineering|nomiss) map in map/").is_match(l))
+}
+
 fn point_at_map(dir: &Path, file: &str) -> io::Result<()> {
     let target = dir.join(file);
     let current = match fs::read_to_string(&target) {
@@ -118,7 +131,7 @@ fn point_at_map(dir: &Path, file: &str) -> io::Result<()> {
         read => read?,
     };
     let eol = if current.contains("\r\n") { "\r\n" } else { "\n" };
-    match current.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).find(|l| re!(r"keeps an? (engineering|nomiss) map in map/").is_match(l)) {
+    match pointer(&current) {
         Some(old) if old == POINTER => println!("{file} already points at the map"),
         Some(old) => {
             write_in(dir, &target, &current.replacen(old, POINTER, 1))?;

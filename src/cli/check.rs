@@ -1,4 +1,4 @@
-use crate::check::{LOOK_BACK, Report, check, done_when, release, step_of};
+use crate::check::{LOOK_BACK, Report, check, release, step_of};
 use crate::helpers::text::cut;
 use crate::store::{Blueprint, Project};
 use serde_json::{Map, Value, json};
@@ -21,17 +21,14 @@ pub fn run(dir: &Path, as_json: bool, before_release: bool) -> i32 {
             out.insert(key.into(), json!(list));
         }
         out.insert("open".into(), report.open.iter().map(|(id, tasks)| (id.clone(), json!(tasks))).collect::<Map<_, _>>().into());
-        // What each step still to write has to say, so filling a map does not take opening every blueprint file.
-        let to_write = [&report.unfinished, &report.missed, &report.behind].into_iter().flatten().map(|entry| step_of(entry));
-        let guides = to_write.filter_map(|id| blueprint.steps.get(id).map(|step| {
-            let lines: Vec<String> = done_when(step).iter().map(|line| line.trim_start_matches("- ").to_string()).collect();
-            (id.to_string(), json!({ "version": step.json("version").unwrap_or(json!(1)), "done_when": lines }))
-        }));
-        out.insert("guides".into(), guides.collect::<Map<_, _>>().into());
         out.insert("not_yet".into(), json!(report.not_yet));
         out.insert("key".into(), json!(report.key));
-        let _ = writeln!(std::io::stdout().lock(), "{}", serde_json::to_string_pretty(&out).unwrap_or_default());
+        // A line per name: agents and scripts read it, and an indented list costs an agent a quarter more to read.
+        say(&format!("{{\n{}\n}}", out.iter().map(|(name, value)| format!("{}: {value}", json!(name))).collect::<Vec<_>>().join(",\n")));
     } else {
+        if let Some(phase) = project.phase(&blueprint) {
+            println!("The project is in phase {phase}.");
+        }
         let mark = |entry: String| if report.key.iter().any(|k| k == step_of(&entry)) { format!("[key] {entry}") } else { entry };
         for (key, label, list) in sections(&report).into_iter().filter(|(_, _, list)| !list.is_empty()) {
             let lines: Vec<String> = match key {
@@ -39,20 +36,20 @@ pub fn run(dir: &Path, as_json: bool, before_release: bool) -> i32 {
                     println!("\n{label} ({}), per phase\n  {}", list.len(), per_phase(list));
                     continue;
                 }
-                // Every line of these two is a key step already. What is left to do says more than how many.
+                // Every line of these two is a key step already. The worst that is left to do says more than how much.
                 "unfinished" => list.iter().map(|entry| {
-                    let tasks = report.open.iter().find(|(id, _)| id == step_of(entry)).map(|(_, tasks)| tasks.as_slice()).unwrap_or_default();
-                    std::iter::once(entry.clone()).chain(tasks.iter().map(|task| format!("  - {}", cut(task, 200)))).collect::<Vec<_>>().join("\n  ")
+                    let worst = report.open.iter().find(|(id, _)| id == step_of(entry)).map(|(_, tasks)| format!(": {}", cut(&tasks[0], 160)));
+                    format!("{entry}{}", worst.unwrap_or_default())
                 }).collect(),
                 "set_aside" => list.clone(),
                 _ => list.iter().cloned().map(mark).collect(),
             };
             println!("\n{label} ({})\n  {}", list.len(), lines.join("\n  "));
         }
-        // A plain check runs around every task, so it shows only where to start; a release shows them all.
+        // Only where to start: the rest is in the steps.
         let rest: Vec<_> = report.open.iter().filter(|(id, _)| !report.unfinished.iter().any(|entry| step_of(entry) == id)).collect();
         if !rest.is_empty() {
-            let lines: Vec<String> = rest.iter().take(if before_release { rest.len() } else { 5 }).map(|(id, tasks)| {
+            let lines: Vec<String> = rest.iter().take(5).map(|(id, tasks)| {
                 let more = if tasks.len() > 1 { format!(" (+{} more)", tasks.len() - 1) } else { String::new() };
                 mark(format!("{id}: {}{more}", cut(&tasks[0], 200)))
             }).collect();
@@ -74,6 +71,12 @@ pub fn run(dir: &Path, as_json: bool, before_release: bool) -> i32 {
     if report.failing() { 1 } else { 0 }
 }
 
+/// Prints a command's whole answer. A reader that closed the pipe has had enough.
+pub fn say(text: &str) -> i32 {
+    let _ = writeln!(std::io::stdout().lock(), "{}", text.trim_end());
+    0
+}
+
 /// The commit hook: name the done steps this commit changes the files of, so they are updated in the same
 /// commit. Always 0: a reminder, never a block (CI is where the check blocks).
 pub fn staged(dir: &Path) -> i32 {
@@ -81,8 +84,8 @@ pub fn staged(dir: &Path) -> i32 {
     let steps = crate::check::staged(&project);
     if !steps.is_empty() {
         let review = project.head.as_ref().and_then(|head| head.text("review")).is_some_and(|r| r == "all" || r == "key");
-        let then = if review { " After the commit, start a fresh reviewer for each step you changed (review is on)." } else { "" };
-        eprintln!("nomiss: this commit changes files these done steps follow. Update each step in this commit: its Decision, or a line under Notes that it still holds.{then}\n  {}", steps.join("\n  "));
+        let rest = if review { "The others need no note" } else { "For the others, add a line under Notes that they still hold" };
+        eprintln!("nomiss: this commit changes files these done steps follow. If it alters what one decided, update that Decision in this commit. {rest}.\n  {}", steps.join("\n  "));
     }
     0
 }
@@ -112,7 +115,7 @@ fn per_phase(ids: &[String]) -> String {
     cells.chunks(4).map(|row| row.join(", ")).collect::<Vec<_>>().join("\n  ") + "\n  (nomiss check --json lists each step)"
 }
 
-fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 14] {
+fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 15] {
     [
         ("older", "OLDER NOMISS: these steps name newer guidance than this nomiss has. Either someone on the team runs a newer one: run `nomiss update`, until then this check can differ from theirs. Or the number is a mistake", &report.older),
         ("invalid", "INVALID: fix these files first, check cannot read them", &report.invalid),
@@ -121,7 +124,8 @@ fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 14]
         ("behind", "BEHIND: still not started, and overdue: the project has moved past their phase, or launched without them. Start each. Defer it or mark it n/a only if that is the real decision, with the reason", &report.behind),
         ("stale", "STALE: the guidance changed after these were decided, not the code. Re-read it, update the step and its guidance number", &report.stale),
         ("changed", "CHANGED: done steps whose files changed in git after the step file was last committed. Re-read each one: update its Decision, or add a line under Notes that it still holds, then commit the step file", &report.changed),
-        ("unreviewed", "UNREVIEWED: decided steps no one else has checked yet. Start the reviewer yourself: a fresh subagent that did not do the work, given the step file, the step's Done when lines and the code, never your summary; it tries to prove the Decision wrong, checks each Done when line, and writes the step's Review. One reviewer can take all of these. Only if you cannot start one, ask the user", &report.unreviewed),
+        ("unreviewed", "UNREVIEWED: decided steps that wait for a look by someone who did not do the work. Once it is committed, and before it is pushed or merged, start one fresh subagent and tell it only: run `nomiss review` here and do what it prints. Only if you cannot start one, ask the user", &report.unreviewed),
+        ("review_later", "REVIEW LATER: steps whose second look can wait for the next review. One is asked for when a key step waits, when eight steps do, or before a release", &report.review_later),
         ("gaps", "GAPS", &report.gaps),
         ("blocked", "BLOCKED", &report.blocked),
         ("for_blueprint", "FOR THE BLUEPRINT: lessons waiting to be promoted", &report.for_blueprint),

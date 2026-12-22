@@ -5,6 +5,7 @@ use serde_json::{Map, Value, json};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const FOLD_PAST_BYTES: u64 = 64 * 1024;
 
@@ -38,4 +39,16 @@ pub fn current(project: &Path) -> Vec<Value> {
         agents.insert(name, record);
     }
     agents.into_iter().map(|(_, r)| r).collect()
+}
+
+/// When the agent's latest piece of work began: the first step it named after it was last done.
+pub fn began(project: &Path, agent: &str) -> Option<SystemTime> {
+    let text = file(project).and_then(fs::read_to_string).unwrap_or_default();
+    let own: Vec<Value> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).filter(|r: &Value| r["agent"] == agent).collect();
+    let first = own.iter().rev().skip_while(|r| r["state"] == "done").take_while(|r| r["state"] != "done").last()?;
+    Some(at(first))
+}
+
+pub fn at(record: &Value) -> SystemTime {
+    UNIX_EPOCH + Duration::from_millis(record["at"].as_u64().unwrap_or(0))
 }

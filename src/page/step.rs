@@ -40,7 +40,7 @@ impl<'a> Steps<'a> {
             (id.to_string(), line.get(id.len() + 2..).unwrap_or("").to_string())
         }).collect() };
         let changed = report.map(|r| after_id(&r.changed)).unwrap_or_default();
-        let unreviewed = report.map(|r| after_id(&r.unreviewed)).unwrap_or_default();
+        let unreviewed = report.map(|r| after_id(&[&r.unreviewed[..], &r.review_later].concat())).unwrap_or_default();
         let waits = report.iter().flat_map(|r| &r.not_yet).filter_map(|line| line.split_once(" (")).map(|(id, why)| (id.to_string(), why.trim_end_matches(')').split(", ").map(String::from).collect())).collect();
         let mut gaps: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for line in report.iter().flat_map(|r| &r.gaps) {

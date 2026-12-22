@@ -13,13 +13,11 @@ name the tools a project uses and mean no endorsement.
 
 In the program:
 
-- `adler2`: by Jonas Schievink
 - `equivalent`: Copyright (c) 2016--2023, by the indexmap authors
 - `hashbrown`: Copyright (c) 2016 Amanieu d'Antras
 - `indexmap`: Copyright (c) 2016--2017, by the indexmap authors
 - `itoa`, `zmij`: by David Tolnay
 - `memchr`: Copyright (c) 2015 Andrew Gallant
-- `miniz_oxide`: Copyright 2013-2014 RAD Game Tools and Valve Software, Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC, Copyright (c) 2017 Frommi
 - `regex-lite`: Copyright (c) 2014 The Rust Project Developers
 - `serde_core`, `serde_json`: by Erick Tryzelaar and David Tolnay
 - The Rust standard library: Copyright The Rust Project Developers (see https://thanks.rust-lang.org); its Unicode tables: Copyright 1991-2024 Unicode, Inc
@@ -51,6 +49,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Under the Apache License 2.0
+
+- `lzma-rust2`: by its authors (https://github.com/hasenbanck/lzma-rust2), unchanged. The licence's text is in the map
+  page's list, with class-variance-authority.
 
 ## Under the zlib licence
 

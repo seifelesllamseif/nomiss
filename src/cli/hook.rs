@@ -1,7 +1,8 @@
 //! Agent stop hooks. When an agent ends a turn with work the map has not caught up with, the hook asks it to
 //! go on, once. One command serves every host's stop event; only where it is configured and the shape of the
 //! answer differ. Opt-in (`nomiss init --agents`): the git pre-commit hook and CI cover every agent without it.
-use crate::check::turn;
+use crate::activity;
+use crate::check::{behind_on, check, uncommitted};
 use crate::helpers::fs::write_in;
 use crate::helpers::path::user_home;
 use crate::store::{Blueprint, Project};
@@ -34,7 +35,11 @@ fn reason(event: &Value) -> Option<String> {
     let dir = cwd.ancestors().find(|dir| Project::has_map(dir))?.to_path_buf();
     // The transcript is made when the session starts: commits after it are this session's work.
     let since = event["transcript_path"].as_str().and_then(|path| fs::metadata(path).ok()?.created().ok());
-    let lines = turn(&Blueprint::installed(), &Project::load(&dir), since);
+    // An agent that ended its work with `nomiss working --done` has been told; what is left waits for its commit.
+    let told = activity::current(&dir).iter().any(|r| r["state"] == "done" && since.is_none_or(|start| activity::at(r) >= start));
+    if told && !uncommitted(&dir).is_empty() { return None }
+    let (blueprint, project) = (Blueprint::installed(), Project::load(&dir));
+    let lines = behind_on(&project, &check(&blueprint, &project), since);
     (!lines.is_empty()).then(|| format!("nomiss: before you finish, the map has not caught up with this session's work:\n{}", lines.join("\n")))
 }
 

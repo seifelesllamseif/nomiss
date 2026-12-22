@@ -21,40 +21,9 @@ pub fn unreviewed(dir: &Path, steps: &[(&String, &Document, Vec<String>)]) -> Ve
     let mut shown: BTreeMap<String, (BTreeSet<String>, Added)> = BTreeMap::new();
     let mut out = Vec::new();
     for (id, step, done_when) in steps {
-        let status = step.text("status").unwrap_or_default();
         let review = step.section("Review");
-        let by = step.text("by").unwrap_or_default();
-        if review.is_empty() {
-            let author = if by.is_empty() { " and no by: line that says who did the work" } else { "" };
-            out.push(format!("{id}: {status} with no review{author}"));
-            continue;
-        }
-        let reviewer = review.lines().find_map(|l| l.trim().strip_prefix("By "))
-            .map(|rest| rest.split(',').next().unwrap_or("").trim().trim_end_matches('.').to_string()).unwrap_or_default();
-        let lines: Vec<String> = items(review).into_iter().filter(|l| l.starts_with("- Holds:") || l.starts_with("- Fails:")).collect();
-        // Only a done step is checked line by line; otherwise one line says whether the reason holds.
-        // The Decision has a line of its own: a reviewer who reads only the Done when lines leaves a wrong one standing.
-        let decision = "- the Decision".to_string();
-        let mut missing = if status == "done" { unquoted(done_when, &lines) } else { vec![] };
-        // A Done when line can start with the same words: "The decision and its reason are written".
-        let on_decision = |l: &String| re!(r"(?i)^- (holds|fails):\W*((the|its|this|the step's) )?decision\b").is_match(l) && unquoted(done_when, std::slice::from_ref(l)).len() == done_when.len();
-        if status == "done" && !lines.iter().any(on_decision) {
-            missing.insert(0, &decision);
-        }
-        let problem = if by.is_empty() {
-            "names no author; add by: with who did the work".to_string()
-        } else if reviewer.is_empty() {
-            "review names no reviewer; start it with By <who>".to_string()
-        } else if reviewer.eq_ignore_ascii_case(&by) {
-            format!("reviewed by its own author, {by}")
-        } else if lines.is_empty() {
-            "review has no Holds or Fails line".to_string()
-        } else if !missing.is_empty() {
-            format!("review has no Holds or Fails line for {}", named(&missing))
-        } else if let Some(line) = lines.iter().find(|l| l.rsplit_once("Checked:").is_none_or(|(_, how)| how.trim().is_empty())) {
-            format!("review line says nothing was checked: {line}")
-        } else if let Some(line) = lines.iter().find(|l| l.starts_with("- Fails:")) {
-            format!("review fails: {}", &line[2..])
+        let problem = if let Some(fault) = fault(step, done_when) {
+            fault
         } else {
             // The review has to be the step file's latest change, and a change of its own: work edited in the same
             // change could slip past it. Uncommitted edits are the latest; else the last commit, unless a commit
@@ -84,6 +53,51 @@ pub fn unreviewed(dir: &Path, steps: &[(&String, &Document, Vec<String>)]) -> Ve
         out.push(format!("{id}: {problem}"));
     }
     out
+}
+
+/// What is wrong with a step's review as it is written, whatever happened after it.
+pub fn fault(step: &Document, done_when: &[String]) -> Option<String> {
+    let status = step.text("status").unwrap_or_default();
+    let review = step.section("Review");
+    let by = step.text("by").unwrap_or_default();
+    if review.is_empty() {
+        let author = if by.is_empty() { " and no by: line that says who did the work" } else { "" };
+        return Some(format!("{status} with no review{author}"));
+    }
+    let reviewer = review.lines().find_map(|l| l.trim().strip_prefix("By "))
+        .map(|rest| rest.split(',').next().unwrap_or("").trim().trim_end_matches('.').to_string()).unwrap_or_default();
+    let lines: Vec<String> = items(review).into_iter().filter(|l| l.starts_with("- Holds:") || l.starts_with("- Fails:")).collect();
+    // Only a done step is checked line by line; otherwise one line says whether the reason holds.
+    // The Decision has a line of its own: a reviewer who reads only the Done when lines leaves a wrong one standing.
+    let decision = "- the Decision".to_string();
+    let mut missing = if status == "done" { unquoted(done_when, &lines) } else { vec![] };
+    // A Done when line can start with the same words: "The decision and its reason are written".
+    let on_decision = |l: &String| re!(r"(?i)^- (holds|fails):\W*((the|its|this|the step's) )?decision\b").is_match(l) && unquoted(done_when, std::slice::from_ref(l)).len() == done_when.len();
+    if status == "done" && !lines.iter().any(on_decision) {
+        missing.insert(0, &decision);
+    }
+    if by.is_empty() {
+        Some("names no author; add by: with who did the work".to_string())
+    } else if reviewer.is_empty() {
+        Some("review names no reviewer; start it with By <who>".to_string())
+    } else if reviewer.eq_ignore_ascii_case(&by) {
+        Some(format!("reviewed by its own author, {by}"))
+    } else if lines.is_empty() {
+        Some("review has no Holds or Fails line".to_string())
+    } else if !missing.is_empty() {
+        Some(format!("review has no Holds or Fails line for {}", named(&missing)))
+    } else if let Some(line) = lines.iter().find(|l| l.rsplit_once("Checked:").is_none_or(|(_, how)| how.trim().is_empty())) {
+        Some(format!("review line says nothing was checked: {line}"))
+    } else {
+        lines.iter().find(|l| l.starts_with("- Fails:")).map(|line| format!("review fails: {}", &line[2..]))
+    }
+}
+
+/// The commit a step's review was made on, as its `By <who>, on <commit>` line says, if this clone has it.
+pub fn reviewed_on(dir: &Path, step: &Document) -> Option<String> {
+    let line = step.section("Review").lines().find(|l| l.trim().starts_with("By "))?;
+    let commit = re!(r"\bon ([0-9a-f]{7,40})\b").captures(line)?[1].to_string();
+    git::has(dir, &format!("{commit}^{{commit}}")).then_some(commit)
 }
 
 /// The lines a diff adds, per file (the name after the change). A file whose diff adds nothing is still

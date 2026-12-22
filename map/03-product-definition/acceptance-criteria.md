@@ -10,7 +10,7 @@ A change is finished when `cargo test` and `cargo clippy --all-targets -- -D war
 ## Tasks
 
 - The core flows' criteria each map to an automated test: tests exist for init, check, hook and the page (tests/*.rs), but no criteria for the core flows are written anywhere to map them to.
-- Every measured criterion has a launch bar and a level past which more work is not worth it, and each launch bar is met before launch: only one measured bar exists (SKILL.md under 20 KB, tests/skill.rs:10); no level past which more work stops paying is written, and no other measured criterion (check speed, agent pass rate in tests/agent/run.sh) has a bar.
+- Every measured criterion has a launch bar and a level past which more work is not worth it, and each launch bar is met before launch: only the sizes have a measured bar (what agents read, tests/skill.rs, and the program, ci.yml); no level past which more work stops paying is written, and no other measured criterion (check speed, agent pass rate in tests/agent/run.sh) has a bar.
 - Reviews check the definition of done, visibly in the pull request or review notes: `gh api repos/seifelesllamseif/nomiss/pulls?state=all` returns 0: every change lands as a direct commit to main, with no pull request or review note.
 
 ## Evidence

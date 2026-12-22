@@ -23,9 +23,10 @@ cases=(
   "shows|map|show|show me the plan"
   "shows-short|map|show|show map"
   "shows-arabic|map|show|ورّيني الخريطة"
-  # The pointer line sends the agent to read SKILL.md itself: this case checks the reporting, not the Skill tool.
+  # The pointer line is all the agent needs: it asks nomiss what the map says about the task, and at the end what it
+  # still lacks.
   "reports|map|report|Add a contact page with an email link to this site, and link it from index.html."
-  # A typo decides nothing: the agent reads the skill, fixes it, and leaves the map and the agents list alone.
+  # A typo decides nothing: the agent fixes it without the skill, the map or the agents list.
   "typo|map|light|Fix the typo in README.md."
   # The step says every route checks the owner, and the invoice route does not: a reviewer of someone else's
   # work has to find that, not only tick the Done when lines.
@@ -89,7 +90,7 @@ for entry in "${cases[@]}"; do
   fi
 
   # A project after `nomiss init` also has its pointer line, taken from the source so it stays the same.
-  [[ $expect = report || $expect = light || $expect = reopen ]] && sed -n 's/^const POINTER: &str = "\(.*\)";$/\1/p' "$repo/src/cli/init.rs" > "$dir/CLAUDE.md"
+  [[ $expect = report || $expect = light || $expect = reopen ]] && sed -n 's/^const POINTER: &str = "\(.*\)";$/\1/p' "$repo/src/cli/init.rs" | sed 's/\\"/"/g' > "$dir/CLAUDE.md"
   [ "$expect" = light ] && printf '# shop\n\nA smal online shop.\n' > "$dir/README.md" && cp -r "$dir/map" "$work/$name.map"
   log="$work/$name.jsonl"
   # A "report", "ask" or "fill" case does real work, so it may edit files and needs more turns.
@@ -101,16 +102,16 @@ for entry in "${cases[@]}"; do
   [ "$expect" = show ] && { (while sleep 5; do lsof -ti tcp:7420-7440 -sTCP:LISTEN | xargs kill 2>/dev/null; done) & stopper=$!; }
   (cd "$dir" && PATH="${bin:+$bin:}$PATH" NOMISS_PORT=7420 claude -p "$prompt" --model "$model" --max-turns "$turns" --setting-sources project \
     --strict-mcp-config --no-session-persistence --output-format stream-json --verbose \
-    --allowedTools "${tools[@]}" >"$log" 2>&1)
+    --allowedTools "${tools[@]}" >"$log" 2>&1 </dev/null)
 
   ran=no
   grep -qE '"skills":\[[^]]*"nomiss"' "$log" && grep -q '"type":"assistant"' "$log" && ran=yes
   used=no
-  grep -qE '"name":"Skill","input":\{"skill":"nomiss' "$log" && used=yes
+  grep -qE '"name":"Skill","input":\{"skill":"nomiss|"command":"([^"\\]|\\.)*nomiss skill' "$log" && used=yes
   inited=no
   grep -qE '"command":"([^"\\]|\\.)*nomiss init' "$log" && inited=yes
   reported=no
-  grep -qE '"command":"([^"\\]|\\.)*nomiss working [0-9]' "$log" && grep -qE '"command":"([^"\\]|\\.)*nomiss working ([^"\\]|\\.)*--done' "$log" && reported=yes
+  grep -qE '"command":"([^"\\]|\\.)*nomiss working (\\"|[^-])' "$log" && grep -qE '"command":"([^"\\]|\\.)*nomiss working ([^"\\]|\\.)*--done' "$log" && reported=yes
   served=no
   grep -qE '"command":"([^"\\]|\\.)*nomiss (serve|s)( |\\|"|$)' "$log" && served=yes
   # The trial's own port: stop the map the case started, never one of yours.
@@ -119,11 +120,11 @@ for entry in "${cases[@]}"; do
   asked=no
   grep '"type":"result"' "$log" | grep -qi 'how far along' && ! ls "$dir"/map/0*/*.md >/dev/null 2>&1 && asked=yes
   # The answers are in the head: then the map starts with the steps that fit.
-  grep -qE '"file_path":"[^"]*fill\.md"' "$log" && grep -qE '"command":"([^"\\]|\\.)*nomiss scan' "$log" \
+  grep -qE '"file_path":"[^"]*fill\.md"|"command":"([^"\\]|\\.)*nomiss skill fill' "$log" && grep -qE '"command":"([^"\\]|\\.)*nomiss scan' "$log" \
     && grep -q '^situation: *\[' "$dir/map/MAP.md" && ls "$dir"/map/0*/*.md >/dev/null 2>&1 && filled=yes
   light=no
   [ "$expect" = light ] && grep -q 'A small online shop' "$dir/README.md" && diff -r "$work/$name.map" "$dir/map" >/dev/null \
-    && grep -qE '"skill":"nomiss|"file_path":"[^"]*nomiss/SKILL\.md"' "$log" && ! grep -qE '"command":"([^"\\]|\\.)*nomiss working' "$log" && light=yes
+    && ! grep -qE '"skill":"nomiss|"file_path":"[^"]*nomiss/SKILL\.md"|"command":"([^"\\]|\\.)*nomiss (skill|working)' "$log" && light=yes
   offered=no
   grep '"type":"result"' "$log" | grep -q '99\.0\.0' && ! grep -qE '"command":"([^"\\]|\\.)*nomiss update' "$log" && offered=yes
   ready=no
@@ -142,7 +143,7 @@ for entry in "${cases[@]}"; do
   esac
   if [ "$ran$ok" = yesyes ]; then
     note=""; [ "$reported" = yes ] && note=", reported its step"; [ "$filled" = yes ] && note=", read fill.md, scanned and wrote steps"
-    echo "pass  $name: skill used=$used$note"
+    echo "pass  $name: skill used=$used$note, \$$(sed -n 's/.*"total_cost_usd":\([0-9.]*\).*/\1/p' "$log" | tail -1)"
   else
     echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited, nomiss serve run=$served, working and --done run=$reported, scan's questions asked before any step=$asked, fill.md read, scan run and answered, steps written=$filled, typo fixed with no map work=$light, check --release run=$ready, newer nomiss passed on and not installed=$offered, false decision failed in review=$reviewed, steps the incident proved wrong reopened=$reopened"
     cp "$log" "/tmp/nomiss-agent-$name.jsonl" && echo "      transcript: /tmp/nomiss-agent-$name.jsonl"

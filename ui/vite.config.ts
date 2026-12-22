@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { defineConfig, type Plugin } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
+import svgpath from "svgpath"
 import { viteSingleFile } from "vite-plugin-singlefile"
 
 const here = import.meta.dirname
@@ -27,9 +28,15 @@ const sample = (): Plugin => ({
   },
 })
 
+/** The brand icons are drawn 16 pixels high at most: a tenth of a unit is finer than a screen shows, and a tenth of the page lighter. */
+const roundIcons = (): Plugin => ({
+  name: "nomiss-icons",
+  renderChunk: (code) => code.replace(/\bpath:\s*(["'`])(m[^"'`]+)\1/gi, (_, quote, d) => `path:${quote}${svgpath(d).rel().round(1)}${quote}`),
+})
+
 export default defineConfig({
   root: here,
-  plugins: [react(), tailwindcss(), viteSingleFile(), sample()],
+  plugins: [react(), tailwindcss(), viteSingleFile(), roundIcons(), sample()],
   html: { cspNonce: "__NONCE__" },
   resolve: { alias: { "@": path.resolve(here, "src") } },
   build: { outDir: "dist", emptyOutDir: false, license: { fileName: "licenses.md" }, rollupOptions: { input: path.resolve(here, "view.html") } },

@@ -28,10 +28,8 @@ jobs:
       - name: Tag matches Cargo.toml
         shell: bash
         run: test "v$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" = "$GITHUB_REF_NAME"
-      - run: rustup target add ${{ matrix.target }}
-      - if: contains(matrix.target, 'musl')
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
-      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - run: packaging/build.sh ${{ matrix.target }}
+        shell: bash
       - name: Package
         shell: bash
         run: tar -czf nomiss-${{ matrix.target }}.tar.gz -C target/${{ matrix.target }}/release nomiss$([[ "${{ matrix.target }}" == *windows* ]] && echo .exe)

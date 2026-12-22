@@ -16,3 +16,7 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - Holds: The code has no fallback from one secret to another, and no production URL as a default. Checked: `env::var` in src/ reads only NOMISS_PORT, NO_COLOR, CI, NO_UPDATE_NOTIFIER, PATH, HOME and USERPROFILE, none a secret; release.yml reads `secrets.HOMEBREW_TAP_KEY` with no fallback; the URLs hard-coded in src/install/channel.rs, src/install/release.rs, src/server/update.rs and packaging/install.sh are the public release endpoints, which have no non-production counterpart.
 - Holds: Every env read in the code is in its app's env example, and every variable there is read somewhere. Checked: the table in docs/usage.md stands in for an env example, since there is no env file. `grep -rn 'env::var' src` finds NOMISS_PORT, NO_COLOR, NO_UPDATE_NOTIFIER, CI and HOME, all in it, and PATH, which the system sets; NOMISS_INSTALL_DIR and NOMISS_VERSION are read in packaging/install.sh, the first also in install.ps1.
 - Holds: Starting an app with a required variable removed fails at startup, naming the variable. Checked: none is required. Without NOMISS_PORT it takes 6420; without HOME it takes the account's home folder, and where there is none `user_home` (src/helpers/path.rs) stops and says to set HOME. That last branch was read, not seen running: every account here has a home.
+
+## Notes
+
+- docs/usage.md gained what nomiss costs an agent; the variables are the same.

@@ -1,6 +1,5 @@
 import type { Tab } from "@/dialogs"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import {
   ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor,
   MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, Route, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, RefreshCw, ChevronsDownUp, ChevronsUpDown } from "lucide-react"
@@ -221,7 +220,7 @@ export function App() {
           </DropdownMenuContent>
         </DropdownMenu>
         <Tip label={copied === "Copied" ? `Link to ${scopeKind(linkFor)} copied` : copied || `Copy link to ${scopeKind(linkFor)}`} side="bottom">
-          <Button variant="ghost" size="icon" onClick={copy} onPointerEnter={() => setLinkFor(linkTarget())} onFocus={() => setLinkFor(linkTarget())} aria-label={`Copy link to ${scopeKind(linkFor)}`}><Swap shown={copied === "Copied" ? "check" : "link"}>{copied === "Copied" ? <Check /> : <Link />}</Swap></Button>
+          <Button variant="ghost" size="icon" onClick={copy} onPointerEnter={() => setLinkFor(linkTarget())} onFocus={() => setLinkFor(linkTarget())} aria-label={`Copy link to ${scopeKind(linkFor)}`}><Swap on={copied === "Copied"} from={<Link />} to={<Check />} /></Button>
         </Tip>
         <Versions />
         {canWrite && <Separator orientation="vertical" className="mx-1 h-6 self-center!" />}
@@ -300,17 +299,10 @@ export function App() {
   )
 }
 
-/** Cross-fades an icon when `shown` changes: scale 0.25 to 1, blur 4px to 0, a 0.3s spring. */
-function Swap({ shown, children }: { shown: string; children: React.ReactNode }) {
-  const reduced = useReducedMotion()
-  const hidden = reduced ? { opacity: 0 } : { opacity: 0, scale: 0.25, filter: "blur(4px)" }
-  return (
-    <AnimatePresence mode="popLayout" initial={false}>
-      <motion.span key={shown} className="grid place-items-center" initial={hidden} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} exit={hidden} transition={{ type: "spring", duration: 0.3, bounce: 0 }}>
-        {children}
-      </motion.span>
-    </AnimatePresence>
-  )
+/** Cross-fades two icons: scale 0.25 to 1, blur 4px to 0. */
+function Swap({ on, from, to }: { on: boolean; from: React.ReactNode; to: React.ReactNode }) {
+  const look = (shown: boolean) => cn("col-start-1 row-start-1 transition-[opacity,scale,filter] duration-200 ease-spring", !shown && "opacity-0 motion-safe:scale-25 motion-safe:blur-xs")
+  return <span className="grid"><span className={look(!on)}>{from}</span><span className={look(on)}>{to}</span></span>
 }
 
 const VERSIONS = P ? versionsOf(steps) : [CURRENT]

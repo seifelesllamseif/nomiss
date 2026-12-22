@@ -13,7 +13,7 @@ experience is still empty.
 
 ```
 src/
-  cli/        the commands: init, scan, check, view, data, serve, working, name, path, self check, update
+  cli/        the commands: init, scan, check, view, data, serve, working, review, skill, name, path, self check, update
   model/      a markdown file: frontmatter values, sections, task and note edits
   store/      the blueprint and a project's map, loaded from disk
   scan/       what the code shows it ships and does, by the signs in signs.txt
@@ -26,9 +26,15 @@ src/
   assets.rs   the files built into the binary, unpacked to ~/.nomiss with a record
 tests/        one file per area; tests/agent/ runs a real agent on the skill
 catalog/      tools and services to consider, one file per step
-packaging/    the installers, npm launcher and Homebrew formula the release uses
+packaging/    what a release uses: build.sh for the program people download, the installers, npm launcher and Homebrew formula
 ui/           the page (React), built into ui/dist/view.html
 ```
+
+nomiss is kept small: CI builds the program as a release does and fails when it
+passes 2 MB. The page's font is Inter's Latin file with only what the page uses,
+so a new weight or number style needs it made again:
+`fonttools varLib.instancer <Inter's Latin woff2> wght=400:700 -o inter.ttf`, then
+`pyftsubset inter.ttf --unicodes='*' --layout-features=calt,ccmp,locl,kern,mark,mkmk,tnum --flavor=woff2`.
 
 ## What stays stable
 
@@ -41,7 +47,7 @@ at 0.x, the first one after that. `tests/cli.rs` holds the commands, options and
 inputs and the names in `nomiss check --json`, so losing one by accident fails the
 build.
 
-Everything else may change in any release: the text meant for people, the page,
+Everything else may change in any release: the text commands print, the page,
 `nomiss data`, which is what the page reads, and the Rust code, which is not a
 library.
 

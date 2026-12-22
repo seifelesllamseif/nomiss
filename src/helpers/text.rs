@@ -39,6 +39,11 @@ pub fn cut(line: &str, chars: usize) -> String {
     })
 }
 
+/// A path as one word of a shell command, whatever is in its name.
+pub fn quoted(path: &str) -> String {
+    format!("'{}'", path.replace('\'', r"'\''"))
+}
+
 pub fn utf16_len(text: &str) -> usize {
     text.encode_utf16().count()
 }

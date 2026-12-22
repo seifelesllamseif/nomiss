@@ -124,7 +124,7 @@ fn the_commit_hook_names_the_steps_a_commit_touches() {
     let out = git(&["commit", "-q", "-m", "a script"]);
     let said = String::from_utf8_lossy(&out.stderr);
     assert!(out.status.success(), "the hook never blocks");
-    assert!(said.contains("nomiss: this commit changes files") && said.contains("07-foundations/tooling: package.json") && said.contains("reviewer"), "{said}");
+    assert!(said.contains("nomiss: this commit changes files") && said.contains("07-foundations/tooling: package.json") && said.contains("The others need no note"), "{said}");
     // The step committed with its code: nothing to say.
     fs::write(dir.join("package.json"), "{\"scripts\":{\"a\":\"b\"}}").unwrap();
     fs::write(dir.join("map/07-foundations/tooling.md"), "---\nstatus: done\n---\n## Decision\ny\n## Evidence\n- package.json\n").unwrap();

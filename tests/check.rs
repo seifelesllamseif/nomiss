@@ -149,7 +149,7 @@ fn next_names_the_most_urgent_step() {
     ]);
     let next = run_check(&stale, &blueprint).next(&Blueprint::load(&blueprint)).unwrap();
     assert_eq!(next.step, "10-deployment/dns");
-    assert!(next.action.starts_with("re-read ") && next.action.contains("10-deployment/dns.md"));
+    assert!(next.action.starts_with("run `nomiss working 10-deployment/dns`, weigh its Decision") && next.action.contains("map/10-deployment/dns.md"));
 
     let missed = tree(&[("map/MAP.md", &fm("stage: 11", ""))]);
     let next = run_check(&missed, &blueprint).next(&Blueprint::load(&blueprint)).unwrap();
@@ -503,7 +503,7 @@ fn commits_listed_for_blame_to_ignore_are_not_changes() {
 fn with_review_all_a_decided_step_needs_a_fresh_review_by_someone_else() {
     let blueprint = tree(&[
         ("08-implementation/_phase.md", &fm("title: x\nnodes: [auth, api, admin, email, search, cache, scaling]", "")),
-        ("08-implementation/auth.md", &fm("version: 1", "## Done when\n\n- Sessions expire.\n- Roles are checked on the server.")),
+        ("08-implementation/auth.md", &fm("version: 1\nkey: true", "## Done when\n\n- Sessions expire.\n- Roles are checked on the server.")),
         ("08-implementation/scaling.md", &fm("version: 1", "## Done when\n\n- The decision and its reason are written.")),
     ]);
     let step = |by: &str, review: &str| fm(&format!("status: done{by}"), &format!("## Decision\nx\n## Evidence\nsrc/a.ts\n## Review\n{review}"));
@@ -678,7 +678,7 @@ fn the_catalog_shows_the_tools_that_suit_the_project_and_next_points_at_them() {
     let report = run_check(&project, &root.join("blueprint"));
     let next = report.next(&blueprint).unwrap();
     assert_eq!(next.step, "09-quality/security-testing");
-    assert!(next.action.contains("offer the user the two or three tools in") && next.action.contains(&blueprint.catalog_file("09-quality/security-testing").display().to_string()), "{}", next.action);
+    assert!(next.action.contains("offer the user the two or three tools that fit the project from `nomiss skill catalog/09-quality/security-testing`"), "{}", next.action);
     std::fs::create_dir_all(project.join("map/09-quality")).unwrap();
     std::fs::write(project.join("map/09-quality/security-testing.md"), fm("status: in-progress\nguidance: 1", "## Decision\nx")).unwrap();
     let next = run_check(&project, &root.join("blueprint")).next(&blueprint).unwrap();
@@ -940,4 +940,24 @@ fn a_backend_says_whether_it_keeps_data() {
     for said in ["features: [backend, database]", "features: [backend, accounts]", "features: [backend]\nwithout: [database]", "features: []"] {
         assert!(gaps(said).is_empty(), "{said}");
     }
+}
+
+/// One reviewer for many steps costs a fraction of one for each, so a step nobody is hurt by waits: for a key step, for
+/// enough others to fill a review, or for a release. It is never forgotten.
+#[test]
+fn a_second_look_waits_for_a_key_step_for_company_or_for_a_release() {
+    let blueprint = tree(&[("08-implementation/_phase.md", &fm("title: x", ""))]);
+    let step = |more: &str| fm(&format!("title: S\nstatus: done\nby: worker{more}"), "## Decision\nx\n## Evidence\n- src/a.ts");
+    let project = tree(&[("map/MAP.md", &fm("stage: 8\nreview: all", "")), ("map/08-implementation/s0.md", &step("")), ("src/a.ts", "")]);
+    let write = |n: usize, more: &str| std::fs::write(project.join(format!("map/08-implementation/s{n}.md")), step(more)).unwrap();
+    (1..7).for_each(|n| write(n, ""));
+    let waiting = || { let report = run_check(&project, &blueprint); (report.unreviewed.len(), report.review_later.len(), report.failing()) };
+    assert_eq!(waiting(), (0, 7, false));
+    let before_release = release(&Blueprint::load(&blueprint), &Project::load(&project));
+    assert_eq!((before_release.unreviewed.len(), before_release.review_later.len(), before_release.failing()), (7, 0, true));
+    write(7, "");
+    assert_eq!(waiting(), (8, 0, true));
+    std::fs::remove_file(project.join("map/08-implementation/s7.md")).unwrap();
+    write(0, "\nkey: true");
+    assert_eq!(waiting(), (7, 0, true));
 }

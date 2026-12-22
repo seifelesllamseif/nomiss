@@ -31,7 +31,7 @@ impl Report {
         if let Some(entry) = first(&self.unfinished) {
             let id = step_of(&entry).to_string();
             let verb = if entry.ends_with("(not opened)") { "write" } else { "finish" };
-            let done_when = if blueprint.knows(&id) { format!("every Done when line in {} holds", guidance(blueprint, &id)) } else { "its Tasks are done".into() };
+            let done_when = if blueprint.knows(&id) { format!("every Done when line holds (`nomiss working {id}` prints them)") } else { "its Tasks are done".into() };
             let start = self.open.iter().find(|(open, _)| *open == id).map(|(_, tasks)| format!(", starting with \"{}\"", tasks[0])).unwrap_or_default();
             let action = format!("{verb} map/{id}.md before the release{start}, until {done_when}; defer it or mark it n/a only if that is the real decision, with the reason");
             return Some(Next { step: id, action });
@@ -48,7 +48,7 @@ impl Report {
         }
         if let Some(entry) = first(&self.stale) {
             let id = step_of(&entry).to_string();
-            let action = format!("re-read {}, update map/{id}.md, then set its guidance to the blueprint's version", guidance(blueprint, &id));
+            let action = format!("run `nomiss working {id}`, weigh its Decision against the guidance it prints, update map/{id}.md, then set its guidance number to the one printed");
             return Some(Next { step: id, action });
         }
         if let Some(entry) = first(&self.changed) {
@@ -61,7 +61,7 @@ impl Report {
             let action = if what.starts_with("review fails") {
                 format!("{what}: fix the work, then have the reviewer check map/{id}.md again")
             } else {
-                format!("{what}: start the reviewer yourself now, a fresh subagent that did not do the work, and give it only map/{id}.md, the Done when lines in {} and the code, never your summary; it tries to prove the Decision wrong, checks each Done when line, and writes the step's ## Review. Only if you cannot start one, ask the user", if blueprint.knows(&id) { guidance(blueprint, &id) } else { format!("map/{id}.md") })
+                format!("{what}: start one fresh subagent that did not do the work and tell it only to run `nomiss review` here and do what it prints. Only if you cannot start one, ask the user")
             };
             return Some(Next { step: id, action });
         }
@@ -85,26 +85,20 @@ impl Report {
             seen.insert(dep.clone());
             id = dep;
         }
-        let read = guidance(blueprint, &id);
         let mut action = if self.missed.contains(&id) {
-            format!("read {read}, then write map/{id}.md with what this project decided")
+            format!("run `nomiss working {id}` for its guidance, then write map/{id}.md with what this project decided")
         } else if self.behind.contains(&id) {
-            let read = if blueprint.steps.contains_key(&id) { format!(" (guidance in {read})") } else { String::new() }; // none for the project's own
+            let read = if blueprint.steps.contains_key(&id) { format!(" (`nomiss working {id}` prints its guidance)") } else { String::new() }; // none for the project's own
             format!("start map/{id}.md{read}; defer it or mark it n/a only if that is the real decision")
         } else {
-            format!("nothing is overdue. Next in line: read {read} and write map/{id}.md when the project gets to it")
+            format!("nothing is overdue. Next in line, when the project gets to it: run `nomiss working {id}` for its guidance and write map/{id}.md")
         };
         if id != wanted {
             action.push_str(&format!(" ({wanted} depends on it)"));
         }
-        let tools = blueprint.catalog_file(&id);
-        if !self.not_started.contains(&id) && tools.exists() {
-            action.push_str(&format!("; before the work, offer the user the two or three tools in {} that fit the project", tools.display()));
+        if !self.not_started.contains(&id) && blueprint.catalog_file(&id).exists() {
+            action.push_str(&format!("; before the work, offer the user the two or three tools that fit the project from `nomiss skill catalog/{id}`"));
         }
         Next { step: id, action }
     }
-}
-
-fn guidance(blueprint: &Blueprint, id: &str) -> String {
-    blueprint.dir.join(format!("{id}.md")).display().to_string()
 }

@@ -1,5 +1,7 @@
 //! Packs what nomiss ships beside its code into two compressed files: what it unpacks next to itself (the blueprint, the
 //! catalog, the skills and the documents) and the map page. As plain text they are most of the program's size.
+use lzma_rust2::{LzmaOptions, LzmaWriter};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
@@ -23,8 +25,15 @@ fn main() {
     // FNV-1a: tells one build's files from another's, so an update unpacks them again.
     let hash = pack.iter().fold(0xcbf29ce484222325u64, |hash, &byte| (hash ^ byte as u64).wrapping_mul(0x100000001b3));
     println!("cargo:rustc-env=NOMISS_FILES={hash:016x}");
-    fs::write(out.join("files"), miniz_oxide::deflate::compress_to_vec(&pack, 10)).unwrap();
-    fs::write(out.join("page"), miniz_oxide::deflate::compress_to_vec(&read("ui/dist/view.html"), 10)).unwrap();
+    fs::write(out.join("files"), packed(&pack)).unwrap();
+    fs::write(out.join("page"), packed(&read("ui/dist/view.html"))).unwrap();
+}
+
+fn packed(bytes: &[u8]) -> Vec<u8> {
+    let options = LzmaOptions { pb: 0, nice_len: LzmaOptions::NICE_LEN_MAX, ..LzmaOptions::with_preset(9) }; // the smallest, for text
+    let mut writer = LzmaWriter::new_use_header(Vec::new(), &options, Some(bytes.len() as u64)).unwrap();
+    writer.write_all(bytes).unwrap();
+    writer.finish().unwrap()
 }
 
 fn add(root: &Path, folder: &str, files: &mut Vec<(String, Vec<u8>)>) {
