@@ -74,7 +74,7 @@ function StepLink({ id, onOpen, detail }: { id: string; onOpen: (id: string) => 
       <StatusIcon status={s ? statusOf(s) : "unwritten"} className="mt-0.5" />
       <span className="min-w-0 flex-1">
         <span className="text-muted-foreground tabular-nums">{id.slice(0, 2)}</span> {s?.title ?? id.split("/")[1]}
-        {detail && <span className="mt-0.5 line-clamp-2 block text-xs leading-5 text-muted-foreground">{detail}</span>}
+        {detail && <span className="mt-0.5 line-clamp-2 text-xs leading-5 text-muted-foreground">{detail}</span>}
       </span>
     </button>
   )
@@ -416,7 +416,7 @@ function PhaseView({ id, tab = "steps", onTab, onOpen }: { id: string; tab?: str
       <div key={tab} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">
         <TabsContent value="steps">
           <Pane title="Steps" action={ph.skipped == null && <StartHere id={ph.id} />}>
-            <Row title="" stack>{ph.items.length ? <div className="-mx-2 grid">{ph.items.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} />)}</div> : <Empty>Nothing here counts for this project yet.</Empty>}</Row>
+            <Row title="" stack>{ph.items.length ? <div className="-mx-2 grid">{ph.items.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || new DOMParser().parseFromString(s.purpose, "text/html").body.textContent} />)}</div> : <Empty>Nothing here counts for this project yet.</Empty>}</Row>
           </Pane>
         </TabsContent>
         <TabsContent value="waiting">

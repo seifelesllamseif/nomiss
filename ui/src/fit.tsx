@@ -29,9 +29,10 @@ const LATER = "nomiss-fit-later"
 
 /** In the toolbar: how many of all the steps are on this map, and the way to change it. */
 export function FitButton({ onOpen }: { onOpen: () => void }) {
+  const count = scope.all ? `All ${scope.total} steps` : `${scope.fit ?? steps.length} of ${scope.total}`
   return (
     <Tip label="Which steps fit this project">
-      <Button variant="ghost" onClick={onOpen} className="text-muted-foreground tabular-nums max-lg:hidden"><ListFilter />{scope.all ? `All ${scope.total} steps` : `${scope.fit ?? steps.length} of ${scope.total}`}</Button>
+      <Button variant="ghost" aria-label={`${count}: which fit`} onClick={onOpen} className="text-muted-foreground tabular-nums max-sm:px-2"><ListFilter /><span className="max-lg:hidden">{count}</span></Button>
     </Tip>
   )
 }
@@ -144,13 +145,16 @@ export function FitCard({ onFits, onClose }: { onFits: (ids: Set<string> | null)
     </>
     return <Body>
       <Choices focus={moved.current} onPick={(id) => (id === "again" ? go(0) : save(id === "all"))}
-        list={[{ id: "fit", label: `Show only these ${fits.length}`, note: now(false) ?? "the others wait until they matter" }, { id: "all", label: `Keep all ${scope.total}`, note: now(true) }, ...(scope.asked ? [{ id: "again", label: "Answer again" }] : [])]} />
+        list={[{ id: "fit", label: `Show only these ${fits.length}`, note: now(false) ?? "the others join as the project grows" }, { id: "all", label: `Keep all ${scope.total}`, note: now(true) ?? "your answers are kept" }, ...(scope.asked ? [{ id: "again", label: "Answer again" }] : [])]} />
     </Body>
   }
+  // The first screen and the last are where someone new asks what the number counts.
+  const defined = scan && (!here || screen === "result")
   return (
     <Card data-hold escape label="Which steps fit this project" icon={scan ? <ListFilter /> : <LoaderCircle className="animate-spin motion-reduce:animate-none" />} onClose={onClose}
       title={!scan ? "Reading the project" : <span className={cn("tabular-nums", screen === "result" && "text-[15px] font-medium text-foreground")}>{left ? "At most " : ""}{fits.length || scope.total} of {scope.total} steps fit</span>}
       at={here} of={screen === "result" ? 1 : screens.length - 1} onBack={scan && here ? () => go(here - 1) : undefined}>
+      {defined && <p className="px-2 pb-1 leading-6 text-pretty text-muted-foreground">A step is one thing to get right, such as sign-in, backups or pricing.</p>}
       {view()}
       <Wrong>{why}</Wrong>
     </Card>

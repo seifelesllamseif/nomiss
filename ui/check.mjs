@@ -298,6 +298,15 @@ async function fitting() {
   await page.waitForEvent("load")
   assert.match(head(), /^steps: fit\b/m)
   await page.locator("[data-hit]").first().waitFor()
+  // All of them again, from the bar, and the answers are still there.
+  const answered = head().match(/^(types|situation|stage):.*/gm)
+  await button(page, /which fit$/).click()
+  await press(page, /^Keep all/)
+  await page.waitForEvent("load")
+  assert.match(head(), /^steps: all\b/m)
+  assert.deepEqual(head().match(/^(types|situation|stage):.*/gm), answered)
+  await button(page, /which fit$/).click()
+  await page.getByText("as it is now").waitFor()
 }
 
 const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts,
