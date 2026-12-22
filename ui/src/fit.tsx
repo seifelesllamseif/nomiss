@@ -29,7 +29,8 @@ const listed = (words: string[]) => new Intl.ListFormat("en").format(words.map((
 const LATER = "nomiss-fit-later"
 
 /** How many of all the steps are on this map. */
-export const fitCount = () => scope.all ? `All ${scope.total}` : `${scope.fit ?? steps.length} of ${scope.total}`
+export const fitNow = () => scope?.all ? scope.total : scope?.fit ?? steps.length
+export const fitCount = () => scope.all ? `All ${scope.total}` : `${fitNow()} of ${scope.total}`
 
 /** Above the toolbar of a map nobody has been asked about yet, until an agent is at work there. */
 export function FitHint({ onOpen }: { onOpen: () => void }) {

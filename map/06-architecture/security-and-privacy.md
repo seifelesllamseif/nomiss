@@ -39,3 +39,4 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 - The export window draws its first page and picture from what the page already holds; both are still made in the browser and sent nowhere.
 - That the legend is left out of exports is kept in this browser only.
 - Taking a change back goes through the same key and host checks as making it (both path lists in tests/server.rs), takes no text or path from the page, and writes only files the page itself changed since the server started.
+- The history holds the task in the agent's own words, step ids and times, on this computer only, in the clone's git folder; `/history` has the same check of the host (tests/server.rs), and a link in a copied .git leads no write elsewhere.

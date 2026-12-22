@@ -178,6 +178,11 @@ an agent reports done or two quiet minutes pass.
 Reports live in a private folder in the system's temp folder, one file per
 project, never in git.
 
+**History**, on the project's overview, lists all that was done, the latest first:
+what you did on the page, the task each agent said it took on, and every commit to
+the map. The first two are kept on this computer, in `.git/nomiss/` of the clone, and are
+never committed: on another computer the history starts with the commits.
+
 ### Starting an agent on it
 
 **Start an agent**, in the bottom toolbar, starts one on this computer and lets

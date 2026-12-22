@@ -7,6 +7,7 @@ use super::undo;
 use crate::activity;
 use crate::assets;
 use crate::helpers::clock::now_ms;
+use crate::log;
 use crate::page::markdown::escape;
 use crate::page::{build, render};
 use crate::scan::{Found, QUESTIONS, scan};
@@ -43,6 +44,9 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
     // The map as it is now, for a page that is open: it takes this in without loading anew.
     if request.url == "/data" {
         return respond(&mut stream, 200, Some("application/json"), &data(project).to_string());
+    }
+    if request.url == "/history" {
+        return respond(&mut stream, 200, Some("application/json"), &json!(log::all(project)).to_string());
     }
     if request.url == "/scan" {
         return respond(&mut stream, 200, Some("application/json"), &questions(project).to_string());

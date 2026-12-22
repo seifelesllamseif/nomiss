@@ -54,7 +54,7 @@ pub fn run(args: &Args) -> i32 {
     let near = found.split_off(found.len().min(WHOLE.saturating_sub(steps.len())));
     steps.extend(found);
     let on = steps.first().cloned().or_else(|| phases.first().map(|phase| due(phase).first().cloned().unwrap_or(phase.clone()))).or_else(|| project.phase(&blueprint).cloned()).unwrap_or("08-implementation".into());
-    if let Err(error) = activity::report(&args.dir, agent, if args.done { State::Done } else { State::On(&on) }) {
+    if let Err(error) = activity::report(&args.dir, agent, if args.done { State::Done } else { State::On(&on, &task) }) {
         eprintln!("could not record the activity: {error}");
         return 1;
     }

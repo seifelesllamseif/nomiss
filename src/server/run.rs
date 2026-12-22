@@ -182,7 +182,7 @@ fn turn(project: &Path, clients: &Clients, id: u64, words: String) -> Option<Str
     })?;
     // The map shows it on its step at once; the agent itself says so only when it gets to it.
     let first = step.clone().or_else(|| Project::load(project).steps.keys().next().cloned()).unwrap_or("01-idea/problem".into());
-    let _ = activity::report(project, program.command, State::On(&first));
+    let _ = activity::report(project, program.command, State::On(&first, ""));
     notify(clients, "activity");
     let heard = program.talk(project, &args, words, |heard| with(id, |run| {
         if (&run.now, &run.model) != (&heard.now, &heard.model) { (run.now, run.model) = (heard.now.clone(), heard.model.clone()); notify(clients, "activity") }

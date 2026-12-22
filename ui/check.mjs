@@ -429,6 +429,14 @@ async function undoing() {
   await button(page, "Undo").click()
   await page.getByText("map/03-product-definition/_phase.md was changed after that").waitFor()
   assert.match(readFileSync(skip, "utf8"), /partner/)
+  // All of it is in the history, with what an agent does while it is open.
+  await button(page, /project overview$/).click()
+  await page.getByRole("tab", { name: "History" }).click()
+  const lines = page.getByRole("tabpanel").getByRole("listitem")
+  await lines.first().waitFor()
+  assert.match(await lines.first().innerText(), /Undid: Bring back Product definition\s+You/)
+  spawnSync(nomiss, ["working", "take a refund back", "--as", "claude", dir], { env })
+  await lines.filter({ hasText: /Take a refund back\s*Claude Code/i }).waitFor()
 }
 
 /** What waits is a look away: a phase says which of its steps do, and those with nothing else can be hidden and stay so. */
@@ -566,13 +574,13 @@ async function fitting() {
   assert.match(head(), /^steps: fit\b/m)
   // All of them again, from the bar, and the answers are still there.
   const answered = head().match(/^(types|situation|stage):.*/gm)
-  await button(page, "Filter").click()
+  await button(page, /^Filter/).click()
   await page.getByRole("menuitem", { name: /^Which steps fit/ }).click()
   await press(page, /^Keep all/)
   await card.waitFor({ state: "detached" })
   assert.match(head(), /^steps: all\b/m)
   assert.deepEqual(head().match(/^(types|situation|stage):.*/gm), answered)
-  await button(page, "Filter").click()
+  await button(page, /^Filter/).click()
   await page.getByRole("menuitem", { name: /^Which steps fit/ }).click()
   await page.getByText("as it is now").waitFor()
 }

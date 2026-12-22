@@ -2,6 +2,7 @@
 
 use super::actions::Action;
 use super::watch::mark_own_write;
+use crate::helpers::clock::now_ms;
 use crate::helpers::fs::write_in;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -38,6 +39,7 @@ pub fn apply(action: Action, map: &Path) -> Result<(), String> {
     let before = held(&file);
     action.apply(map)?;
     if let (Ok(before), Ok(after)) = (before, held(&file)) && before != after {
+        log(map, what, &at, None);
         edits.done.push(Edit { what, at, file, before, after });
         edits.undone.clear();
     }
@@ -59,8 +61,16 @@ pub fn back(map: &Path, again: bool) -> Result<(), String> {
         Some(text) => write_in(map, &edit.file, text),
         None => fs::remove_file(&edit.file),
     }.map_err(|error| error.to_string())?;
+    log(map, edit.what, &edit.at, Some(if again { "again" } else { "back" }));
     if again { edits.done.push(edit) } else { edits.undone.push(edit) }
     Ok(())
+}
+
+/// For the history of the map. What was done stands without it, so a failure is no reason to stop.
+fn log(map: &Path, what: &str, at: &str, taken: Option<&str>) {
+    let mut record = json!({ "what": what, "step": at, "at": now_ms() });
+    if let Some(taken) = taken { record["taken"] = taken.into() }
+    let _ = crate::log::add(map.parent().unwrap_or(map), &[record.to_string()]);
 }
 
 /// What each of the two would do now, for the page to say.

@@ -1,5 +1,5 @@
 use std::fs;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 pub fn read(path: &Path) -> String {
@@ -40,13 +40,23 @@ pub fn stays_in(root: &Path, path: &Path) -> bool {
 
 /// Writes a file that belongs in `root`, making its folders. Refused when a link leads it out of `root`.
 pub fn write_in(root: &Path, file: &Path, text: &str) -> io::Result<()> {
+    make_room(root, file)?;
+    fs::write(file, text)
+}
+
+/// The same, at the end of the file: what others append at the same time stays.
+pub fn append_in(root: &Path, file: &Path, text: &str) -> io::Result<()> {
+    make_room(root, file)?;
+    fs::OpenOptions::new().create(true).append(true).open(file)?.write_all(text.as_bytes())
+}
+
+fn make_room(root: &Path, file: &Path) -> io::Result<()> {
     fs::create_dir_all(root)?;
     let there = file.ancestors().find(|path| fs::symlink_metadata(path).is_ok()).unwrap_or(file);
     if !stays_in(root, there) {
         return Err(io::Error::other(format!("{} is a link to somewhere else; nomiss writes only in {}", there.display(), root.display())));
     }
-    fs::create_dir_all(file.parent().unwrap_or(root))?;
-    fs::write(file, text)
+    fs::create_dir_all(file.parent().unwrap_or(root))
 }
 
 /// A folder of this user's own in the system's temp folder, which other accounts may share: one of them could read what

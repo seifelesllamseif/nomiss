@@ -45,3 +45,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 - The export window and motion between steps touch no law.
 - The switch for the legend and the words for a phase that waits touch no law.
 - Undo and the filter menu touch no law.
+- The history stays on the user's own computer and names nobody beyond the authors already in git; it touches no law.

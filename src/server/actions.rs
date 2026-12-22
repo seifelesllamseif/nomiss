@@ -138,12 +138,12 @@ impl Action {
     /// What it is called, and the step or phase it is about.
     pub fn name(&self) -> (&'static str, String) {
         match self {
-            Action::Tick { id, .. } => ("task", id.clone()),
+            Action::Tick { id, done, .. } => (if *done { "tick" } else { "untick" }, id.clone()),
             Action::Note { id, .. } => ("note", id.clone()),
             Action::Skip { phase, .. } => ("skip", phase.clone()),
             Action::Unskip { phase } => ("unskip", phase.clone()),
             Action::Phase { title, .. } | Action::Step { title, .. } => ("add", title.clone()),
-            Action::Situation { word, .. } => ("situation", word.clone()),
+            Action::Situation { word, on } => (if *on { "on" } else { "off" }, word.clone()),
             Action::Scope { .. } => ("scope", String::new()),
         }
     }

@@ -12,7 +12,7 @@ import {
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { AgentStrip, AgentsButton, useActivity } from "@/agents"
-import { FitCard, FitHint, canFit, fitCount } from "@/fit"
+import { FitCard, FitHint, canFit, fitCount, fitNow } from "@/fit"
 import { RunCard, StartButton, StartCard, StartNote, closeStart, offers, start, tell, useStarting } from "@/run"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import banner from "@/banner.webp"
@@ -28,9 +28,10 @@ import { Details, Logo, type Open } from "@/dialogs"
 import { Swap } from "@/swap"
 import { ExportDialog, quickExport, scopeKind } from "@/export"
 import { beside, SettingsPanel } from "@/settings"
+import { said } from "@/past"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
-import { CURRENT, DATA, P, canWrite, changedIn, derive, differsNow, idle, linkTo, load, server, stopServer, write, num, outOfScope, phaseById, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useMap, useViewing, viewAt } from "@/data"
+import { CURRENT, DATA, OPEN, P, canWrite, changedIn, derive, differsNow, idle, linkTo, load, server, stopServer, write, num, outOfScope, phaseById, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useMap, useViewing, viewAt } from "@/data"
 import { toggleTheme, useDark } from "@/theme"
 
 const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -68,11 +69,6 @@ function phaseInView() {
   return best
 }
 
-/** What a change was, in words. */
-function said([what, at]: [string, string]) {
-  const name = phaseById.get(at)?.title ?? stepById.get(at)?.title ?? at
-  return { task: `Tick a task of ${name}`, note: `Add a note to ${name}`, skip: `Skip ${name}`, unskip: `Bring back ${name}`, add: `Add ${name}`, situation: "Change what is true now", scope: "Change which steps fit" }[what] ?? what
-}
 /** Takes back what the page last changed in the map, or does it again. */
 async function takeBack(which: "undo" | "redo") {
   if (!DATA[which]) return
@@ -92,6 +88,7 @@ export function App() {
   const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN_KEY); return saved ? saved === "1" : matchMedia("(max-width: 767px)").matches })
   const [tool, setTool] = useState<Tool>("move")
   const [filter, setFilter] = useState<Filter>("all")
+  const shown = filter === "all" ? fitNow() : steps.filter((s) => filter === "key" ? s.key : OPEN.has(s.status)).length
   const [copied, setCopied] = useState("")
   const [exporting, setExporting] = useState(false)
   const [settings, setSettings] = useState(false)
@@ -209,6 +206,7 @@ export function App() {
 
   const places: PaletteAction[] = [
     { id: "p:overview", label: "Overview", icon: FileText, keys: "project summary", run: overview },
+    ...(P ? [{ id: "p:history", label: "History", icon: History, keys: "log activity who did what changes past", run: () => setOpen({ kind: "overview", tab: "history" }) }] : []),
     { id: "p:here", label: stage ? `Phase ${stage.num}` : "Start", icon: Target, keys: "current here you are", run: () => goHere() },
     { id: "p:fit", label: "Whole map", icon: Maximize, keys: "zoom fit all", shortcut: `${SHIFT}1`, run: fitAll },
     { id: "p:open", label: "Still open", icon: CircleAlert, keys: "missed open filter", run: () => setFilter("open") },
@@ -305,6 +303,8 @@ export function App() {
             {canFit && !fitting && <FitHint onOpen={() => setFitting(true)} />}
           </div>
         )}
+        <GoButton />
+        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
         <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1} className="relative isolate max-sm:hidden">
           <Pill className="inset-y-0 rounded-lg bg-primary" />
           <Tip label="Move" keys={["V"]}>
@@ -315,7 +315,6 @@ export function App() {
           </Tip>
         </ToggleGroup>
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
-        <GoButton />
         {canWrite && <StartButton quiet={fitting} />}
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
         {canWrite && ([["undo", "Undo", Undo2, [MOD, "Z"]], ["redo", "Redo", Redo2, [SHIFT, MOD, "Z"]]] as const).map(([which, word, Icon, keys]) => (
@@ -327,8 +326,9 @@ export function App() {
         ))}
         <DropdownMenu>
           <Tip label={filter === "all" ? "Filter" : `Filter: ${FILTERS.find(([v]) => v === filter)![1]}`}>
-            <DropdownMenuTrigger render={<Button variant={filter === "all" ? "ghost" : "secondary"} size="icon" aria-label="Filter" className={cn(filter === "all" && "text-muted-foreground")} />}>
+            <DropdownMenuTrigger render={<Button variant={filter === "all" ? "ghost" : "secondary"} aria-label={`Filter, ${plural(shown, "step")}`} className={cn("gap-1.5 px-2 tabular-nums", filter === "all" && "text-muted-foreground")} />}>
               <Swap on={filter !== "all"} from={<ListFilter />} to={filter === "open" ? <CircleAlert /> : <Star />} />
+              <span className="max-[359px]:hidden">{shown}</span>
             </DropdownMenuTrigger>
           </Tip>
           <DropdownMenuContent side="top" align="center" sideOffset={14} className="w-60">

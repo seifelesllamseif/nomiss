@@ -1,6 +1,8 @@
 //! What agents say they are working on, kept outside the project so nothing lands in git.
 use crate::helpers::clock::now_ms;
 use crate::helpers::fs::own_temp;
+use crate::helpers::text::cut;
+use crate::log;
 use serde_json::{Map, Value, json};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -17,7 +19,8 @@ pub fn file(project: &Path) -> io::Result<PathBuf> {
 }
 
 pub enum State<'a> {
-    On(&'a str),
+    /// The step, and the task in the agent's words, if it gave any.
+    On(&'a str, &'a str),
     Done,
     /// Ended by the person at the map, or by an error: nothing is done.
     Stopped,
@@ -30,8 +33,13 @@ pub fn report(project: &Path, agent: &str, state: State) -> io::Result<()> {
         let folded: String = current(project).iter().map(|r| format!("{r}\n")).collect();
         fs::write(&path, folded)?;
     }
-    let (state, step) = match state { State::On(step) => ("working", Some(step)), State::Done => ("done", None), State::Stopped => ("stopped", None) };
-    let record = json!({ "agent": agent, "step": step, "state": state, "at": now_ms() });
+    let (state, step, task) = match state { State::On(step, task) => ("working", Some(step), task), State::Done => ("done", None, ""), State::Stopped => ("stopped", None, "") };
+    let mut record = json!({ "agent": agent, "step": step, "state": state, "at": now_ms() });
+    if !task.is_empty() {
+        record["task"] = cut(task, 200).into();
+    }
+    // An agent may be kept from writing there; the server takes it over from here then.
+    let _ = log::add(project, &[record.to_string()]);
     OpenOptions::new().create(true).append(true).open(&path)?.write_all(format!("{record}\n").as_bytes())
 }
 

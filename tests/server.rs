@@ -78,11 +78,11 @@ fn only_a_page_opened_on_this_computer_reads_or_changes_the_map() {
     let origin = format!("Origin: http://{ours}");
     let json = "Content-Type: application/json";
 
-    for path in ["/", "/project", "/activity", "/events", "/update", "/scan", "/data"] {
+    for path in ["/", "/project", "/activity", "/events", "/update", "/scan", "/data", "/history"] {
         // A website that points its own name at 127.0.0.1 sends that name.
         assert_eq!(ask(&format!("GET {path} HTTP/1.1"), &["Host: site.test:6420"], ""), 403, "{path}");
     }
-    for path in ["/", "/project", "/activity", "/data"] {
+    for path in ["/", "/project", "/activity", "/data", "/history"] {
         assert_eq!(ask(&format!("GET {path} HTTP/1.1"), &[&host], ""), 200, "{path}");
     }
 
@@ -284,4 +284,37 @@ fn a_key_is_of_one_server_and_a_second_serve_prints_it() {
     let again = Command::new(env!("CARGO_BIN_EXE_nomiss")).args(["serve", "--port", port]).arg(&dir).output().unwrap();
     let said = String::from_utf8(again.stdout).unwrap();
     assert!(said.contains(&format!("already served: http://{}/#k={} ", first.address, first.key)), "{said}");
+}
+
+#[test]
+fn the_history_has_what_the_page_and_the_agents_did_and_outlives_the_temp_folder() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8\ntypes: [web]\nfeatures: []\nsituation: [users]", "\n# shop\n"))]);
+    let git = |args: &[&str]| String::from_utf8(Command::new("git").arg("-C").arg(&dir).args(args).output().unwrap().stdout).unwrap();
+    let works = |step: &str| assert!(Command::new(env!("CARGO_BIN_EXE_nomiss")).args(["working", step, "--as", "main"]).arg(&dir).stdout(Stdio::null()).status().unwrap().success());
+    let reports = nomiss::activity::file(&dir).unwrap();
+    // Before git, and later one kept from writing in its folder, there is only the report in the temp folder.
+    works("01-idea/problem");
+    git(&["init", "-q"]);
+    works("take a refund back");
+    let server = Server::start(&dir, &dir);
+    for what in ["skip", "undo"] {
+        assert_eq!(server.post(what, json!({ "phase": "03-product-definition" })).0, 204);
+    }
+    let history = || server.get("/history").as_array().unwrap().iter().map(|r| ["agent", "task", "what", "taken"].map(|key| r[key].as_str().unwrap_or("").to_string()).join("|")).collect::<Vec<_>>();
+    let all = ["||skip|back", "||skip|", "main|take a refund back||", "main|||"];
+    assert_eq!(history(), all);
+    fs::remove_file(reports).unwrap();
+    assert_eq!(history(), all, "taken over from the temp folder, each once");
+    assert!(!git(&["status", "--porcelain", "-uall"]).contains("log.jsonl"));
+
+    #[cfg(unix)]
+    {
+        // A copied folder brings its own .git, which could lead a write to a file of yours.
+        let yours = tree(&[("notes.jsonl", "mine\n")]).join("notes.jsonl");
+        let kept = dir.join(".git/nomiss/log.jsonl");
+        fs::remove_file(&kept).unwrap();
+        std::os::unix::fs::symlink(&yours, &kept).unwrap();
+        assert_eq!(server.post("skip", json!({ "phase": "03-product-definition" })).0, 204);
+        assert_eq!(fs::read_to_string(yours).unwrap(), "mine\n");
+    }
 }

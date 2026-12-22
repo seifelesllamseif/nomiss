@@ -15,6 +15,7 @@ import LiquidVoice from "@/components/pinui/LiquidVoice"
 import { face } from "@/avatar"
 import { cn, plural } from "@/lib/utils"
 import { Switch } from "@/settings"
+import { Past } from "@/past"
 import { StartHere } from "@/run"
 import { StatusIcon } from "@/status"
 import { grows, swaps } from "@/motion"
@@ -62,9 +63,9 @@ const TONE: Record<string, string> = {
   Risks: "[&_li]:marker:text-warning",
   "Done when": "[&_li]:marker:text-success",
 }
-const Empty = ({ children }: { children: React.ReactNode }) => <p className="text-sm leading-6 text-muted-foreground">{children}</p>
+export const Empty = ({ children }: { children: React.ReactNode }) => <p className="text-sm leading-6 text-muted-foreground">{children}</p>
 
-function StepLink({ id, onOpen, detail }: { id: string; onOpen: (id: string) => void; detail?: string }) {
+export function StepLink({ id, onOpen, detail }: { id: string; onOpen: (id: string) => void; detail?: string }) {
   const s = stepById.get(id)
   return (
     <button
@@ -150,7 +151,7 @@ function Side({ kind, id, icon, title, sub, foot, tabs, panes, tab: asked, onTab
     </Tabs>
   )
 }
-function Row({ title, hint, children, stack }: { title: string; hint?: React.ReactNode; children: React.ReactNode; stack?: boolean }) {
+export function Row({ title, hint, children, stack }: { title: string; hint?: React.ReactNode; children: React.ReactNode; stack?: boolean }) {
   return (
     <section className={cn("py-6", stack ? "grid gap-3" : "flex flex-wrap items-start justify-between gap-x-10 gap-y-3")}>
       {(title || hint) && <div className={cn("grid gap-1", !stack && "max-w-sm")}>
@@ -497,6 +498,7 @@ function overviewPage(onOpen: (id: string) => void): Page {
     ["phases", "Phases", Frame, DATA.phases.length],
     keys.length > 0 && ["key", "Key steps", Star, keys.length],
     (P?.situation || waiting.length > 0) && ["waiting", "Not yet", CircleEllipsis, waiting.length],
+    P && ["history", "History", HistoryIcon, 0],
     people.length > 0 && ["people", "People", Users, people.length],
   ].filter(Boolean) as Page["tabs"]
   return {
@@ -539,6 +541,7 @@ function overviewPage(onOpen: (id: string) => void): Page {
             <Row title="" stack><div className="-mx-2 grid">{keys.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || STATUS[s.status]} />)}</div></Row>
       </>],
       waiting: ["Not yet", <Waiting onOpen={onOpen} />],
+      history: ["History", <Past onOpen={onOpen} />],
       people: ["People on this map", <>
             <Row title="" stack>
               <div className="-mx-2 grid">
