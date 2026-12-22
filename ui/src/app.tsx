@@ -19,7 +19,7 @@ import { AgentStrip, AgentsButton } from "@/agents"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tip } from "@/tip"
-import { cn } from "@/lib/utils"
+import { cn, plural } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { AddInline, Canvas, Minimap, World, autoLayout, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
 import { Details, Logo, type Open } from "@/dialogs"
@@ -328,7 +328,6 @@ function Versions() {
   )
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 
 /** While an older version is on screen: which one, how many steps differ from now, and the way back. */
 function Viewing({ min }: { min: boolean }) {

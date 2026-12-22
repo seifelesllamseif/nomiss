@@ -5,6 +5,7 @@ checks for updates, and each release on GitHub carries its section.
 
 ## 0.2.26
 
+- **A clearer agents bar.** Its four buttons look alike, and a filled one is on: follow (a target), every agent's tasks (a checklist), clear, and minimize, which shrinks the bar to "2 agents at work" and opens it again. It used to hide the bar with no way back until an agent did something new.
 - **Paths stay paths.** A step id inside a file path, such as `map/10-deployment/dns.md`, is no longer turned into a link with the step's title.
 
 ## 0.2.25 (2026-12-22)

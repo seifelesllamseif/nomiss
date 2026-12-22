@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { cn } from "@/lib/utils"
+import { cn, plural } from "@/lib/utils"
 import { canWrite, num, phaseById, stepById } from "@/data"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tip } from "@/tip"
-import { BrushCleaning, ChevronDown, CircleCheck, CircleDashed, LayoutGrid, LoaderCircle, Pause, Play, Square } from "lucide-react"
+import { BrushCleaning, ChevronDown, ChevronUp, CircleCheck, CircleDashed, ListChecks, LoaderCircle, LocateFixed } from "lucide-react"
 
 // What agents report with `nomiss working`, and the step files that changed lately, from the live server.
 export type AgentState = "thinking" | "writing" | "done" | "idle"
@@ -158,12 +158,12 @@ export function PhaseAgents({ id }: { id: string }) {
 
 // The strip's controls live through the reloads the page does on every map change.
 const STRIP_KEY = "nomiss-strip"
-type StripPrefs = { follow: boolean; list: boolean; cleared: number; hidden: number }
-const savedPrefs = (): StripPrefs => ({ follow: false, list: false, cleared: 0, hidden: 0, ...JSON.parse(sessionStorage.getItem(STRIP_KEY) ?? "{}") })
-const round = "size-7 rounded-full p-0 [&_svg]:size-3.5"
-const tint = "bg-violet-500/15 text-violet-600 hover:bg-violet-500/25 hover:text-violet-600 dark:text-violet-300 dark:hover:text-violet-300"
+type StripPrefs = { follow: boolean; list: boolean; cleared: number; min: boolean }
+const savedPrefs = (): StripPrefs => ({ follow: false, list: false, cleared: 0, min: false, ...JSON.parse(sessionStorage.getItem(STRIP_KEY) ?? "{}") })
+// One look for every control; a toggle that is on gets a filled background.
+const round = "size-7 rounded-full p-0 text-muted-foreground hover:text-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground [&_svg]:size-3.5"
 
-/** Above the bottom toolbar while agents work: what one of them is doing, taking turns, with follow, the task list, clear and hide. */
+/** Above the bottom toolbar while agents work: what one of them is doing, taking turns, with follow, the task list, clear and minimize. */
 export function AgentStrip({ onOpen, onFollow }: { onOpen: (id: string) => void; onFollow: (id: string) => void }) {
   const { agents, now } = useActivity()
   const [prefs, setPrefs] = useState(savedPrefs)
@@ -180,11 +180,11 @@ export function AgentStrip({ onOpen, onFollow }: { onOpen: (id: string) => void;
   // Following: the canvas goes to the step the latest agent moved to.
   const target = prefs.follow ? latest?.step : undefined
   useEffect(() => { if (target) onFollow(target) }, [target, onFollow])
-  if (!busy.length || !busy.some((a) => a.at > prefs.hidden)) return null
+  if (!busy.length) return null
   const a = busy[turn % busy.length]
   return (
-    <div className="agent-strip absolute inset-x-3 bottom-full flex flex-col rounded-t-xl border border-b-0 bg-muted dark:bg-card">
-      {prefs.list && (
+    <div className={cn("agent-strip absolute bottom-full flex flex-col rounded-t-xl border border-b-0 bg-muted dark:bg-card", prefs.min ? "left-3" : "inset-x-3")}>
+      {prefs.list && !prefs.min && (
         <ul className="max-h-[50vh] space-y-1 overflow-y-auto p-1.5 pb-0">
           {listed.map((g) => <AgentTasks key={g.name} agent={g} onOpen={onOpen} />)}
         </ul>
@@ -192,30 +192,32 @@ export function AgentStrip({ onOpen, onFollow }: { onOpen: (id: string) => void;
       <div className="flex h-9 items-center gap-1 ps-3 pe-1">
         <button type="button" onClick={() => a.step && onOpen(a.step)} className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <AgentStar state={a.state} />
-          <span key={a.name + a.state} className="agent-strip-text min-w-0 flex-1 truncate">
+          {prefs.min ? <span className="text-sm tabular-nums">{plural(busy.length, "agent")} at work</span> : <span key={a.name + a.state} className="agent-strip-text min-w-0 flex-1 truncate">
             <span className={cn(a.state !== "done" && "shimmer")}>{LABEL[a.state]} {stepName(a.step)}</span>
             {a.name !== "agent" && <span className="text-muted-foreground"> {a.name}</span>}
-          </span>
-          {busy.length > 1 && <span className="shrink-0 max-sm:hidden text-xs text-muted-foreground tabular-nums">{(turn % busy.length) + 1}/{busy.length}</span>}
+          </span>}
+          {busy.length > 1 && !prefs.min && <span className="shrink-0 max-sm:hidden text-xs text-muted-foreground tabular-nums">{(turn % busy.length) + 1}/{busy.length}</span>}
         </button>
-        <Tip label={prefs.follow ? "Stop following" : "Follow the agent"}>
-          <Button variant="ghost" aria-label={prefs.follow ? "Stop following" : "Follow the agent"} aria-pressed={prefs.follow} onClick={() => set({ follow: !prefs.follow })} className={cn(round, tint)}>
-            {prefs.follow ? <Pause /> : <Play className="fill-current" />}
-          </Button>
-        </Tip>
-        <Tip label={prefs.list ? "Hide the tasks" : "Show every agent's tasks"}>
-          <Button variant="ghost" aria-label="Tasks" aria-pressed={prefs.list} onClick={() => set({ list: !prefs.list })} className={cn(round, tint, prefs.list && "bg-violet-500/30")}>
-            <LayoutGrid className="fill-current" />
-          </Button>
-        </Tip>
-        <Tip label="Clear finished and quiet agents">
-          <Button variant="ghost" aria-label="Clear finished and quiet agents" disabled={!listed.some((g) => g.state === "done" || g.state === "idle")} onClick={() => set({ cleared: now })} className={cn(round, "max-sm:hidden")}>
-            <BrushCleaning />
-          </Button>
-        </Tip>
-        <Tip label="Hide until an agent does something new">
-          <Button aria-label="Hide until an agent does something new" onClick={() => set({ hidden: now, follow: false })} className={cn(round, "bg-foreground text-background hover:bg-foreground/85")}>
-            <Square className="fill-current" />
+        {!prefs.min && <>
+          <Tip label={prefs.follow ? "Stop following" : "Follow: the map moves to each step an agent works on"}>
+            <Button variant="ghost" aria-label="Follow the agents" aria-pressed={prefs.follow} onClick={() => set({ follow: !prefs.follow })} className={round}>
+              <LocateFixed />
+            </Button>
+          </Tip>
+          <Tip label={prefs.list ? "Hide the tasks" : "Show every agent's tasks"}>
+            <Button variant="ghost" aria-label="Tasks" aria-pressed={prefs.list} onClick={() => set({ list: !prefs.list })} className={round}>
+              <ListChecks />
+            </Button>
+          </Tip>
+          <Tip label="Clear finished and quiet agents">
+            <Button variant="ghost" aria-label="Clear finished and quiet agents" disabled={!listed.some((g) => g.state === "done" || g.state === "idle")} onClick={() => set({ cleared: now })} className={cn(round, "max-sm:hidden")}>
+              <BrushCleaning />
+            </Button>
+          </Tip>
+        </>}
+        <Tip label={prefs.min ? "Show the agents bar" : "Minimize the agents bar"}>
+          <Button variant="ghost" aria-label={prefs.min ? "Show the agents bar" : "Minimize the agents bar"} onClick={() => set({ min: !prefs.min })} className={round}>
+            {prefs.min ? <ChevronUp /> : <ChevronDown />}
           </Button>
         </Tip>
       </div>
