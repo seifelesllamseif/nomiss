@@ -10,7 +10,7 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 ## Evidence
 
 - CONTRIBUTING.md
-- Holds: Every top-level folder is either obvious from its name or described in the README, and none is dead. Checked: `git ls-files` top-level folders are .github, blueprint, catalog, docs, map, packaging, skills, src, tests, ui; README.md:19-24 describes the blueprint and project maps, README.md:91 links catalog/README.md, and the rest are plain names, also described in CONTRIBUTING.md "Code". Each is used: src/assets.rs embeds blueprint, catalog, skills and ui/dist/view.html, release.yml and action.yml run packaging/, ci.yml runs tests/, README.md links docs/.
+- Holds: Every top-level folder is either obvious from its name or described in the README, and none is dead. Checked: `git ls-files` top-level folders are .github, blueprint, catalog, docs, map, packaging, skills, src, tests, ui; README.md:19-24 describes the blueprint and project maps, README.md links catalog/README.md, and the rest are plain names, also described in CONTRIBUTING.md "Code". Each is used: build.rs packs blueprint, catalog, skills and ui/dist/view.html into the program, release.yml and action.yml run packaging/, ci.yml runs tests/, README.md links docs/.
 - Holds: Importing a server-only module into client code fails the build. Checked: vacuous: the client is ui/ (TypeScript built by Vite) and the server is Rust in src/; ui/ has no server-only module, and the page cannot import Rust.
 
 ## Notes
@@ -18,3 +18,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds after 0.2.26: no top-level folder added or removed; the changes sit in src/check, src/cli, action.yml and docs. skills/nomiss/phases.md is now a folder, one file per phase, built in with the rest of skills/ (src/assets.rs). src/scan/ keeps its data, signs.txt, beside its code; it is compiled in, not unpacked. tests/server.rs is the live page's file; ui/check.mjs, beside the page's code, opens the page itself in Chrome.
 - THIRD-PARTY.md, beside LICENSE, holds the notices of what the binary is built from; `ui/dist/licenses.md` holds the page's and is written by its build. No new folder.
 - The daily look for a newer release sits in src/cli/update.rs, beside the command it points at. No new folder.
+- `build.rs`, at the top where cargo looks for it, packs the files the program ships with. No new folder.

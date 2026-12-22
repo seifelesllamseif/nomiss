@@ -259,7 +259,7 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     }
     let Some(head) = &project.head else { return };
     for list in ["Rules", "Pitfalls"] {
-        for named in re!(r"\(([0-9]{2}-[\w-]+/[\w-]+)\)").captures_iter(head.section(list)) {
+        for named in re!(concat!(r"\(([0-9]{2}-[^/()", space!(), "]+/[^/()", space!(), r"]+)\)")).captures_iter(head.section(list)) {
             if !blueprint.knows(&named[1]) && !project.steps.contains_key(&named[1]) {
                 report.gaps.push(format!("MAP: {list} names {}, which is not a step", &named[1]));
             }

@@ -1,14 +1,33 @@
 use super::clock::now_ms;
 
 pub fn collapse(text: &str) -> String {
-    re!(r"\s+").replace_all(text, " ").trim().to_string()
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The runs of letters, digits and marks of any script in a text, with `_` and the characters in `also`: its words, or
+/// its file names.
+pub fn runs<'a>(text: &'a str, also: &'a str) -> impl Iterator<Item = &'a str> {
+    text.split(move |c: char| !(is_word(c) || also.contains(c))).filter(|run| !run.is_empty())
+}
+
+/// Past ASCII every character is part of a word but blanks and the punctuation people write against one.
+fn is_word(c: char) -> bool {
+    match c {
+        '\0'..='\x7f' => c.is_ascii_alphanumeric() || c == '_',
+        'ª' | 'µ' | 'º' | '\u{200c}' | '\u{200d}' => true,
+        '\u{80}'..='\u{bf}' | '×' | '÷' | '\u{2000}'..='\u{206f}' => false,
+        '،' | '؛' | '؟' | '٪'..='٭' | '۔' | '।' | '॥' | '\u{e4f}' | '\u{e5a}' | '\u{e5b}' => false,
+        '\u{2190}'..='\u{2bff}' | '\u{3000}'..='\u{3004}' | '\u{3008}'..='\u{3020}' | '・' => false,
+        '\u{fe10}'..='\u{fe1f}' | '\u{fe30}'..='\u{fe6f}' | '\u{ff01}'..='\u{ff0f}' | '\u{ff1a}'..='\u{ff20}' | '\u{ff3b}'..='\u{ff40}' | '\u{ff5b}'..='\u{ff65}' | '\u{1f000}'..='\u{1faff}' => false,
+        _ => !c.is_whitespace(),
+    }
 }
 
 /// The first sentence without its markdown marks or full stop: what a decision says in one line.
 pub fn first_sentence(text: &str) -> String {
     let flat = collapse(&text.replace(['*', '`'], ""));
-    let sentence = re!(r"^.{20,}?\.(\s|$)").find(&flat).map_or(flat.as_str(), |m| m.as_str());
-    re!(r"\.\s*$").replace(sentence, "").into_owned()
+    let stop = flat.char_indices().skip(20).find(|(at, c)| *c == '.' && flat[at + 1..].chars().next().is_none_or(char::is_whitespace));
+    stop.map_or(flat.strip_suffix('.').unwrap_or(&flat), |(at, _)| &flat[..at]).to_string()
 }
 
 /// A long line cut short, for a list: after a word, so a path in it stays whole, unless its words are as long as a

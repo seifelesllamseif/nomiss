@@ -37,6 +37,7 @@ checks for updates, and each release on GitHub carries its section.
 - **`nomiss update` never goes backwards on pnpm.** For its first day pnpm passes over a new release, so an update could leave you where you were or put an older nomiss back. It now asks for the release by its number, which pnpm installs.
 - **Looking for an update needs no SSH key.** With git set to turn GitHub addresses into SSH ones, `nomiss update`, `nomiss self check` and the map page used your key, or asked for its passphrase, to read a public list. They no longer do.
 - **A warning when a teammate runs a newer nomiss.** If steps on the map were decided on newer guidance than your copy has, `nomiss check` says so first and the map page puts an amber dot on its version, with what to do: `nomiss update`, so you both see the same check. It does not fail the check.
+- **A third of the size.** The program is 1.7 MB, down from 4.5 MB, and its download 1.2 MB, down from 1.7 MB (on a Mac with Apple silicon; the others shrank with it). It answers the same and as fast, on a repository of 30,000 files too. Our checks fail if it ever passes 2 MB.
 - **Paths stay paths.** A step id inside a file path, such as `map/10-deployment/dns.md`, is no longer turned into a link with the step's title.
 - **Cutting the output short is no longer a crash.** `nomiss check | head` ended with a panic message once `head` had enough; it now just ends.
 - **Your own changes are yours.** Skipping a phase, adding a step or leaving a note on the map page no longer shows up in the agents bar as "someone" at work.

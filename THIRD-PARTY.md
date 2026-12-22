@@ -13,13 +13,14 @@ name the tools a project uses and mean no endorsement.
 
 In the program:
 
-- `aho-corasick`, `memchr`: Copyright (c) 2015 Andrew Gallant
+- `adler2`: by Jonas Schievink
 - `equivalent`: Copyright (c) 2016--2023, by the indexmap authors
 - `hashbrown`: Copyright (c) 2016 Amanieu d'Antras
-- `include_dir`, `include_dir_macros`: Copyright (c) 2017 Michael Bryan
 - `indexmap`: Copyright (c) 2016--2017, by the indexmap authors
 - `itoa`, `zmij`: by David Tolnay
-- `regex`, `regex-automata`, `regex-syntax`: Copyright (c) 2014 The Rust Project Developers
+- `memchr`: Copyright (c) 2015 Andrew Gallant
+- `miniz_oxide`: Copyright 2013-2014 RAD Game Tools and Valve Software, Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC, Copyright (c) 2017 Frommi
+- `regex-lite`: Copyright (c) 2014 The Rust Project Developers
 - `serde_core`, `serde_json`: by Erick Tryzelaar and David Tolnay
 - The Rust standard library: Copyright The Rust Project Developers (see https://thanks.rust-lang.org); its Unicode tables: Copyright 1991-2024 Unicode, Inc
 - musl, in the Linux builds: Copyright (c) 2005-2020 Rich Felker, et al.

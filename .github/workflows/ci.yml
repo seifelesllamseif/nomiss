@@ -21,6 +21,13 @@ jobs:
       - run: rustup component add clippy
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked --no-fail-fast
+      # The README says so. What grew it: `cargo bloat --release`, and the size of ui/dist/view.html.
+      - name: the program stays under 2 MB
+        shell: bash
+        run: |
+          cargo build --locked --release
+          bytes=$(cat target/release/nomiss$([ "$RUNNER_OS" = Windows ] && echo .exe) | wc -c)
+          echo "$bytes bytes"; test "$bytes" -lt 2000000
 
   page:
     runs-on: ubuntu-latest

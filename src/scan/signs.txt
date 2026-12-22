@@ -1,27 +1,33 @@
 # What shows that a project ships a type or does a feature: a dependency's name (* stands for anything), a path
-# (a regex), or text in its source. A sign of two features names both. mod.rs reads this and adds what a manifest
-# says about itself.
+# (a regex over the path in small letters with a / in front, holding some plain text outside brackets), or text in
+# its source. A sign of two features names both. mod.rs reads this and adds what a manifest says about itself.
 # `check` asks about every sign MAP.md does not list, so a sign that is often wrong costs more than a missing one.
 
 [type web]
 dependency next nuxt astro @sveltejs/kit gatsby @remix-run/* @tanstack/react-start @tanstack/solid-start @analogjs/platform
 dependency @11ty/eleventy @docusaurus/core vitepress livewire/livewire inertiajs/inertia-laravel wagtail github.com/a-h/templ
-path (^|/)(next|nuxt|astro)\.config\.\w+$
-path (^|/)app/views/layouts/application\.html\.
-path (^|/)resources/views/layouts/
-path \.(cshtml|razor|heex)$
+path /next\.config\.\w+$
+path /nuxt\.config\.\w+$
+path /astro\.config\.\w+$
+path /app/views/layouts/application\.html\.
+path /resources/views/layouts/
+path \.cshtml$
+path \.razor$
+path \.heex$
 code render_template(
 code render(request,
 code TemplateResponse(
 
 [type mobile]
 dependency react-native expo flutter @capacitor/ios @capacitor/android cordova-ios cordova-android @nativescript/core
-path (^|/)AndroidManifest\.xml$
+path /androidmanifest\.xml$
 
 [type desktop]
 dependency electron @tauri-apps/api @tauri-apps/cli tauri @neutralinojs/lib github.com/wailsapp/wails* fyne.io/fyne*
 dependency pyqt5 pyqt6 pyside2 pyside6 customtkinter eframe iced slint gtk4
-path (^|/)(electron\.vite\.config|electron-builder|forge\.config)\.\w+$
+path /electron\.vite\.config\.\w+$
+path /electron-builder\.\w+$
+path /forge\.config\.\w+$
 code NSApplicationDelegate
 code MenuBarExtra(
 
@@ -42,8 +48,8 @@ dependency github.com/spf13/cobra github.com/urfave/cli* github.com/alecthomas/k
 
 [type game]
 dependency phaser kaplay kaboom excalibur bevy macroquad ggez pygame pygame-ce monogame.framework*
-path (^|/)project\.godot$
-path (^|/)ProjectSettings/ProjectVersion\.txt$
+path /project\.godot$
+path /projectsettings/projectversion\.txt$
 path \.uproject$
 
 [type ml]
@@ -51,20 +57,20 @@ dependency torch tensorflow tensorflow-gpu keras scikit-learn jax xgboost lightg
 
 [type embedded]
 dependency embassy-* cortex-m cortex-m-rt esp-idf-* esp-hal
-path (^|/)platformio\.ini$
-path (^|/)sdkconfig(\.defaults)?$
-path (^|/)west\.yml$
+path /platformio\.ini$
+path /sdkconfig(\.defaults)?$
+path /west\.yml$
 path \.ino$
 
 [type extension]
 dependency wxt plasmo @crxjs/vite-plugin @vscode/vsce obsidian @raycast/api @figma/plugin-typings
 
 [feature backend]
-path (^|/)(app|pages)/api/.*\.[jt]sx?$
-path (^|/)app/(.*/)?[^./]+/route\.[jt]sx?$
+path /(app|pages)/api/.*\.[jt]sx?$
+path /app/(.*/)?[^./]+/route\.[jt]sx?$
 path \+(page\.|layout\.)?server\.[jt]s$
-path (^|/)server/(api|routes)/.*\.[jt]s$
-path (^|/)(supabase|netlify)/functions/.*\.\w+$
+path /server/(api|routes)/.*\.[jt]s$
+path /(supabase|netlify)/functions/.*\.\w+$
 code 'use server'
 code "use server"
 
@@ -75,10 +81,10 @@ dependency node-appwrite pocketbase @neondatabase/serverless @planetscale/databa
 dependency sqlalchemy sqlmodel psycopg* asyncpg pymongo sqlx diesel sea-orm ecto_sql laravel/framework
 dependency gorm.io/gorm github.com/jackc/pgx* github.com/lib/pq github.com/go-sql-driver/mysql
 dependency *spring-boot-starter-data* microsoft.entityframeworkcore* com.google.firebase:firebase-firestore*
-path (^|/)supabase/migrations/.*\.\w+$
-path (^|/)schema\.prisma$
-path (^|/)db/(migrate/.*|schema)\.rb$
-path (^|/)migrations/0001_\w+\.py$
+path /supabase/migrations/.*\.\w+$
+path /schema\.prisma$
+path /db/(migrate/.*|schema)\.rb$
+path /migrations/0001_\w+\.py$
 
 [feature database]
 dependency expo-sqlite better-sqlite3 sqflite hive isar drift realm @nozbe/watermelondb rusqlite androidx.room:*
@@ -90,8 +96,10 @@ dependency @kinde-oss/* @stytch/* @descope/* @logto/* @okta/* keycloak-js @azure
 dependency firebase_auth @react-native-firebase/auth serverpod_auth* com.google.firebase:firebase-auth* devise omniauth
 dependency django-allauth djoser fastapi-users flask-login flask-security laravel/sanctum laravel/passport laravel/breeze
 dependency laravel/jetstream laravel/fortify ueberauth *spring-boot-starter-security* microsoft.aspnetcore.identity*
-path (^|/)(sign|log)[-_]?(in|up)/(page|\+page|index|route|actions?)\.\w+$
-path (^|/)(app|pages|routes|screens|views)/(.*/)?(sign|log)[-_]?(in|up)([-_]?(page|screen|view))?\.\w+$
+path /sign[-_]?(in|up)/(page|\+page|index|route|actions?)\.\w+$
+path /log[-_]?(in|up)/(page|\+page|index|route|actions?)\.\w+$
+path /(app|pages|routes|screens|views)/(.*/)?sign[-_]?(in|up)([-_]?(page|screen|view))?\.\w+$
+path /(app|pages|routes|screens|views)/(.*/)?log[-_]?(in|up)([-_]?(page|screen|view))?\.\w+$
 code .auth.signIn
 code .auth.signUp(
 code .auth.verifyOtp(
@@ -156,7 +164,7 @@ code openrouter.ai/api
 
 [feature webhooks]
 dependency svix standardwebhooks @octokit/webhooks
-path (^|/)(api|routes?|functions|controllers|handlers|server)/(.*/)?[\w.-]*webhooks?[\w.-]*(/.*)?\.(ts|js|mjs|py|rb|php|go|rs|java|kt|cs|exs?|dart)$
+path /(api|routes?|functions|controllers|handlers|server)/(.*/)?[\w.-]*webhooks?[\w.-]*(/.*)?\.(ts|js|mjs|py|rb|php|go|rs|java|kt|cs|exs?|dart)$
 code webhooks.constructEvent
 code WEBHOOK_SECRET
 code webhookSecret

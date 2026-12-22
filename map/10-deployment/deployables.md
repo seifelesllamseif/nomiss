@@ -28,3 +28,7 @@ The skill, blueprint, catalog and page travel inside the binary. How each is pul
 - CONTRIBUTING.md
 - Holds: For every deployable, someone other than the author can say where it runs, ship it and roll it back using only the list. Checked: the table names where each runs and what ships it; the section of CONTRIBUTING.md it points at has the commands for the release and its install scripts, npm and the tap, and says why the Action's tag stays; the flake follows `main`, so reverting there is its way back. Trying them is a task in 10-deployment/rollback.
 - Holds: The live version of each can be compared with main, and the ones shipped by hand are marked as such. Checked: each command in the last column was run: the release, npm, the formula and the newest tag all say 0.2.25, as Cargo.toml on `main` does. The Marketplace page names v0.2.25 as the latest and offers only v0.2.16 to pick; its row says that part is by hand.
+
+## Notes
+
+- The program is a third of its size since 0.2.26 (Cargo.toml, build.rs); what ships, and how, is the same.

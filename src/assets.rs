@@ -1,5 +1,4 @@
 use crate::helpers::path::user_home;
-use include_dir::{Dir, include_dir};
 use std::borrow::Cow;
 use std::env;
 use std::fs;
@@ -7,30 +6,36 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-static FOLDERS: [(&str, Dir); 3] = [
-    ("blueprint", include_dir!("$CARGO_MANIFEST_DIR/blueprint")),
-    ("catalog", include_dir!("$CARGO_MANIFEST_DIR/catalog")),
-    ("skills", include_dir!("$CARGO_MANIFEST_DIR/skills")),
-];
-static FILES: [(&str, &[u8]); 5] = [
-    ("AGENTS.md", include_bytes!("../AGENTS.md")),
-    ("README.md", include_bytes!("../README.md")),
-    ("FORMAT.md", include_bytes!("../FORMAT.md")),
-    ("LICENSE", include_bytes!("../LICENSE")),
-    ("THIRD-PARTY.md", concat!(include_str!("../THIRD-PARTY.md"), "\n", include_str!("../ui/dist/licenses.md")).as_bytes()),
-];
-const PAGE: &str = include_str!("../ui/dist/view.html");
+const FOLDERS: [&str; 3] = ["blueprint", "catalog", "skills"];
+/// Packed by build.rs, each a compressed stream.
+static FILES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/files"));
+static PAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/page"));
 const FONT: &[u8] = include_bytes!("../ui/fonts/inter-latin-wght-normal.woff2");
+
+fn unpacked(stream: &[u8]) -> io::Result<Vec<u8>> {
+    miniz_oxide::inflate::decompress_to_vec(stream).map_err(|error| io::Error::other(format!("this nomiss is damaged: {error}; install it again")))
+}
+
+/// What nomiss puts beside itself: each file's path and bytes, as build.rs packed them.
+fn files(pack: &[u8]) -> Vec<(&str, &[u8])> {
+    let end = pack.windows(2).position(|two| two == b"\n\n").map_or(0, |at| at + 1);
+    let (index, mut rest) = (std::str::from_utf8(&pack[..end]).unwrap_or_default(), &pack[end + 1..]);
+    index.lines().filter_map(|line| line.split_once('\t')).map(|(length, path)| {
+        let (bytes, after) = rest.split_at(length.parse().unwrap_or(0));
+        rest = after;
+        (path, bytes)
+    }).collect()
+}
 
 pub fn home() -> PathBuf {
     static HOME: OnceLock<PathBuf> = OnceLock::new();
     HOME.get_or_init(|| checkout().unwrap_or_else(installed)).clone()
 }
 
-pub fn page() -> io::Result<Cow<'static, str>> {
+pub fn page() -> io::Result<String> {
     match checkout() {
-        Some(repo) => fs::read_to_string(repo.join("ui/dist/view.html")).map(Cow::Owned),
-        None => Ok(Cow::Borrowed(PAGE)),
+        Some(repo) => fs::read_to_string(repo.join("ui/dist/view.html")),
+        None => unpacked(PAGE).and_then(|page| String::from_utf8(page).map_err(io::Error::other)),
     }
 }
 
@@ -73,7 +78,7 @@ fn installed() -> PathBuf {
 }
 
 fn unpack(dir: &Path) -> io::Result<()> {
-    let stamp = format!("{} {:016x}\n", env!("CARGO_PKG_VERSION"), fingerprint());
+    let stamp = concat!(env!("CARGO_PKG_VERSION"), " ", env!("NOMISS_FILES"), "\n");
     let current = || fs::read_to_string(dir.join(".stamp")).is_ok_and(|have| have == stamp);
     if current() {
         return Ok(());
@@ -83,7 +88,7 @@ fn unpack(dir: &Path) -> io::Result<()> {
     for _ in 0..400 {
         match fs::OpenOptions::new().write(true).create_new(true).open(&lock) {
             Ok(_) => {
-                let result = keep_edits(dir).and_then(|()| swap_in(dir, &stamp));
+                let result = keep_edits(dir).and_then(|()| swap_in(dir, stamp));
                 let _ = fs::remove_dir_all(dir.join(".unpack"));
                 let _ = fs::remove_dir_all(dir.join(".old"));
                 let _ = fs::remove_file(&lock);
@@ -118,31 +123,8 @@ fn keep_edits(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn record() -> String {
-    let mut lines = Vec::new();
-    for (name, folder) in &FOLDERS {
-        record_folder(&mut lines, name, folder);
-    }
-    for (name, bytes) in &FILES {
-        lines.push(format!("{:016x}\t{name}", hash_of(bytes)));
-    }
-    lines.sort();
-    lines.join("\n") + "\n"
-}
-
-fn record_folder(lines: &mut Vec<String>, name: &str, folder: &Dir) {
-    for file in folder.files() {
-        lines.push(format!("{:016x}\t{name}/{}", hash_of(file.contents()), file.path().to_string_lossy().replace('\\', "/")));
-    }
-    for sub in folder.dirs() {
-        record_folder(lines, name, sub);
-    }
-}
-
 fn hash_of(bytes: &[u8]) -> u64 {
-    let mut hash = 0xcbf29ce484222325;
-    mix(&mut hash, bytes);
-    hash
+    bytes.iter().fold(0xcbf29ce484222325, |hash, &byte| (hash ^ byte as u64).wrapping_mul(0x100000001b3))
 }
 
 fn swap_in(dir: &Path, stamp: &str) -> io::Result<()> {
@@ -150,52 +132,24 @@ fn swap_in(dir: &Path, stamp: &str) -> io::Result<()> {
     let _ = fs::remove_dir_all(&fresh);
     let _ = fs::remove_dir_all(&old);
     fs::create_dir_all(&old)?;
-    for (name, folder) in &FOLDERS {
-        fs::create_dir_all(fresh.join(name))?;
-        folder.extract(fresh.join(name))?;
+    let pack = unpacked(FILES)?;
+    let files = files(&pack);
+    for (path, bytes) in &files {
+        let file = fresh.join(path);
+        fs::create_dir_all(file.parent().unwrap_or(&fresh))?;
+        fs::write(file, bytes)?;
     }
-    for (name, bytes) in &FILES {
-        fs::write(fresh.join(name), bytes)?;
-    }
-    fs::write(fresh.join(".files"), record())?;
+    // What was unpacked, so an edit someone makes to it is seen and kept.
+    fs::write(fresh.join(".files"), files.iter().map(|(path, bytes)| format!("{:016x}\t{path}\n", hash_of(bytes))).collect::<String>())?;
     fs::write(fresh.join(".stamp"), stamp)?;
-    for (name, _) in &FOLDERS {
+    for name in FOLDERS {
         match fs::rename(dir.join(name), old.join(name)) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => fs::rename(fresh.join(name), dir.join(name))?,
         }
     }
-    for name in FILES.iter().map(|(name, _)| *name).chain([".files", ".stamp"]) {
+    for name in files.iter().map(|(path, _)| *path).filter(|path| !path.contains('/')).chain([".files", ".stamp"]) {
         fs::rename(fresh.join(name), dir.join(name))?;
     }
     Ok(())
-}
-
-fn fingerprint() -> u64 {
-    let mut hash = 0xcbf29ce484222325;
-    for (name, folder) in &FOLDERS {
-        mix(&mut hash, name.as_bytes());
-        mix_folder(&mut hash, folder);
-    }
-    for (name, bytes) in &FILES {
-        mix(&mut hash, name.as_bytes());
-        mix(&mut hash, bytes);
-    }
-    hash
-}
-
-fn mix_folder(hash: &mut u64, folder: &Dir) {
-    for file in folder.files() {
-        mix(hash, file.path().to_string_lossy().as_bytes());
-        mix(hash, file.contents());
-    }
-    for sub in folder.dirs() {
-        mix_folder(hash, sub);
-    }
-}
-
-fn mix(hash: &mut u64, bytes: &[u8]) {
-    for &byte in bytes {
-        *hash = (*hash ^ byte as u64).wrapping_mul(0x100000001b3);
-    }
 }

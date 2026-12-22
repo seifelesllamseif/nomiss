@@ -1,16 +1,26 @@
-use crate::helpers::{git, path::inside};
+use crate::helpers::{git, path::inside, text::runs};
 use std::path::Path;
+
+/// What a file name holds besides letters and digits, such as `app/(shop)/[id]/page@2x.tsx`.
+const PATH: &str = "@./[]()+-";
+
+/// A word without the bracket before it and the punctuation after it.
+fn bare(word: &str) -> &str {
+    word.trim_start_matches('(').trim_end_matches(['.', ',', ';', ':', ')'])
+}
 
 pub fn has_evidence(text: &str, project: &Path) -> bool {
     let text = &unlink(text);
     if names_link(text) {
         return true;
     }
-    if re!(r"([\w./-]+):([\w@./\[\]()+-]+)").captures_iter(text).any(|c| on_branch(&c[1], &c[2], project)) {
+    // `<branch>:<file>`, the file as it is on a branch that is not checked out.
+    let branches = |run: &str| run.split(':').collect::<Vec<_>>().windows(2).any(|two| on_branch(two[0].rsplit(['@', '[', ']', '(', ')', '+']).next().unwrap_or(""), two[1], project));
+    if runs(text, "@./[]()+-:").any(branches) {
         return true;
     }
     // The same paths the changed check follows, so what counts as proof is what gets watched.
-    re!(r"[\w@./\[\]()+-]+").find_iter(text).any(|raw| is_commit(&re!(r"^[(]+|[.,;:)]+$").replace_all(raw.as_str(), ""), project))
+    runs(text, PATH).any(|word| is_commit(bare(word), project))
         || paths(text).iter().any(|path| names_a_file(path, project))
 }
 
@@ -18,10 +28,10 @@ pub fn has_evidence(text: &str, project: &Path) -> bool {
 /// Whether each one exists is the caller's to decide: a file deleted since counts as a change.
 pub fn paths(text: &str) -> Vec<String> {
     let text = unlink(text);
-    let text = re!(r"https?://\S+").replace_all(&text, " ");
+    let text = re!(concat!("https?://[^", space!(), "]+")).replace_all(&text, " ");
     let mut out: Vec<String> = Vec::new();
     let quoted = re!(r"`([^`\s]+)`").captures_iter(&text).map(|c| c[1].to_string());
-    let words = re!(r"[\w@./\[\]()+-]+").find_iter(&text).map(|m| re!(r"^[(]+|[.,;:)]+$").replace_all(m.as_str(), "").into_owned());
+    let words = runs(&text, PATH).map(|word| bare(word).to_string());
     for token in quoted.chain(words) {
         let token = token.strip_prefix("./").unwrap_or(&token);
         let token = re!(r"(:[0-9]+)+$").replace(token, "").trim_end_matches('/').to_string();
@@ -44,7 +54,7 @@ fn unlink(text: &str) -> String {
 }
 
 fn names_link(text: &str) -> bool {
-    re!(r"https?://[^\s)]+\.[^\s)]+").is_match(text) || re!(r"(?i)(^|[\s(])(PR\s*)?#[0-9]+(?-u:\b)").is_match(text)
+    re!(r"https?://[^\s)]+\.[^\s)]+").is_match(text) || re!(concat!("(?i)(^|[(", space!(), "])(PR[", space!(), r"]*)?#[0-9]+\b")).is_match(text)
 }
 
 fn is_commit(token: &str, project: &Path) -> bool {
@@ -52,7 +62,7 @@ fn is_commit(token: &str, project: &Path) -> bool {
 }
 
 pub fn on_branch(branch: &str, file: &str, project: &Path) -> bool {
-    !file.bytes().all(|b| b.is_ascii_digit()) && [branch.to_string(), format!("origin/{branch}")].iter().any(|b| git::has(project, &format!("{b}:{file}")))
+    !branch.is_empty() && !file.bytes().all(|b| b.is_ascii_digit()) && [branch.to_string(), format!("origin/{branch}")].iter().any(|b| git::has(project, &format!("{b}:{file}")))
 }
 
 fn names_a_file(token: &str, project: &Path) -> bool {

@@ -20,13 +20,14 @@ impl Document {
 
     pub fn parse(text: &str) -> Self {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text).replace("\r\n", "\n").replace('\r', "\n");
-        if re!(r"(?m)^<{7}( |$)").is_match(&text) && re!(r"(?m)^>{7}( |$)").is_match(&text) {
+        let marked = |mark: &str| text.split('\n').any(|line| line.strip_prefix(mark).is_some_and(|rest| rest.is_empty() || rest.starts_with(' ')));
+        if marked("<<<<<<<") && marked(">>>>>>>") {
             return Document { problem: Some("an unresolved merge conflict: keep the right text and delete the <<<<<<<, ======= and >>>>>>> lines".into()), ..Default::default() };
         }
-        let Some(parts) = re!(r"(?s)\A---[ \t]*\n(?:(.*?)\n)?---[ \t]*(?:\n(.*))?\z").captures(&text) else {
+        let Some((meta, body)) = split_meta(&text) else {
             return Document { problem: Some("no frontmatter (the file must start with a --- block)".into()), ..Default::default() };
         };
-        Document { meta: parse_meta(parts.get(1).map_or("", |m| m.as_str())), sections: parse_sections(parts.get(2).map_or("", |m| m.as_str())), problem: None }
+        Document { meta: parse_meta(meta), sections: parse_sections(body), problem: None }
     }
 
     pub fn get(&self, key: &str) -> Option<&Value> {
@@ -75,26 +76,48 @@ pub fn set_in_list(text: &str, key: &str, word: &str, on: bool) -> Option<String
 }
 
 pub fn body(text: &str) -> String {
-    let without_meta = re!(r"(?s)\A---[ \t]*\r?\n(?:.*?\r?\n)?---[ \t]*(?:\r?\n|\z)").replace(text, "");
-    re!(r"(?s)<!--.*?-->").replace_all(&without_meta, "").into_owned()
+    without_comments(split_meta(text).map_or(text, |(_, body)| body))
+}
+
+/// The frontmatter and what follows it: the lines between a first line of `---` and the next one.
+fn split_meta(text: &str) -> Option<(&str, &str)> {
+    let fence = |line: &str| line.strip_prefix("---").is_some_and(|rest| rest.trim_end_matches(['\r', '\n']).chars().all(|c| c == ' ' || c == '\t'));
+    let mut lines = text.split_inclusive('\n');
+    let start = lines.next().filter(|line| fence(line) && line.ends_with('\n'))?.len();
+    let mut end = start;
+    for line in lines {
+        if fence(line) {
+            return Some((&text[start..end], &text[end + line.len()..]));
+        }
+        end += line.len();
+    }
+    None
+}
+
+fn without_comments(text: &str) -> String {
+    let (mut out, mut rest) = (String::with_capacity(text.len()), text);
+    while let Some((before, comment)) = rest.split_once("<!--") && let Some((_, after)) = comment.split_once("-->") {
+        out.push_str(before);
+        rest = after;
+    }
+    out + rest
 }
 
 fn parse_meta(block: &str) -> Meta {
     let mut meta = Meta::new();
     for line in block.split('\n') {
-        let Some(pair) = re!(r"^([0-9A-Za-z_]+):\s*(.*)$").captures(line) else { continue };
-        let value = split_outside_quotes(&pair[2], |previous, c| c == '#' && previous.is_whitespace())[0];
-        meta.insert(pair[1].to_string(), Value::parse(unquote(value.trim())));
+        let Some((key, value)) = line.split_once(':').filter(|(key, _)| !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) else { continue };
+        let value = split_outside_quotes(value.trim_start(), |previous, c| c == '#' && previous.is_whitespace())[0];
+        meta.insert(key.to_string(), Value::parse(unquote(value.trim())));
     }
     meta
 }
 
 fn parse_sections(body: &str) -> BTreeMap<String, String> {
     let mut sections = BTreeMap::new();
-    for part in re!(r"(?m)^## ").split(body).skip(1) {
+    for part in format!("\n{body}").split("\n## ").skip(1) {
         let (head, rest) = part.split_once('\n').unwrap_or((part, ""));
-        let rest = re!(r"(?s)<!--.*?-->").replace_all(rest, "");
-        sections.insert(head.trim().to_string(), rest.trim().to_string());
+        sections.insert(head.trim().to_string(), without_comments(rest).trim().to_string());
     }
     sections
 }

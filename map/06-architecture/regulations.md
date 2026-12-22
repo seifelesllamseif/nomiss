@@ -29,3 +29,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 ## Notes
 
 - Still holds after 0.2.26: the daily look for a newer release reads GitHub's public list of tags and sends nothing about the user; SECURITY.md lists it, with how to turn it off.
+- The libraries changed (THIRD-PARTY.md lists the new ones, all under the MIT licence); no area above does.

@@ -56,6 +56,7 @@ curl -fsSL https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/packag
 ```
 
 Or `npm install -g nomiss`. Windows, Homebrew and the rest are in [docs/install.md](docs/install.md).
+It is one program of under 2 MB, map page included, and needs only git.
 
 2. **Set up the map** in your project:
 

@@ -1,3 +1,5 @@
+use regex::{Captures, Regex, Replacer};
+
 pub fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
 }
@@ -42,19 +44,23 @@ fn list(lines: &[&str]) -> String {
 }
 
 fn inline(text: &str) -> String {
-    let html = escape(text);
-    let html = re!(r"`([^`]+)`").replace_all(&html, "<code>${1}</code>");
-    let html = re!(r"\*\*([^*]+)\*\*").replace_all(&html, "<b>${1}</b>");
-    let html = re!(r"==([^=]+)==").replace_all(&html, "<mark>${1}</mark>");
-    let html = re!(r"https?://[^\s<]*[^\s<.,;:)]").replace_all(&html, |c: &regex::Captures| format!(r#"<a href="{0}" title="{0}">{1}</a>"#, &c[0], label(&c[0])));
+    let html = swap(escape(text), "`", re!(r"`([^`]+)`"), "<code>${1}</code>");
+    let html = swap(html, "**", re!(r"\*\*([^*]+)\*\*"), "<b>${1}</b>");
+    let html = swap(html, "==", re!(r"==([^=]+)=="), "<mark>${1}</mark>");
+    let address = re!(concat!("https?://[^<", space!(), "]*[^<.,;:)", space!(), "]"));
+    let html = swap(html, "://", address, |c: &Captures| format!(r#"<a href="{0}" title="{0}">{1}</a>"#, &c[0], label(&c[0])));
     // A step id in the text (08-implementation/payments) links to that step; the page shows its title. Not inside a link or code.
     // A step id inside a path (map/10-deployment/dns.md) is part of the path: groups 1 and 3 catch the slash and the extension.
-    re!(r"<a [^>]*>[^<]*</a>|<code>[^<]*</code>|(/)?\b(\d{2}-[a-z]+(?:-[a-z]+)*/[a-z\d]+(?:-[a-z\d]+)*)\b(\.\w)?")
-        .replace_all(&html, |c: &regex::Captures| match (c.get(1), c.get(2), c.get(3)) {
-            (None, Some(id), None) => format!(r##"<a href="#{0}" data-step="{0}">{0}</a>"##, id.as_str()),
-            _ => c[0].to_string(),
-        })
-        .into_owned()
+    let step = re!(r"<a [^>]*>[^<]*</a>|<code>[^<]*</code>|(/)?\b(\d{2}-[a-z]+(?:-[a-z]+)*/[a-z\d]+(?:-[a-z\d]+)*)\b(\.\w)?");
+    swap(html, "/", step, |c: &Captures| match (c.get(1), c.get(2), c.get(3)) {
+        (None, Some(id), None) => format!(r##"<a href="#{0}" data-step="{0}">{0}</a>"##, id.as_str()),
+        _ => c[0].to_string(),
+    })
+}
+
+/// The pattern engine reads letter by letter, so it is only given a text that holds the pattern's `mark`.
+fn swap(text: String, mark: &str, pattern: &Regex, with: impl Replacer) -> String {
+    if text.contains(mark) { pattern.replace_all(&text, with).into_owned() } else { text }
 }
 
 fn label(url: &str) -> String {

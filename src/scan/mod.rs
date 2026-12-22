@@ -2,7 +2,7 @@
 //! Every finding names the file that shows it, so whoever reads it can look before believing it.
 use crate::helpers::fs::read;
 use crate::helpers::{git, path::skills};
-use regex::{Regex, RegexBuilder};
+use regex::Regex;
 use serde_json::Value;
 use std::path::Path;
 use std::sync::LazyLock;
@@ -31,7 +31,16 @@ struct Sign {
 }
 
 /// Samples, tests, docs, built files and other people's code: not what the project itself does.
-const ASIDE: &str = r"(?i)(^|/)(\.[^/]+|node_modules|vendor|third_party|pods|examples?|samples?|fixtures|__tests__|__mocks__|tests?|e2e|specs?|docs?|dist|build|out|coverage|target|benchmarks?)/|\.(test|spec|stories)\.\w+$|_test\.\w+$|\.(generated|gen|min)\.\w+$";
+fn is_aside(file: &str) -> bool {
+    const FOLDERS: [&str; 25] = [
+        "node_modules", "vendor", "third_party", "pods", "example", "examples", "sample", "samples", "fixtures", "__tests__", "__mocks__", "test", "tests",
+        "e2e", "spec", "specs", "doc", "docs", "dist", "build", "out", "coverage", "target", "benchmark", "benchmarks",
+    ];
+    let file = file.to_ascii_lowercase();
+    let mut folders = file.split('/');
+    let stem = folders.next_back().and_then(|name| name.rsplit_once('.')).map_or("", |(stem, _)| stem);
+    folders.any(|folder| folder.starts_with('.') || FOLDERS.contains(&folder)) || [".test", "_test", ".spec", ".stories", ".generated", ".gen", ".min"].iter().any(|end| stem.ends_with(end))
+}
 
 const SOURCE: [&str; 21] = ["*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs", "*.vue", "*.svelte", "*.astro", "*.html", "*.py", "*.rb", "*.php", "*.go", "*.rs", "*.java", "*.kt", "*.swift", "*.dart", "*.cs", "*.ex", "*.exs"];
 
@@ -65,11 +74,35 @@ impl Sign {
     }
 }
 
+/// The longest text a path pattern cannot match without. It is looked for first: a repository can hold a great many files,
+/// and the pattern engine reads letter by letter. Nothing in brackets counts, nor a letter that may be missing.
+fn plain(pattern: &str) -> String {
+    let (mut best, mut run, mut depth) = (String::new(), String::new(), 0);
+    let mut letters = pattern.chars().peekable();
+    while let Some(letter) = letters.next() {
+        let text = match letter {
+            '\\' => letters.next().filter(|l| !l.is_alphanumeric()),
+            '|' if depth == 0 => return String::new(),
+            '(' | '[' => { depth += 1; None }
+            ')' | ']' => { depth -= 1; None }
+            _ => Some(letter).filter(|l| l.is_alphanumeric() || "/-_".contains(*l)),
+        };
+        match text.filter(|_| depth == 0 && !matches!(letters.peek(), Some('?' | '*'))) {
+            Some(letter) => run.push(letter),
+            None => run.clear(),
+        }
+        if run.len() > best.len() {
+            best.clone_from(&run);
+        }
+    }
+    best
+}
+
 /// None outside git: its file list is what leaves out installed and generated code.
 pub fn scan(dir: &Path) -> Option<Scan> {
     let list = git::output(dir, &["ls-files", "--cached", "--others", "--exclude-standard"])?;
     let skills = skills(&list);
-    let aside = |file: &str| re!(ASIDE).is_match(file) || skills.iter().any(|folder| file.starts_with(folder));
+    let aside = |file: &str| is_aside(file) || skills.iter().any(|folder| file.starts_with(folder));
     let own: Vec<&str> = list.lines().filter(|file| !aside(file)).collect();
     let mut out = Scan { people: people(dir, &skills), ..Scan::default() };
     let mut names: Vec<(String, &str)> = Vec::new();
@@ -82,10 +115,15 @@ pub fn scan(dir: &Path) -> Option<Scan> {
         }
         names.extend(used.into_iter().map(|name| (name, *file)));
     }
+    // Each path from the root, in small letters: `/app/api/route.ts`.
+    let paths: Vec<String> = own.iter().map(|file| format!("/{}", file.to_ascii_lowercase())).collect();
+    let at_path = |sign: &Sign| {
+        let tests: Vec<(String, Regex)> = sign.paths.iter().filter_map(|p| Some((plain(p), Regex::new(p).ok()?))).collect();
+        paths.iter().position(|path| tests.iter().any(|(plain, whole)| path.contains(plain) && whole.is_match(path))).map(|i| own[i].to_string())
+    };
     for sign in SIGNS.iter() {
-        let path = RegexBuilder::new(&sign.paths.join("|")).case_insensitive(true).build().ok().filter(|_| !sign.paths.is_empty());
         let by_name = names.iter().find(|(name, _)| sign.uses(name)).map(|(name, file)| format!("{file}: {name}"));
-        if let Some(shown_by) = by_name.or_else(|| own.iter().find(|file| path.as_ref().is_some_and(|p| p.is_match(file))).map(|file| file.to_string())) {
+        if let Some(shown_by) = by_name.or_else(|| at_path(sign)) {
             out.add(sign.is_type, sign.word, shown_by);
         }
     }
@@ -232,5 +270,19 @@ fn ships(file: &str, text: &str, used: &[String], own: &[&str]) -> Vec<&'static 
         "project.pbxproj" if has("SDKROOT = macosx") && !folder.contains("macos/Runner.") => vec!["desktop"],
         name if name.ends_with(".csproj") && (has("<UseWPF>true") || has("<UseWindowsForms>true")) => vec!["desktop"],
         _ => vec![],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_path_pattern_names_text_to_look_for_first() {
+        for pattern in SIGNS.iter().flat_map(|sign| &sign.paths) {
+            assert!(Regex::new(pattern).is_ok() && plain(pattern).len() >= 3, "{pattern}: {:?}", plain(pattern));
+        }
+        assert_eq!(plain(r"/(app|pages)/(.*/)?log[-_]?(in|up)s?\.\w+$"), "log");
+        assert_eq!(plain("/one|/two"), "");
     }
 }

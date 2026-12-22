@@ -145,7 +145,7 @@ impl Steps<'_> {
 }
 
 fn linked(text: &str, dir: &Path, github: &str) -> String {
-    re!(r"[^\s`()<>]+").replace_all(text, |c: &regex::Captures| {
+    re!(concat!("[^`()<>", space!(), "]+")).replace_all(text, |c: &regex::Captures| {
         let token = &c[0];
         let core = token.trim_end_matches([':', '.', ',', ';']);
         let rest = &token[core.len()..];
