@@ -31,3 +31,4 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 - The button to the current phase shows when you are there; nothing the page reads or sends changed.
 - The smoother motion reads and sends nothing.
 - The redrawn sheet for a new phase sends what it sent before, to this computer only.
+- The path on every dialog reads what the page already holds and sends nothing.

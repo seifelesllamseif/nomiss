@@ -215,6 +215,25 @@ async function going() {
   await there.waitFor()
 }
 
+/** The same path on every dialog: up to the phase and the project, beside with an arrow, down from a list. */
+async function moving() {
+  const { page } = await open("moving"), path = page.getByRole("navigation", { name: "Where you are" })
+  const at = (title) => page.getByRole("dialog").getByRole("heading", { level: 2 }).first().filter({ hasText: title }).waitFor()
+  const [first, second] = await page.locator("[id^='n:']").evaluateAll((all) => all.map((e) => e.innerText.trim()))
+  await page.locator("[id^='n:']").first().click()
+  await at(first)
+  await page.keyboard.press("ArrowRight")
+  await at(second)
+  await path.getByRole("button", { name: "Previous step" }).click()
+  await at(first)
+  await path.getByRole("button", { name: /^01 / }).click()
+  await page.keyboard.press("ArrowRight") // the button that had the focus is gone
+  await path.getByRole("button", { name: /project overview/ }).click()
+  await path.getByRole("button", { name: "Phases" }).click()
+  await page.getByRole("menuitem", { name: /Quality/ }).click()
+  await at("Quality")
+}
+
 /** Only the page's own scripts run, here and in the copy someone downloads. */
 async function scripts() {
   const { page } = await open("scripts")
@@ -327,7 +346,7 @@ async function fitting() {
   await page.getByText("as it is now").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, going,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, going, moving,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting }
 const results = await Promise.allSettled(Object.entries(checks).map(async ([name, check]) => {
   try { await check(); console.log("ok  ", name) } catch (error) { console.log("FAIL", name, "\n", (error.message ?? String(error)).split("\n").slice(0, 12).join("\n")); throw error }

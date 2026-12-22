@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from "react"
 import { annotate } from "rough-notation"
-import { ArrowRight, BookOpen, Check, CircleAlert, CircleEllipsis, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Star, Trash2, Undo2, Users } from "lucide-react"
+import { ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleEllipsis, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Star, Trash2, Undo2, Users } from "lucide-react"
 import { diffWords } from "diff"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -106,7 +107,7 @@ const TABS: [Tab, string, typeof FileText][] = [
 ]
 // The side nav of the step, phase and project dialogs; on a phone it is a row of tabs above the content.
 const side = {
-  root: "relative flex h-full min-h-0 flex-row gap-0 max-sm:flex-col",
+  root: "relative flex min-h-0 flex-1 flex-row gap-0 max-sm:flex-col",
   nav: "flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-e bg-popover px-4 pt-6 pb-4 max-sm:w-full max-sm:gap-3 max-sm:overflow-visible max-sm:border-e-0 max-sm:border-b max-sm:px-2 max-sm:pt-4 max-sm:pb-2",
   list: "relative isolate h-auto w-full flex-col items-stretch gap-1 bg-transparent p-0 max-sm:flex-row max-sm:justify-start max-sm:overflow-x-auto",
   foot: "mt-auto grid gap-1 max-sm:flex max-sm:overflow-x-auto",
@@ -274,7 +275,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
   const counts: Partial<Record<Tab, number>> = { connections: conns.reduce((n, [, ids]) => n + ids.length, 0), history: step.history.length > 1 ? step.history.length : 0 }
   const facts = [
     P && ["Status", "Where this project stands on it.", <span key="s" className="inline-flex items-center gap-2"><StatusIcon status={step.status} />{STATUS[step.status]}</span>],
-    ["Phase", "The part of the lifecycle it belongs to.", <button key="p" type="button" onClick={() => onOpen(ph.id)} className="underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">{num(ph.num)} {ph.title}</button>],
+    ["Phase", "The part of the lifecycle it belongs to.", <button key="p" type="button" onClick={() => onOpen(ph.id)} className={LINK}>{num(ph.num)} {ph.title}</button>],
     step.key && ["Key step", "Skipping it hurts users, their data or the money.", "Yes"],
     step.changeability && ["Change later", "How painful it is to change once built.", <span key="c" className={cn("capitalize", step.changeability === "hard" && "font-medium text-warning")}>{step.changeability}</span>],
     step.ongoing && ["Ongoing", "Set up once, then keeps running after it is done.", "Yes"],
@@ -284,16 +285,14 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
     <Tabs value={tab} onValueChange={(v) => onTab(v as Tab)} orientation="vertical" className={side.root}>
       <Dictate id={step.id} open={talking} onClose={() => setTalking(false)} />
       <nav className={side.nav}>
-        <DialogHeader className="gap-1 px-3 max-sm:pe-10">
+        <DialogHeader className="gap-1 px-3">
           <div className="flex items-start gap-2.5">
             <StatusIcon status={statusOf(step)} className="mt-1 size-5" />
             <DialogTitle className="text-lg leading-7 font-semibold">
               {step.title}
             </DialogTitle>
           </div>
-          <DialogDescription render={<div />} className="grid justify-items-start ps-7.5 text-sm leading-6 text-muted-foreground">
-            <button type="button" onClick={() => onOpen(ph.id)} className="rounded-sm text-start underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">{num(ph.num)} {ph.title}</button>
-          </DialogDescription>
+          <DialogDescription className="ps-7.5 text-sm leading-6 text-muted-foreground">{STATUS[statusOf(step)]}</DialogDescription>
         </DialogHeader>
         <TabsList className={side.list}>
           {TABS.map(([v, label, Icon]) => (
@@ -302,7 +301,6 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
           <TabsIndicator />
         </TabsList>
         <div className={side.foot}>
-          <button type="button" onClick={() => onOpen(ph.id)} className={navItem}><Frame />Open phase</button>
           <button type="button" onClick={copy} className={navItem}>{copied === "Copied" ? <Check /> : <Link />}{copied || "Copy link"}</button>
           <button type="button" onClick={() => removeLocal(step.id)} className={navItem}><Trash2 />{step.local ? "Delete step" : "Hide in this browser"}</button>
         </div>
@@ -392,7 +390,7 @@ function PhaseView({ id, tab = "steps", onTab, onOpen }: { id: string; tab?: str
   return (
     <Tabs value={tab} onValueChange={onTab} orientation="vertical" className={side.root}>
       <nav className={side.nav}>
-        <DialogHeader className="gap-1 px-3 max-sm:pe-10">
+        <DialogHeader className="gap-1 px-3">
           <div className="flex items-start gap-2.5">
             <Frame className="mt-1 size-5 shrink-0 text-muted-foreground" />
             <DialogTitle className="text-lg leading-7 font-semibold wrap-anywhere">{ph.title}</DialogTitle>
@@ -504,13 +502,13 @@ function Overview({ tab = "summary", onTab, onOpen }: { tab?: string; onTab: (t:
   return (
     <Tabs value={tab} onValueChange={onTab} orientation="vertical" className={side.root}>
       <nav className={side.nav}>
-        <DialogHeader className="gap-1 px-3 max-sm:pe-10">
+        <DialogHeader className="gap-1 px-3">
           <div className="flex items-start gap-2.5">
             <Logo className="mt-1 size-5 shrink-0" />
             <DialogTitle className="text-lg leading-7 font-semibold wrap-anywhere"><bdi>{P?.name ?? "nomiss"}</bdi></DialogTitle>
           </div>
           <DialogDescription render={<div />} className="ps-7.5 text-sm leading-6 text-muted-foreground">
-            {P ? (stage ? `Phase ${stage.num} of ${DATA.phases.length} · ${stage.title}${stage !== reached ? `, reached ${P.stage}` : ""}` : "Not started") : `The blueprint: ${DATA.phases.length} phases, ${written.length} of ${steps.length} steps written`}
+            {P ? (stage ? <>Phase {stage.num} of {DATA.phases.length} · <button type="button" onClick={() => onOpen(stage!.id)} className={LINK}>{stage.title}</button>{stage !== reached && `, reached ${P.stage}`}</> : "Not started") : `The blueprint: ${DATA.phases.length} phases, ${written.length} of ${steps.length} steps written`}
           </DialogDescription>
         </DialogHeader>
         <TabsList className={side.list}>
@@ -645,17 +643,84 @@ function Waiting({ onOpen }: { onOpen: (id: string) => void }) {
   </>
 }
 
-export function Details({ open, onClose, onOpen, onTab }: {
+const LINK = "rounded-sm text-start underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+const CRUMB = "flex h-8 min-w-0 items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current]:font-medium aria-[current]:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground [&_svg]:size-4 [&_svg]:shrink-0"
+
+/** A level of the path: its name goes there, its arrow lists what is beside it. Where you are, both list; with no name, it lists what is inside. */
+function Crumb({ label, name, short, here, onGo, children }: { label: string; name?: string; short?: string; here?: boolean; onGo?: () => void; children: React.ReactNode }) {
+  const title = <span className="truncate">{short}<span className={cn(short && !here && "max-sm:hidden")}>{short && " "}{name ?? label}</span></span>
+  return <>
+    <span aria-hidden className="mx-0.5 text-muted-foreground/50">/</span>
+    <span className={cn("flex min-w-0", !here && "max-sm:shrink-0")}>
+      {name && !here && <button type="button" onClick={onGo} className={cn(CRUMB, "pe-1")}>{title}</button>}
+      <DropdownMenu>
+        <DropdownMenuTrigger aria-label={here ? `${name}, ${label}` : label} aria-current={here ? "page" : undefined} className={cn(CRUMB, name && !here && "shrink-0 px-1")}>{(here || !name) && title}<ChevronDown /></DropdownMenuTrigger>
+        <DropdownMenuContent sideOffset={6} className="max-h-[min(28rem,var(--available-height))] w-80 max-w-[calc(100vw-2rem)]">{children}</DropdownMenuContent>
+      </DropdownMenu>
+    </span>
+  </>
+}
+const Pick = ({ on, icon, onClick, children }: { on: boolean; icon: React.ReactNode; onClick: () => void; children: React.ReactNode }) => (
+  <DropdownMenuItem aria-current={on || undefined} onClick={onClick}>{icon}<span className="min-w-0 flex-1">{children}</span>{on && <Check />}</DropdownMenuItem>
+)
+
+/** What comes before and after: steps go on into the next phase. */
+function beside(open: NonNullable<Open>) {
+  if (open.kind === "overview") return []
+  const all: { id: string; title: string }[] = open.kind === "phase" ? DATA.phases : steps.some((s) => s.id === open.id) ? steps : phaseOf(open.id).waiting ?? []
+  const i = all.findIndex((x) => x.id === open.id)
+  return [all[i - 1], all[i + 1]]
+}
+
+/** On every dialog, in the same place: where this is, and the way to anything above, beside or inside it. */
+function Path({ open, onOpen, onOverview }: { open: NonNullable<Open>; onOpen: (id: string) => void; onOverview: () => void }) {
+  const ph = open.kind === "overview" ? undefined : open.kind === "phase" ? phaseById.get(open.id)! : phaseOf(open.id)
+  const step = open.kind === "step" ? stepById.get(open.id) : undefined, [before, after] = beside(open)
+  const pick = (s: Step) => <Pick key={s.id} on={s === step} icon={<StatusIcon status={statusOf(s)} />} onClick={() => onOpen(s.id)}>{s.title}</Pick>
+  return (
+    <nav aria-label="Where you are" className="flex h-11 shrink-0 items-center gap-0.5 border-b bg-popover ps-2 pe-11">
+      <button type="button" onClick={onOverview} aria-current={ph ? undefined : "page"} aria-label={`${P?.name ?? "nomiss"}, project overview`} className={cn(CRUMB, ph && "max-sm:shrink-0")}><Logo /><bdi className={cn("truncate", ph && "max-sm:hidden")}>{P?.name ?? "nomiss"}</bdi></button>
+      <Crumb label={ph ? "Other phases" : "Phases"} short={ph && num(ph.num)} name={ph?.title} here={open.kind === "phase"} onGo={() => onOpen(ph!.id)}>
+        {DATA.phases.map((p) => <Pick key={p.id} on={p === ph} icon={<span className="w-5 text-muted-foreground tabular-nums">{num(p.num)}</span>} onClick={() => onOpen(p.id)}>{p.title}</Pick>)}
+      </Crumb>
+      {ph && <Crumb label={step ? "Other steps" : "Steps"} name={step?.title} here={!!step}>
+        {ph.items.map(pick)}
+        {!!ph.waiting?.length && <DropdownMenuGroup><DropdownMenuLabel>Not yet</DropdownMenuLabel>{ph.waiting.map(pick)}</DropdownMenuGroup>}
+      </Crumb>}
+      {ph && <span className="ms-auto flex shrink-0 ps-1">
+        {([["Previous", before, ChevronLeft, "←"], ["Next", after, ChevronRight, "→"]] as const).map(([word, to, Icon, key]) => (
+          <Tip key={word} label={to ? `${word}: ${to.title}` : `${word} ${open.kind}`} keys={[key]} side="bottom" offset={6}>
+            <Button variant="ghost" size="icon-sm" aria-label={`${word} ${open.kind}`} disabled={!to} onClick={() => onOpen(to!.id)} className="text-muted-foreground"><Icon /></Button>
+          </Tip>
+        ))}
+      </span>}
+    </nav>
+  )
+}
+
+export function Details({ open, onClose, onOpen, onOverview, onTab }: {
   open: Open
   onClose: () => void
   onOpen: (id: string) => void
+  onOverview: () => void
   onTab: (t: string) => void
 }) {
   const step = open?.kind === "step" ? stepById.get(open.id) : undefined
   const popup = useRef<HTMLDivElement>(null)
+  const at = open && (open.kind === "overview" ? open.kind : open.id)
+  // What had the focus can be gone where one went.
+  useEffect(() => { if (at && document.activeElement === document.body) popup.current?.focus() }, [at])
+  const arrows = (e: React.KeyboardEvent) => {
+    const i = ["ArrowLeft", "ArrowRight"].indexOf(e.key), from = e.target as Element
+    // A menu is in here for React, but not on the page.
+    if (i < 0 || !open || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || !popup.current?.contains(from) || from.closest("input, textarea, [role=combobox]")) return
+    const to = beside(open)[i]
+    if (to) { e.preventDefault(); onOpen(to.id) }
+  }
   return (
     <Dialog open={!!open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent ref={popup} initialFocus={popup} className={cn("flex h-[min(90vh,60rem)] flex-col gap-0 overflow-hidden p-0", "rounded-2xl", "sm:max-w-[min(72rem,94vw)]")}>
+      <DialogContent ref={popup} initialFocus={popup} onKeyDown={arrows} className={cn("flex h-[min(90vh,60rem)] flex-col gap-0 overflow-hidden p-0", "rounded-2xl", "sm:max-w-[min(72rem,94vw)]")}>
+        {open && <Path open={open} onOpen={onOpen} onOverview={onOverview} />}
         {step && open?.kind === "step" && <StepView step={step} tab={open.tab} onTab={onTab} onOpen={onOpen} />}
         {open?.kind === "phase" && <PhaseView id={open.id} tab={open.tab} onTab={onTab} onOpen={onOpen} />}
         {open?.kind === "overview" && <Overview tab={open.tab} onTab={onTab} onOpen={onOpen} />}

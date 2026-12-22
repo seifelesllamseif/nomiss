@@ -28,3 +28,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - The button to the current phase stays in ui/src/app.tsx; nothing moved.
 - What comes, goes and moves smoothly is in ui/src/motion.ts.
 - The redrawn sheet stays in ui/src/add-phase.tsx.
+- The path on every dialog is `Path` in ui/src/dialogs.tsx.

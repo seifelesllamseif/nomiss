@@ -315,6 +315,7 @@ export function App() {
         open={open}
         onClose={() => setOpen(null)}
         onOpen={openStep}
+        onOverview={overview}
         onTab={(t) => setOpen((o) => o && ({ ...o, tab: t } as Open))}
       />
 

@@ -30,3 +30,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - The same tools build the button that shows when you are at the current phase.
 - The motion uses the browser's own animations and the parts already here: no library added.
 - The redrawn sheet for a new phase uses the parts already here.
+- The path on every dialog uses the menu already here.
