@@ -374,7 +374,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
           <path key={i} d={w.d} data-here={w.here || undefined} markerEnd="url(#flow-head)" vectorEffect="non-scaling-stroke" className="flow-line fill-none stroke-(--flow) stroke-[1.5]" />
         ))}
         {rels.map((w, i) => (
-          <path key={i} d={w.d} markerEnd="url(#rel-head)" vectorEffect="non-scaling-stroke" strokeDasharray={w.feed ? "6 5" : undefined} className="fill-none stroke-(--links) stroke-2" />
+          <path key={i} d={w.d} markerEnd="url(#rel-head)" vectorEffect="non-scaling-stroke" strokeDasharray={w.feed ? "6 5" : undefined} className="animate-in fade-in-0 fill-none stroke-(--links) stroke-2" />
         ))}
       </svg>
       {DATA.phases.map((phase) => {

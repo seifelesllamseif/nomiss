@@ -301,12 +301,14 @@ export function App() {
           ))}
         </ToggleGroup>
         {canFit && <FitButton onOpen={() => setFitting(true)} />}
-        {moved && <>
-          <Separator orientation="vertical" className="mx-1 h-6 self-center! max-lg:hidden" />
-          <Tip label="Put the phases you moved back in place">
-            <Button variant="ghost" size="icon" aria-label="Reset layout" className="max-lg:hidden" onClick={autoLayout}><LayoutDashboard /></Button>
-          </Tip>
-        </>}
+        <Slide on={moved} className={cn("max-lg:hidden", !moved && "-ms-2")}>
+          <span className="flex items-center gap-2">
+            <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
+            <Tip label="Put the phases you moved back in place">
+              <Button variant="ghost" size="icon" aria-label="Reset layout" onClick={autoLayout}><LayoutDashboard /></Button>
+            </Tip>
+          </span>
+        </Slide>
       </section>
 
       <Details
@@ -330,6 +332,11 @@ function Above({ fitting, onOpen, onFits, onFitted }: { fitting: boolean; onOpen
   if (note) return <StartNote />
   if (card) return <StartCard />
   return fitting ? <FitCard onFits={onFits} onClose={onFitted} /> : said
+}
+
+/** In a row: its room opens and closes with it. */
+function Slide({ on, className, children }: { on: boolean; className?: string; children: React.ReactNode }) {
+  return <span className={cn("slide grid transition-[grid-template-columns,margin,opacity,visibility] duration-220 ease-spring motion-reduce:transition-[opacity,visibility]", on ? "grid-cols-[1fr]" : "invisible grid-cols-[0fr] opacity-0", className)}><span className="min-w-0 overflow-clip [overflow-clip-margin:4px]">{children}</span></span>
 }
 
 /** Cross-fades two icons: scale 0.25 to 1, blur 4px to 0. */
@@ -392,7 +399,7 @@ function GoButton() {
     <Tip label={here ? `You are at phase ${stage!.num}` : label}>
       <Button variant={canWrite || here ? "ghost" : "default"} aria-label={label} aria-current={here ? "location" : undefined} onClick={goHere} className={cn("gap-0 px-2", here && "text-info hover:text-info")}>
         <Target />
-        <span className={cn("go-label grid transition-[grid-template-columns,opacity,visibility] duration-220 ease-spring motion-reduce:transition-[opacity,visibility]", canWrite && "max-sm:hidden", here ? "invisible grid-cols-[0fr] opacity-0" : "grid-cols-[1fr]")}><span className="min-w-0 overflow-hidden"><span className="ps-2 pe-1">{label}</span></span></span>
+        <Slide on={!here} className={cn(canWrite && "max-sm:hidden")}><span className="ps-2 pe-1">{label}</span></Slide>
       </Button>
     </Tip>
   )

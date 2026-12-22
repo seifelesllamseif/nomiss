@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { AgentStar, activity, followAgents, isBusy, nameOf, stepName, useActivity, type Run } from "@/agents"
 import { Ask, Body, Card, Choices, Field, Foot, ROW, Wrong } from "@/ask"
 import { reveal } from "@/canvas"
+import { fades, smooth } from "@/motion"
 import { StatusIcon } from "@/status"
 import { cn, plural } from "@/lib/utils"
 import { DATA, OPEN, P, STATUS, canWrite, key, num, phaseById, phaseOf, nowOf, stage, stepById, steps, write, type Step } from "@/data"
@@ -130,11 +131,11 @@ export function StartCard() {
 /** In the toolbar: starts an agent, and stops the one at work. Quiet while a card above it has the thing to do next. */
 export function StartButton({ quiet }: { quiet: boolean }) {
   const { run } = useActivity(), { card } = useStarting()
-  const look = "px-4 max-sm:ms-auto max-sm:px-3"
-  if (isBusy(run)) return <Button variant="secondary" onClick={() => write("halt", {})} className={look}><Square className="fill-current" /><span>Stop<span className="max-lg:hidden"> {run!.name}</span></span></Button>
+  const look = "overflow-clip px-4 max-sm:ms-auto max-sm:px-3"
+  if (isBusy(run)) return <Button ref={smooth} variant="secondary" onClick={() => write("halt", {})} className={look}><Square className="fill-current" /><span>Stop<span className="max-lg:hidden"> {run!.name}</span></span></Button>
   if (!offers.length) return null
   return (
-    <Button id="start" variant={quiet || card || run ? "secondary" : "default"} aria-expanded={isNew ? undefined : !!card} onClick={() => (card ? closeStart() : isNew ? start(offers[0]) : set({ card: "start", note: "" }))} className={look}>
+    <Button ref={smooth} id="start" variant={quiet || card || run ? "secondary" : "default"} aria-expanded={isNew ? undefined : !!card} onClick={() => (card ? closeStart() : isNew ? start(offers[0]) : set({ card: "start", note: "" }))} className={look}>
       <Play className="fill-current" />{isNew ? offers[0].title : "Start an agent"}
     </Button>
   )
@@ -153,8 +154,8 @@ export function StartPill({ step, moved }: { step: Step; moved: () => boolean })
   const { agents, run } = useActivity()
   if (!canStart(step) || isBusy(run) || agents.some((a) => a.step === step.id)) return null
   return (
-    <button type="button" data-hit data-next={step === next || undefined} tabIndex={step === next ? 0 : -1} aria-label={`Start an agent on ${step.title}`} onClick={() => !moved() && start(forStep(step))}
-      className="absolute -top-2.5 right-2 flex items-center gap-1 rounded-full border bg-card py-0.5 ps-1.5 pe-2 text-[11px] leading-4 font-medium text-card-foreground opacity-0 shadow-xs outline-none transition-[opacity,color,background-color,border-color] group-hover/step:opacity-100 hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 data-next:opacity-100">
+    <button ref={fades} type="button" data-hit data-next={step === next || undefined} tabIndex={step === next ? 0 : -1} aria-label={`Start an agent on ${step.title}`} onClick={() => !moved() && start(forStep(step))}
+      className={cn("absolute -top-2.5 right-2 flex items-center gap-1 rounded-full border bg-card py-0.5 ps-1.5 pe-2 text-[11px] leading-4 font-medium text-card-foreground opacity-0 shadow-xs outline-none transition-[opacity,color,background-color,border-color] group-hover/step:opacity-100 hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 data-next:opacity-100", step === next && "agent-pill")}>
       <Play aria-hidden className="size-2.5 fill-current" />Start
     </button>
   )

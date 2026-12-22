@@ -236,8 +236,8 @@
 .card-in { animation: card-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
 @keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
 /* The page loads anew on every change to the map: what is above the toolbar was there before, and does not come in again. */
-[data-again] :is(.agent-strip, .agent-strip-text, .card-in) { animation-duration: 0.01ms; }
-[data-again] .go-label { transition: none; }
+[data-again] :is(.agent-strip, .agent-strip-text, .agent-pill, .card-in) { animation-duration: 0.01ms; }
+[data-again] .slide { transition: none; }
 /* What was taken away, while it fades (motion.ts). */
 .leaving { position: absolute; pointer-events: none; }
 .leaving > * { position: relative; inset: auto; margin: 0; translate: none; }

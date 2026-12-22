@@ -69,7 +69,7 @@ async function open(name, options) {
   return { page, run, url, dir, step, agentWrites: () => appendFileSync(step, "\nAn agent wrote this.\n") }
 }
 const button = (page, name) => page.getByRole("button", { name }).first()
-const reloads = (page) => page.waitForEvent("load", { timeout: 3000 }).then(() => true, () => false)
+const reloads = (page, timeout = 10000) => page.waitForEvent("load", { timeout }).then(() => true, () => false)
 
 /** Opens a dialog from the keyboard, looks at it, and closes it: it takes the focus, and gives it back. */
 async function opened(page, name, look) {
@@ -137,7 +137,7 @@ async function keyboard() {
 
 async function writing() {
   const { page, agentWrites, dir, step } = await open("writing")
-  await sleep(700) // the server starts to watch once a page is open
+  await sleep(1500) // the server starts to watch once a page is open
   let reload = reloads(page)
   agentWrites()
   assert.ok(await reload, "a change shows by itself")
@@ -146,7 +146,7 @@ async function writing() {
   await button(page, "Add phase").click()
   await page.getByLabel("Name").fill("Data migration")
   await page.getByLabel("What it is for").fill(what)
-  reload = reloads(page)
+  reload = reloads(page, 3000)
   agentWrites()
   assert.equal(await reload, false, "a change waits while someone writes")
   reload = reloads(page)
@@ -309,8 +309,7 @@ async function fitting() {
     if (await next.count() && await next.isEnabled()) await next.click()
   }
   assert.match(head(), /^steps: all\b/m, "nothing is written before the person says so")
-  await sleep(500)
-  assert.equal(await page.locator(".leaving").count(), 0, "what fades out is taken away")
+  await page.waitForFunction(() => !document.querySelector(".leaving")) // what fades out is taken away
   assert.deepEqual(await where(), stood, "the map stays where the person was looking")
   await violations(page, "which steps fit", ABOVE)
   await press(page, /^Show only these/)

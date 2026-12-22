@@ -291,7 +291,7 @@ export function AgentsButton({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <Popover open={shown} onOpenChange={setShown}>
       <Tip label={label} side="bottom">
-        <PopoverTrigger render={<Button variant="ghost" aria-label={label} className={cn("gap-1.5 px-2", !busy.length && "text-muted-foreground")} />}>
+        <PopoverTrigger ref={smooth} render={<Button variant="ghost" aria-label={label} className={cn("gap-1.5 px-2", !busy.length && "text-muted-foreground")} />}>
           <PixelSphere state={state} />
           {busy.length > 0 && <span className="tabular-nums">{busy.length}</span>}
         </PopoverTrigger>

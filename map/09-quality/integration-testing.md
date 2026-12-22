@@ -36,3 +36,4 @@ Tests run the commands against map folders and small git repositories built on d
 - `fitting` in ui/check.mjs also checks that the map stays where the person was looking.
 - `going` in ui/check.mjs checks the button to the current phase, there and away.
 - `fitting` also checks that what fades out is gone afterwards; each motion was looked at frame by frame at a tenth of its speed, in Chrome only.
+- The page check waits for a reload and for what fades out instead of counting on a fast computer: two of its checks failed only on the slower one that runs them on GitHub.
