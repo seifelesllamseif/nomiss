@@ -75,7 +75,7 @@ pub fn run(args: Vec<String>) -> i32 {
         }
         return 2;
     }
-    match args.command.as_deref() {
+    let code = match args.command.as_deref() {
         Some("init") => init::run(&args.dir, args.agents),
         Some("hook") => match args.names.as_slice() {
             [event, host] if event == "stop" && hook::HOSTS.contains(&host.as_str()) => hook::stop(host),
@@ -103,7 +103,11 @@ pub fn run(args: Vec<String>) -> i32 {
             0
         }
         Some(other) => unknown("command", other, &["init", "scan", "check", "serve", "view", "data", "working", "name", "hook", "path", "self check", "update", "help"]),
+    };
+    if matches!(args.command.as_deref(), Some("init" | "scan" | "check")) && !args.json && !args.staged && let Some(notice) = update::notice() {
+        eprintln!("\n{notice}");
     }
+    code
 }
 
 fn working(args: &Args) -> i32 {

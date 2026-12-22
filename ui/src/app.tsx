@@ -527,7 +527,8 @@ function Version() {
   const older = DATA.summary?.older ?? 0
   const olderText = `${plural(older, "step")} on this map ${older === 1 ? "was" : "were"} decided with a newer nomiss. Update it to see the check your teammates see.`
   const warn = older > 0 && <span aria-hidden className="size-1.5 rounded-full bg-warning" />
-  const label = <span className="tabular-nums">v{DATA.version}</span>
+  const newer = info?.newer && `nomiss ${info.latest} is out, this is ${DATA.version}`
+  const label = <span className="tabular-nums">{newer ? `Update to ${info.latest}` : `v${DATA.version}`}</span>
   if (!canWrite) return <Tip label={older ? olderText : `nomiss ${DATA.version}`} side="top"><span tabIndex={older ? 0 : undefined} className="flex items-center gap-1.5 px-2 text-xs text-muted-foreground">{label}{warn}</span></Tip>
   const busy = state === "checking" || state === "updating" || state === "restarting"
   const recheck = () => { setState("checking"); check(true).finally(() => setState("")) }
@@ -558,9 +559,9 @@ function Version() {
     : info?.newer ? `nomiss ${info.latest} is out` : "Up to date"
   return (
     <Popover onOpenChange={(open) => { if (open && !busy) recheck() }}>
-      <Tip label={older ? olderText : info?.newer ? `nomiss ${info.latest} is out` : "Check for updates"} side="top">
-        <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={`v${DATA.version}, check for updates`} className="gap-1.5 px-2 text-xs text-muted-foreground" />}>
-          {label}{warn || (info?.newer && <span aria-hidden className="size-1.5 rounded-full bg-info" />)}
+      <Tip label={older ? olderText : newer || "Check for updates"} side="top">
+        <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={newer ? `Update to ${info.latest}, this is ${DATA.version}` : `v${DATA.version}, check for updates`} className="gap-1.5 px-2 text-xs text-muted-foreground" />}>
+          {label}{warn || (newer && <span aria-hidden className="size-1.5 rounded-full bg-info" />)}
         </PopoverTrigger>
       </Tip>
       <PopoverContent side="top" align="start" className="w-96 max-w-[calc(100vw-2rem)] gap-0 p-0">

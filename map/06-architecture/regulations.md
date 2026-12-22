@@ -25,3 +25,7 @@ The licences of what it is built from do ask for something, their notices, and 0
 - Holds: Every area above is marked applies or does not, with a reason. Checked: the list in the Decision against the areas in the step: data protection, sector, age, accessibility, payment with consumer and tax, export and data location, and one it does not name, rules for software products.
 - Holds: Every requirement points at the step that builds it. Checked: no area applies, so no law leaves a requirement; the licences' notices are kept in 04-planning/legal-and-compliance (THIRD-PARTY.md).
 - Holds: The list was checked against the markets and data in the current plan. Checked: the plan is anyone, anywhere, through GitHub, npm and Homebrew, free (04-planning/business-model). For the data, every address in the code was listed (`grep -rhoE 'https?://…' src ui/src`) and matches what SECURITY.md says nomiss contacts.
+
+## Notes
+
+- Still holds after 0.2.26: the daily look for a newer release reads GitHub's public list of tags and sends nothing about the user; SECURITY.md lists it, with how to turn it off.

@@ -159,9 +159,9 @@ project grows. Click the project's name at the top left for its overview: the
 such as "More than one person builds it", with the steps that wait for it.
 Turning one on writes the word into `map/MAP.md`, and its steps join the map.
 
-The version at the bottom of the sidebar checks for a new release (a dot marks
-one) and updates the way nomiss was installed, then starts the new nomiss on
-the same port and reloads the page.
+The version at the bottom of the sidebar checks for a new release and says so
+("Update to ..."). Click it for what is new: it updates the way nomiss was
+installed, then starts the new nomiss on the same port and reloads the page.
 
 What is on it:
 
@@ -290,8 +290,8 @@ so the agent offers you the ones that fit before doing the work by hand.
 
 `nomiss check --json` prints the same report as JSON for agents and scripts:
 every list by name, `open` (each step under way, blocked or behind, with its open tasks), the project's `stage`, `key` (every key step that applies, the most damaging to skip first), `guides` (for each
-step under missed, behind or unfinished, its `version` and its Done when lines), `failing`, and
-`next` as `{ "step", "action" }`. Without a
+step under missed, behind or unfinished, its `version` and its Done when lines), `failing`,
+`next` as `{ "step", "action" }`, and `update`, which says when a newer nomiss is out (else `null`). Without a
 map it prints `{ "error", "fix": "nomiss init", "recovery": "agent" }` and exits 2.
 
 Exits 1 when anything is missed, behind, stale, changed, unreviewed, invalid, unknown or has a gap,
@@ -339,7 +339,7 @@ jobs:
 ```
 
 The tag pins the nomiss version too, and so does a commit (from v0.2.26); use a
-newer one to move up, or set `with: version:`. Where a run guards a release (a pull request into your
+newer one to move up (Dependabot can propose it), or set `with: version:`. Where a run guards a release (a pull request into your
 production branch, a deploy workflow), add `with: release: true` (from v0.2.26)
 to run `nomiss check --release`. It fetches the full history itself, since
 evidence can name a commit or another branch. Linux and macOS runners.
@@ -352,6 +352,7 @@ All optional.
 |---|---|
 | `NOMISS_PORT` | The port `nomiss serve` tries first, instead of 6420. `--port` wins over it. |
 | `NO_COLOR` | Set to anything, it takes the bold out of `nomiss --help`. |
+| `NO_UPDATE_NOTIFIER` | Set to anything, `nomiss check`, `scan` and `init` never look for a newer release. `CI`, which build machines set, does the same. |
 | `HOME` | The folder that gets `.nomiss` and the skill links, instead of your account's home folder. |
 | `NOMISS_INSTALL_DIR` | For the install scripts: the folder the binary goes to. |
 | `NOMISS_VERSION` | For `install.sh`: the release to install, instead of the latest. |

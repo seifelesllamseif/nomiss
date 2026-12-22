@@ -69,7 +69,7 @@ Or `npm install -g nomiss`. Windows, Homebrew and the rest are in [docs/install.
    rest wait until the project grows into them. To see it,
    "Show me the map." Then run
    `nomiss check` before every merge, `nomiss check --release` before a deploy
-   or launch, and `nomiss update` now and then.
+   or launch, and `nomiss update` when it says a newer one is out.
 
 <details>
 <summary><strong>Want your AI to do the install?</strong></summary>

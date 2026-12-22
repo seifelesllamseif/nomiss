@@ -1,9 +1,32 @@
 use crate::assets;
 use crate::install::{Channel, Update, release};
 use std::env;
+use std::fs;
 use std::process::Command;
+use std::time::Duration;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+const DAY: Duration = Duration::from_secs(24 * 3600);
+
+/// What to say when a newer release is out, as the last look found it. Once a day this starts another look in the
+/// background, which the next run reads: no command waits for the network.
+pub fn notice() -> Option<String> {
+    // A checkout updates with git, CI runs the version it names, and NO_UPDATE_NOTIFIER is the switch other tools read.
+    if assets::checkout().is_some() || ["CI", "NO_UPDATE_NOTIFIER"].iter().any(|name| env::var_os(name).is_some()) {
+        return None;
+    }
+    let kept = assets::home().join(".latest");
+    let tags = fs::read_to_string(&kept).unwrap_or_default();
+    let looked = fs::metadata(&kept).and_then(|file| file.modified()).is_ok_and(|at| at.elapsed().is_ok_and(|age| age < DAY));
+    if !looked && let Ok(file) = fs::File::create(&kept) {
+        let _ = release::look_up().stdout(file).spawn();
+    }
+    release::newest(&tags).filter(|latest| release::is_newer(latest, VERSION)).map(|latest| is_out(&latest))
+}
+
+pub fn is_out(latest: &str) -> String {
+    format!("nomiss {latest} is out, this is {VERSION}: run nomiss update. What is new: https://github.com/seifelesllamseif/nomiss/releases/tag/v{latest}")
+}
 
 pub fn run() -> i32 {
     let exe = env::current_exe().and_then(|e| e.canonicalize()).unwrap_or_default();

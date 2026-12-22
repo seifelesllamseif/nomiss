@@ -43,12 +43,17 @@ Or with a package manager:
 Every one of them installs the same single binary. The npm, pnpm, bun and Yarn
 packages start it through a small Node launcher, so those four need Node. To try
 it without installing: `npx nomiss check`, `bunx nomiss check`, or
-`nix run github:seifelesllamseif/nomiss -- check`.
+`nix run github:seifelesllamseif/nomiss -- check`. pnpm passes over a release
+that is less than a day old; `nomiss update` (from v0.2.26) takes it.
 
 Then, in your project: `nomiss init`. On first run nomiss unpacks the blueprint
 and the skill to `~/.nomiss` (`nomiss path` prints it). Built in a clone with
 `cargo build --release`, it reads the clone instead, so blueprint edits show at
 once.
+
+`nomiss check`, `nomiss scan` and `nomiss init` say when a newer nomiss is out,
+and your agent passes it on. They look once a day, in the background, and not in
+CI; set `NO_UPDATE_NOTIFIER` to turn that off.
 
 To update, run `nomiss update`: it looks up the latest release and updates the
 way nomiss was installed (`brew upgrade`, `npm install -g nomiss@latest`, the

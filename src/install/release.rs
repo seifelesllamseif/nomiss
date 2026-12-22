@@ -2,12 +2,19 @@ use std::process::{Command, Stdio};
 
 const TAGS: &str = "https://github.com/seifelesllamseif/nomiss.git";
 
-pub fn latest() -> Result<String, String> {
-    let out = Command::new("git")
-        .args(["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=10", "ls-remote", "--tags", "--refs", TAGS])
+/// Lists the release tags. People have git turn GitHub's addresses into SSH ones, which would ask for a key to read
+/// public tags: git takes the longest match, so this one keeps the address as it is.
+pub fn look_up() -> Command {
+    let mut git = Command::new("git");
+    git.args(["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=10", "-c", &format!("url.{TAGS}.insteadOf={TAGS}"), "ls-remote", "--tags", "--refs", TAGS])
         .env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::null());
+    git
+}
+
+pub fn latest() -> Result<String, String> {
+    let out = look_up()
         .output()
         .map_err(|_| "git is not installed, so the latest release cannot be looked up".to_string())?;
     if !out.status.success() {

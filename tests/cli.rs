@@ -99,7 +99,7 @@ fn the_json_keeps_its_names() {
     let names = |json: &serde_json::Value| json.as_object().unwrap().keys().cloned().collect::<Vec<_>>().join(" ");
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).args(["check", "--json"]).arg(&dir).output().unwrap().stdout;
     let check: serde_json::Value = serde_json::from_slice(&out).unwrap();
-    assert_eq!(names(&check), "project stage failing next older invalid unfinished missed behind stale changed unreviewed gaps blocked for_blueprint unknown not_started set_aside open guides not_yet key");
+    assert_eq!(names(&check), "project stage failing next update older invalid unfinished missed behind stale changed unreviewed gaps blocked for_blueprint unknown not_started set_aside open guides not_yet key");
     assert_eq!(names(&check["next"]), "step action");
     let guide = check["guides"].as_object().unwrap().values().next().unwrap();
     assert!(names(guide) == "version done_when" && !guide["done_when"].as_array().unwrap().is_empty(), "{guide}");

@@ -42,6 +42,9 @@ It sends no telemetry. It goes online only for these:
   social sites it checks a handle on.
 - `nomiss update`, `nomiss self check` and the update check on the live page:
   GitHub, for the latest release tag and the changelog.
+- `nomiss check`, `nomiss scan` and `nomiss init`: GitHub, for the release tags,
+  to say when a newer nomiss is out. Once a day at most, in the background, with
+  nothing about you or the project; never in CI or with `NO_UPDATE_NOTIFIER` set.
 - The map page of a project on GitHub: GitHub, for the pictures of people whose
   commits use its no-reply address. It sends their username, never an email.
 - The install scripts: GitHub, for the release files and their checksums.

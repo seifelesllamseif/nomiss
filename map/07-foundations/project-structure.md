@@ -17,3 +17,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 
 - Still holds after 0.2.26: no top-level folder added or removed; the changes sit in src/check, src/cli, action.yml and docs. skills/nomiss/phases.md is now a folder, one file per phase, built in with the rest of skills/ (src/assets.rs). src/scan/ keeps its data, signs.txt, beside its code; it is compiled in, not unpacked. tests/server.rs is the live page's file; ui/check.mjs, beside the page's code, opens the page itself in Chrome.
 - THIRD-PARTY.md, beside LICENSE, holds the notices of what the binary is built from; `ui/dist/licenses.md` holds the page's and is written by its build. No new folder.
+- The daily look for a newer release sits in src/cli/update.rs, beside the command it points at. No new folder.

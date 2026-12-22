@@ -16,6 +16,7 @@ pub fn run(dir: &Path, as_json: bool, before_release: bool) -> i32 {
         out.insert("stage".into(), project.head.as_ref().and_then(|head| head.json("stage")).into());
         out.insert("failing".into(), json!(report.failing()));
         out.insert("next".into(), next.map_or(Value::Null, |n| json!({ "step": n.step, "action": n.action })));
+        out.insert("update".into(), json!(super::update::notice()));
         for (key, _, list) in sections(&report) {
             out.insert(key.into(), json!(list));
         }

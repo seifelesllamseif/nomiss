@@ -71,12 +71,13 @@ impl Channel {
             Channel::Checkout(repo) => Update::Tell(format!("in {}: git pull, then cargo build --release", repo.display())),
             Channel::Homebrew => run(&["brew", "upgrade", "seifelesllamseif/tap/nomiss"]),
             Channel::Npm => run(&["npm", "install", "-g", "nomiss@latest"]),
-            Channel::Pnpm => run(&["pnpm", "add", "-g", "nomiss@latest"]),
+            // For a day pnpm takes `latest` to be an older release, and would go back to it; one asked for by number it installs.
+            Channel::Pnpm => run(&["pnpm", "add", "-g", &format!("nomiss@^{latest}")]),
             Channel::Bun => run(&["bun", "add", "-g", "nomiss@latest"]),
             Channel::Yarn => run(&["yarn", "global", "add", "nomiss@latest"]),
             Channel::Cargo => run(&["cargo", "install", "--git", REPO, "--tag", &format!("v{latest}"), "--locked", "--force"]),
             Channel::Nix => Update::Tell("nix profile upgrade --all, or update the flake input that pins nomiss".into()),
-            Channel::Npx => Update::Tell("nothing to update: npx nomiss@latest, bunx nomiss@latest and pnpm dlx nomiss@latest fetch the newest each time".into()),
+            Channel::Npx => Update::Tell("nothing to update: npx nomiss@latest and bunx nomiss@latest fetch the newest each time, pnpm dlx nomiss@latest the newest that is a day old".into()),
             Channel::Installer(dir) if cfg!(windows) => Update::Tell(format!(
                 "in PowerShell: $env:NOMISS_INSTALL_DIR = \"{}\"; irm {RAW}/v{latest}/packaging/install.ps1 | iex",
                 dir.display()

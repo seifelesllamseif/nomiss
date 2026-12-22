@@ -14,7 +14,7 @@ pub fn run(as_json: bool) -> i32 {
     let (mut ok, mut fix) = (Vec::new(), Vec::new());
 
     match release::latest() {
-        Ok(latest) if release::is_newer(&latest, VERSION) => fix.push(format!("nomiss {latest} is out, this is {VERSION}: run nomiss update")),
+        Ok(latest) if release::is_newer(&latest, VERSION) => fix.push(super::update::is_out(&latest)),
         Ok(latest) => ok.push(format!("latest release {latest}: up to date")),
         Err(problem) => ok.push(format!("latest release unknown: {problem}")),
     }

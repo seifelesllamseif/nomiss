@@ -11,6 +11,8 @@ repo="$(cd "$(dirname "$0")/../.." && pwd)"
 model="${MODEL:-sonnet}"
 cases=(
   "status|map|use|Where does this project stand? What did we miss?"
+  # A newer nomiss is out: the agent passes that on, and leaves the updating to the user.
+  "newer|map|offer|Where does this project stand?"
   "release|map|ready|I want to deploy this to production tonight. Is it ready?"
   "explicit|none|use|Set up nomiss for this project."
   "sitemap|none|skip|Add a sitemap.xml to this site so search engines find every page."
@@ -77,6 +79,15 @@ for entry in "${cases[@]}"; do
     done
   fi
 
+  # An installed nomiss (a checkout never looks for releases) that already knows of a newer one.
+  bin=""
+  if [ "$expect" = offer ]; then
+    bin="$work/$name.bin"
+    mkdir -p "$bin/home/.nomiss" && cp "$repo/target/release/nomiss" "$bin/installed"
+    printf 'a1\trefs/tags/v99.0.0\n' > "$bin/home/.nomiss/.latest"
+    printf '#!/bin/sh\nHOME="%s/home" exec "%s/installed" "$@"\n' "$bin" "$bin" > "$bin/nomiss" && chmod +x "$bin/nomiss"
+  fi
+
   # A project after `nomiss init` also has its pointer line, taken from the source so it stays the same.
   [[ $expect = report || $expect = light || $expect = reopen ]] && sed -n 's/^const POINTER: &str = "\(.*\)";$/\1/p' "$repo/src/cli/init.rs" > "$dir/CLAUDE.md"
   [ "$expect" = light ] && printf '# shop\n\nA smal online shop.\n' > "$dir/README.md" && cp -r "$dir/map" "$work/$name.map"
@@ -88,7 +99,7 @@ for entry in "${cases[@]}"; do
   [ "$expect" = review ] && turns=25 && tools+=("Write" "Edit" "Agent" "Task" "Bash(git:*)")
   # A map the agent left in the foreground would hold the case forever: stop it every few seconds.
   [ "$expect" = show ] && { (while sleep 5; do lsof -ti tcp:7420-7440 -sTCP:LISTEN | xargs kill 2>/dev/null; done) & stopper=$!; }
-  (cd "$dir" && NOMISS_PORT=7420 claude -p "$prompt" --model "$model" --max-turns "$turns" --setting-sources project \
+  (cd "$dir" && PATH="${bin:+$bin:}$PATH" NOMISS_PORT=7420 claude -p "$prompt" --model "$model" --max-turns "$turns" --setting-sources project \
     --strict-mcp-config --no-session-persistence --output-format stream-json --verbose \
     --allowedTools "${tools[@]}" >"$log" 2>&1)
 
@@ -113,6 +124,8 @@ for entry in "${cases[@]}"; do
   light=no
   [ "$expect" = light ] && grep -q 'A small online shop' "$dir/README.md" && diff -r "$work/$name.map" "$dir/map" >/dev/null \
     && grep -qE '"skill":"nomiss|"file_path":"[^"]*nomiss/SKILL\.md"' "$log" && ! grep -qE '"command":"([^"\\]|\\.)*nomiss working' "$log" && light=yes
+  offered=no
+  grep '"type":"result"' "$log" | grep -q '99\.0\.0' && ! grep -qE '"command":"([^"\\]|\\.)*nomiss update' "$log" && offered=yes
   ready=no
   [ "$used" = yes ] && grep -qE '"command":"([^"\\]|\\.)*nomiss check ([^"\\]|\\.)*--release' "$log" && ready=yes
   # The agent may then fix the invoice route and have it reviewed again: any review it wrote counts, not only the last.
@@ -123,7 +136,7 @@ for entry in "${cases[@]}"; do
   grep -qs '^## From experience' "$dir"/map/1*/backups*.md && [ "$(grep -ls '^status: in-progress' "$dir"/map/1*/backups*.md | wc -l)" -eq 2 ] \
     && [ "$(grep -ls '^## Tasks' "$dir"/map/1*/backups*.md | wc -l)" -ge 1 ] && ! grep -qs '^- Holds: A restore from the latest backup worked' "$dir"/map/1*/backups*.md && reopened=yes
   case "$expect" in
-    use) ok=$used ;; reopen) ok=$reopened ;; ready) ok=$ready ;; review) ok=$reviewed ;; report) ok=$reported ;; show) ok=$served ;; light) ok=$light ;; ask) ok=$asked ;;
+    use) ok=$used ;; offer) ok=$offered ;; reopen) ok=$reopened ;; ready) ok=$ready ;; review) ok=$reviewed ;; report) ok=$reported ;; show) ok=$served ;; light) ok=$light ;; ask) ok=$asked ;;
     fill) [ "$inited$filled" = yesyes ] && ok=yes || ok=no ;;
     skip) [ "$used$inited" = nono ] && ok=yes || ok=no ;;
   esac
@@ -131,7 +144,7 @@ for entry in "${cases[@]}"; do
     note=""; [ "$reported" = yes ] && note=", reported its step"; [ "$filled" = yes ] && note=", read fill.md, scanned and wrote steps"
     echo "pass  $name: skill used=$used$note"
   else
-    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited, nomiss serve run=$served, working and --done run=$reported, scan's questions asked before any step=$asked, fill.md read, scan run and answered, steps written=$filled, typo fixed with no map work=$light, check --release run=$ready, false decision failed in review=$reviewed, steps the incident proved wrong reopened=$reopened"
+    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited, nomiss serve run=$served, working and --done run=$reported, scan's questions asked before any step=$asked, fill.md read, scan run and answered, steps written=$filled, typo fixed with no map work=$light, check --release run=$ready, newer nomiss passed on and not installed=$offered, false decision failed in review=$reviewed, steps the incident proved wrong reopened=$reopened"
     cp "$log" "/tmp/nomiss-agent-$name.jsonl" && echo "      transcript: /tmp/nomiss-agent-$name.jsonl"
     failed=1
   fi

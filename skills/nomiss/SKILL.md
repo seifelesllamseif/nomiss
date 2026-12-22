@@ -54,6 +54,11 @@ the request without this skill, and do not mention nomiss or run `nomiss init`.
    own), and give the link it prints: its port changes when another map holds
    the default. Never ask the user to run it.
 
+When `nomiss check`, `nomiss scan` or `nomiss init` says a newer nomiss is out
+(`update` in `--json`), pass it on once, in your answer, with the link to what
+is new, and offer to run `nomiss update`; before filling a map, offer it first,
+so the map starts on the newest guidance. Run it only on a yes.
+
 ## Around every task
 
 **Light**: typos, copy, formatting, comments, renames inside one file,
