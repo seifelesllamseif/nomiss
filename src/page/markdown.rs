@@ -48,8 +48,12 @@ fn inline(text: &str) -> String {
     let html = re!(r"==([^=]+)==").replace_all(&html, "<mark>${1}</mark>");
     let html = re!(r"https?://[^\s<]*[^\s<.,;:)]").replace_all(&html, |c: &regex::Captures| format!(r#"<a href="{0}" title="{0}">{1}</a>"#, &c[0], label(&c[0])));
     // A step id in the text (08-implementation/payments) links to that step; the page shows its title. Not inside a link or code.
-    re!(r"<a [^>]*>[^<]*</a>|<code>[^<]*</code>|\b(\d{2}-[a-z]+(?:-[a-z]+)*/[a-z\d]+(?:-[a-z\d]+)*)\b")
-        .replace_all(&html, |c: &regex::Captures| c.get(1).map_or_else(|| c[0].to_string(), |id| format!(r##"<a href="#{0}" data-step="{0}">{0}</a>"##, id.as_str())))
+    // A step id inside a path (map/10-deployment/dns.md) is part of the path: groups 1 and 3 catch the slash and the extension.
+    re!(r"<a [^>]*>[^<]*</a>|<code>[^<]*</code>|(/)?\b(\d{2}-[a-z]+(?:-[a-z]+)*/[a-z\d]+(?:-[a-z\d]+)*)\b(\.\w)?")
+        .replace_all(&html, |c: &regex::Captures| match (c.get(1), c.get(2), c.get(3)) {
+            (None, Some(id), None) => format!(r##"<a href="#{0}" data-step="{0}">{0}</a>"##, id.as_str()),
+            _ => c[0].to_string(),
+        })
         .into_owned()
 }
 

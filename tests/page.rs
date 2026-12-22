@@ -80,9 +80,10 @@ fn history_never_carries_an_email_only_a_github_username() {
 }
 
 #[test]
-fn a_step_id_in_the_text_links_to_that_step_but_not_inside_a_link_or_code() {
-    let html = nomiss::page::markdown::to_html("See 14-maintenance/technical-debt and `09-quality/e2e-testing`, or https://github.com/a/b/blob/main/blueprint/08-implementation/payments.md.");
+fn a_step_id_in_the_text_links_to_that_step_but_not_inside_a_link_code_or_path() {
+    let html = nomiss::page::markdown::to_html("See 14-maintenance/technical-debt. And `09-quality/e2e-testing`, map/10-deployment/dns.md, 10-deployment/tls.md or https://github.com/a/b/blob/main/blueprint/08-implementation/payments.md.");
     assert!(html.contains(r##"<a href="#14-maintenance/technical-debt" data-step="14-maintenance/technical-debt">14-maintenance/technical-debt</a>"##), "{html}");
     assert!(html.contains("<code>09-quality/e2e-testing</code>"), "{html}");
+    assert!(html.contains("map/10-deployment/dns.md") && html.contains("10-deployment/tls.md"), "{html}");
     assert_eq!(html.matches("data-step").count(), 1, "{html}");
 }

@@ -3,6 +3,10 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
+## 0.2.26
+
+- **Paths stay paths.** A step id inside a file path, such as `map/10-deployment/dns.md`, is no longer turned into a link with the step's title.
+
 ## 0.2.25 (2026-12-22)
 
 - **The nomiss star in the sidebar.** The map's header and overview wear the real logo, not a placeholder.
