@@ -1,7 +1,8 @@
 use crate::assets;
-use crate::helpers::fs::link_dir;
+use crate::helpers::fs::{link_dir, write_in};
 use crate::helpers::git;
 use crate::helpers::path::{basename, user_home};
+use crate::helpers::text::collapse;
 use crate::store::{ASK, Blueprint, DESCRIBE_ME, Project};
 use std::fs;
 use std::io;
@@ -48,7 +49,7 @@ fn hook(dir: &Path) -> io::Result<()> {
     };
     // Hooks run at the top of the repository; a map in a subfolder is named.
     let at = prefix.trim().trim_end_matches('/');
-    let line = format!("command -v nomiss >/dev/null 2>&1 && nomiss check --staged{}; true # nomiss: names the map steps a commit touches", if at.is_empty() { String::new() } else { format!(" '{at}'") });
+    let line = format!("command -v nomiss >/dev/null 2>&1 && nomiss check --staged{}; true # nomiss: names the map steps a commit touches", if at.is_empty() { String::new() } else { format!(" '{}'", at.replace('\'', r"'\''")) });
     let file = dir.join(hooks.trim()).join("pre-commit");
     let current = match fs::read_to_string(&file) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
@@ -77,15 +78,13 @@ fn hook(dir: &Path) -> io::Result<()> {
 }
 
 fn write_head(dir: &Path) -> io::Result<()> {
-    let map = dir.join("map");
-    fs::create_dir_all(&map)?;
-    let head = map.join("MAP.md");
+    let head = dir.join("map").join("MAP.md");
     if head.exists() {
         return Ok(());
     }
     let types = Blueprint::installed().known_types.unwrap_or_default().join(", ");
     let name = package_name(dir).unwrap_or_else(|| basename(dir));
-    fs::write(&head, format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\ntypes: []   # what it ships, any of: {types}\nsituation: {ASK}   # who uses it and what hangs on it: nomiss scan reads the code and has the questions for the user\nreview: all   # every decided step counts once someone who did not do the work checks it; key or none to relax\n---\n\n# {name}\n\n{DESCRIBE_ME}\n"))?;
+    write_in(dir, &head, &format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\ntypes: []   # what it ships, any of: {types}\nsituation: {ASK}   # who uses it and what hangs on it: nomiss scan reads the code and has the questions for the user\nreview: all   # every decided step counts once someone who did not do the work checks it; key or none to relax\n---\n\n# {name}\n\n{DESCRIBE_ME}\n"))?;
     println!("created {}", head.display());
     Ok(())
 }
@@ -93,7 +92,7 @@ fn write_head(dir: &Path) -> io::Result<()> {
 fn package_name(dir: &Path) -> Option<String> {
     let text = fs::read_to_string(dir.join("package.json")).ok()?;
     let json: serde_json::Value = serde_json::from_str(&text).ok()?;
-    json["name"].as_str().filter(|n| !n.is_empty()).map(String::from)
+    json["name"].as_str().map(collapse).filter(|n| !n.is_empty())
 }
 
 fn agent_files(dir: &Path) -> Vec<String> {
@@ -121,7 +120,7 @@ fn point_at_map(dir: &Path, file: &str) -> io::Result<()> {
     match current.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).find(|l| re!(r"keeps an? (engineering|nomiss) map in map/").is_match(l)) {
         Some(old) if old == POINTER => println!("{file} already points at the map"),
         Some(old) => {
-            fs::write(&target, current.replacen(old, POINTER, 1))?;
+            write_in(dir, &target, &current.replacen(old, POINTER, 1))?;
             println!("updated the map pointer in {file}");
         }
         None => {
@@ -130,7 +129,7 @@ fn point_at_map(dir: &Path, file: &str) -> io::Result<()> {
                 (false, true) => eol.to_string(),
                 (false, false) => eol.repeat(2),
             };
-            fs::write(&target, format!("{current}{gap}{POINTER}{eol}"))?;
+            write_in(dir, &target, &format!("{current}{gap}{POINTER}{eol}"))?;
             println!("pointed {file} at the map");
         }
     }

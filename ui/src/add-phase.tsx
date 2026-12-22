@@ -30,7 +30,7 @@ export function AddPhaseDialog({ open, onClose }: { open: boolean; onClose: () =
           </DialogHeader>
           <label className="grid gap-2 text-sm font-medium">
             Name
-            <Input autoFocus value={title} onChange={(e) => { setTitle(e.target.value); setError("") }} placeholder="Data migration" maxLength={80} dir="auto" />
+            <Input value={title} onChange={(e) => { setTitle(e.target.value); setError("") }} placeholder="Data migration" maxLength={80} dir="auto" />
           </label>
           <div className="grid gap-2 text-sm font-medium">
             <span id="after-label">Comes after</span>

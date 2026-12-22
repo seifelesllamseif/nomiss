@@ -29,6 +29,14 @@ checks for updates, and each release on GitHub carries its section.
 - **Paths stay paths.** A step id inside a file path, such as `map/10-deployment/dns.md`, is no longer turned into a link with the step's title.
 - **Cutting the output short is no longer a crash.** `nomiss check | head` ended with a panic message once `head` had enough; it now just ends.
 - **Your own changes are yours.** Skipping a phase, adding a step or leaving a note on the map page no longer shows up in the agents bar as "someone" at work.
+- **Safe on a repository you did not write.** A cloned project can hold a link that points at a file of yours, and `nomiss init`, the stop hook or a click on the map page would have written there; nomiss now writes and reads only inside the project. A repository hidden in one of its folders can no longer make git start a program when you run `nomiss scan` or `nomiss check`.
+- **Only your own computer's page reads your map.** While `nomiss serve` ran, a website you visited could trick the browser into reading the map, or show it in a hidden frame and catch your clicks. It now answers only at 127.0.0.1 and localhost, and no website can frame it.
+- **Private in the temp folder.** What agents report, and the page `nomiss view` writes, could be read or replaced by other accounts on a shared Linux computer. They now live in a folder only you can open.
+- **Your git settings no longer change the answer.** Colours, prefixes or line numbers switched on in your own git settings made reviewed steps show as changed, or left the scan empty.
+- **An apostrophe in a folder's name no longer blocks commits.** With the map in a folder such as `bob's app`, the commit hook broke every commit. If yours does, delete the nomiss line from `.git/hooks/pre-commit` and run `nomiss init` there again.
+- **Pinned means pinned.** The GitHub Action pinned to a commit now runs the nomiss of that commit, not the newest release, and `nomiss update` takes its install script from the release it installs.
+- **The map works from the keyboard.** Tabbing to a card brings it into view, clear of the panels; closing search returns you to where you were; the text of an open step shows when it has the focus; and focus rings and grey text are darker in the light theme.
+- **Search finds the steps that wait.** Looking for a step the project has not grown into said "Nothing found"; it now shows up, marked not yet.
 
 ## 0.2.25 (2026-12-22)
 

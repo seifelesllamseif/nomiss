@@ -101,3 +101,17 @@ fn a_waiting_step_is_on_the_page_apart_from_the_steps_that_count() {
     assert_eq!((of(&grown, "items"), of(&grown, "waiting")), (Some(serde_json::Value::Null), None));
     assert_eq!((&grown["project"]["situation"], &grown["situations"][4][0]), (&serde_json::json!(["team"]), &"team".into()));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_map_file_linked_from_outside_the_map_is_not_read() {
+    let yours = tree(&[("key.md", "SECRET-KEY"), ("_phase.md", "SECRET-KEY")]);
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8", "\n# shop\n")), ("map/08-implementation/frontend.md", &fm("status: done", "Ours."))]);
+    std::os::unix::fs::symlink(yours.join("key.md"), dir.join("map/08-implementation/api.md")).unwrap();
+    std::os::unix::fs::symlink(&yours, dir.join("map/13-growth")).unwrap();
+    let page = build(&Blueprint::installed(), Some(&Project::load(&dir))).to_string();
+    assert!(page.contains("Ours.") && !page.contains("SECRET-KEY"));
+    std::fs::remove_file(dir.join("map/MAP.md")).unwrap();
+    std::os::unix::fs::symlink(yours.join("key.md"), dir.join("map/MAP.md")).unwrap();
+    assert!(!build(&Blueprint::installed(), Some(&Project::load(&dir))).to_string().contains("SECRET-KEY"));
+}

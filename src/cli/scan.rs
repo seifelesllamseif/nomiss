@@ -42,7 +42,7 @@ pub fn run(dir: &Path) -> i32 {
     } else {
         println!("THE CODE: not read, this folder is not in a git repository. Look for yourself what it ships and does.");
     }
-    println!("\nASK THE USER now, before you write any step: the answers decide which steps count. One at a time, with the choices as they are. No question prompt? Send them all as your reply and stop there\n{QUESTIONS}");
+    println!("\nASK THE USER now what they have not told you yet, before you write any step: the answers decide which steps count. One at a time, with the choices as they are. No question prompt? Send them all as your reply and stop there\n{QUESTIONS}");
     if !team { println!("{TEAM}") }
     println!("\nWRITE the answers into the head of map/MAP.md, then run nomiss check: only the steps that fit count, and NOT YET says what the others wait for");
     println!("  stage: <from the first answer>");

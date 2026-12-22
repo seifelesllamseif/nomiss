@@ -564,6 +564,12 @@ fn with_review_all_a_decided_step_needs_a_fresh_review_by_someone_else() {
     std::fs::write(&auth, &reviewed).unwrap();
     git(&["commit", "-q", "-am", "review again"]);
     assert!(run_check(&project, &blueprint).unreviewed.is_empty());
+    // Whatever the reader's own git settings make a diff look like.
+    for (key, value) in [("diff.noprefix", "true"), ("diff.mnemonicPrefix", "true"), ("color.ui", "always"), ("color.diff", "always"), ("diff.external", "true")] {
+        git(&["config", key, value]);
+        assert!(run_check(&project, &blueprint).unreviewed.is_empty(), "{key}: {:?}", run_check(&project, &blueprint).unreviewed);
+        git(&["config", "--unset", key]);
+    }
     // A review on a branch, merged with a change to the step the branch never saw: the review does not cover it.
     git(&["branch", "side"]);
     std::fs::write(&auth, reviewed.replace("## Decision\nz", "## Decision\nz2")).unwrap();

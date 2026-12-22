@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { face } from "@/avatar"
 import { StatusIcon } from "@/status"
-import { DATA, P, STATUS, num, phaseOf, settled, stepById, steps, statusOf, type Status, type Step } from "@/data"
+import { DATA, P, STATUS, num, phaseOf, settled, stepById, steps, statusOf, type Status, type Step, waiting } from "@/data"
 
 export type PaletteAction = { id: string; label: string; icon: LucideIcon; keys?: string; shortcut?: string; hint?: string; run: () => void }
 
@@ -82,6 +82,7 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
   const [query, setQuery] = useState("")
   const [active, setActive] = useState(0)
   const list = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
   useEffect(() => { if (open) { setQuery(""); setActive(0) } }, [open])
   const { scope, term } = parseQuery(query)
   const home = !term && scope === "all"
@@ -92,7 +93,7 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
       const ph = phaseOf(s.id)
       const at = changed(s)
       return {
-        id: `${group}:${s.id}`, label: s.title, hint: `${num(ph.num)} ${ph.title}`, lead: <StatusIcon status={statusOf(s)} />, group, scope: "steps",
+        id: `${group}:${s.id}`, label: s.title, hint: `${s.status === "not-yet" ? "Not yet, " : ""}${num(ph.num)} ${ph.title}`, lead: <StatusIcon status={statusOf(s)} />, group, scope: "steps",
         keys: s.id, bars: barsOf(s), when: at ? since(at) : undefined, step: s.id, run: () => onStep(s.id),
       }
     }
@@ -116,7 +117,7 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
       people.set(v.author, { n: p.n + 1, ...(at > p.at ? { at, step: s.id } : { at: p.at, step: p.step }) })
     }
     const all: Row[] = [
-      ...newest.map((s) => step(s, "Steps")),
+      ...[...newest, ...waiting].map((s) => step(s, "Steps")),
       ...places.map((a) => act(a, "Go to", "go")),
       ...DATA.phases.map((ph): Row => {
         const n = settled(ph)
@@ -174,13 +175,13 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent showCloseButton={false} aria-describedby={undefined} className="top-[10vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-2xl">
+      <DialogContent initialFocus={input} showCloseButton={false} aria-describedby={undefined} className="top-[10vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-2xl">
         <DialogTitle className="sr-only">Search and run</DialogTitle>
         <span aria-hidden className="bg-noise pointer-events-none absolute inset-0 before:opacity-[0.035]!" />
         <div className="flex items-center gap-2.5 border-b px-4">
           <Search className="size-[18px] shrink-0 text-muted-foreground" />
           {label && <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">{label}</span>}
-          <input autoFocus value={label ? query.trimStart().slice(1).trimStart() : query} onChange={(e) => setQuery(label ? `${prefixOf(scope)} ${e.target.value}` : e.target.value)} onKeyDown={keys} dir="auto"
+          <input ref={input} value={label ? query.trimStart().slice(1).trimStart() : query} onChange={(e) => setQuery(label ? `${prefixOf(scope)} ${e.target.value}` : e.target.value)} onKeyDown={keys} dir="auto"
             role="combobox" aria-expanded aria-controls="palette-list" aria-activedescendant={rows[active] ? `palette-${active}` : undefined} aria-label="Search and run"
             placeholder={label ? `Search ${label}…` : "Search steps, or run…"}
             className="h-14 w-full bg-transparent text-[15px] outline-none placeholder:text-muted-foreground" />

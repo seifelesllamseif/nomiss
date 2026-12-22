@@ -131,3 +131,43 @@ fn a_map_in_a_subfolder_gets_a_hook_that_names_it() {
         assert!(fs::metadata(repo.join(".git/hooks/pre-commit")).unwrap().permissions().mode() & 0o111 != 0);
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn init_writes_nothing_through_a_link_that_leaves_the_project() {
+    let (home, yours) = (tree(&[]), tree(&[("notes.md", "mine\n")]));
+    let run = |dir: &std::path::Path, args: &[&str]| Command::new(env!("CARGO_BIN_EXE_nomiss")).args(args).arg(dir).env("HOME", &home).output().unwrap();
+    let link = |to: &std::path::Path, from: std::path::PathBuf| {
+        fs::create_dir_all(from.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(to, from).unwrap();
+    };
+    // A cloned repository can hold a link to a file you have, or to one your shell would run once it exists.
+    let cloned = tree(&[("package.json", "{\"name\": \"x\\ntouch pwned\"}")]);
+    link(&yours.join(".zshenv"), cloned.join("map/MAP.md"));
+    assert!(!run(&cloned, &["init"]).status.success());
+    let cloned = tree(&[]);
+    link(&yours.join("notes.md"), cloned.join("AGENTS.md"));
+    link(&yours.join("settings.json"), cloned.join(".claude/settings.json"));
+    let out = run(&cloned, &["init", "--agents"]);
+    assert!(!out.status.success() && String::from_utf8_lossy(&out.stderr).contains("AGENTS.md left as it was"), "{out:?}");
+    assert_eq!(fs::read_dir(&yours).unwrap().count(), 1);
+    assert_eq!(fs::read_to_string(yours.join("notes.md")).unwrap(), "mine\n");
+    // One agent file linked to the other in the same project is common, and fine.
+    let ours = tree(&[("docs/AGENTS.md", "# Agents\n")]);
+    link(std::path::Path::new("docs/AGENTS.md"), ours.join("CLAUDE.md"));
+    init(&ours, &home);
+    assert!(fs::read_to_string(ours.join("docs/AGENTS.md")).unwrap().contains("keeps a nomiss map"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_with_an_apostrophe_can_still_commit() {
+    let home = tree(&[]);
+    let repo = tree(&[("bob's app/package.json", "{}")]);
+    let git = |args: &[&str]| Command::new("git").arg("-C").arg(&repo).args(["-c", "user.name=t", "-c", "user.email=t@t.test"]).args(args).output().unwrap();
+    git(&["init", "-q"]);
+    init(&repo.join("bob's app"), &home);
+    git(&["add", "."]);
+    let out = git(&["commit", "-m", "x"]);
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+}

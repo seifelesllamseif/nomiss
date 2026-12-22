@@ -1,4 +1,5 @@
 use super::{Steps, load_phases, load_steps};
+use crate::helpers::fs::stays_in;
 use crate::model::Document;
 use std::path::{Path, PathBuf};
 
@@ -17,7 +18,7 @@ impl Project {
     pub fn load(dir: &Path) -> Self {
         let map = dir.join("map");
         let head_file = map.join("MAP.md");
-        let head = head_file.exists().then(|| Document::load(&head_file));
+        let head = stays_in(&map, &head_file).then(|| Document::load(&head_file));
         Project { dir: dir.to_path_buf(), head, steps: load_steps(&map), phases: load_phases(&map) }
     }
 

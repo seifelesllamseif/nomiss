@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # a release runs these first
+
+permissions:
+  contents: read
 
 jobs:
   test:

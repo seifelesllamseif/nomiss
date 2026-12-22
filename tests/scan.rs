@@ -86,3 +86,28 @@ fn the_command_reads_the_code_then_asks_only_what_it_cannot_know() {
     let text = out();
     assert!(text.contains("web: package.json: next") && text.contains("types: [web]") && text.contains("features: []"), "{text}");
 }
+
+#[test]
+fn the_readers_own_git_settings_do_not_change_what_is_found() {
+    let dir = tree(&[("src/pay.ts", "fetch('https://api.stripe.com')")]);
+    git(&dir, &["init", "-q"]);
+    for (key, value) in [("color.ui", "always"), ("color.grep", "always"), ("grep.lineNumber", "true"), ("grep.column", "true"), ("submodule.recurse", "true")] {
+        git(&dir, &["config", key, value]);
+        assert_eq!(words(&scan(&dir).unwrap().features), ["payments: src/pay.ts: api.stripe.com"], "{key}");
+        git(&dir, &["config", "--unset", key]);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_repository_hidden_in_a_folder_cannot_start_a_program() {
+    let dir = tree(&[]);
+    let (sub, ran) = (dir.join("sub"), dir.join("ran"));
+    git(&dir, &["init", "-q", "--bare", "sub"]);
+    // Files a clone can carry: a repository of its own, whose settings name a program git starts.
+    for (key, value) in [("core.bare", "false"), ("core.worktree", "."), ("core.fsmonitor", &format!("touch {}; false", ran.display()))] {
+        assert!(Command::new("git").arg("config").arg("--file").arg(sub.join("config")).args([key, value]).status().unwrap().success());
+    }
+    scan(&sub);
+    assert!(!ran.exists());
+}

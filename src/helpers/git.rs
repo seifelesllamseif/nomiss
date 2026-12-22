@@ -16,8 +16,16 @@ pub fn github(dir: &Path) -> Option<String> {
     Some(format!("https://github.com/{path}"))
 }
 
+/// Git's settings are the reader's, and a copied folder brings its own. These would start a program, or change what
+/// git prints, which is read below. A clean filter still runs, as in any git command there: Git LFS needs them.
+const SETTINGS: [&str; 13] = [
+    "safe.bareRepository=explicit", "core.fsmonitor=false", "core.quotePath=false", "submodule.recurse=false",
+    "color.ui=false", "color.diff=false", "color.grep=false", "grep.lineNumber=false", "grep.column=false",
+    "diff.noprefix=false", "diff.mnemonicPrefix=false", "diff.renames=true", "log.showSignature=false",
+];
+
 pub fn run(dir: &Path, args: &[&str], input: Option<String>) -> Option<Vec<u8>> {
-    let mut child = Command::new("git").arg("-C").arg(dir).args(args)
+    let mut child = Command::new("git").args(SETTINGS.iter().flat_map(|setting| ["-c", setting])).arg("-C").arg(dir).args(args)
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
         .spawn().ok()?;
     let mut stdin = child.stdin.take()?;

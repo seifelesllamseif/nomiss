@@ -1,6 +1,6 @@
 ---
 status: in-progress
-guidance: 1
+guidance: 2
 ---
 
 ## Decision

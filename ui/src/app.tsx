@@ -184,7 +184,7 @@ export function App() {
 
       <Sidebar min={min} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settingsRef={settingsRef} onSettings={() => setSettings(true)} onAddPhase={() => setAdding(true)} />
 
-      <div className="absolute top-3 right-3 z-10 flex h-12 items-center gap-1 rounded-xl border bg-sidebar ps-3 pe-2 text-sidebar-foreground shadow-md">
+      <header className="absolute top-3 right-3 z-10 flex h-12 items-center gap-1 rounded-xl border bg-sidebar ps-3 pe-2 text-sidebar-foreground shadow-md">
         <span dir="auto" className="me-1 hidden max-w-72 truncate text-sm text-muted-foreground lg:block">{stageText}</span>
         <ZoomMenu selected={selected} />
         <DropdownMenu>
@@ -225,7 +225,7 @@ export function App() {
             </PopoverContent>
           </Popover>
         )}
-      </div>
+      </header>
       <Viewing min={min} />
       <ExportDialog key={String(exporting)} open={exporting} onClose={() => setExporting(false)} initial={scope} />
       <SettingsDialog open={settings} onClose={() => setSettings(false)} />
@@ -241,7 +241,7 @@ export function App() {
       )}
 
       {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap. */}
-      <div role="toolbar" aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 max-sm:gap-1 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md", !min && "md:left-[calc(50%+9.75rem)]")}>
+      <section aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-2 max-sm:gap-1 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md", !min && "md:left-[calc(50%+9.75rem)]")}>
         {canWrite && <AgentStrip onOpen={openStep} onFollow={follow} />}
         <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1}>
           <Tip label="Move" keys={["V"]}>
@@ -269,7 +269,7 @@ export function App() {
             <Button variant="ghost" size="icon" aria-label="Reset layout" className="max-lg:hidden" onClick={autoLayout}><LayoutDashboard /></Button>
           </Tip>
         </>}
-      </div>
+      </section>
 
       <Details
         open={open}
@@ -393,7 +393,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
     <aside aria-label="Layers" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80 max-sm:max-w-[calc(100vw-14.5rem)]" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
       <header className={cn("flex h-12 shrink-0 items-center gap-1 px-2", !min && "border-b")}>
         <span className="grid size-8 shrink-0 place-items-center max-[359px]:hidden"><Logo /></span>
-        <Button variant="ghost" onClick={onOverview} aria-label="Project overview" className={cn("min-w-0 shrink justify-start px-2 text-sm font-semibold", !min && "flex-1")}>
+        <Button variant="ghost" onClick={onOverview} aria-label={`${P?.name ?? "nomiss"}, project overview`} className={cn("min-w-0 shrink justify-start px-2 text-sm font-semibold", !min && "flex-1")}>
           <span dir="auto" className="truncate">{P?.name ?? "nomiss"}</span>
         </Button>
         <Tip label={label} keys={[SHIFT, MOD, "\\"]} side="bottom">
@@ -542,7 +542,7 @@ function Version() {
   return (
     <Popover onOpenChange={(open) => { if (open && !busy) recheck() }}>
       <Tip label={older ? olderText : info?.newer ? `nomiss ${info.latest} is out` : "Check for updates"} side="top">
-        <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={`Version ${DATA.version}, check for updates`} className="gap-1.5 px-2 text-xs text-muted-foreground" />}>
+        <PopoverTrigger render={<Button variant="ghost" size="sm" aria-label={`v${DATA.version}, check for updates`} className="gap-1.5 px-2 text-xs text-muted-foreground" />}>
           {label}{warn || (info?.newer && <span aria-hidden className="size-1.5 rounded-full bg-info" />)}
         </PopoverTrigger>
       </Tip>

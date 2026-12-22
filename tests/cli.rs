@@ -88,3 +88,30 @@ fn a_reader_that_stops_early_gets_no_panic() {
         assert_eq!(String::from_utf8(run.wait_with_output().unwrap().stderr).unwrap(), "", "{args:?}");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn what_nomiss_keeps_in_the_temp_folder_is_for_this_user_only() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+    let dir = tree(&[("map/MAP.md", &fm("stage: 1\ntypes: [web]\nfeatures: []", "\n# demo\n"))]);
+    let temp = tree(&[]);
+    let nomiss = |args: &[&str]| std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).args(args).arg(&dir).env("TMPDIR", &temp).output().unwrap();
+    assert!(nomiss(&["working", "01-idea/problem"]).status.success() && nomiss(&["view"]).status.success());
+    let open_to_others = |path: &std::path::PathBuf| std::fs::metadata(path).unwrap().permissions().mode() & 0o077 != 0;
+    let kept: Vec<_> = std::fs::read_dir(&temp).unwrap().flatten().map(|entry| entry.path()).collect();
+    assert!(!kept.is_empty() && !kept.iter().any(open_to_others), "{kept:?}");
+    // One an older nomiss made, that others could read but not write, is closed to them.
+    std::fs::set_permissions(&kept[0], PermissionsExt::from_mode(0o755)).unwrap();
+    assert!(nomiss(&["working", "01-idea/problem"]).status.success() && nomiss(&["view"]).status.success() && !open_to_others(&kept[0]));
+    // Another account made the folder first, with a link in it to a file of yours.
+    let yours = tree(&[("notes.txt", &"mine ".repeat(20_000))]);
+    for folder in &kept {
+        let name = std::fs::read_dir(folder).unwrap().flatten().next().unwrap().file_name();
+        std::fs::remove_dir_all(folder).unwrap();
+        std::fs::create_dir(folder).unwrap();
+        std::fs::set_permissions(folder, PermissionsExt::from_mode(0o777)).unwrap();
+        symlink(yours.join("notes.txt"), folder.join(name)).unwrap();
+    }
+    assert!(!nomiss(&["working", "01-idea/problem"]).status.success() && !nomiss(&["view"]).status.success());
+    assert_eq!(std::fs::metadata(yours.join("notes.txt")).unwrap().size(), 100_000);
+}

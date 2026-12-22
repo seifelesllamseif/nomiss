@@ -1,4 +1,5 @@
 use super::watch::{mark_own_write, mark_tick};
+use crate::helpers::fs::write_in;
 use crate::helpers::text::{collapse, slug, utf16_len};
 use crate::model::Document;
 use crate::model::document::set_in_list;
@@ -84,23 +85,22 @@ impl Action {
                 let file = map.join(format!("{id}.md"));
                 let text = fs::read_to_string(&file).map_err(io_error)?;
                 mark_tick();
-                fs::write(&file, set_task(&text, index, done)?).map_err(io_error)
+                write_in(map, &file, &set_task(&text, index, done)?).map_err(io_error)
             }
             Action::Note { id, note } => {
                 let file = map.join(format!("{id}.md"));
                 let text = fs::read_to_string(&file).map_err(io_error)?;
-                fs::write(&file, add_note(&text, &note)).map_err(io_error)
+                write_in(map, &file, &add_note(&text, &note)).map_err(io_error)
             }
             Action::Situation { word, on } => {
                 let file = map.join("MAP.md");
                 let text = fs::read_to_string(&file).map_err(io_error)?;
-                fs::write(&file, set_in_list(&text, "situation", &word, on).ok_or("map/MAP.md has no situation line")?).map_err(io_error)
+                write_in(map, &file, &set_in_list(&text, "situation", &word, on).ok_or("map/MAP.md has no situation line")?).map_err(io_error)
             }
             Action::Skip { phase, reason } => {
                 let file = map.join(&phase).join("_phase.md");
                 only_a_skip(&file)?;
-                fs::create_dir_all(map.join(&phase)).map_err(io_error)?;
-                fs::write(file, format!("---\nstatus: skipped\n---\n\n{reason}\n")).map_err(io_error)
+                write_in(map, &file, &format!("---\nstatus: skipped\n---\n\n{reason}\n")).map_err(io_error)
             }
             Action::Unskip { phase } => {
                 let file = map.join(&phase).join("_phase.md");
@@ -108,10 +108,10 @@ impl Action {
                 if file.exists() { fs::remove_file(file).map_err(io_error) } else { Ok(()) }
             }
             Action::Phase { title, after, about } => {
-                create_new(&map.join(slug(&title)).join("_phase.md"), &format!("---\ntitle: {title}\nafter: {after}\n---\n\n{about}"))
+                create_new(map, &map.join(slug(&title)).join("_phase.md"), &format!("---\ntitle: {title}\nafter: {after}\n---\n\n{about}"))
             }
             Action::Step { title, phase } => {
-                create_new(&map.join(&phase).join(format!("{}.md", slug(&title))), &format!("---\ntitle: {title}\nstatus: not-started\n---\n\n## Decision\n\n"))
+                create_new(map, &map.join(&phase).join(format!("{}.md", slug(&title))), &format!("---\ntitle: {title}\nstatus: not-started\n---\n\n## Decision\n\n"))
             }
         }
     }
@@ -140,12 +140,11 @@ fn only_a_skip(file: &Path) -> Result<(), String> {
     }
 }
 
-fn create_new(file: &Path, text: &str) -> Result<(), String> {
+fn create_new(map: &Path, file: &Path, text: &str) -> Result<(), String> {
     if file.exists() {
         return Err("already in the map".into());
     }
-    fs::create_dir_all(file.parent().unwrap_or(file)).map_err(io_error)?;
-    fs::write(file, text).map_err(io_error)
+    write_in(map, file, text).map_err(io_error)
 }
 
 fn bad_request() -> String {

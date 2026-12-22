@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 const REPO: &str = "https://github.com/seifelesllamseif/nomiss";
-const RAW: &str = "https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/packaging";
+const RAW: &str = "https://raw.githubusercontent.com/seifelesllamseif/nomiss";
 
 #[derive(Debug, PartialEq)]
 pub enum Channel {
@@ -78,13 +78,13 @@ impl Channel {
             Channel::Nix => Update::Tell("nix profile upgrade --all, or update the flake input that pins nomiss".into()),
             Channel::Npx => Update::Tell("nothing to update: npx nomiss@latest, bunx nomiss@latest and pnpm dlx nomiss@latest fetch the newest each time".into()),
             Channel::Installer(dir) if cfg!(windows) => Update::Tell(format!(
-                "in PowerShell: $env:NOMISS_INSTALL_DIR = \"{}\"; irm {RAW}/install.ps1 | iex",
+                "in PowerShell: $env:NOMISS_INSTALL_DIR = \"{}\"; irm {RAW}/v{latest}/packaging/install.ps1 | iex",
                 dir.display()
             )),
             Channel::Installer(dir) => Update::Run(vec![
                 "sh".into(),
                 "-c".into(),
-                format!("curl -fsSL {RAW}/install.sh | NOMISS_INSTALL_DIR=\"$0\" sh"),
+                format!("curl -fsSL {RAW}/v{latest}/packaging/install.sh | NOMISS_INSTALL_DIR=\"$0\" sh"),
                 dir.display().to_string(),
             ]),
         }

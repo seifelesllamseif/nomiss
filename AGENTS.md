@@ -64,6 +64,9 @@ map, keeping it current around every task, and what to check before a release.
   stays under 20 KB (`tests/skill.rs`).
 - Never lose what a user wrote. A file nomiss edits keeps its encoding, line
   endings and every line it does not own; one it cannot read is left alone.
+- The project may be a stranger's repository. Write its files with
+  `helpers::fs::write_in`, which follows no link out of it, and run git through
+  `helpers::git`, which switches off the settings that could mislead it.
 - A change a user would notice gets a line in `CHANGELOG.md`, under the next
   version, in plain words with a bold lead. The GitHub release and the map's
   update list show it; `cargo test` fails if the version in `Cargo.toml` has no

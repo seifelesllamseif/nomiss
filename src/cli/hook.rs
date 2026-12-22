@@ -2,6 +2,7 @@
 //! go on, once. One command serves every host's stop event; only where it is configured and the shape of the
 //! answer differ. Opt-in (`nomiss init --agents`): the git pre-commit hook and CI cover every agent without it.
 use crate::check::turn;
+use crate::helpers::fs::write_in;
 use crate::helpers::path::user_home;
 use crate::store::{Blueprint, Project};
 use serde_json::{Value, json};
@@ -77,8 +78,7 @@ pub fn install(dir: &Path) -> io::Result<()> {
         list.push(entry);
         let eol = if text.contains("\r\n") { "\r\n" } else { "\n" };
         let out = serde_json::to_string_pretty(&Value::Object(config)).unwrap_or_default().replace('\n', eol) + eol;
-        fs::create_dir_all(dir.join(&folder))?;
-        fs::write(&path, out)?;
+        write_in(dir, &path, &out)?;
         println!("{shown} now runs the nomiss stop hook");
     }
     Ok(())

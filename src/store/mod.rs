@@ -4,7 +4,7 @@ pub mod project;
 pub use blueprint::Blueprint;
 pub use project::{ASK, DESCRIBE_ME, Project};
 
-use crate::helpers::fs::{files, names};
+use crate::helpers::fs::{files, names, stays_in};
 use crate::model::Document;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -23,7 +23,7 @@ fn is_step_file(path: &str) -> bool {
 fn load_phases(dir: &Path) -> Steps {
     names(dir).into_iter().filter_map(|name| {
         let file = dir.join(&name).join("_phase.md");
-        file.exists().then(|| (name, Document::load(&file)))
+        stays_in(dir, &file).then(|| (name, Document::load(&file)))
     }).collect()
 }
 

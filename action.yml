@@ -6,7 +6,7 @@ branding:
 
 inputs:
   version:
-    description: nomiss version to run, such as 0.2.9. Defaults to the version of this action's tag, or the latest release.
+    description: nomiss version to run, such as 0.2.9. Defaults to the version of the tag or commit this action is pinned to, or the latest release.
     default: ""
   release:
     description: "Set to true to check before a release: it also fails until every key step up to deployment is settled."
@@ -24,6 +24,10 @@ runs:
         set -eu
         version="$VERSION"
         case "$ACTION_REF" in v[0-9]*) version="${version:-$ACTION_REF}" ;; esac
+        # Pinned to a commit: the nomiss of that commit, not the newest one.
+        if [ -z "$version" ] && [[ "$ACTION_REF" =~ ^[0-9a-f]{40}$ ]]; then
+          version="$(awk -F'"' '/^version = / { print $2; exit }' "$GITHUB_ACTION_PATH/Cargo.toml")"
+        fi
         NOMISS_VERSION="$version" NOMISS_INSTALL_DIR="$RUNNER_TEMP/nomiss" sh "$GITHUB_ACTION_PATH/packaging/install.sh"
         echo "$RUNNER_TEMP/nomiss" >> "$GITHUB_PATH"
 

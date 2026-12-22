@@ -152,7 +152,7 @@ fn followed(project: &Project) -> Vec<(String, Vec<String>, bool)> {
 /// For the commit hook: done steps whose files this commit changes while their step file is not in it, as
 /// "id: file, file".
 pub fn staged(project: &Project) -> Vec<String> {
-    let files: Vec<String> = crate::helpers::git::output(&project.dir, &["-c", "core.quotePath=false", "diff", "--cached", "--name-only", "--relative"])
+    let files: Vec<String> = crate::helpers::git::output(&project.dir, &["diff", "--cached", "--name-only", "--relative"])
         .unwrap_or_default().lines().map(str::to_string).collect();
     followed(project).into_iter().filter(|(id, _, _)| !files.contains(&format!("map/{id}.md"))).filter_map(|(id, paths, _)| {
         let hit: Vec<&str> = files.iter().filter(|f| !f.starts_with("map/") && paths.iter().any(|p| changed::under(f, changed::normal(p)))).map(String::as_str).collect();
@@ -164,7 +164,7 @@ pub fn staged(project: &Project) -> Vec<String> {
 /// (commits after it are this session's); without it only uncommitted work counts. Older backlog is left to
 /// `check`, so a stop is never held up by work this session did not touch.
 pub fn turn(blueprint: &Blueprint, project: &Project, since: Option<std::time::SystemTime>) -> Vec<String> {
-    let git = |args: &[&str]| crate::helpers::git::output(&project.dir, &[&["-c", "core.quotePath=false"][..], args].concat()).unwrap_or_default();
+    let git = |args: &[&str]| crate::helpers::git::output(&project.dir, args).unwrap_or_default();
     let mut files: BTreeSet<String> = git(&["diff", "--name-only", "--relative", "HEAD"]).lines()
         .chain(git(&["ls-files", "--others", "--exclude-standard"]).lines()).map(str::to_string).collect();
     if let Some(start) = since.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()) {

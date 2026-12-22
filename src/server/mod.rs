@@ -18,7 +18,7 @@ pub fn serve(project: PathBuf, port: u16) -> ! {
     let address = listener.local_addr().map_or(port, |a| a.port());
     println!("nomiss map for {}: http://127.0.0.1:{address}  (live)", basename(&project));
     let clients: Clients = Arc::default();
-    let watched = watch::Watched { map: project.join("map"), blueprint: assets::home().join("blueprint"), activity: crate::activity::file(&project) };
+    let watched = watch::Watched { map: project.join("map"), blueprint: assets::home().join("blueprint"), activity: crate::activity::file(&project).unwrap_or_default() };
     watch::start(watched, clients.clone());
     for stream in listener.incoming().flatten() {
         let (project, clients) = (project.clone(), clients.clone());

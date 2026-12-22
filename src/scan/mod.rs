@@ -68,7 +68,7 @@ pub fn features() -> Vec<&'static str> {
 
 /// None outside git: its file list is what leaves out installed and generated code.
 pub fn scan(dir: &Path) -> Option<Scan> {
-    let list = git::output(dir, &["-c", "core.quotePath=false", "ls-files", "--cached", "--others", "--exclude-standard"])?;
+    let list = git::output(dir, &["ls-files", "--cached", "--others", "--exclude-standard"])?;
     let own: Vec<&str> = list.lines().filter(|file| !re!(ASIDE).is_match(file)).collect();
     let mut out = Scan { people: people(dir), ..Scan::default() };
     let mut names: Vec<(String, &str)> = Vec::new();
@@ -116,7 +116,7 @@ impl Scan {
 /// One search of the source for the text of every sign not found yet.
 fn in_code(dir: &Path, out: &mut Scan) {
     let left: Vec<&Sign> = SIGNS.iter().filter(|sign| !out.list(sign.is_type).iter().any(|found| found.word == sign.word)).collect();
-    let mut args = vec!["-c", "core.quotePath=false", "grep", "--untracked", "-IFo"];
+    let mut args = vec!["grep", "--untracked", "-IFo"];
     args.extend(left.iter().flat_map(|sign| &sign.code).flat_map(|text| ["-e", text]));
     args.push("--");
     args.extend(SOURCE);

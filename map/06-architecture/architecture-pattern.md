@@ -18,4 +18,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 
 ## Notes
 
-- Still holds after 0.2.26: `--release` is a flag on check in the same binary, and action.yml passes it through with a `release` input. The page's rebuild and action.yml's new description change no boundary. `src/scan/` is a new area: it reads a project's code for what it ships and does, and both `nomiss scan` and `check` use it.
+- Still holds after 0.2.26: `--release` is a flag on check in the same binary, and action.yml passes it through with a `release` input. The page's rebuilds change no boundary, nor does action.yml picking the version of the commit it is pinned to. `src/scan/` is a new area: it reads a project's code for what it ships and does, and both `nomiss scan` and `check` use it.

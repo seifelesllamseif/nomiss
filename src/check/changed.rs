@@ -15,7 +15,7 @@ pub fn changed(dir: &Path, steps: &[(String, Vec<String>, bool)]) -> Vec<String>
     if steps.is_empty() {
         return Vec::new();
     }
-    let log = |args: &[&str]| git::output(dir, &[&["-c", "core.quotePath=false", "--literal-pathspecs"], args].concat());
+    let log = |args: &[&str]| git::output(dir, &[&["--literal-pathspecs"], args].concat());
     // Ask git only about the paths some step follows: on a big repo that is the difference between seconds and
     // a fraction of one. A step watching the whole project (`.`) needs everything.
     let mut followed: Vec<&str> = steps.iter().flat_map(|(_, paths, _)| paths.iter().map(|p| normal(p))).collect();

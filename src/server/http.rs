@@ -58,14 +58,19 @@ impl Request {
         Ok(Some(body))
     }
 
+    pub fn is_local(&self) -> bool {
+        re!(r"^(127\.0\.0\.1|localhost)(:[0-9]+)?$").is_match(self.header("host").unwrap_or(""))
+    }
+
     pub fn is_from_this_page(&self) -> bool {
-        let host = self.header("host").unwrap_or("");
-        let local = re!(r"^(127\.0\.0\.1|localhost)(:[0-9]+)?$").is_match(host);
-        let same_origin = self.header("origin").is_none_or(|origin| origin == format!("http://{host}"));
-        let json = self.header("content-type").is_some_and(|c| c.starts_with("application/json"));
-        local && same_origin && json
+        let same_origin = self.header("origin").is_none_or(|origin| origin.strip_prefix("http://") == self.header("host"));
+        same_origin && self.header("content-type").is_some_and(|c| c.starts_with("application/json"))
     }
 }
+
+/// Who may show the map in a frame: a page on this computer, or an editor's own browser. A website could lay a button
+/// of its own over one of the map's.
+const FRAMED_BY: &str = "frame-ancestors 'self' http://localhost:* http://127.0.0.1:* vscode-file: vscode-webview:";
 
 pub fn respond(stream: &mut TcpStream, code: u16, content_type: Option<&str>, body: &str) -> io::Result<()> {
     let reason = match code {
@@ -76,7 +81,7 @@ pub fn respond(stream: &mut TcpStream, code: u16, content_type: Option<&str>, bo
         404 => "Not Found",
         _ => "Internal Server Error",
     };
-    let typed = content_type.map_or(String::new(), |t| format!("Content-Type: {t}\r\nCache-Control: no-store\r\n"));
+    let typed = content_type.map_or(String::new(), |t| format!("Content-Type: {t}\r\nCache-Control: no-store\r\nContent-Security-Policy: {FRAMED_BY}\r\n"));
     write!(stream, "HTTP/1.1 {code} {reason}\r\n{typed}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
 }
 

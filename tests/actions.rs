@@ -47,3 +47,18 @@ fn a_situation_switch_changes_that_list_and_nothing_else() {
     assert_eq!(turn("---\nsituation:\n---\n", "money", true).unwrap(), "---\nsituation:[money]\n---\n");
     assert!(turn("---\nstage: 8\n---\n\nsituation: [users]\n", "team", true).is_err());
 }
+
+#[cfg(unix)]
+#[test]
+fn the_page_writes_nothing_through_a_link_that_leaves_the_map() {
+    let yours = tree(&[("notes.md", "mine\n")]);
+    let map = tree(&[("map/MAP.md", "")]).join("map");
+    fs::create_dir(map.join("08-implementation")).unwrap();
+    std::os::unix::fs::symlink(yours.join("notes.md"), map.join("08-implementation/api.md")).unwrap();
+    std::os::unix::fs::symlink(&yours, map.join("13-growth")).unwrap();
+    assert!(Action::Note { id: "08-implementation/api".into(), note: "x".into() }.apply(&map).is_err());
+    assert!(Action::Step { title: "Planted".into(), phase: "13-growth".into() }.apply(&map).is_err());
+    assert!(skip("13-growth").apply(&map).is_err());
+    assert_eq!(fs::read_dir(&yours).unwrap().count(), 1);
+    assert_eq!(fs::read_to_string(yours.join("notes.md")).unwrap(), "mine\n");
+}

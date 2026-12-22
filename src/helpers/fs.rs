@@ -1,6 +1,6 @@
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub fn read(path: &Path) -> String {
     fs::read(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).unwrap_or_default()
@@ -23,12 +23,54 @@ fn collect(root: &Path, rel: &str, out: &mut Vec<String>) {
     for entry in fs::read_dir(root.join(rel)).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         let path = if rel.is_empty() { name } else { format!("{rel}/{name}") };
-        if entry.file_type().is_ok_and(|t| t.is_dir()) {
+        let kind = entry.file_type().ok();
+        if kind.is_some_and(|k| k.is_dir()) {
             collect(root, &path, out);
-        } else {
+        } else if !kind.is_some_and(|k| k.is_symlink()) || stays_in(root, &entry.path()) {
             out.push(path);
         }
     }
+}
+
+/// Whether `path` exists and, links followed, lies in `root`. A cloned repository can hold a link to any file of yours.
+pub fn stays_in(root: &Path, path: &Path) -> bool {
+    let Ok(root) = root.canonicalize() else { return path.exists() }; // some Windows drives resolve no paths, and hold no links
+    path.canonicalize().is_ok_and(|path| path.starts_with(root))
+}
+
+/// Writes a file that belongs in `root`, making its folders. Refused when a link leads it out of `root`.
+pub fn write_in(root: &Path, file: &Path, text: &str) -> io::Result<()> {
+    fs::create_dir_all(root)?;
+    let there = file.ancestors().find(|path| fs::symlink_metadata(path).is_ok()).unwrap_or(file);
+    if !stays_in(root, there) {
+        return Err(io::Error::other(format!("{} is a link to somewhere else; nomiss writes only in {}", there.display(), root.display())));
+    }
+    fs::create_dir_all(file.parent().unwrap_or(root))?;
+    fs::write(file, text)
+}
+
+/// A folder of this user's own in the system's temp folder, which other accounts may share: one of them could read what
+/// is in it, or have made it first with a link in it to a file of yours. Then it is refused.
+#[cfg(unix)]
+pub fn own_temp(name: &str) -> io::Result<PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+    // Linux shares /tmp and has /proc; macOS gives each user a temp folder.
+    let me = fs::metadata("/proc/self").map(|m| m.uid()).ok();
+    let dir = std::env::temp_dir().join(me.map_or(name.to_string(), |me| format!("{name}-{me}")));
+    fs::DirBuilder::new().mode(0o700).create(&dir).or_else(|error| if error.kind() == io::ErrorKind::AlreadyExists { Ok(()) } else { Err(error) })?;
+    let made = fs::symlink_metadata(&dir)?;
+    if made.is_dir() && made.mode() & 0o022 == 0 && me.is_none_or(|me| me == made.uid()) {
+        // One an older nomiss made can be read by everyone.
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).map(|()| dir)
+    } else {
+        Err(io::Error::other(format!("other accounts can write in {}; delete it and run this again", dir.display())))
+    }
+}
+
+#[cfg(windows)]
+pub fn own_temp(name: &str) -> io::Result<PathBuf> {
+    let dir = std::env::temp_dir().join(name);
+    fs::create_dir_all(&dir).map(|()| dir)
 }
 
 #[cfg(unix)]

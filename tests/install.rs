@@ -30,6 +30,8 @@ fn each_channel_updates_its_own_way() {
     assert!(run(Channel::Cargo).contains("--tag v0.3.0"));
     assert!(run(Channel::Npx).starts_with("tell: nothing to update"));
     assert!(run(Channel::Nix).starts_with("tell: "));
+    // The script of that release: a change on main reaches nobody before it is released.
+    assert!(run(Channel::Installer(PathBuf::from("/x"))).contains("/v0.3.0/packaging/install."));
 }
 
 #[test]

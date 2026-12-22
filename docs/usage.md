@@ -129,7 +129,9 @@ agent (or you) changes a node. The node you had open stays open. Port 6420, or
 the next free one: `serve` says which map or program holds a busy port, and a
 second `serve` for a map already open gives that link and exits. Choose another any time with `--port 7000`, or set
 `NOMISS_PORT` in your shell profile to change the default. Stop it with the power
-button at the top right of the page, or Ctrl-C.
+button at the top right of the page, or Ctrl-C. The page answers only on your
+computer and has no login, so on one with several accounts the others can open it
+while it runs.
 
 The page also shows who is working. The skill has each agent run `nomiss
 working <step> --as <name>` when it starts a step and `--done` when it ends;
@@ -140,7 +142,8 @@ the list of agents with the steps edited lately, even ones no agent reported.
 A step file that changes with no agent reporting it still shows work on the
 map: as the one agent at work, if only one is, otherwise as "someone", until
 an agent reports done or two quiet minutes pass.
-Reports live in the system's temp folder, one file per project, never in git.
+Reports live in a private folder in the system's temp folder, one file per
+project, never in git.
 
 Under each phase, a line such as "4 not yet" opens the steps that wait until the
 project grows. Click the project's name at the top left for its overview: the
@@ -314,8 +317,8 @@ jobs:
       - uses: seifelesllamseif/nomiss@v0.2.25
 ```
 
-The tag pins the nomiss version too; use a newer release tag to move up, or
-set `with: version:`. Where a run guards a release (a pull request into your
+The tag pins the nomiss version too, and so does a commit (from v0.2.26); use a
+newer one to move up, or set `with: version:`. Where a run guards a release (a pull request into your
 production branch, a deploy workflow), add `with: release: true` (from v0.2.26)
 to run `nomiss check --release`. It fetches the full history itself, since
 evidence can name a commit or another branch. Linux and macOS runners.

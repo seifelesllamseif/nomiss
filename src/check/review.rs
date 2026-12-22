@@ -7,14 +7,17 @@ use crate::model::Document;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+/// A patch as git itself writes it, not as a diff tool of the reader's shows it.
+const PATCH: [&str; 4] = ["--unified=0", "--relative", "--no-ext-diff", "--no-textconv"];
+
 /// Per file, the lines a change added.
 type Added = BTreeMap<String, Vec<String>>;
 
 /// `steps` pairs each decided step with its status and its Done when lines.
 pub fn unreviewed(dir: &Path, steps: &[(&String, &Document, Vec<String>)]) -> Vec<String> {
-    let git = |args: &[&str]| git::output(dir, &[&["-c", "core.quotePath=false", "--literal-pathspecs"], args].concat());
+    let git = |args: &[&str]| git::output(dir, &[&["--literal-pathspecs"], args].concat());
     let decided = git(&HISTORY).map(|log| decisions(&log)).unwrap_or_default();
-    let dirty = git(&["diff", "--unified=0", "--relative", "HEAD", "--", "map"]).map(|d| added(&d)).unwrap_or_default();
+    let dirty = git(&[&["diff"], &PATCH[..], &["HEAD", "--", "map"]].concat()).map(|d| added(&d)).unwrap_or_default();
     let mut shown: BTreeMap<String, (BTreeSet<String>, Added)> = BTreeMap::new();
     let mut out = Vec::new();
     for (id, step, done_when) in steps {
@@ -64,7 +67,7 @@ pub fn unreviewed(dir: &Path, steps: &[(&String, &Document, Vec<String>)]) -> Ve
                     let later = git(&["log", "--format=%x00%H", "--name-status", "--relative", &range, "--", "map"]).map(|log| {
                         commits(&log).into_iter().flat_map(|(_, lines)| lines).filter(|l| !l.starts_with("R100")).filter_map(|l| l.rsplit('\t').next().map(str::to_string)).collect()
                     }).unwrap_or_default();
-                    let files = git(&["show", "--format=", "--unified=0", "--cc", "--relative", commit, "--", "map"]).map(|d| added(&d)).unwrap_or_default();
+                    let files = git(&[&["show", "--format=", "--cc"], &PATCH[..], &[commit, "--", "map"]].concat()).map(|d| added(&d)).unwrap_or_default();
                     (later, files)
                 });
                 Some(if later.contains(&file) { None } else { files.get(then) })

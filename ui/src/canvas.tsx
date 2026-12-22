@@ -104,13 +104,18 @@ export function zoomTo(id: string | null) {
 
 export function reveal(id: string) {
   const el = card(id) ?? col(id)
-  if (!el || !viewport.canvas) return
+  if (el) show(el, true)
+}
+
+/** Moves the view when `el` is not inside the part of it the panels leave free. */
+function show(el: Element, anim = false) {
+  if (!viewport.canvas) return
   const r = el.getBoundingClientRect(), a = area(), m = 24
   const inside = r.left > a.x + m && r.right < a.x + a.w - m && r.top > a.y + m && r.bottom < a.y + a.h - m
   if (inside) return
   viewport.x += a.x + a.w / 2 - (r.left + r.width / 2)
   viewport.y += a.y + a.h / 2 - (r.top + Math.min(r.height, a.h - 2 * m) / 2)
-  apply(true)
+  apply(anim)
 }
 
 export function goHere() {
@@ -188,6 +193,17 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
     const onCanvas = (e: KeyboardEvent) => e.target === document.body || (e.target instanceof Element && !!e.target.closest("[data-hit]"))
     const kd = (e: KeyboardEvent) => { if (e.code === "Space" && !typing(e) && onCanvas(e)) { e.preventDefault(); if (!e.repeat) setSpace(true) } }
     const ku = (e: KeyboardEvent) => { if (e.code === "Space") { if (onCanvas(e)) e.preventDefault(); setSpace(false) } }
+    // Tab reaches cards that are out of view or under a panel: move the view to them.
+    const focus = (e: FocusEvent) => { if (e.target instanceof Element && e.target.matches(":focus-visible")) show(e.target) }
+    // The browser's own search scrolls the canvas to what it finds: that is a move of the view too.
+    const scroll = () => {
+      viewport.x -= el.scrollLeft
+      viewport.y -= el.scrollTop
+      el.scrollTo(0, 0)
+      apply()
+    }
+    el.addEventListener("focusin", focus)
+    el.addEventListener("scroll", scroll)
     el.addEventListener("wheel", wheel, { passive: false })
     el.addEventListener("pointerdown", down)
     el.addEventListener("pointermove", move)
@@ -196,6 +212,8 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
     addEventListener("keydown", kd)
     addEventListener("keyup", ku)
     return () => {
+      el.removeEventListener("focusin", focus)
+      el.removeEventListener("scroll", scroll)
       el.removeEventListener("wheel", wheel)
       el.removeEventListener("pointerdown", down)
       el.removeEventListener("pointermove", move)

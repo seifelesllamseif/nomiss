@@ -24,6 +24,16 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
 - the skill in `skills/nomiss/`, where its instructions could lead an agent to do
   something unsafe
 
+## Known limits
+
+- The live page has no login. Another account on the same computer can open it
+  while it runs, and change the map from it.
+- `checksums.txt` is part of the release it describes. It catches a damaged
+  download, not a release someone replaced.
+- A folder copied together with its `.git` can name a program (a clean filter)
+  that git runs on its files. nomiss runs git there, as your editor or shell may.
+  A clone brings no such settings.
+
 ## What nomiss contacts
 
 It sends no telemetry. It goes online only for these:
@@ -32,4 +42,9 @@ It sends no telemetry. It goes online only for these:
   social sites it checks a handle on.
 - `nomiss update`, `nomiss self check` and the update check on the live page:
   GitHub, for the latest release tag and the changelog.
+- The map page of a project on GitHub: GitHub, for the pictures of people whose
+  commits use its no-reply address. It sends their username, never an email.
 - The install scripts: GitHub, for the release files and their checksums.
+
+The skill also has your agent read the newest list of tools for a step from this
+repository on GitHub, when a step needs one picked.

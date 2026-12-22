@@ -15,6 +15,10 @@ const LIVE_RELOAD: &str = r#"<script>window.NOMISS_WRITE = true; new EventSource
 
 pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::Result<()> {
     let Some(request) = Request::read(&mut stream)? else { return Ok(()) };
+    // A website can point its own name at this computer and read whatever answers to it: answer only to ours.
+    if !request.is_local() {
+        return respond(&mut stream, 403, Some("text/plain"), "nomiss answers only at 127.0.0.1 and localhost");
+    }
     if request.url == "/events" {
         open_event_stream(&mut stream)?;
         clients.lock().unwrap().push(stream);

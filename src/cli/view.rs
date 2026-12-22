@@ -1,16 +1,18 @@
+use crate::helpers::fs::own_temp;
 use crate::helpers::path::basename;
 use crate::page::{build, render};
 use crate::store::{Blueprint, Project};
-use std::env;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
 
 pub fn page(dir: &Path) -> i32 {
-    let out = env::temp_dir().join(format!("nomiss-{}.html", basename(dir)));
-    let written = render(&data_for(dir), "").and_then(|html| fs::write(&out, html));
+    let written = own_temp("nomiss-view").and_then(|folder| {
+        let out = folder.join(format!("{}.html", basename(dir)));
+        fs::write(&out, render(&data_for(dir), "")?).map(|()| out)
+    });
     match written {
-        Ok(()) => {
+        Ok(out) => {
             println!("{}", out.display());
             0
         }
