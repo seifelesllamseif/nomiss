@@ -1,3 +1,4 @@
+use crate::helpers::git;
 use crate::scan::{Found, features, scan};
 use std::path::Path;
 
@@ -40,7 +41,8 @@ pub fn run(dir: &Path) -> i32 {
         let unseen: Vec<&str> = features().into_iter().filter(|word| !found.features.iter().any(|f| f.word == *word)).chain(["user-content"]).collect();
         println!("  Not seen, which is not proof: {}. Look for yourself.", unseen.join(", "));
     } else {
-        println!("THE CODE: not read, this folder is not in a git repository. Look for yourself what it ships and does.");
+        let why = if git::unreadable(dir) { "git cannot read this repository (git status here says why)" } else { "this folder is not in a git repository" };
+        println!("THE CODE: not read, {why}. Look for yourself what it ships and does.");
     }
     println!("\nASK THE USER now what they have not told you yet, before you write any step: the answers decide which steps count. One at a time, with the choices as they are. No question prompt? Send them all as your reply and stop there\n{QUESTIONS}");
     if !team { println!("{TEAM}") }

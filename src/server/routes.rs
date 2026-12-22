@@ -4,6 +4,7 @@ use super::watch::Clients;
 use crate::activity;
 use crate::assets;
 use crate::helpers::clock::now_ms;
+use crate::page::markdown::escape;
 use crate::page::{build, render};
 use crate::store::{Blueprint, Project};
 use serde_json::Value;
@@ -11,7 +12,8 @@ use std::io::{self, Write};
 use std::net::TcpStream;
 use std::path::Path;
 
-const LIVE_RELOAD: &str = r#"<script>window.NOMISS_WRITE = true; new EventSource("/events").onmessage = (e) => e.data === "change" ? location.reload() : dispatchEvent(new Event("nomiss-activity"));</script>"#;
+/// The page's line to this server: it hears that the map changed, and that the server is gone.
+const LIVE: &str = r#"<script>window.NOMISS_LIVE = new EventSource("/events")</script>"#;
 
 pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::Result<()> {
     let Some(request) = Request::read(&mut stream)? else { return Ok(()) };
@@ -38,7 +40,7 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
         return write(stream, &request, &kind, project);
     }
     if request.url != "/" && !request.url.starts_with("/?") {
-        return respond(&mut stream, 404, None, "");
+        return apology(&mut stream, 404, "nomiss has no page here.", "Open the map");
     }
     page(stream, project)
 }
@@ -91,8 +93,13 @@ fn stop(mut stream: TcpStream) -> io::Result<()> {
 
 fn page(mut stream: TcpStream, project: &Path) -> io::Result<()> {
     let data = build(&Blueprint::installed(), Some(&Project::load(project)));
-    match render(&data, LIVE_RELOAD) {
+    match render(&data, LIVE) {
         Ok(html) => respond(&mut stream, 200, Some("text/html; charset=utf-8"), &html),
-        Err(error) => respond(&mut stream, 500, Some("text/plain"), &format!("Could not read the map: {error}")),
+        Err(error) => apology(&mut stream, 500, &format!("The map could not be shown: {}.", escape(&error.to_string())), "Try again"),
     }
+}
+
+/// A page of our own where there is no map to show, with a way back to it.
+fn apology(stream: &mut TcpStream, code: u16, why: &str, back: &str) -> io::Result<()> {
+    respond(stream, code, Some("text/html; charset=utf-8"), &format!(r#"<title>nomiss</title><meta name="color-scheme" content="light dark"><p>{why} <a href="/">{back}</a></p>"#))
 }

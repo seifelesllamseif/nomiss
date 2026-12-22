@@ -42,6 +42,9 @@ fn only_a_page_opened_on_this_computer_reads_or_changes_the_map() {
         assert_eq!(ask(&format!("GET {path} HTTP/1.1"), &[&host], ""), 200, "{path}");
     }
 
+    let lost = reply("GET /nowhere HTTP/1.1", &[&host], "");
+    assert!(lost.starts_with("HTTP/1.1 404 ") && lost.contains(r#"<a href="/">"#), "{lost}");
+
     // A website that shows the map in a frame could lay its own button over one of the map's.
     assert!(reply("GET / HTTP/1.1", &[&host], "").split("\r\n\r\n").next().unwrap().contains("Content-Security-Policy: frame-ancestors 'self' "));
 

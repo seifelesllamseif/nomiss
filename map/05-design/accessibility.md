@@ -11,10 +11,12 @@ The map page aims at WCAG 2.2 AA. It is built on accessible primitives; the canv
 
 - Confirm with the user that WCAG 2.2 AA is the target.
 - A screen reader pass through the main flow announces every control with a sensible name and role: not done.
-- Every core flow can be completed by keyboard alone, with focus always visible: still to try are writing a note, skipping a phase and exporting (09-quality/accessibility-testing).
 
 ## Evidence
 
 - ui/src/canvas.tsx
 - ui/src/index.css
 - ui/package.json
+- ui/check.mjs
+- Holds: Every core flow can be completed by keyboard alone, with focus always visible. Checked: ui/check.mjs tabs through the map with every focused card in view and outlined, and through each dialog; dictating a note, skipping a phase and exporting were done by keyboard in Chrome on 2026-12-22.
+- Holds: An automated scan shows no serious issues on the core pages. Checked: axe-core in ui/check.mjs, on every main screen in light and dark (09-quality/accessibility-testing).

@@ -140,7 +140,20 @@ export const links = (s: Step) => [
 
 export const linkTo = (id: string) => location.origin + location.pathname + location.search + "#" + id
 
-export const canWrite = !!(window as { NOMISS_WRITE?: boolean }).NOMISS_WRITE
+/** The line to `nomiss serve`. An exported page has none, and cannot write. */
+export const server = (window as { NOMISS_LIVE?: EventSource }).NOMISS_LIVE
+export const canWrite = !!server
+
+// A text field is on the page only while someone writes in it, and the note box is busy while it holds words: a
+// reload would lose them, so it waits.
+const WRITING = "form, textarea, input:not([type=checkbox]), .plvoice[data-busy]"
+let waits = 0
+export const reload = () => {
+  clearTimeout(waits)
+  if (document.querySelector(WRITING)) waits = window.setTimeout(reload, 500)
+  else location.reload()
+}
+
 export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "stop" | "update", body: Record<string, unknown>) {
   const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   if (!r.ok) throw new Error(await r.text())

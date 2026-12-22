@@ -16,4 +16,4 @@ Eight researchers took one angle each (books, agent workflows, public checklists
 ## Evidence
 
 - docs/prior-art.md
-- Holds: Recurring complaints are written down with what the product will do about them. Checked: docs/prior-art.md:151-162: incidents, stale specs and release-list complaints, with :161-162 saying each is a step nomiss names (backups, production access, authorization); stale records map to `check`'s changed report (docs/usage.md:150-158).
+- Holds: Recurring complaints are written down with what the product will do about them. Checked: docs/prior-art.md:151-162: incidents, stale specs and release-list complaints, with :161-162 saying each is a step nomiss names (backups, production access, authorization); stale records map to `check`'s changed report (docs/usage.md, What check reports).

@@ -52,7 +52,8 @@ pub fn start(watched: Watched, clients: Clients) {
             if tick % PING_EVERY == 0 {
                 notify(&clients, ":");
             }
-            // ponytail: no page open, no watching; edits made meanwhile are not listed as edited lately.
+            // ponytail: no page open, no watching. Edits made meanwhile are not listed as edited lately, and one made
+            // in the moment the first page opens shows with the next.
             if clients.lock().unwrap().is_empty() {
                 idle = true;
                 continue;

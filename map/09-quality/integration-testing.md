@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-Tests run the commands against map folders and small git repositories built on disk, and against the running server: init, scan, check, the live page, actions, unpack, install.
+Tests run the commands against map folders and small git repositories built on disk, and against the running server: init, scan, check, the live page, actions, unpack, install. The page itself is opened in Chrome on a running server (ui/check.mjs).
 
 ## Evidence
 
@@ -15,10 +15,11 @@ Tests run the commands against map folders and small git repositories built on d
 - tests/actions.rs
 - tests/server.rs
 - tests/unpack.rs
+- ui/check.mjs
 - Holds: CI builds a fresh database from the migrations and runs the integration tests on every pull request. Checked: nomiss has no database or migrations (map/MAP.md `features: []`, no migrations folder), so the database half is vacuous; .github/workflows/ci.yml runs on pull_request, and its test job runs `cargo test --locked --no-fail-fast`, which runs tests/cli.rs, init.rs, actions.rs, unpack.rs and the rest on Linux, macOS and Windows.
 - Holds: A test proves one user cannot reach another's data on every endpoint that takes an id. Checked: vacuous; nomiss has no accounts or users (map/MAP.md `features: []`), and its only server listens on 127.0.0.1 for the one person running it; tests/server.rs shows a website gets nothing from it.
 - Holds: The tests' configuration names no production database or live key. Checked: there is no database; `grep -rn 'https\?://' tests/*.rs` finds only fixture strings; tests/common/mod.rs builds projects in temp folders; ci.yml's test job uses no secrets.
 
 ## Notes
 
-- Still holds after 0.2.26: tests/cli.rs adds `check_fails_on_unfinished_work_only_before_a_release`, run on map folders on disk like the rest, and tests/scan.rs runs the scan on small repositories, one per thing it has to tell apart. tests/server.rs starts the real server and speaks to it as a website would.
+- Still holds after 0.2.26: tests/cli.rs adds `check_fails_on_unfinished_work_only_before_a_release`, run on map folders on disk like the rest, and tests/scan.rs runs the scan on small repositories, one per thing it has to tell apart. tests/server.rs starts the real server and speaks to it as a website would. The `page` job in ci.yml adds ui/check.mjs, with a project and a server of its own for each check, and uses no secrets either.

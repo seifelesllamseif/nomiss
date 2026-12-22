@@ -47,7 +47,8 @@ map, keeping it current around every task, and what to check before a release.
 - No dates, schedules or durations in a step: estimates and milestones are what a project writes, not numbers the blueprint gives.
 - The tool is Rust, laid out in CONTRIBUTING.md under Code. Run `cargo test` after
   changing it. The page is built from `ui/`: after changing it, run
-  `npm run build` in `ui/` and commit `ui/dist/view.html`.
+  `npm run build` in `ui/` and commit `ui/dist/view.html`, then `cargo build` and
+  `npm run check` in `ui/`, which opens the page in Chrome.
 - After changing the skill's wording (`skills/nomiss/`), run
   `tests/agent/run.sh`: a real agent on small projects, checking the skill
   fires where a map exists or nomiss is asked for, and stays out otherwise.

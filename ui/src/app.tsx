@@ -27,7 +27,7 @@ import { ExportDialog, quickExport, scopeKind } from "@/export"
 import { SettingsDialog } from "@/settings"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
-import { CURRENT, DATA, P, canWrite, changedIn, differsNow, linkTo, stopServer, write, num, outOfScope, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useViewing, viewAt } from "@/data"
+import { CURRENT, DATA, P, canWrite, changedIn, differsNow, linkTo, reload, server, stopServer, write, num, outOfScope, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useViewing, viewAt } from "@/data"
 import { toggleTheme, useDark } from "@/theme"
 
 const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -79,6 +79,22 @@ export function App() {
   const [stopped, setStopped] = useState(false)
   const [asking, setAsking] = useState(false)
   const stop = () => void stopServer().then(() => setStopped(true))
+  useEffect(() => {
+    if (!server) return
+    const project = () => fetch("/project").then((r) => r.text())
+    const mine = project()
+    // Asks until this project's server answers, then loads what changed meanwhile. Another project's map can have
+    // taken the address: what is written here must not end up there.
+    const back = async () => {
+      const same = (await project().catch(() => "")) === (await mine)
+      setStopped(!same)
+      if (same) reload()
+      else setTimeout(back, 2000)
+    }
+    server.onmessage = (e) => (e.data === "change" ? reload() : dispatchEvent(new Event("nomiss-activity")))
+    // Not every browser tries the line again. A server that only started again answers within the half second.
+    server.onerror = () => { server!.close(); setTimeout(back, 500) }
+  }, [])
   const viewing = useViewing()
   const prefs = usePrefs()
   const moved = Object.keys(useLayout()).length > 0
@@ -231,11 +247,11 @@ export function App() {
       <SettingsDialog open={settings} onClose={() => setSettings(false)} />
       {prefs.minimap && <Minimap />}
       {stopped && (
-        <div role="status" className="absolute inset-0 z-50 grid place-items-center bg-background/90 backdrop-blur-sm">
+        <div role="status" className="fixed inset-0 z-60 grid place-items-center bg-background/90 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-2 text-center">
             <Power className="size-5 text-muted-foreground" />
             <p className="text-base font-medium">The server is stopped</p>
-            <p className="text-muted-foreground">Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> to open the map again.</p>
+            <p className="text-muted-foreground">Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> again, and this page goes on where it was.</p>
           </div>
         </div>
       )}
@@ -525,6 +541,7 @@ function Version() {
       return setState("failed")
     }
     // The server starts again on the new version: reload once it answers with it.
+    server!.onerror = null // away for a moment, not stopped
     setState("restarting")
     const since = Date.now()
     // A server too old to know /update answers 404: it is up, so reload.

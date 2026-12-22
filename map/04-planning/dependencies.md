@@ -16,4 +16,4 @@ Outside parties: the code host (repository, CI runners, releases, Marketplace li
 
 - Cargo.toml
 - .github/dependabot.yml
-- Holds: The slow approvals and reviews have been started. Checked: the only approvals nomiss needs are done: the Marketplace listing (docs/usage.md:210) and npm trusted publishing (commit 1911688); releases go out through both (24 tags).
+- Holds: The slow approvals and reviews have been started. Checked: the only approvals nomiss needs are done: the Marketplace listing (docs/usage.md, Check every pull request) and npm trusted publishing (commit 1911688); releases go out through both (24 tags).

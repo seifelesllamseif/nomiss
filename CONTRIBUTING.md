@@ -1,6 +1,6 @@
 # Contributing
 
-The rules for changing this repo, for people and agents alike, are in [AGENTS.md](AGENTS.md) (part B). Before a pull request, `cargo test` and `cargo clippy --all-targets -- -D warnings` pass; after changing the page in `ui/`, run `npm run build` there and commit `ui/dist/view.html`.
+The rules for changing this repo, for people and agents alike, are in [AGENTS.md](AGENTS.md) (part B). Before a pull request, `cargo test` and `cargo clippy --all-targets -- -D warnings` pass; after changing the page in `ui/`, run `npm run build` there and commit `ui/dist/view.html`, then `cargo build` and, in `ui/`, `npm run check`, which opens the page in Chrome: no accessibility failures, everything within reach of the keyboard, nothing someone writes lost.
 
 Every step of every phase has guidance written. The `From experience`
 sections fill from real projects: your agent records each incident or near

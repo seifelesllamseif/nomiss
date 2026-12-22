@@ -115,3 +115,26 @@ fn what_nomiss_keeps_in_the_temp_folder_is_for_this_user_only() {
     assert!(!nomiss(&["working", "01-idea/problem"]).status.success() && !nomiss(&["view"]).status.success());
     assert_eq!(std::fs::metadata(yours.join("notes.txt")).unwrap().size(), 100_000);
 }
+
+/// In a container the folder often belongs to someone else, and git refuses to read it. GIT_TEST_ASSUME_DIFFERENT_OWNER
+/// is git's own way to try that.
+#[test]
+fn a_repository_git_cannot_read_never_passes_the_check() {
+    let dir = tree(&[
+        ("map/MAP.md", &fm("stage: 1\ntypes: [web]\nfeatures: []\nsituation: []", "\n# demo\n\nSells tea.\n")),
+        ("map/mine/_phase.md", &fm("title: Mine\nafter: 01-idea", "")),
+        ("map/mine/cart.md", &fm("status: done", "# Cart\n\n## Decision\nx\n\n## Evidence\n- cart.js\n")),
+        ("cart.js", "a"),
+    ]);
+    let run = |program: &str, args: &[&str], refuse: &str| {
+        let out = std::process::Command::new(program).args(args).env("GIT_TEST_ASSUME_DIFFERENT_OWNER", refuse).current_dir(&dir).output().unwrap();
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let nomiss = |command: &str, refuse: &str| run(env!("CARGO_BIN_EXE_nomiss"), &[command], refuse);
+    let unread = "git cannot read this repository";
+    assert!(!nomiss("check", "0").contains(unread), "a plain folder has no history to miss");
+    run("git", &["init", "-q"], "0");
+    assert!(!nomiss("check", "0").contains(unread));
+    assert!(nomiss("check", "1").contains(unread));
+    assert!(nomiss("scan", "1").contains(unread));
+}

@@ -18,7 +18,7 @@ export function AddPhaseDialog({ open, onClose }: { open: boolean; onClose: () =
     e.preventDefault()
     if (!title.trim()) return
     if (!canWrite) return addPhase(title.trim(), after, about.trim() || undefined)
-    try { await write("phase", { title: title.trim(), after, about }) } catch (err) { setError((err as Error).message) }
+    try { await write("phase", { title: title.trim(), after, about }); onClose() } catch (err) { setError((err as Error).message) }
   }
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>

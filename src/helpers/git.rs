@@ -10,6 +10,11 @@ pub fn has(dir: &Path, object: &str) -> bool {
     output(dir, &["cat-file", "-e", object]).is_some()
 }
 
+/// In a repository git cannot read: it is not installed, or it refuses a folder that belongs to someone else.
+pub fn unreadable(dir: &Path) -> bool {
+    dir.ancestors().any(|d| d.join(".git").exists()) && output(dir, &["rev-parse", "--git-dir"]).is_none()
+}
+
 pub fn github(dir: &Path) -> Option<String> {
     let url = output(dir, &["remote", "get-url", "origin"])?;
     let path = re!(r"github\.com[:/]([^/\s]+/[^/\s]+?)(\.git)?/?\s*$").captures(&url)?[1].to_string();

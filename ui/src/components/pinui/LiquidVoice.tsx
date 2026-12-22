@@ -11,7 +11,10 @@ export type LiquidVoiceProps = {
 
   lang?: string;
 
-  onSend: (text: string) => void;
+  onSend: (text: string) => Promise<void>;
+
+  /** What was heard and not saved, and why: `onSend` failed, or the listening broke off. */
+  onUnsaved: (text: string, why: string) => void;
 
   onCancel?: () => void;
 };
@@ -352,7 +355,7 @@ export default function LiquidVoice(props: LiquidVoiceProps) {
   return <Dictate {...props} Speech={Speech} />;
 }
 
-function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech }: LiquidVoiceProps & { Speech: RecognizerCtor }) {
+function Dictate({ theme = "light", fill = false, lang, onSend, onUnsaved, onCancel, Speech }: LiquidVoiceProps & { Speech: RecognizerCtor }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pillRef = useRef<HTMLDivElement>(null);
@@ -367,8 +370,8 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
   const stopIcoRef = useRef<SVGSVGElement>(null);
   const barRefs = useRef<(HTMLDivElement | null)[]>([]);
   const apiRef = useRef<Api | null>(null);
-  const live = useRef({ theme, lang, onSend, onCancel });
-  live.current = { theme, lang, onSend, onCancel };
+  const live = useRef({ theme, lang, onSend, onUnsaved, onCancel });
+  live.current = { theme, lang, onSend, onUnsaved, onCancel };
   const [status, setStatus] = useState("Ready to dictate a note");
 
   const [heard, setHeard] = useState("");
@@ -588,7 +591,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
         rec = null;
         finished?.();
         finished = null;
-        if (state === "recording") close(false, fatal || "Dictation stopped.");
+        if (state === "recording") unsaved(words(), fatal || "Dictation stopped.");
       };
       rec = r;
       listenedAt = performance.now();
@@ -618,6 +621,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
       }
       const t = ++token;
       state = "recording";
+      setListening(true);
       setStatus("Listening");
       show(mic, false, { duration: 0.16 });
 
@@ -646,6 +650,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
       spinAnim?.stop();
       if (cancelled) live.current.onCancel?.();
       state = "idle";
+      setListening(false);
       [cancel, action, dots, done].forEach((el) => show(el, false, { duration: 0.16 }));
       barIn.forEach((mv) => track(animate(mv, 0, { duration: 0.14 })));
       wait(160).then(() => {
@@ -657,6 +662,11 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
       show(mic, true, { ...SOFT, delay: 0.18 });
       if (hadFocus) mic.focus({ preventScroll: true });
       setStatus(note || "Ready to dictate a note");
+    };
+
+    const unsaved = (text: string, why: string) => {
+      close(false, why);
+      if (text) live.current.onUnsaved(text, why);
     };
 
     const send = async () => {
@@ -692,7 +702,12 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
         close(false, "Nothing was heard.");
         return;
       }
-      live.current.onSend(text);
+      try {
+        await live.current.onSend(text);
+      } catch (error) {
+        return unsaved(text, (error as Error).message);
+      }
+      if (t !== token) return;
       state = "done";
       spinAnim?.stop();
       show(dots, false, { duration: 0.18 });
@@ -791,7 +806,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onCancel, Speech
   }, [theme]);
 
   return (
-    <div ref={rootRef} className="plvoice" data-theme={theme} data-fill={fill || undefined} data-gl={gl}>
+    <div ref={rootRef} className="plvoice" data-theme={theme} data-fill={fill || undefined} data-gl={gl} data-busy={listening || heard ? "" : undefined}>
       <canvas ref={canvasRef} className="plvoice__gl" aria-hidden="true" />
 
       <div ref={pillRef} className="plvoice__pill" role="group" aria-label="Dictate a note">

@@ -107,12 +107,13 @@ export function reveal(id: string) {
   if (el) show(el, true)
 }
 
-/** Moves the view when `el` is not inside the part of it the panels leave free. */
+/** Moves the view when `el` is not inside the part of it the panels and the minimap leave free. */
 function show(el: Element, anim = false) {
   if (!viewport.canvas) return
   const r = el.getBoundingClientRect(), a = area(), m = 24
   const inside = r.left > a.x + m && r.right < a.x + a.w - m && r.top > a.y + m && r.bottom < a.y + a.h - m
-  if (inside) return
+  const map = document.getElementById("minimap")?.getBoundingClientRect() // no width while it is hidden
+  if (inside && !(map?.width && r.right > map.left && r.bottom > map.top)) return
   viewport.x += a.x + a.w / 2 - (r.left + r.width / 2)
   viewport.y += a.y + a.h / 2 - (r.top + Math.min(r.height, a.h - 2 * m) / 2)
   apply(anim)
@@ -418,27 +419,32 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
   )
 })
 
-export function AddInline({ label, onAdd, className }: { label: string; onAdd: (title: string) => void; className?: string }) {
+export function AddInline({ label, onAdd, className }: { label: string; onAdd: (title: string) => unknown; className?: string }) {
   const [editing, setEditing] = useState(false)
+  const [error, setError] = useState("")
   if (!editing)
     return (
-      <button type="button" data-hit onClick={() => !viewport.moved && setEditing(true)} className={cn("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition-opacity outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", className)}>
+      <button type="button" data-hit onClick={() => { if (!viewport.moved) { setError(""); setEditing(true) } }} className={cn("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition-opacity outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", className)}>
         <Plus aria-hidden className="size-4" />{label}
       </button>
     )
   return (
-    <input
-      data-hit
-      autoFocus
-      aria-label={label}
-      placeholder="Name, then Enter"
-      onBlur={() => setEditing(false)}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") setEditing(false)
-        if (e.key === "Enter" && e.currentTarget.value.trim()) onAdd(e.currentTarget.value.trim())
-      }}
-      className="w-full rounded-lg border border-ring bg-card px-3 py-2 text-sm outline-none ring-3 ring-ring/50"
-    />
+    <>
+      <input
+        data-hit
+        autoFocus
+        aria-label={label}
+        placeholder="Name, then Enter"
+        onBlur={() => setEditing(false)}
+        onKeyDown={async (e) => {
+          const title = e.currentTarget.value.trim()
+          if (e.key === "Escape") setEditing(false)
+          if (e.key === "Enter" && title) try { await onAdd(title); setEditing(false) } catch (error) { setError((error as Error).message) }
+        }}
+        className="w-full rounded-lg border border-ring bg-card px-3 py-2 text-sm outline-none ring-3 ring-ring/50"
+      />
+      {error && <p role="alert" className="px-3 text-xs text-destructive">{error}</p>}
+    </>
   )
 }
 
@@ -482,7 +488,7 @@ export function Minimap() {
     apply()
   }
   return (
-    <div className="absolute right-3 bottom-3 z-10 hidden rounded-xl border bg-sidebar p-1.5 shadow-md sm:block">
+    <div id="minimap" className="absolute right-3 bottom-3 z-10 hidden rounded-xl border bg-sidebar p-1.5 shadow-md sm:block">
       <svg width={W} height={H} viewBox={`${m.x} ${m.y} ${m.w} ${m.h}`} aria-label="Map overview" role="img"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); go(e) }} onPointerMove={go} className="block cursor-pointer touch-none rounded-lg">
         {cards.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} rx={6} className="fill-muted-foreground/25" />)}

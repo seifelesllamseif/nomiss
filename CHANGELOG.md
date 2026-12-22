@@ -35,8 +35,12 @@ checks for updates, and each release on GitHub carries its section.
 - **Your git settings no longer change the answer.** Colours, prefixes or line numbers switched on in your own git settings made reviewed steps show as changed, or left the scan empty.
 - **An apostrophe in a folder's name no longer blocks commits.** With the map in a folder such as `bob's app`, the commit hook broke every commit. If yours does, delete the nomiss line from `.git/hooks/pre-commit` and run `nomiss init` there again.
 - **Pinned means pinned.** The GitHub Action pinned to a commit now runs the nomiss of that commit, not the newest release, and `nomiss update` takes its install script from the release it installs.
-- **The map works from the keyboard.** Tabbing to a card brings it into view, clear of the panels; closing search returns you to where you were; the text of an open step shows when it has the focus; and focus rings and grey text are darker in the light theme.
+- **The map works from the keyboard.** Tabbing to a card brings it into view, clear of the panels and the small overview; closing search returns you to where you were; a note can be dictated, and its panel left, without a mouse; the text of an open step shows when it has the focus; and focus rings and grey text are darker in the light theme.
 - **Search finds the steps that wait.** Looking for a step the project has not grown into said "Nothing found"; it now shows up, marked not yet.
+- **The page keeps what you are writing.** When an agent changed the map, the page reloaded and wiped the phase you were typing or the note you were dictating. It now waits until you are done.
+- **A save that fails says so.** Adding a step, ticking a task, turning on growth, skipping a phase or dictating a note could fail without a word. The page now gives the reason, and a dictated note stays on screen to correct and save again, also when the speech service breaks off.
+- **The page knows when nomiss stopped.** Stop `nomiss serve` in the terminal and the page says so; start it again and the page goes on where it was. If another project's map now has the address, the page does not turn into it.
+- **No pass when git cannot look.** In a container the project often belongs to another user, and git refuses to read it. `nomiss check` then saw no changed code and could pass. It now fails and says why, and `nomiss scan` no longer claims the folder is not in git.
 
 ## 0.2.25 (2026-12-22)
 

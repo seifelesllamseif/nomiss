@@ -5,6 +5,7 @@ import { diffWords } from "diff"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Stack } from "@/stack"
@@ -186,17 +187,29 @@ function History({ versions }: { versions: Version[] }) {
   )
 }
 
+/** Saves, and says why when it could not. */
+function useSave() {
+  const [why, setWhy] = useState("")
+  const save = (...what: Parameters<typeof write>) => { setWhy(""); return write(...what).then(() => true, (e: Error) => { setWhy(e.message); return false }) }
+  return [save, why && <p role="alert" className="text-sm text-destructive">Not saved: {why}</p>] as const
+}
+
 function Tasks({ step }: { step: Step }) {
   const [done, setDone] = useState(() => step.tasks!.map((t) => t.done))
+  const [save, failed] = useSave()
   const readOnly = !canWrite || step.local
-  const toggle = (i: number, d: boolean) => {
+  const set = (i: number, d: boolean) => {
     setDone((all) => all.map((v, j) => (j === i ? d : v)))
     step.tasks![i].done = d
-    write("task", { id: step.id, index: i, done: d }).catch(() => location.reload())
+  }
+  const toggle = async (i: number, d: boolean) => {
+    set(i, d)
+    if (!(await save("task", { id: step.id, index: i, done: d }))) set(i, !d)
   }
   return (
     <div className="grid gap-2">
       <p className="text-sm text-muted-foreground tabular-nums">{done.filter(Boolean).length} of {done.length} done</p>
+      {failed}
       <ul className="-mx-2 grid">
         {step.tasks!.map((t, i) => (
           <li key={i}>
@@ -216,17 +229,30 @@ function Tasks({ step }: { step: Step }) {
   )
 }
 
-function Dictate({ id, onClose }: { id: string; onClose: () => void }) {
+/** Dictates a note. Words that could not be saved stay, to correct and save again. */
+function Dictate({ id, open, onClose }: { id: string; open: boolean; onClose: () => void }) {
   const dark = useDark()
+  const [kept, setKept] = useState<{ note: string; why: string } | null>(null)
+  const done = () => { setKept(null); onClose() }
   return (
-    <div className="absolute inset-y-0 start-72 end-0 z-20 grid place-items-center bg-background/80 backdrop-blur-sm" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
-      <div className="w-full max-w-xl">
-        <LiquidVoice theme={dark ? "dark" : "light"} onCancel={onClose} onSend={(note) => write("note", { id, note }).catch(onClose)} />
-      </div>
-    </div>
+    <Dialog open={open} onOpenChange={(o) => !o && !kept && done()} disablePointerDismissal>
+      {/* No zoom: the glass measures itself as it opens. */}
+      <DialogContent showCloseButton={!kept} className="overflow-hidden p-0 data-open:zoom-in-100 sm:max-w-xl">
+        <DialogTitle className="sr-only">Dictate a note</DialogTitle>
+        {kept ? (
+          <form className="grid gap-3 p-6" onSubmit={(e) => { e.preventDefault(); write("note", { id, note: kept.note }).then(done, (error: Error) => setKept({ ...kept, why: error.message })) }}>
+            <p role="alert" className="text-sm text-destructive">Not saved: {kept.why}</p>
+            <Textarea autoFocus aria-label="Your note" value={kept.note} onChange={(e) => setKept({ ...kept, note: e.target.value })} rows={6} dir="auto" />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={done}>Discard</Button>
+              <Button type="submit" disabled={!kept.note.trim()}>Save note</Button>
+            </div>
+          </form>
+        ) : <LiquidVoice theme={dark ? "dark" : "light"} onCancel={done} onSend={(note) => write("note", { id, note })} onUnsaved={(note, why) => setKept({ note, why })} />}
+      </DialogContent>
+    </Dialog>
   )
 }
-
 
 function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (t: Tab) => void; onOpen: (id: string) => void }) {
   const ph = phaseOf(step.id)
@@ -254,7 +280,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
   ].filter(Boolean) as [string, string, React.ReactNode][]
   return (
     <Tabs value={tab} onValueChange={(v) => onTab(v as Tab)} orientation="vertical" className={side.root}>
-      {talking && <Dictate id={step.id} onClose={() => setTalking(false)} />}
+      <Dictate id={step.id} open={talking} onClose={() => setTalking(false)} />
       <nav className={side.nav}>
         <DialogHeader className="gap-1 px-3 max-sm:pe-10">
           <div className="flex items-start gap-2.5">
@@ -280,7 +306,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
       </nav>
       <div key={tab} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">
         <TabsContent value="decision">
-          <Pane title="Decision" action={canWrite && p && !step.local && <Tip label="Dictate a note" offset={6}><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => setTalking(true)}><Mic /></Button></Tip>}>
+          <Pane title="Decision" action={canWrite && p && !step.local && <Tip label="Dictate a note" side="bottom" offset={6}><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => setTalking(true)}><Mic /></Button></Tip>}>
             {p?.sections.length ? <>
               {p.sections.filter(([k]) => k === "Decision").map(([k, v]) => (
                 <Row key={k} title="" stack><Html html={v} className="text-lg leading-8 text-foreground [&_p:first-child]:text-xl [&_p:first-child]:leading-9 [&_p:first-child]:font-medium" /></Row>
@@ -406,12 +432,14 @@ function PhaseView({ id, tab = "steps", onTab, onOpen }: { id: string; tab?: str
 function Skip({ id, skipped }: { id: string; skipped: boolean }) {
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState("")
-  if (skipped) return <button type="button" className={navItem} onClick={() => write("skip", { phase: id, reason: null })}><Undo2 />Bring back</button>
+  const [save, failed] = useSave()
+  if (skipped) return <><button type="button" className={navItem} onClick={() => save("skip", { phase: id, reason: null })}><Undo2 />Bring back</button>{failed}</>
   if (!asking) return <button type="button" className={navItem} onClick={() => setAsking(true)}><SkipForward />Skip this phase</button>
   return (
-    <form className="flex w-full gap-2" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) write("skip", { phase: id, reason: reason.trim() }) }}>
+    <form className="grid w-full grid-cols-[1fr_auto] gap-2 [&>p]:col-span-2" onSubmit={async (e) => { e.preventDefault(); if (reason.trim() && await save("skip", { phase: id, reason: reason.trim() })) setAsking(false) }}>
       <Input autoFocus aria-label="Why skip this phase" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why it does not matter here" onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), setAsking(false))} />
       <Button type="submit" disabled={!reason.trim()}>Skip</Button>
+      {failed}
     </form>
   )
 }
@@ -570,6 +598,11 @@ function Overview({ tab = "summary", onTab, onOpen }: { tab?: string; onTab: (t:
   )
 }
 
+function Grown({ word, means, on, disabled }: { word: string; means: string; on: boolean; disabled: boolean }) {
+  const [save, failed] = useSave()
+  return <div className="grid shrink-0 justify-items-end gap-2"><Switch label={means} on={on} disabled={disabled} onChange={(on) => save("situation", { word, on })} />{failed}</div>
+}
+
 /** What the project grows into: one row per thing that can be true of it, with the steps that wait for it. */
 function Waiting({ onOpen }: { onOpen: (id: string) => void }) {
   const now = P?.situation
@@ -594,7 +627,7 @@ function Waiting({ onOpen }: { onOpen: (id: string) => void }) {
               <h3 className="text-[15px] font-semibold first-letter:uppercase">{means}</h3>
               <p className="text-sm leading-6 text-muted-foreground">{on ? "True now" : these.length ? `${plural(these.length, "step")} ${these.length === 1 ? "waits" : "wait"} for this` : "No step waits for this"}</p>
             </div>
-            {canWrite && <Switch label={means} on={on} disabled={implied} onChange={(on) => write("situation", { word, on }).catch(() => location.reload())} />}
+            {canWrite && <Grown word={word} means={means} on={on} disabled={implied} />}
           </div>
           {list(these)}
         </section>
