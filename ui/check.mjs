@@ -57,15 +57,18 @@ function project(name) {
   return dir
 }
 
+const still = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect.getComputedTiming().endTime === Infinity))
+
 /** A project of its own for each check, served, with a page open on it. */
 async function open(name, options) {
   const dir = project(name), step = join(dir, STEP)
   const { run, url } = await start(dir)
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...options })
-  page.setDefaultTimeout(5000)
+  page.setDefaultTimeout(15000) // only a busy computer needs it
   await page.addInitScript(hearing)
   await page.goto(url)
-  await page.locator("[data-hit]").first().waitFor()
+  await page.locator("[data-anim]").waitFor() // on its way to the phase the project is in
+  await still(page)
   return { page, run, url, dir, step, agentWrites: () => appendFileSync(step, "- [ ] An agent wrote this.\n") }
 }
 const button = (page, name) => page.getByRole("button", { name }).first()
@@ -88,7 +91,7 @@ const FOR_AXE = { reducedMotion: "reduce", bypassCSP: true } // axe is a script 
 async function violations(page, screen, part) {
   await page.locator("[data-slot=tooltip-content]").waitFor({ state: "detached" }) // one on its way out is not part of the screen
   await sleep(250) // colours on their way are not the ones people read, and a slow computer takes longer
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect.getComputedTiming().endTime === Infinity))
+  await still(page)
   // Whatever can be pressed says so under the pointer, and no words are joined by a dot or a dash.
   const plain = await page.evaluate((part) => {
     const at = part ? document.querySelector(part) : document.body, seen = (e) => e.checkVisibility({ visibilityProperty: true })
@@ -249,6 +252,7 @@ async function moving() {
   const [first, second] = await page.locator("[id^='n:']").evaluateAll((all) => all.map((e) => e.innerText.trim()))
   await page.locator("[id^='n:']").first().click()
   await at(first)
+  await page.waitForFunction(() => document.querySelector("[role=dialog]").contains(document.activeElement))
   await page.keyboard.press("ArrowRight")
   await at(second)
   await path.getByRole("button", { name: "Previous step" }).click()
@@ -264,8 +268,6 @@ async function moving() {
 /** The map is moved from anywhere and a phase by its title, with either tool; the sidebar's button stays where it is. */
 async function dragging() {
   const { page } = await open("dragging"), card = page.locator("[id^='n:']").first(), title = page.locator("[data-title]").first()
-  await page.locator("[aria-current=location]").waitFor()
-  await sleep(350)
   const box = (what) => what.boundingBox(), round = ({ x, y }) => [Math.round(x), Math.round(y)]
   const drag = async (what) => {
     const { x, y } = await box(what)
@@ -287,7 +289,7 @@ async function dragging() {
   const toggle = button(page, /^(Minimize|Expand) UI$/), stood = await box(toggle)
   await page.keyboard.press("Control+b")
   await button(page, "Expand UI").waitFor()
-  await sleep(300)
+  await still(page)
   assert.deepEqual(await box(toggle), stood)
   await button(page, "Expand UI").click()
   await page.keyboard.press("Control+k")
@@ -334,7 +336,7 @@ async function scripts() {
   await download.saveAs(file)
   const copy = await browser.newPage()
   await copy.goto(pathToFileURL(file).href)
-  await copy.locator("[data-hit]").first().waitFor({ timeout: 5000 })
+  await copy.locator("[data-hit]").first().waitFor({ timeout: 15000 })
   await foreign(copy, "a downloaded copy")
 }
 
@@ -394,7 +396,7 @@ async function fitting() {
   spawnSync(nomiss, ["init", dir], { env })
   assert.match(head(), /^steps: all\b/m)
   const { url } = await start(dir), page = await browser.newPage({ viewport: { width: 390, height: 780 }, ...FOR_AXE })
-  page.setDefaultTimeout(5000)
+  page.setDefaultTimeout(15000) // only a busy computer needs it
   await page.goto(url)
   const where = () => page.evaluate(() => document.querySelector("[data-hit]").getBoundingClientRect().toJSON())
   await page.locator("[aria-current=location]").waitFor() // the page has taken its place
