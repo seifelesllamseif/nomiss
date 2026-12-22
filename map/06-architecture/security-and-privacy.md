@@ -27,3 +27,4 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 - An agent started from the page can open every folder its own settings allow. One was seen reading another project here; each is now told which folder is the project and to work in no other. That is an instruction, not a lock (docs/usage.md says so).
 - The second click of a double one, however slow, no longer picks an agent and starts it (`Choices` in ui/src/ask.tsx, `agents` in ui/check.mjs). What may start one is the same.
 - A phase's list shows each step's purpose as plain text (`textContent` in ui/src/dialogs.tsx), so nothing in it can run.
+- The map keeps its place while someone answers which steps fit; nothing it reads or sends changed.

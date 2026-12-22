@@ -25,3 +25,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - What an agent started from the page is told, and how its words are read, changed inside src/server; no boundary moved.
 - The page was rebuilt for a click it now ignores; no boundary moved.
 - The page shows what a step is and what each is for; no boundary moved.
+- Finding out which steps fit no longer moves the view; no boundary moved.

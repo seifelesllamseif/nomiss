@@ -24,3 +24,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - The fixes to starting an agent add no file or folder.
 - The page was rebuilt; nothing moved.
 - The page was rebuilt for the lines under step names; nothing moved.
+- The page was rebuilt so that the view stays in place; nothing moved.

@@ -3,7 +3,6 @@ import { ListFilter, LoaderCircle, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useActivity } from "@/agents"
 import { Ask, Body, Card, Choices, Foot, Wrong } from "@/ask"
-import { goHere } from "@/canvas"
 import { useStarting } from "@/run"
 import { Tip } from "@/tip"
 import { cn } from "@/lib/utils"
@@ -80,7 +79,7 @@ export function FitCard({ onFits, onClose }: { onFits: (ids: Set<string> | null)
       setGiven(choicesIn(s.questions, s.said))
       setAt(s.said.situation ? -1 : 0)
     }, () => setWhy("The server did not answer."))
-    return () => { onFits(null); setTimeout(goHere) }
+    return () => onFits(null)
   }, [onFits])
 
   // The history shows a team by itself.

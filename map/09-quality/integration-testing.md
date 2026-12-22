@@ -33,3 +33,4 @@ Tests run the commands against map folders and small git repositories built on d
 - The stand-in agent of tests/server.rs also hears which folder is the project, and links a file by its path, which the page shows by name.
 - `agents` in ui/check.mjs also double clicks slowly, which once started an agent on a slow machine of CI.
 - `fitting` in ui/check.mjs also takes all the steps back from the bar on a phone and finds the answers kept.
+- `fitting` in ui/check.mjs also checks that the map stays where the person was looking.

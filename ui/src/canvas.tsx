@@ -320,7 +320,9 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
     draw()
     document.fonts.ready.then(draw)
   }, [layout, fits])
-  useEffect(() => { if (fits) fitAll() }, [fits])
+  // The view stays; the overview draws the steps left. Not at first: where the view starts is not known yet.
+  const drawn = useRef(fits)
+  useEffect(() => { if (drawn.current !== fits) apply(); drawn.current = fits }, [fits])
 
   useLayoutEffect(() => {
     // A step that does not count yet has no card.
@@ -362,8 +364,8 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
           <path key={i} d={w.d} markerEnd="url(#rel-head)" vectorEffect="non-scaling-stroke" strokeDasharray={w.feed ? "6 5" : undefined} className="fill-none stroke-(--links) stroke-2" />
         ))}
       </svg>
-      {DATA.phases.map((ph) => {
-        const here = ph === stage
+      {DATA.phases.map((phase) => {
+        const here = phase === stage, ph = fits ? { ...phase, items: phase.items.filter((s) => fits.has(s.id)) } : phase
         const { written, settled: n } = settled(ph)
         return (
           <section key={ph.id} id={"f:" + ph.id} aria-label={`${num(ph.num)} ${ph.title}`} style={{ left: layout[ph.id]?.x ?? 0, top: layout[ph.id]?.y ?? 0 }} className={cn("group/phase relative flex flex-col gap-2 rounded-xl data-dragging:z-10 data-dragging:outline-2 data-dragging:outline-offset-8 data-dragging:outline-ring", outOfScope(ph) && "hatched -m-3 p-3")}>
@@ -381,11 +383,11 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
               <span className="flex max-w-full items-center gap-2 group-data-far/world:hidden">
                 {here && <span className="pulse shrink-0 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">You are here</span>}
                 {outOfScope(ph) ? <span className="text-xs text-muted-foreground">Skipped</span>
-                  : !written ? <span className="text-xs text-muted-foreground">{ph.waiting?.length ? "Not yet" : "No guidance yet"}</span>
+                  : !written ? <span className="text-xs text-muted-foreground">{fits || ph.waiting?.length ? "Not yet" : "No guidance yet"}</span>
                   : <Progress items={ph.items} label={P ? `${n}/${written}` : `${written}/${ph.items.length}`} />}
               </span>
             </button>
-            {ph.items.filter((s) => !fits || fits.has(s.id)).map((s) => {
+            {ph.items.map((s) => {
               const faded = ph.skipped != null || filter === "open" ? !OPEN.has(s.status) : filter === "key" ? !s.key : false
               const unwritten = s.status === "unwritten"
               // Looking at an older version: mark the steps whose status is not what it is now.

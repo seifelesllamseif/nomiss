@@ -280,6 +280,9 @@ async function fitting() {
   const { url } = await start(dir), page = await browser.newPage({ viewport: { width: 390, height: 780 }, ...FOR_AXE })
   page.setDefaultTimeout(5000)
   await page.goto(url)
+  const where = () => page.evaluate(() => document.querySelector("[data-hit]").getBoundingClientRect().toJSON())
+  await sleep(600)
+  const stood = await where()
   await button(page, "See which fit").click()
   const card = page.locator("#above > section"), done = card.getByRole("button", { name: /^Show only these/ }), next = card.getByRole("button", { name: "Next", exact: true })
   await press(page, "Web app or site")
@@ -293,6 +296,7 @@ async function fitting() {
     if (await next.count() && await next.isEnabled()) await next.click()
   }
   assert.match(head(), /^steps: all\b/m, "nothing is written before the person says so")
+  assert.deepEqual(await where(), stood, "the map stays where the person was looking")
   await violations(page, "which steps fit", ABOVE)
   await press(page, /^Show only these/)
   await page.waitForEvent("load")

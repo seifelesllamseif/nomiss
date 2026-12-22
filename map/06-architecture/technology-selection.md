@@ -26,3 +26,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - The fixes to starting an agent add no library, and changing a line of MAP.md no longer builds a pattern for it.
 - The page was rebuilt with the same tools for a click it now ignores.
 - The same tools build the page that says what each step is for.
+- The page was rebuilt with the same tools, so that the view stays in place.
