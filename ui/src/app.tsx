@@ -27,6 +27,7 @@ import { cn, plural } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { AddInline, Canvas, Minimap, World, autoLayout, showIdle, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
 import { Details, Logo, type Open } from "@/dialogs"
+import { Swap } from "@/swap"
 import { ExportDialog, quickExport, scopeKind } from "@/export"
 import { beside, SettingsPanel } from "@/settings"
 import { usePrefs } from "@/prefs"
@@ -360,12 +361,6 @@ function Above({ fitting, onOpen, onFits, onFitted }: { fitting: boolean; onOpen
 /** In a row: its room opens and closes with it. */
 function Slide({ on, className, children }: { on: boolean; className?: string; children: React.ReactNode }) {
   return <span className={cn("slide grid transition-[grid-template-columns,margin,opacity,visibility] duration-220 ease-spring motion-reduce:transition-[opacity,visibility]", on ? "grid-cols-[1fr]" : "invisible grid-cols-[0fr] opacity-0", className)}><span className="min-w-0 overflow-clip [overflow-clip-margin:4px]">{children}</span></span>
-}
-
-/** Cross-fades two icons: scale 0.25 to 1, blur 4px to 0. */
-function Swap({ on, from, to }: { on: boolean; from: React.ReactNode; to: React.ReactNode }) {
-  const look = (shown: boolean) => cn("col-start-1 row-start-1 transition-[opacity,scale,filter] duration-200 ease-spring", !shown && "opacity-0 motion-safe:scale-25 motion-safe:blur-xs")
-  return <span className="grid"><span className={look(!on)}>{from}</span><span className={look(on)}>{to}</span></span>
 }
 
 let VERSIONS: ReturnType<typeof versionsOf>

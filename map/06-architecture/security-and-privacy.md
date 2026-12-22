@@ -36,3 +36,4 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 - The page fetches the map from `/data` instead of loading again: the same content as the page, on the same address, with the same check of the host (src/server/routes.rs; both path lists in tests/server.rs). The PDF and picture are made in the browser and sent nowhere.
 - The steps that wait, shown under the pointer, are already in the page; that the phases that wait are hidden is kept in this browser only.
 - The slide of a highlight and the words in the help send and keep nothing.
+- The export window draws its first page and picture from what the page already holds; both are still made in the browser and sent nowhere.

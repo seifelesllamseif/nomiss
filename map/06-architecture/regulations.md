@@ -42,3 +42,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 - Exports in the project's name and a map that no longer loads again touch no law.
 - Hiding phases and showing what waits touch no law.
 - Words in the help and motion touch no law.
+- The export window and motion between steps touch no law.

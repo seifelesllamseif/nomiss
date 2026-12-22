@@ -1,16 +1,16 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { diffWords } from "diff"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Check, Download, FileDown, ImageDown } from "lucide-react"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { flower } from "@/flower"
 import { StatusIcon } from "@/status"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { cn } from "@/lib/utils"
+import { swaps } from "@/motion"
+import { Swap } from "@/swap"
 import { CURRENT, DATA, OPEN, P, STATUS, at, fedBy, neededBy, num, phaseById, phaseOf, statusAt, stepById, steps, versionsOf, sentMap, type Phase, type Snap, type Status, type Step } from "@/data"
-
-type Format = "pdf" | "image" | "both"
 
 const scopeSteps = (scope: string) => (!scope ? steps : stepById.has(scope) ? [stepById.get(scope)!] : phaseById.get(scope)!.items)
 const scopeName = (scope: string) => {
@@ -81,15 +81,18 @@ function heading(t: string, x: number, y: number, sub: string) {
   return ls.map((l, i) => `<text x="${x}" y="${y + i * 16}" font-size="13" font-weight="600" fill="${C.ink}">${esc(l)}</text>`).join("") +
     `<text x="${x}" y="${y + ls.length * 16 + 2}" font-size="11" fill="${C.muted}">${esc(sub)}</text>`
 }
-function legend(used: Set<Status>, y: number, extra: string[]): [string, number] {
+/** In as many lines as it takes to stay as wide as the picture. */
+function legend(used: Set<Status>, y: number, extra: string[], max: number): [string, number] {
   let x = 0, out = ""
+  const room = (w: number) => { if (x && x + w > max) { x = 0; y += 20 } }
   for (const s of Object.keys(STATUS) as Status[]) {
     if (!used.has(s)) continue
+    room(22 + STATUS[s].length * 6)
     out += mark(x, y - 12, s) + `<text x="${x + 22}" y="${y}" font-size="11" fill="${C.muted}">${STATUS[s]}</text>`
     x += 40 + STATUS[s].length * 6
   }
-  for (const e of extra) { out += `<text x="${x}" y="${y}" font-size="11" fill="${C.muted}">${esc(e)}</text>`; x += 24 + e.length * 6.2 }
-  return [out, x]
+  for (const e of extra) { room(e.length * 6.2); out += `<text x="${x}" y="${y}" font-size="11" fill="${C.muted}">${esc(e)}</text>`; x += 24 + e.length * 6.2 }
+  return [out, y]
 }
 
 export function graphSvg(scope: string, v: Snap, changed: Set<string> | null, dark = false) {
@@ -148,10 +151,9 @@ export function graphSvg(scope: string, v: Snap, changed: Set<string> | null, da
     width = across * (W + GAP) - GAP
   }
   height += 24
-  const [key, keyWidth] = legend(used, height, extra)
+  const [key, end] = legend(used, height, extra, width)
   out += key
-  width = Math.max(width, keyWidth)
-  height += 10
+  height = end + 10
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 ${width + 40} ${height + 40}" width="${width + 40}" height="${height + 40}" ${FONT}>` +
     `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${C.line}"/></marker></defs>` +
     `<rect x="-20" y="-20" width="${width + 40}" height="${height + 40}" fill="${C.bg}"/>${out}</svg>`
@@ -235,8 +237,8 @@ const parts = (text: string) => text.replace(/<!--[\s\S]*?-->/g, "").split(/^## 
 /** The first paragraph of what a phase is for. */
 const lead = (html: string) => /<p>[\s\S]*?<\/p>/.exec(html)?.[0] ?? ""
 
-/** A project's document opens on its cover, and each phase on a page of its own; one step, or what changed, opens with its name. */
-function Doc({ scope, v, base }: { scope: string; v: Snap; base: Snap | null }) {
+/** A project's document opens on its cover, and each phase on a page of its own; one step, or what changed, opens with its name. `first`: only as much as its first page can hold. */
+function Doc({ scope, v, base, first }: { scope: string; v: Snap; base: Snap | null; first?: boolean }) {
   const list = scopeSteps(scope), one = stepById.has(scope), pages = !one && !base
   const [older, newer] = order(v, base)
   const text = (s: Step, x: Snap) => body(at(s, x)?.text ?? "")
@@ -275,8 +277,9 @@ function Doc({ scope, v, base }: { scope: string; v: Snap; base: Snap | null }) 
         </header>
       )}
       {phases.map((ph) => {
-        const items = shown.filter((s) => phaseOf(s.id) === ph)
-        const full = items.filter((s) => changed || one || (P ? parts(text(s, newer)).length > 0 : s.written))
+        if (first && pages && !scope) return null
+        const items = shown.filter((s) => phaseOf(s.id) === ph && (!first || pages || shown.indexOf(s) < 3))
+        const full = first && pages ? [] : items.filter((s) => changed || one || (P ? parts(text(s, newer)).length > 0 : s.written))
         return items.length > 0 && (
           <section key={ph.id}>
             {pages && (
@@ -341,20 +344,42 @@ function printDoc(scope: string, v: Snap, base: Snap | null) {
   print()
 }
 
-export const ExportDialog = ({ open, ...rest }: { open: boolean; onClose: () => void; initial: string | null }) => (
-  <Dialog open={open} onOpenChange={(o) => !o && rest.onClose()}>
-    <DialogContent className="sm:max-w-md"><Export {...rest} /></DialogContent>
+export const ExportDialog = ({ open, onClose, initial }: { open: boolean; onClose: () => void; initial: string | null }) => (
+  <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <DialogContent className="rounded-2xl p-2 sm:max-w-2xl"><Export initial={initial ?? ""} /></DialogContent>
   </Dialog>
 )
 
-function Export({ onClose, initial }: { onClose: () => void; initial: string | null }) {
-  const [scope, setScope] = useState(initial ?? "")
+const PILL = "h-9! max-w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate data-placeholder:text-foreground border-transparent bg-muted ps-3 dark:bg-muted dark:hover:bg-accent"
+const LIST = "max-h-80 w-max max-w-[calc(100vw-2rem)] min-w-(--anchor-width)"
+
+/** One of the files there are to have: what it looks like, and all of it is the button that makes it. */
+function Tile({ id, label, icon, onClick, children }: { id: string; label: string; icon: React.ReactNode; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <div className="group relative grid min-w-0 rounded-xl bg-muted/50 transition-colors duration-150 hover:bg-muted">
+      <div aria-hidden inert data-swapped="" className="relative h-60 overflow-hidden rounded-t-xl [--k:0.17] max-[22rem]:[--k:0.13] sm:h-88 sm:[--k:0.27]">
+        {children && <div key={id} ref={swaps} data-swap className="flex size-full items-center justify-center p-3 sm:p-5">{children}</div>}
+      </div>
+      <button type="button" onClick={onClick} className="flex min-h-11 items-center justify-center gap-2 px-1 pb-1 text-sm font-medium text-balance outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50 [&_svg]:size-4 [&_svg]:shrink-0">{icon}{label}</button>
+    </div>
+  )
+}
+
+function Export({ initial }: { initial: string }) {
+  const [scope, setScope] = useState(initial)
   const [vi, setVi] = useState(0)
   const [bi, setBi] = useState(-1)
-  const [format, setFormat] = useState<Format>("pdf")
+  const [saved, setSaved] = useState(false)
+  const [ready, setReady] = useState(!!drawn)
+  useEffect(() => { const t = setTimeout(() => { icons(); setReady(true) }); return () => clearTimeout(t) }, []) // they cannot be drawn while this is
   const versions = useMemo(() => versionsOf(scopeSteps(scope)), [scope])
-  const v = versions[vi] ?? CURRENT
-  const base = bi >= 0 && bi !== vi ? versions[bi] : null
+  const v = versions[vi] ?? CURRENT, base = versions[bi] ?? null
+  const picture = useMemo(() => {
+    if (!ready) return ""
+    const [older, newer] = order(v, base)
+    return graphSvg(scope, newer, base && changedIn(scopeSteps(scope), older, newer), pageDark())
+  }, [ready, scope, v, base])
+  const page = useMemo(() => ready && <Doc scope={scope} v={v} base={base} first />, [ready, scope, v, base])
 
   const scopes = [
     { value: "", label: P ? "Whole map" : "Whole blueprint" },
@@ -362,69 +387,57 @@ function Export({ onClose, initial }: { onClose: () => void; initial: string | n
   ]
   const vItems = versions.map((x, i) => ({ value: String(i), label: label(x) }))
   const bItems = [{ value: "-1", label: "Nothing" }, ...vItems.filter((x) => Number(x.value) !== vi)]
-  const pick = (s: string) => { setScope(s); setVi(0); setBi(-1) }
-
-  const go = async () => {
-    const name = scopeName(scope)
-    onClose()
-    if (format !== "pdf") {
-      const [older, newer] = order(v, base)
-      await downloadPng(graphSvg(scope, newer, base ? changedIn(scopeSteps(scope), older, newer) : null, pageDark()), name)
-    }
-    if (format !== "image") setTimeout(() => printDoc(scope, v, base), 150)
+  const day = (i: string) => (versions[+i] ? when(versions[+i]) || "Current" : "Nothing") // what it was called is in the list
+  const id = [scope, vi, bi].join()
+  const png = async () => {
+    if (!picture) return
+    await downloadPng(picture, scopeName(scope))
+    setSaved(true)
+    setTimeout(() => setSaved(false), 1200)
   }
 
   return (
-    <>
-        <DialogHeader>
-          <DialogTitle>Export</DialogTitle>
-        </DialogHeader>
-        <div className="grid grid-cols-[6rem_1fr] items-center gap-x-4 gap-y-3 py-2">
-          <span className="text-muted-foreground">What</span>
-          <Select items={scopes} value={scope} onValueChange={(x) => pick(x as string)}>
-            <SelectTrigger aria-label="What" className="w-full"><SelectValue /></SelectTrigger>
-            <SelectContent className="max-h-80">
-              <SelectItem value="">{scopes[0].label}</SelectItem>
-              {DATA.phases.map((ph) => (
-                <SelectGroup key={ph.id}>
-                  <SelectSeparator />
-                  <SelectItem value={ph.id} className="font-medium">{num(ph.num)} {ph.title}</SelectItem>
-                  {ph.items.map((s) => <SelectItem key={s.id} value={s.id} className="ps-6">{s.title}</SelectItem>)}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {P && (
-            <>
-              <span className="text-muted-foreground">Version</span>
-              <Select items={vItems} value={String(vi)} onValueChange={(x) => { setVi(Number(x)); if (Number(x) === bi) setBi(-1) }}>
-                <SelectTrigger aria-label="Version" className="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>{vItems.map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}</SelectContent>
-              </Select>
-              <span className="text-muted-foreground">Compare with</span>
-              <Select items={bItems} value={String(bi)} onValueChange={(x) => setBi(Number(x))} disabled={versions.length < 2}>
-                <SelectTrigger aria-label="Compare with" className="w-full"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="-1">Nothing</SelectItem>
-                  {bItems.length > 1 && <SelectLabel>Show what changed since</SelectLabel>}
-                  {bItems.slice(1).map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      <DialogTitle className="flex min-h-8 items-center gap-2 ps-3 pe-10 text-[13px] leading-5 font-normal text-muted-foreground"><Download aria-hidden className="size-4 shrink-0" />Export</DialogTitle>
+      <div className="grid grid-cols-2 gap-2">
+        <Tile id={id} label="Save as PDF" icon={<FileDown />} onClick={() => printDoc(scope, v, base)}>
+          {page && (
+            <div className="relative h-[calc(1123px*var(--k))] w-[calc(794px*var(--k))] shrink-0 overflow-hidden rounded-[3px] bg-white shadow-lg ring-1 ring-black/10 dark:ring-white/15">
+              <div className="sheet absolute top-0 left-0 h-[1123px] w-[794px] origin-top-left scale-(--k)">{page}</div>
+            </div>
           )}
-
-          <span className="text-muted-foreground">Format</span>
-          <ToggleGroup value={[format]} onValueChange={(x) => x[0] && setFormat(x[0] as Format)} variant="outline" spacing={0} aria-label="Format">
-            <ToggleGroupItem value="pdf">PDF</ToggleGroupItem>
-            <ToggleGroupItem value="image">Image</ToggleGroupItem>
-            <ToggleGroupItem value="both">Both</ToggleGroupItem>
-          </ToggleGroup>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={go}>Export</Button>
-        </DialogFooter>
-    </>
+        </Tile>
+        <Tile id={id} label="Download as PNG" icon={<Swap on={saved} from={<ImageDown />} to={<Check />} />} onClick={png}>
+          {picture && <img alt="" src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(picture)} className="max-h-full max-w-full rounded-[3px] shadow-lg ring-1 ring-black/10 dark:ring-white/15" />}
+        </Tile>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 p-1 sm:flex-nowrap">
+        <Select items={scopes} value={scope} onValueChange={(x) => { setScope(x as string); setVi(0); setBi(-1) }}>
+          <SelectTrigger aria-label="What" className={PILL}><SelectValue /></SelectTrigger>
+          <SelectContent className={LIST}>
+            <SelectItem value="">{scopes[0].label}</SelectItem>
+            {DATA.phases.map((ph) => (
+              <SelectGroup key={ph.id}>
+                <SelectSeparator />
+                <SelectItem value={ph.id} className="font-medium">{num(ph.num)} {ph.title}</SelectItem>
+                {ph.items.map((s) => <SelectItem key={s.id} value={s.id} className="ps-6">{s.title}</SelectItem>)}
+              </SelectGroup>
+            ))}
+          </SelectContent>
+        </Select>
+        {versions.length > 1 && (
+          <>
+            <Select items={vItems} value={String(vi)} onValueChange={(x) => { setVi(Number(x)); if (Number(x) === bi) setBi(-1) }}>
+              <SelectTrigger aria-label="Version" className={cn(PILL, "sm:shrink-0")}><span className="text-muted-foreground">Version</span><SelectValue>{day}</SelectValue></SelectTrigger>
+              <SelectContent className={LIST}>{vItems.map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}</SelectContent>
+            </Select>
+            <Select items={bItems} value={String(bi)} onValueChange={(x) => setBi(Number(x))}>
+              <SelectTrigger aria-label="Compare with" className={cn(PILL, "sm:shrink-0")}><span className="shrink-0 text-muted-foreground">Compare with</span><SelectValue>{day}</SelectValue></SelectTrigger>
+              <SelectContent className={LIST}>{bItems.map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}</SelectContent>
+            </Select>
+          </>
+        )}
+      </div>
+    </div>
   )
 }

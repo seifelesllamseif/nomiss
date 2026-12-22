@@ -151,74 +151,78 @@
 }
 
 #paper { display: none; }
+/* A document as it is printed, and its first page as the export dialog shows it. */
+.paper {
+  --success: #16a34a; --info: #2563eb; --warning: #d97706; --destructive: #dc2626; --muted-foreground: #8f8f8f;
+  color: #171717; font-size: 9.5pt; line-height: 1.5; orphans: 3; widows: 3; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  & h1 { font-size: 26pt; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; }
+  & h2 { font-size: 18pt; font-weight: 600; line-height: 1.15; letter-spacing: -0.025em; break-after: avoid; }
+  & h3 { display: flex; align-items: center; gap: 7pt; font-size: 12pt; font-weight: 600; break-after: avoid; }
+  & h3 > span { margin-inline-start: auto; font-size: 8.5pt; font-weight: 400; color: #737373; }
+  & h4 { color: #737373; break-after: avoid; }
+  & b, & strong { font-weight: 600; }
+  & mark { background: none; color: inherit; }
+  & code { font-size: 0.92em; background: #f5f5f5; border-radius: 2pt; padding: 0 2pt; }
+  & svg.lucide { width: 11pt; height: 11pt; }
+  & .top { display: flex; justify-content: space-between; margin-bottom: 18pt; color: #737373; }
+  & .top span { display: inline-flex; align-items: center; gap: 5pt; }
+  & .about { max-width: 135mm; margin-top: 10pt; font-size: 11.5pt; line-height: 1.55; color: #525252; }
+  & figure { margin-top: 16pt; }
+  & figure svg:not(svg svg) { width: 100%; height: auto; max-height: 200mm; }
+
+  & .cover { --muted-foreground: #a3a3a3; position: relative; overflow: hidden; display: flex; flex-direction: column; height: var(--page, 100vh); padding: 22mm 20mm 18mm; background: #0a0a0a; color: #fafafa; break-after: page; }
+  & .cover > img { position: absolute; top: 20mm; inset-inline-end: 20mm; width: 52mm; }
+  & .cover :is(h1, .about) { max-width: 112mm; overflow-wrap: anywhere; }
+  & .cover h1 { font-size: 46pt; letter-spacing: -0.04em; }
+  & .cover .top, & .cover .about { color: #a3a3a3; }
+  & .total { margin-top: auto; padding-top: 20pt; font-size: 12pt; color: #a3a3a3; }
+  & .total strong { font-size: 40pt; line-height: 1; letter-spacing: -0.04em; color: #fafafa; }
+  & .towers { display: flex; align-items: end; gap: 6pt; margin-top: 14pt; }
+  & .towers > span { flex: 1; }
+  & .towers > span > span { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5pt; direction: rtl; rotate: 180deg; }
+  & .towers i { aspect-ratio: 1; border: 0.8pt solid; border-radius: 1.5pt; }
+  & .states { display: flex; flex-wrap: wrap; gap: 4pt 14pt; margin-top: 14pt; }
+  & .states > span { display: inline-flex; align-items: center; gap: 5pt; }
+  & :is(.cover ol, .states, .count) { font-variant-numeric: tabular-nums; }
+  & .cover ol { columns: 2; column-gap: 12mm; margin-top: 26pt; }
+  & .cover li { display: flex; gap: 9pt; padding: 5.5pt 0; border-top: 0.75pt solid #2e2e2e; break-inside: avoid; }
+  & .cover li > span { margin-inline-start: auto; white-space: nowrap; color: #a3a3a3; }
+
+  & .opener { position: relative; break-before: page; break-after: page; }
+  & section:last-child .opener:last-child { break-after: auto; }
+  & .cover + section .opener, & section:first-child .opener { break-before: auto; }
+  & .opener > img { position: absolute; top: 0; inset-inline-end: 0; width: 52mm; }
+  & .number { margin: 0 0 18pt -0.06em; font-size: 150pt; font-weight: 700; line-height: 0.8; letter-spacing: -0.06em; color: #ebebeb; }
+  & .opener h2 { font-size: 34pt; letter-spacing: -0.035em; text-wrap: balance; }
+  & .count { margin-top: 34pt; padding-bottom: 7pt; border-bottom: 1.25pt solid #171717; font-weight: 600; }
+  & .opener ul { columns: 2; column-gap: 12mm; }
+  & .opener li { display: flex; align-items: center; gap: 7pt; padding: 6pt 0; border-bottom: 0.75pt solid #e5e5e5; break-inside: avoid; }
+
+  & .step { padding: 14pt 0; border-bottom: 0.75pt solid #e5e5e5; }
+  & .step:last-child { border-bottom: 0; }
+  & .opener + .step { padding-top: 0; }
+  & .part { display: grid; grid-template-columns: 28mm minmax(0, 1fr); gap: 5mm; margin-top: 6pt; overflow-wrap: anywhere; }
+  & .part :is(ul, ol) { padding-inline-start: 11pt; list-style: disc; }
+  & .part ol { list-style: decimal; }
+  & .part :is(p, ul, ol, li) + :is(p, ul, ol, li) { margin-top: 3pt; }
+  & .part li[data-tick] { list-style: "\2610\00a0"; }
+  & .part li[data-tick="done"] { list-style: "\2611\00a0"; }
+  & table { margin-top: 5pt; font-size: 8.5pt; line-height: 1.4; }
+  & :is(th, td) { padding: 3pt 8pt 3pt 0; border-bottom: 0.75pt solid #e5e5e5; text-align: start; vertical-align: top; }
+  & th { font-weight: 600; }
+  & tr { break-inside: avoid; }
+  & .diff { white-space: pre-wrap; margin-top: 6pt; }
+  & .add { background: #dcfce7; }
+  & .del { background: #fee2e2; color: #b91c1c; text-decoration: line-through; }
+}
+.sheet { --page: 100%; }
+.sheet > .paper { height: 100%; }
+.sheet > .paper:not(:has(> .cover)) { padding: 18mm; }
 @media print {
   @page { margin: 18mm 18mm 20mm; font: 8pt "Inter", system-ui, sans-serif; color: #737373; }
   html, body { background: #fff !important; }
   body > *:not(#paper) { display: none !important; }
   #paper { display: block; }
-  .paper {
-    --success: #16a34a; --info: #2563eb; --warning: #d97706; --destructive: #dc2626; --muted-foreground: #8f8f8f;
-    color: #171717; font-size: 9.5pt; line-height: 1.5; orphans: 3; widows: 3; print-color-adjust: exact; -webkit-print-color-adjust: exact;
-    & h1 { font-size: 26pt; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; }
-    & h2 { font-size: 18pt; font-weight: 600; line-height: 1.15; letter-spacing: -0.025em; break-after: avoid; }
-    & h3 { display: flex; align-items: center; gap: 7pt; font-size: 12pt; font-weight: 600; break-after: avoid; }
-    & h3 > span { margin-inline-start: auto; font-size: 8.5pt; font-weight: 400; color: #737373; }
-    & h4 { color: #737373; break-after: avoid; }
-    & b, & strong { font-weight: 600; }
-    & mark { background: none; color: inherit; }
-    & code { font-size: 0.92em; background: #f5f5f5; border-radius: 2pt; padding: 0 2pt; }
-    & svg.lucide { width: 11pt; height: 11pt; }
-    & .top { display: flex; justify-content: space-between; margin-bottom: 18pt; color: #737373; }
-    & .top span { display: inline-flex; align-items: center; gap: 5pt; }
-    & .about { max-width: 135mm; margin-top: 10pt; font-size: 11.5pt; line-height: 1.55; color: #525252; }
-    & figure { margin-top: 16pt; }
-    & figure svg:not(svg svg) { width: 100%; height: auto; max-height: 200mm; }
-
-    & .cover { --muted-foreground: #a3a3a3; position: relative; overflow: hidden; display: flex; flex-direction: column; height: 100vh; padding: 22mm 20mm 18mm; background: #0a0a0a; color: #fafafa; break-after: page; }
-    & .cover > img { position: absolute; top: 20mm; inset-inline-end: 20mm; width: 52mm; }
-    & .cover :is(h1, .about) { max-width: 112mm; overflow-wrap: anywhere; }
-    & .cover h1 { font-size: 46pt; letter-spacing: -0.04em; }
-    & .cover .top, & .cover .about { color: #a3a3a3; }
-    & .total { margin-top: auto; padding-top: 20pt; font-size: 12pt; color: #a3a3a3; }
-    & .total strong { font-size: 40pt; line-height: 1; letter-spacing: -0.04em; color: #fafafa; }
-    & .towers { display: flex; align-items: end; gap: 6pt; margin-top: 14pt; }
-    & .towers > span { flex: 1; }
-    & .towers > span > span { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5pt; direction: rtl; rotate: 180deg; }
-    & .towers i { aspect-ratio: 1; border: 0.8pt solid; border-radius: 1.5pt; }
-    & .states { display: flex; flex-wrap: wrap; gap: 4pt 14pt; margin-top: 14pt; }
-    & .states > span { display: inline-flex; align-items: center; gap: 5pt; }
-    & :is(.cover ol, .states, .count) { font-variant-numeric: tabular-nums; }
-    & .cover ol { columns: 2; column-gap: 12mm; margin-top: 26pt; }
-    & .cover li { display: flex; gap: 9pt; padding: 5.5pt 0; border-top: 0.75pt solid #2e2e2e; break-inside: avoid; }
-    & .cover li > span { margin-inline-start: auto; white-space: nowrap; color: #a3a3a3; }
-
-    & .opener { position: relative; break-before: page; break-after: page; }
-    & section:last-child .opener:last-child { break-after: auto; }
-    & .cover + section .opener, & section:first-child .opener { break-before: auto; }
-    & .opener > img { position: absolute; top: 0; inset-inline-end: 0; width: 52mm; }
-    & .number { margin: 0 0 18pt -0.06em; font-size: 150pt; font-weight: 700; line-height: 0.8; letter-spacing: -0.06em; color: #ebebeb; }
-    & .opener h2 { font-size: 34pt; letter-spacing: -0.035em; text-wrap: balance; }
-    & .count { margin-top: 34pt; padding-bottom: 7pt; border-bottom: 1.25pt solid #171717; font-weight: 600; }
-    & .opener ul { columns: 2; column-gap: 12mm; }
-    & .opener li { display: flex; align-items: center; gap: 7pt; padding: 6pt 0; border-bottom: 0.75pt solid #e5e5e5; break-inside: avoid; }
-
-    & .step { padding: 14pt 0; border-bottom: 0.75pt solid #e5e5e5; }
-    & .step:last-child { border-bottom: 0; }
-    & .opener + .step { padding-top: 0; }
-    & .part { display: grid; grid-template-columns: 28mm minmax(0, 1fr); gap: 5mm; margin-top: 6pt; overflow-wrap: anywhere; }
-    & .part :is(ul, ol) { padding-inline-start: 11pt; list-style: disc; }
-    & .part ol { list-style: decimal; }
-    & .part :is(p, ul, ol, li) + :is(p, ul, ol, li) { margin-top: 3pt; }
-    & .part li[data-tick] { list-style: "\2610\00a0"; }
-    & .part li[data-tick="done"] { list-style: "\2611\00a0"; }
-    & table { margin-top: 5pt; font-size: 8.5pt; line-height: 1.4; }
-    & :is(th, td) { padding: 3pt 8pt 3pt 0; border-bottom: 0.75pt solid #e5e5e5; text-align: start; vertical-align: top; }
-    & th { font-weight: 600; }
-    & tr { break-inside: avoid; }
-    & .diff { white-space: pre-wrap; margin-top: 6pt; }
-    & .add { background: #dcfce7; }
-    & .del { background: #fee2e2; color: #b91c1c; text-decoration: line-through; }
-  }
 }
 
 .bg-dots { background-image: radial-gradient(circle, color-mix(in oklab, var(--foreground) 14%, transparent) 1px, transparent 1.3px); }
@@ -292,8 +296,8 @@
 @keyframes from-pile { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
 /* What takes the place of something waits until that is gone (`swaps` in motion.ts). */
-[data-swapped] [data-slot=tabs-content] { animation: swap-in 0.25s 0.1s ease-in-out backwards; }
-@keyframes swap-in { from { opacity: 0; } }
+[data-swapped] > [data-swap], [data-swapped] > * > [data-slot=tabs], [data-slot=tabs][data-swapped] :is([data-slot=tabs-content], [data-swap]) { animation: swap-in 0.28s 0.1s cubic-bezier(0.2, 0.1, 0.3, 1) backwards; }
+@keyframes swap-in { from { opacity: 0; transform: translateX(var(--from, 0)); } }
 /* What was taken away, while it fades (motion.ts). */
 .leaving { position: absolute; pointer-events: none; }
 .leaving > * { position: relative; inset: auto; margin: 0; translate: none; height: 100%; }

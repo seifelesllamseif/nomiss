@@ -35,3 +35,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - The PDF is the browser's own print with its page margins, the picture plain SVG, and the end of a theme change a view transition: no library added.
 - The list of steps that wait is the hover card of the component library already here.
 - The highlight that slides is ours (ui/src/pill.tsx), measured by the browser: no library added.
+- Moving from page to page in the dialog, and the first page in the export window, use the browser's own animation and scaling: no library added.

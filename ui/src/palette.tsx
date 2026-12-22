@@ -209,11 +209,11 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
                   className={cn("flex min-h-9 w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors", idx === active ? "bg-accent text-foreground" : "text-foreground/85", row.more && "text-muted-foreground")}>
                   {row.lead ? <span className="grid size-6 shrink-0 place-items-center">{row.lead}</span> : row.icon && <span className={cn("grid size-6 shrink-0 place-items-center", idx === active ? "text-foreground" : "text-muted-foreground")}><row.icon className="size-4" strokeWidth={1.7} /></span>}
                   <span dir="auto" className="min-w-0 flex-1 truncate">{row.label}</span>
-                  {row.hint && <span dir="auto" className="max-w-40 shrink-0 truncate text-xs text-muted-foreground">{row.hint}</span>}
+                  {row.hint && <span dir="auto" className="max-w-40 shrink-0 truncate text-xs text-muted-foreground max-sm:hidden">{row.hint}</span>}
                   {row.shortcut && <kbd className="shrink-0 rounded border px-1.5 py-0.5 text-[10px] text-muted-foreground">{row.shortcut}</kbd>}
                   {row.group === "Steps" || row.group === "Recent" ? (row.bars ? <StageBars bars={row.bars} /> : <span className="w-20 shrink-0" />) : null}
                   {(row.group === "Steps" || row.group === "Recent") && <span className="w-8 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{row.when}</span>}
-                  <CornerDownLeft aria-hidden className={cn("size-3.5 shrink-0 text-muted-foreground", idx !== active && "invisible")} />
+                  <CornerDownLeft aria-hidden className={cn("size-3.5 shrink-0 text-muted-foreground max-sm:hidden", idx !== active && "invisible")} />
                 </button>
               ))}
             </div>

@@ -17,7 +17,7 @@ import { cn, plural } from "@/lib/utils"
 import { Switch } from "@/settings"
 import { StartHere } from "@/run"
 import { StatusIcon } from "@/status"
-import { swaps } from "@/motion"
+import { grows, swaps, turns, way } from "@/motion"
 import { DATA, LOOK_BACK, OPEN, P, STATUS, canWrite, write, linkTo, links, isLocal, removeLocal, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Status, type Step, type Version } from "@/data"
 
 export type Tab = "decision" | "guidance" | "connections" | "history" | "details"
@@ -117,7 +117,7 @@ const navItem = "max-sm:w-auto max-sm:shrink-0 max-sm:py-2 flex h-auto w-full fl
 function Pane({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="px-10 pt-12 pb-12 max-sm:px-5 max-sm:pt-6">
-      <div className="flex items-center justify-between gap-4 border-b pb-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b pb-6">
         <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
         {action}
       </div>
@@ -278,7 +278,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
     <Tabs value={tab} onValueChange={(v) => onTab(v as Tab)} orientation="vertical" className={side.root}>
       <Dictate id={step.id} open={talking} onClose={() => setTalking(false)} />
       <nav className={side.nav}>
-        <DialogHeader className="gap-1 px-3">
+        <div ref={grows}><DialogHeader key={step.id} ref={turns} data-swap className="gap-1 px-3">
           <div className="flex items-start gap-2.5">
             <StatusIcon status={statusOf(step)} className="mt-1 size-5" />
             <DialogTitle className="text-lg leading-7 font-semibold">
@@ -286,7 +286,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
             </DialogTitle>
           </div>
           <DialogDescription className="ps-7.5 text-sm leading-6 text-muted-foreground">{STATUS[statusOf(step)]}</DialogDescription>
-        </DialogHeader>
+        </DialogHeader></div>
         <TabsList className={side.list}>
           {TABS.map(([v, label, Icon]) => (
             <TabsTrigger key={v} value={v} className={navItem}><Icon />{label}{(counts[v] ?? 0) > 0 && <span className="ms-auto text-xs text-muted-foreground tabular-nums">{counts[v]}</span>}</TabsTrigger>
@@ -298,7 +298,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
           {step.local && <button type="button" onClick={() => removeLocal(step.id)} className={navItem}><Trash2 />Delete step</button>}
         </div>
       </nav>
-      <div key={step.id + tab} ref={swaps} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">
+      <div key={step.id + tab} ref={turns} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-muted/40">
         <TabsContent value="decision">
           <Pane title="Decision" action={<div className="flex items-center gap-2">
             {canWrite && p && !step.local && <Tip label="Dictate a note" side="bottom" offset={6}><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => setTalking(true)}><Mic /></Button></Tip>}
@@ -382,7 +382,7 @@ function PhaseView({ id, tab: asked = "steps", onTab, onOpen }: { id: string; ta
   return (
     <Tabs value={tab} onValueChange={onTab} orientation="vertical" className={side.root}>
       <nav className={side.nav}>
-        <DialogHeader className="gap-1 px-3">
+        <div ref={grows}><DialogHeader key={id} ref={turns} data-swap className="gap-1 px-3">
           <div className="flex items-start gap-2.5">
             <Frame className="mt-1 size-5 shrink-0 text-muted-foreground" />
             <DialogTitle className="text-lg leading-7 font-semibold wrap-anywhere">{ph.title}</DialogTitle>
@@ -391,10 +391,10 @@ function PhaseView({ id, tab: asked = "steps", onTab, onOpen }: { id: string; ta
             Phase {ph.num} of {DATA.phases.length} / {ph.skipped != null ? `Skipped${ph.skipped ? ": " + ph.skipped : ""}` : P ? `${n} of ${w} settled` : `${w} of ${ph.items.length} written`}
             {P && ph === stage && <span className="block text-foreground">{P.name ? <bdi>{P.name}</bdi> : "The project"} is here</span>}
           </DialogDescription>
-        </DialogHeader>
+        </DialogHeader></div>
         <TabsList className={side.list}>
           <TabsTrigger value="steps" className={navItem}><ListChecks />Steps<span className="ms-auto text-xs text-muted-foreground tabular-nums">{ph.items.length}</span></TabsTrigger>
-          {later.length > 0 && <TabsTrigger value="waiting" className={navItem}><CircleEllipsis />Not yet<span className="ms-auto text-xs text-muted-foreground tabular-nums">{later.length}</span></TabsTrigger>}
+          {later.length > 0 && <TabsTrigger value="waiting" className={cn(navItem, "animate-in fade-in-0 duration-300")}><CircleEllipsis />Not yet<span className="ms-auto text-xs text-muted-foreground tabular-nums">{later.length}</span></TabsTrigger>}
           <TabsTrigger value="about" className={navItem}><BookOpen />About</TabsTrigger>
           <TabsIndicator />
         </TabsList>
@@ -403,7 +403,7 @@ function PhaseView({ id, tab: asked = "steps", onTab, onOpen }: { id: string; ta
           {isLocal(ph.id) && <button type="button" onClick={() => removeLocal(ph.id)} className={navItem}><Trash2 />Delete phase</button>}
         </div>
       </nav>
-      <div key={tab} ref={swaps} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">
+      <div key={id + tab} ref={turns} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-muted/40">
         <TabsContent value="steps">
           <Pane title="Steps" action={ph.skipped == null && <StartHere id={ph.id} />}>
             <Row title="" stack>{ph.items.length ? <div className="-mx-2 grid">{ph.items.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || new DOMParser().parseFromString(s.purpose, "text/html").body.textContent} />)}</div> : <Empty>Nothing here counts for this project yet.</Empty>}</Row>
@@ -644,17 +644,17 @@ function Waiting({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 const LINK = "rounded-sm text-start underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-const CRUMB = "flex h-8 min-w-0 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current]:font-medium aria-[current]:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground [&_svg]:size-4 [&_svg]:shrink-0"
+const CRUMB = "relative flex h-8 min-w-0 items-center gap-1.5 rounded-lg px-2 text-sm text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current]:font-medium aria-[current]:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground [&_svg]:size-4 [&_svg]:shrink-0"
 
 /** A level of the path: its name goes there, its arrow lists what is beside it. Where you are, both list; with no name, it lists what is inside. */
 function Crumb({ label, name, short, here, onGo, children }: { label: string; name?: string; short?: string; here?: boolean; onGo?: () => void; children: React.ReactNode }) {
-  const title = <span className="truncate">{short}<span className={cn(short && !here && "max-sm:hidden")}>{short && " "}{name ?? label}</span></span>
+  const title = <span key={`${short}${name ?? label}`} ref={swaps} data-swap className="truncate">{short}<span className={cn(short && !here && "max-sm:hidden")}>{short && " "}{name ?? label}</span></span>
   return <>
-    <span aria-hidden className="mx-0.5 text-muted-foreground/50">/</span>
-    <span className={cn("flex min-w-0", !here && "max-sm:shrink-0")}>
-      {name && !here && <button type="button" onClick={onGo} className={cn(CRUMB, "pe-1")}>{title}</button>}
+    <span aria-hidden className="mx-0.5 animate-in text-muted-foreground/50 duration-300 fade-in-0">/</span>
+    <span className={cn("flex min-w-0 animate-in duration-300 fade-in-0", !here && "max-sm:shrink-0")}>
+      {name && !here && <button ref={grows} type="button" onClick={onGo} className={cn(CRUMB, "pe-1")}>{title}</button>}
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label={here ? `${name}, ${label}` : label} aria-current={here ? "page" : undefined} className={cn(CRUMB, name && !here && "w-6 shrink-0 justify-center px-0")}>{(here || !name) && title}<ChevronDown className="size-3.5! opacity-60 transition-[rotate] duration-200 ease-spring in-aria-expanded:rotate-180 motion-reduce:transition-none" /></DropdownMenuTrigger>
+        <DropdownMenuTrigger key={name && !here ? "arrow" : "name"} ref={grows} aria-label={here ? `${name}, ${label}` : label} aria-current={here ? "page" : undefined} className={cn(CRUMB, name && !here && "w-6 shrink-0 justify-center px-0")}>{(here || !name) && title}<ChevronDown className="size-3.5! opacity-60 transition-[rotate] duration-200 ease-spring in-aria-expanded:rotate-180 motion-reduce:transition-none" /></DropdownMenuTrigger>
         <DropdownMenuContent sideOffset={6} className="max-h-[min(32rem,var(--available-height))] w-max max-w-[min(24rem,calc(100vw-2rem))] min-w-44">{children}</DropdownMenuContent>
       </DropdownMenu>
     </span>
@@ -672,6 +672,14 @@ function beside(open: NonNullable<Open>) {
   return [all[i - 1], all[i + 1]]
 }
 
+/** From one page to another: on, back, or neither when it is the same. Inside is on, above is back. */
+function wayTo(a: Open, b: Open) {
+  if (!a || !b) return 0
+  const place = (o: NonNullable<Open>) => o.kind === "overview" ? [0, 0] : o.kind === "phase" ? [1, DATA.phases.findIndex((p) => p.id === o.id)] : [2, [...stepById.keys()].indexOf(o.id)]
+  const [from, to] = [place(a), place(b)]
+  return Math.sign(to[0] - from[0] || to[1] - from[1])
+}
+
 /** On every dialog, in the same place: where this is, and the way to anything above, beside or inside it. */
 function Path({ open, onOpen, onOverview }: { open: NonNullable<Open>; onOpen: (id: string) => void; onOverview: () => void }) {
   const ph = open.kind === "overview" ? undefined : open.kind === "phase" ? phaseById.get(open.id)! : phaseOf(open.id)
@@ -687,7 +695,7 @@ function Path({ open, onOpen, onOverview }: { open: NonNullable<Open>; onOpen: (
         {ph.items.map(pick)}
         {!!ph.waiting?.length && <DropdownMenuGroup><DropdownMenuLabel>Not yet</DropdownMenuLabel>{ph.waiting.map(pick)}</DropdownMenuGroup>}
       </Crumb>}
-      {ph && <span className="ms-auto flex shrink-0 ps-1">
+      {ph && <span className="ms-auto flex shrink-0 animate-in ps-1 duration-300 fade-in-0">
         {([["Previous", before, ChevronLeft, "←"], ["Next", after, ChevronRight, "→"]] as const).map(([word, to, Icon, key]) => (
           <Tip key={word} label={to ? `${word}: ${to.title}` : `${word} ${open.kind}`} keys={[key]} side="bottom" offset={6}>
             <Button variant="ghost" size="icon-sm" aria-label={`${word} ${open.kind}`} disabled={!to} onClick={() => onOpen(to!.id)} className="text-muted-foreground"><Icon /></Button>
@@ -707,6 +715,7 @@ export function Details({ open: now, onClose, onOpen, onOverview, onTab }: {
 }) {
   // What it showed stays while it closes.
   const last = useRef(now)
+  if (now && now !== last.current) way.x = wayTo(last.current, now)
   if (now) last.current = now
   const open = now ?? last.current, step = open?.kind === "step" ? stepById.get(open.id) : undefined
   const popup = useRef<HTMLDivElement>(null)
@@ -725,7 +734,7 @@ export function Details({ open: now, onClose, onOpen, onOverview, onTab }: {
       <DialogContent ref={popup} initialFocus={popup} onKeyDown={arrows} className={cn("flex h-[min(90vh,60rem)] flex-col gap-0 overflow-hidden p-0", "rounded-2xl", "sm:max-w-[min(72rem,94vw)]")}>
         {open && (open.kind === "overview" || phaseById.has(open.id.split("/")[0])) && <Path open={open} onOpen={onOpen} onOverview={onOverview} />}
         <div className="relative flex min-h-0 flex-1 flex-col">
-          <div key={open?.kind} ref={swaps} className="flex min-h-0 flex-1 flex-col">
+          <div key={open?.kind} ref={turns} className="flex min-h-0 flex-1 flex-col">
             {step && open?.kind === "step" && <StepView step={step} tab={open.tab} onTab={onTab} onOpen={onOpen} />}
             {open?.kind === "phase" && phaseById.has(open.id) && <PhaseView id={open.id} tab={open.tab} onTab={onTab} onOpen={onOpen} />}
             {open?.kind === "overview" && <Overview tab={open.tab} onTab={onTab} onOpen={onOpen} />}

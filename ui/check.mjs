@@ -322,7 +322,39 @@ async function exporting() {
   assert.doesNotMatch(paper, /nomiss/i)
 }
 
-/** Wherever there are tabs, what was read fades out before the next one fades in. */
+/** The dialog shows the first page and the picture of what is chosen, and each is the button that makes it. */
+async function choosing() {
+  const { page } = await open("choosing")
+  await page.evaluate(() => { window.print = () => { window.paper = document.getElementById("paper").textContent } })
+  await button(page, "Export").click()
+  await page.getByRole("menuitem", { name: "More options" }).click()
+  const box = page.getByRole("dialog"), sheet = box.locator(".sheet"), seen = box.locator("img[src^='data:image/svg+xml;charset']")
+  await sheet.filter({ hasText: "shop" }).waitFor()
+  await box.getByRole("combobox", { name: "What" }).click()
+  await page.getByRole("option", { name: /^06 / }).click()
+  await box.locator(".leaving").first().waitFor({ state: "attached" })
+  await still(page)
+  await sheet.getByText("Technology selection").waitFor()
+  assert.equal(await seen.count(), 1)
+  const [w, h, outer] = await seen.evaluate((e) => [e.offsetWidth, e.offsetHeight, e.parentElement.offsetHeight])
+  assert.ok(w > 50 && h <= outer, `the picture is ${w} by ${h} in ${outer}`)
+  const [download] = await Promise.all([page.waitForEvent("download"), box.getByRole("button", { name: "Download as PNG" }).click()])
+  assert.match(download.suggestedFilename(), /^06 .*\.png$/)
+  await box.getByRole("button", { name: "Save as PDF" }).click()
+  assert.match(await (await page.waitForFunction(() => window.paper)).jsonValue(), /Technology selection/)
+}
+
+/** The old and the new just after `el` was pressed: how much one sees of each. */
+const between = (el, next) => el.evaluate(async (el, next) => {
+  el.click()
+  await new Promise(requestAnimationFrame)
+  await new Promise(requestAnimationFrame)
+  const light = (e) => { if (!e?.checkVisibility()) return 0; let l = 1; for (; e; e = e.parentElement) l *= getComputedStyle(e).opacity; return l }
+  const old = [...document.querySelectorAll(".leaving")]
+  return [old.length ? Math.min(...old.map(light)) : light(document.querySelector("[data-slot=tabs-content][hidden]")), light([...document.querySelectorAll(next)].find((e) => !e.closest(".leaving")))]
+}, next)
+
+/** Wherever there are tabs, what was read fades out before the next one fades in; so does a page one moves on from. */
 async function tabbing() {
   const { page } = await open("tabbing")
   const fades = async (where) => {
@@ -330,14 +362,7 @@ async function tabbing() {
     assert.ok(many > 1, where)
     for (let i = many - 1; i >= 0; i--) {
       if (await tabs.nth(i).getAttribute("aria-selected") === "true") continue
-      const [was, next] = await tabs.nth(i).evaluate(async (tab) => {
-        tab.click()
-        await new Promise(requestAnimationFrame)
-        await new Promise(requestAnimationFrame)
-        const old = document.querySelector(".leaving") ?? document.querySelector("[data-slot=tabs-content][hidden]")
-        const light = (e) => (e?.checkVisibility() ? Number(getComputedStyle(e).opacity) : 0)
-        return [light(old), light(document.querySelector("[data-slot=tabs-content]:not([hidden], .leaving *)"))]
-      })
+      const [was, next] = await between(tabs.nth(i), "[data-slot=tabs-content]:not([hidden])")
       assert.ok(was > 0 && next < 1, `${where}, tab ${i + 1}: the old at ${was}, the new at ${next}`)
       await still(page)
     }
@@ -349,11 +374,18 @@ async function tabbing() {
   await page.locator(CARD).click()
   await fades("a step")
   const path = page.getByRole("navigation", { name: "Where you are" })
-  await path.getByRole("button", { name: /^08 / }).click()
-  await still(page)
+  const moves = async (name) => {
+    const [was, next] = await between(path.getByRole("button", { name }), "[role=dialog] [data-slot=dialog-header]")
+    assert.ok(was > 0 && next < 1, `${name}: the old at ${was}, the new at ${next}`)
+    await still(page)
+  }
+  await moves("Next step")
+  await moves("Previous step")
+  await moves(/^08 /)
+  await moves("Next phase")
+  await moves("Previous phase")
   await fades("a phase")
-  await path.getByRole("button", { name: /project overview/ }).click()
-  await still(page)
+  await moves(/project overview/)
   await fades("the overview")
 }
 
@@ -498,7 +530,7 @@ async function fitting() {
   await page.getByText("as it is now").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, exporting, waiting, tabbing, going, moving, dragging,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, exporting, choosing, waiting, tabbing, going, moving, dragging,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))
