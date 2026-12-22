@@ -1,6 +1,6 @@
 ---
 title: Onboarding
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
 depends_on: [05-design/user-flows, 12-analytics-feedback/activation, 08-implementation/email-delivery]
@@ -22,6 +22,9 @@ engineering: empty states, remembered progress, triggered messages.
 
 - Get to the activation moment (see 12-analytics-feedback/activation) in as
   few steps as possible.
+- Where the product grows by people showing it to each other, make the first
+  result a new user gets worth sharing: check it still makes sense as a
+  screenshot or a shared link, seen without the product around it.
 - ==Design every empty state== to say what goes there and offer the action; check
   each with a brand new account.
 - Store progress on the server, so it resumes on any device; make steps
@@ -39,6 +42,8 @@ engineering: empty states, remembered progress, triggered messages.
 - Emails sent after the user finished or twice, and sample data inflating
   usage.
 - A required third-party step failing silently.
+- A first result that only makes sense inside the product, so nobody shares
+  it and growth depends on paid reach.
 
 ## Deliverables
 
@@ -52,6 +57,8 @@ engineering: empty states, remembered progress, triggered messages.
 - Starting on one device and continuing on another resumes where the user left
   off.
 - Every empty state has been seen with a new account and offers a next action.
+- Where growth is by word of mouth, the first result has been checked as a
+  screenshot or shared link on its own.
 
 ## From experience
 

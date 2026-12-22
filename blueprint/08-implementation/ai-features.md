@@ -1,6 +1,6 @@
 ---
 title: AI features
-version: 4
+version: 5
 changeability: moderate
 ongoing: true
 needs: [llm]
@@ -36,6 +36,9 @@ cost money on every call. Each of those needs handling.
   deprecation notices and plan each switch before the old version is retired.
 - Keep a set of real questions with good answers, and rerun it whenever the
   prompt or retrieval changes and before any model change goes live.
+- A model feature that is not right nearly every time costs the trust of the
+  whole product: one bad result and users stop relying on any of it. Bring it
+  up to its bar or cut it before launch.
 - After launch, watch answer quality and cost per request over time, so drift
   shows before users report it.
 - Offer a path to a human, mark answers as AI, and handle the provider being
@@ -49,6 +52,8 @@ cost money on every call. Each of those needs handling.
 - An agent looping for hours, or taking an action nobody approved.
 - The model revealing its instructions, other users' data or its tools.
 - Confident wrong answers no one measured.
+- A feature that works most of the time shipped anyway, teaching every
+  regular user that the product cannot be trusted.
 - A model retired or changed under the feature without a rerun of the
   evaluation set.
 
@@ -65,6 +70,8 @@ cost money on every call. Each of those needs handling.
   refused.
 - A user hitting the limit is stopped with a clear message.
 - The evaluation set has been run against the model and prompt in production.
+- Every model feature that ships meets its bar on the evaluation set; any that
+  did not was fixed or removed.
 - Production calls a pinned model version, and someone receives the
   provider's deprecation notices.
 - Answer quality and cost per request are tracked over time.

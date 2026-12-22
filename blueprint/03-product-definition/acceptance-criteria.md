@@ -1,6 +1,6 @@
 ---
 title: Acceptance criteria
-version: 1
+version: 2
 changeability: easy
 ongoing: true
 depends_on: [03-product-definition/user-stories, 03-product-definition/functional-requirements, 03-product-definition/non-functional-requirements]
@@ -26,6 +26,9 @@ tests almost word for word.
 - Cover ==more than the happy path==: invalid input, empty states, other roles,
   failed network, a second attempt.
 - Include the non-functional targets that apply to the feature.
+- Where a criterion is measured rather than passed or failed, set two bars: the
+  level that blocks launch and the level that is good enough to ship. Launch
+  only when every blocking bar is met, not when most are.
 - Keep one shared definition of done so stories do not repeat it.
 - Turn the important criteria into automated tests; hand checks stop being
   done.
@@ -36,6 +39,8 @@ tests almost word for word.
 
 - Criteria so vague any result passes.
 - Only the happy path specified.
+- A launch decided by how much passes overall, while one criterion that
+  should block it still fails.
 - Criteria not linked to tests, so they quietly break later.
 
 ## Deliverables
@@ -48,6 +53,8 @@ tests almost word for word.
 - Every story in progress has checkable criteria, including at least one
   unhappy path.
 - The core flows' criteria each map to an automated test.
+- Every measured criterion has a blocking bar and a good-enough bar, and each
+  blocking bar is met before launch.
 - Reviews check the definition of done, visibly in the pull request or review
   notes.
 
