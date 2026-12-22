@@ -2,6 +2,7 @@
 title: Personal data and users' rights
 version: 2
 changeability: hard
+key: true
 ongoing: true
 depends_on: [06-architecture/database-design, 06-architecture/integrations, 06-architecture/security-and-privacy]
 feeds: [08-implementation/backend, 12-analytics-feedback/event-tracking, 11-production-operations/backups-and-restore]

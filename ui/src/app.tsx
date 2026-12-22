@@ -159,7 +159,7 @@ export function App() {
     { id: "p:here", label: stage ? `Phase ${stage.num}` : "Start", icon: Target, keys: "current here you are", run: () => goHere() },
     { id: "p:fit", label: "Whole map", icon: Maximize, keys: "zoom fit all", shortcut: `${SHIFT}1`, run: fitAll },
     { id: "p:open", label: "Still open", icon: CircleAlert, keys: "missed open filter", run: () => setFilter("open") },
-    { id: "p:key", label: "Key decisions", icon: Star, keys: "key filter", run: () => setFilter("key") },
+    { id: "p:key", label: "Key steps", icon: Star, keys: "key filter", run: () => setFilter("key") },
     { id: "p:export", label: "Export", icon: Download, keys: "pdf png svg html markdown", run: () => setExporting(true) },
     { id: "p:settings", label: "Settings", icon: Settings, keys: "preferences theme", run: () => setSettings(true) },
     { id: "p:add", label: "Add a phase", icon: Plus, keys: "new phase", run: () => setAdding(true) },
@@ -254,7 +254,7 @@ export function App() {
         <Button onClick={() => goHere()} className="px-4 max-sm:px-3"><Target />{goLabel}</Button>
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-lg:hidden" />
         <ToggleGroup value={[filter]} onValueChange={(v) => v[0] && setFilter(v[0] as Filter)} aria-label="Show" spacing={0} className="rounded-lg bg-muted p-0.5 max-lg:hidden">
-          {([["all", "All steps", LayoutGrid], ["open", "Still open", CircleAlert], ["key", "Key decisions", Star]] as const).map(([v, label, Icon]) => (
+          {([["all", "All steps", LayoutGrid], ["open", "Still open", CircleAlert], ["key", "Key steps", Star]] as const).map(([v, label, Icon]) => (
             <Tip key={v} label={label}>
               <ToggleGroupItem value={v} aria-label={label} size="sm" className="rounded-md! text-muted-foreground data-pressed:bg-background data-pressed:text-foreground data-pressed:shadow-xs dark:data-pressed:bg-input/50">
                 <Icon />

@@ -2,6 +2,7 @@
 title: Authentication flows
 version: 3
 changeability: hard
+key: true
 ongoing: true
 needs: [accounts]
 depends_on: [06-architecture/authentication, 06-architecture/authorization, 08-implementation/email-delivery]

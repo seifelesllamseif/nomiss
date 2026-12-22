@@ -4,11 +4,9 @@ use nomiss::store::Blueprint;
 fn every_link_type_and_listed_step_is_real() {
     let blueprint = Blueprint::installed();
     let known = blueprint.known_types.clone().unwrap_or_default();
-    let later = blueprint.later_phases();
     let mut problems = vec![];
     for id in &blueprint.planned {
-        let phase = id.split('/').next().unwrap();
-        if !blueprint.steps.contains_key(id) && !later.contains(phase) {
+        if !blueprint.steps.contains_key(id) {
             problems.push(format!("{id}: listed, no file"));
         }
     }

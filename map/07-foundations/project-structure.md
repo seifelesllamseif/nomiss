@@ -15,4 +15,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 
 ## Notes
 
-- Still holds after 0.2.26: no folder added or removed; the changes sit in src/check, src/cli, action.yml and docs.
+- Still holds after 0.2.26: no top-level folder added or removed; the changes sit in src/check, src/cli, action.yml and docs. skills/nomiss/phases.md is now a folder, one file per phase, built in with the rest of skills/ (src/assets.rs).

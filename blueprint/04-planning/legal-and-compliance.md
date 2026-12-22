@@ -2,6 +2,7 @@
 title: Legal and compliance
 version: 2
 changeability: hard
+key: true
 ongoing: true
 depends_on: [04-planning/business-model, 04-planning/team, 04-planning/resources]
 feeds: [06-architecture/regulations, 06-architecture/technology-selection, 06-architecture/personal-data, 10-deployment/legal-pages]

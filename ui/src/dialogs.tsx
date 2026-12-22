@@ -124,8 +124,8 @@ function Pane({ title, action, children }: { title: string; action?: React.React
 function Row({ title, hint, children, stack }: { title: string; hint?: React.ReactNode; children: React.ReactNode; stack?: boolean }) {
   return (
     <section className={cn("py-6", stack ? "grid gap-3" : "flex flex-wrap items-start justify-between gap-x-10 gap-y-3")}>
-      {title && <div className={cn("grid gap-1", !stack && "max-w-sm")}>
-        <h3 className="text-[15px] font-semibold">{title}</h3>
+      {(title || hint) && <div className={cn("grid gap-1", !stack && "max-w-sm")}>
+        {title && <h3 className="text-[15px] font-semibold">{title}</h3>}
         {hint && <p className="text-sm leading-6 text-muted-foreground">{hint}</p>}
       </div>}
       <div className={cn(!stack && "text-[15px] sm:text-right")}>{children}</div>
@@ -246,7 +246,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
   const facts = [
     P && ["Status", "Where this project stands on it.", <span key="s" className="inline-flex items-center gap-2"><StatusIcon status={step.status} />{STATUS[step.status]}</span>],
     ["Phase", "The part of the lifecycle it belongs to.", <button key="p" type="button" onClick={() => onOpen(ph.id)} className="underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">{num(ph.num)} {ph.title}</button>],
-    step.key && ["Key decision", "Shapes the rest of the project.", "Yes"],
+    step.key && ["Key step", "Skipping it does real damage, or it is hard to change later.", "Yes"],
     step.changeability && ["Change later", "How painful it is to change once built.", <span key="c" className={cn("capitalize", step.changeability === "hard" && "font-medium text-warning")}>{step.changeability}</span>],
     step.ongoing && ["Ongoing", "Set up once, then keeps running after it is done.", "Yes"],
     step.written && ["Guidance version", step.stale ? `This project decided against an older version (${step.stale.replace(/[()]/g, "")}).` : "The version of the guidance in the blueprint.", `v${step.version ?? 1}`],
@@ -365,7 +365,7 @@ function PhaseView({ id, onOpen }: { id: string; onOpen: (id: string) => void })
             <DialogTitle className="text-lg leading-7 font-semibold wrap-anywhere">{ph.title}</DialogTitle>
           </div>
           <DialogDescription render={<div />} className="ps-7.5 text-sm leading-6 text-muted-foreground">
-            Phase {ph.num} of {DATA.phases.length} · {ph.skipped != null ? `Skipped${ph.skipped ? ": " + ph.skipped : ""}` : ph.later ? "Not in v1: the map is engineering only" : P ? `${n} of ${w} settled` : `${w} of ${ph.items.length} written`}
+            Phase {ph.num} of {DATA.phases.length} · {ph.skipped != null ? `Skipped${ph.skipped ? ": " + ph.skipped : ""}` : P ? `${n} of ${w} settled` : `${w} of ${ph.items.length} written`}
             {P && ph === stage && <> · <span className="text-foreground">{P.name ? <bdi>{P.name}</bdi> : "The project"} is here</span></>}
           </DialogDescription>
         </DialogHeader>
@@ -374,7 +374,7 @@ function PhaseView({ id, onOpen }: { id: string; onOpen: (id: string) => void })
           <TabsTrigger value="about" className={navItem}><BookOpen />About</TabsTrigger>
         </TabsList>
         <div className={side.foot}>
-          {canWrite && !ph.mine && !ph.later && <Skip id={ph.id} skipped={ph.skipped != null} />}
+          {canWrite && !ph.mine && <Skip id={ph.id} skipped={ph.skipped != null} />}
           <button type="button" onClick={() => removeLocal(ph.id)} className={navItem}>
             <Trash2 />{local.phases.some((p) => p.id === ph.id) ? "Delete phase" : "Hide in this browser"}
           </button>
@@ -455,7 +455,7 @@ function Overview({ onOpen }: { onOpen: (id: string) => void }) {
     ["summary", "Summary", Info, 0],
     P && ["attention", "Needs attention", CircleAlert, needs],
     ["phases", "Phases", Frame, DATA.phases.length],
-    keys.length > 0 && ["decisions", "Key decisions", Star, keys.length],
+    keys.length > 0 && ["key", "Key steps", Star, keys.length],
     people.length > 0 && ["people", "People", Users, people.length],
   ].filter(Boolean) as [string, string, typeof Info, number][]
   const [tab, setTab] = useState("summary")
@@ -531,9 +531,9 @@ function Overview({ onOpen }: { onOpen: (id: string) => void }) {
             </Row>
           </Pane>
         </TabsContent>
-        <TabsContent value="decisions">
-          <Pane title="Key decisions">
-            <Row title="" stack><div className="-mx-2 grid">{keys.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist} />)}</div></Row>
+        <TabsContent value="key">
+          <Pane title="Key steps">
+            <Row title="" hint="Skipping one does real damage, or it is hard to change later." stack><div className="-mx-2 grid">{keys.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || STATUS[s.status]} />)}</div></Row>
           </Pane>
         </TabsContent>
         <TabsContent value="people">

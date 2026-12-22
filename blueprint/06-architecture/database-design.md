@@ -3,6 +3,7 @@ title: Database design
 version: 1
 needs: [backend, accounts, payments, user-content, webhooks]
 changeability: hard
+key: true
 ongoing: true
 depends_on: [06-architecture/technology-selection, 03-product-definition/functional-requirements]
 feeds: [06-architecture/data-relationships, 06-architecture/personal-data, 07-foundations/migrations, 08-implementation/database]

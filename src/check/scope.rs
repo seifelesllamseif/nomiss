@@ -1,14 +1,15 @@
 use super::Report;
 use crate::model::Value;
 use crate::model::value::leading_int;
+use crate::store::blueprint::applies;
 use crate::store::{Blueprint, Project, phase_of};
 use std::collections::BTreeSet;
 
 pub struct Scope<'a> {
     pub blueprint: &'a Blueprint,
     pub project: &'a Project,
-    pub types: Vec<String>,
-    pub features: Option<Vec<String>>,
+    types: Vec<String>,
+    features: Option<Vec<String>>,
     stage: i64,
     out: BTreeSet<String>,
 }
@@ -25,13 +26,24 @@ impl<'a> Scope<'a> {
         for name in features.iter().flatten().filter(|f| !known_features.contains(f)) {
             report.invalid.push(format!("map/MAP.md: feature \"{name}\" is not one of {}", known_features.join(", ")));
         }
-        let mut out = blueprint.later_phases();
-        out.extend(project.phases.keys().filter(|name| project.is_skipped(name)).cloned());
+        let mut out: BTreeSet<String> = project.phases.keys().filter(|name| project.is_skipped(name)).cloned().collect();
         if project.product().is_some() {
             out.extend(blueprint.product_phases());
         }
         let stage = stage_of(project, report);
         Scope { blueprint, project, types, features, stage, out }
+    }
+
+    /// The same scope, judged as if the project had reached `phase`.
+    pub fn at_least(mut self, phase: i64) -> Self {
+        self.stage = self.stage.max(phase);
+        self
+    }
+
+    /// Whether the step is this project's concern: its phase is not skipped, and it is opened or fits what the
+    /// project ships.
+    pub fn counts(&self, id: &str) -> bool {
+        !self.is_out(id) && (self.project.steps.contains_key(id) || applies(self.blueprint.step_meta(id), &self.types, self.features.as_deref()))
     }
 
     pub fn is_out(&self, id: &str) -> bool {
@@ -57,10 +69,15 @@ impl<'a> Scope<'a> {
     }
 }
 
+/// Without a stage nothing counts as reached, so nothing would ever be missed: say so instead of passing.
 fn stage_of(project: &Project, report: &mut Report) -> i64 {
-    let raw = project.head.as_ref().and_then(|head| head.get("stage")).cloned().unwrap_or(Value::Number(0.0));
+    let Some(head) = project.head.as_ref().filter(|head| head.problem.is_none()) else { return 0 };
+    let Some(raw) = head.get("stage") else {
+        report.gaps.push("MAP: stage is not set; write the furthest phase the project has reached, 1 to 14".into());
+        return 0;
+    };
     match raw {
-        Value::Number(n) if n.fract() == 0.0 && n >= 0.0 => n as i64,
+        Value::Number(n) if (0.0..=14.0).contains(n) => *n as i64,
         other => {
             report.invalid.push(format!("map/MAP.md: stage \"{}\" is not a phase number (1 to 14)", other.text()));
             0

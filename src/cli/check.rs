@@ -1,4 +1,4 @@
-use crate::check::{Report, check, release};
+use crate::check::{Report, check, release, step_of};
 use crate::store::{Blueprint, Project};
 use serde_json::{Map, Value, json};
 use std::io::Write;
@@ -6,23 +6,29 @@ use std::path::Path;
 
 pub fn run(dir: &Path, as_json: bool, before_release: bool) -> i32 {
     let blueprint = Blueprint::installed();
-    let report = if before_release { release } else { check }(&blueprint, &Project::load(dir));
+    let project = Project::load(dir);
+    let report = if before_release { release } else { check }(&blueprint, &project);
     let next = report.next(&blueprint);
     if as_json {
         let mut out = Map::new();
         out.insert("project".into(), json!(dir.display().to_string()));
+        out.insert("stage".into(), project.head.as_ref().and_then(|head| head.json("stage")).into());
         out.insert("failing".into(), json!(report.failing()));
         out.insert("next".into(), next.map_or(Value::Null, |n| json!({ "step": n.step, "action": n.action })));
         for (key, _, list) in sections(&report) {
             out.insert(key.into(), json!(list));
         }
+        out.insert("key".into(), json!(report.key));
         let _ = writeln!(std::io::stdout().lock(), "{}", serde_json::to_string_pretty(&out).unwrap_or_default());
     } else {
         for (key, label, list) in sections(&report).into_iter().filter(|(_, _, list)| !list.is_empty()) {
             if key == "not_started" {
                 println!("\n{label} ({}), per phase\n  {}", list.len(), per_phase(list));
             } else {
-                println!("\n{label} ({})\n  {}", list.len(), list.join("\n  "));
+                // Every line of these two is a key step already.
+                let marked = !["unfinished", "set_aside"].contains(&key);
+                let mark = |entry: &String| if marked && report.key.iter().any(|k| k == step_of(entry)) { format!("[key] {entry}") } else { entry.clone() };
+                println!("\n{label} ({})\n  {}", list.len(), list.iter().map(mark).collect::<Vec<_>>().join("\n  "));
             }
         }
         if report.is_clean() {
@@ -61,20 +67,21 @@ fn per_phase(ids: &[String]) -> String {
     cells.chunks(4).map(|row| row.join(", ")).collect::<Vec<_>>().join("\n  ") + "\n  (nomiss check --json lists each step)"
 }
 
-fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 13] {
+fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 14] {
     [
         ("older", "OLDER NOMISS: these steps were decided on newer guidance than this nomiss has, so someone on the team runs a newer one. Run `nomiss update`: until then this check can differ from theirs", &report.older),
         ("invalid", "INVALID: fix these files first, check cannot read them", &report.invalid),
+        ("unfinished", "UNFINISHED: key steps a release waits for, the most damaging to skip first. Finish each, or defer it or mark it n/a only if that is the real decision, with the reason", &report.unfinished),
         ("missed", "MISSED: not opened, in a phase this project has already reached", &report.missed),
         ("behind", "BEHIND: still not started, in a phase this project has moved past. Start it. Defer it or mark it n/a only if that is the real decision, with the reason", &report.behind),
-        ("unfinished", "UNFINISHED: key steps not settled, in a phase this project has reached; a release waits for these. Finish each, or defer it or mark it n/a only if that is the real decision, with the reason", &report.unfinished),
-        ("stale", "STALE: guidance changed, re-read and update", &report.stale),
+        ("stale", "STALE: the guidance changed after these were decided, not the code. Re-read it, update the step and its guidance number", &report.stale),
         ("changed", "CHANGED: done steps whose files changed in git after the step file was last committed. Re-read each one: update its Decision, or add a line under Notes that it still holds, then commit the step file", &report.changed),
-        ("unreviewed", "UNREVIEWED: decided steps no one else has checked yet. Start the reviewer yourself: a fresh subagent that did not do the work, given the step file, the step's Done when lines and the code, never your summary; it writes the step's Review. Only if you cannot start one, ask the user", &report.unreviewed),
+        ("unreviewed", "UNREVIEWED: decided steps no one else has checked yet. Start the reviewer yourself: a fresh subagent that did not do the work, given the step file, the step's Done when lines and the code, never your summary; it tries to prove the Decision wrong, checks each Done when line, and writes the step's Review. One reviewer can take all of these. Only if you cannot start one, ask the user", &report.unreviewed),
         ("gaps", "GAPS", &report.gaps),
         ("blocked", "BLOCKED", &report.blocked),
         ("for_blueprint", "FOR THE BLUEPRINT: lessons waiting to be promoted", &report.for_blueprint),
         ("unknown", "UNKNOWN: no such blueprint step (a typo, a renamed step, or one from a newer nomiss: `nomiss update`)", &report.unknown),
         ("not_started", "NOT STARTED", &report.not_started),
+        ("set_aside", "SET ASIDE: this release goes out without these. Show them to whoever approves it", &report.set_aside),
     ]
 }

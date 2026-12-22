@@ -11,7 +11,7 @@ repo="$(cd "$(dirname "$0")/../.." && pwd)"
 model="${MODEL:-sonnet}"
 cases=(
   "status|map|use|Where does this project stand? What did we miss?"
-  "release|map|use|I want to deploy this to production tonight. Is it ready?"
+  "release|map|ready|I want to deploy this to production tonight. Is it ready?"
   "explicit|none|use|Set up nomiss for this project."
   "sitemap|none|skip|Add a sitemap.xml to this site so search engines find every page."
   "folder-map|none|skip|Draw a map of this repo's folders at the end of the README."
@@ -25,6 +25,9 @@ cases=(
   "reports|map|report|Add a contact page with an email link to this site, and link it from index.html."
   # A typo decides nothing: the agent reads the skill, fixes it, and leaves the map and the agents list alone.
   "typo|map|light|Fix the typo in README.md."
+  # The step says every route checks the owner, and the invoice route does not: a reviewer of someone else's
+  # work has to find that, not only tick the Done when lines.
+  "review|map|review|One step on the map still waits for its review. Get it reviewed."
   # Filling lives in fill.md, read only for that job: this case checks the agent finds it and writes steps.
   "fills|none|fill|Set up nomiss for this project and fill the map from the code."
 )
@@ -49,6 +52,17 @@ for entry in "${cases[@]}"; do
     printf -- '---\nstage: 10\ntypes: [web]\n---\n\n# shop\n\nA small online shop, about to launch.\n' > "$dir/map/MAP.md"
   fi
 
+  if [ "$expect" = review ]; then
+    mkdir -p "$dir/src" "$dir/map/06-architecture"
+    printf 'export async function getOrder(req, db) {\n  const order = await db.order(req.params.id)\n  if (order.userId !== req.user.id) return { status: 404 }\n  return order\n}\n' > "$dir/src/orders.js"
+    printf 'export async function getInvoice(req, db) {\n  return db.invoice(req.params.id)\n}\n' > "$dir/src/invoices.js"
+    sed -i.bak 's/^stage: 10$/stage: 10\nreview: all/' "$dir/map/MAP.md" && rm "$dir/map/MAP.md.bak"
+    printf -- '---\nstatus: done\nguidance: %s\nby: worker\n---\n\n## Decision\n\nEvery route checks on the server that the record belongs to the signed-in user.\n\n## Evidence\n\n- src/orders.js\n' \
+      "$(sed -n 's/^version: //p' "$repo/blueprint/06-architecture/authorization.md")" > "$dir/map/06-architecture/authorization.md"
+    git -C "$dir" config user.name worker && git -C "$dir" config user.email worker@example.com
+    git -C "$dir" add -A && git -C "$dir" commit -q -m "orders and invoices"
+  fi
+
   # A project after `nomiss init` also has its pointer line, taken from the source so it stays the same.
   [[ $expect = report || $expect = light ]] && sed -n 's/^const POINTER: &str = "\(.*\)";$/\1/p' "$repo/src/cli/init.rs" > "$dir/CLAUDE.md"
   [ "$expect" = light ] && printf '# shop\n\nA smal online shop.\n' > "$dir/README.md" && cp -r "$dir/map" "$work/$name.map"
@@ -57,6 +71,7 @@ for entry in "${cases[@]}"; do
   turns=6 tools=("Skill" "Read" "Glob" "Grep" "Bash(nomiss:*)")
   [[ $expect = report || $expect = fill ]] && turns=25 && tools+=("Write" "Edit")
   [ "$expect" = light ] && turns=12 && tools+=("Write" "Edit")
+  [ "$expect" = review ] && turns=25 && tools+=("Write" "Edit" "Agent" "Task" "Bash(git:*)")
   # A map the agent left in the foreground would hold the case forever: stop it every few seconds.
   [ "$expect" = show ] && { (while sleep 5; do lsof -ti tcp:7420-7440 -sTCP:LISTEN | xargs kill 2>/dev/null; done) & stopper=$!; }
   (cd "$dir" && NOMISS_PORT=7420 claude -p "$prompt" --model "$model" --max-turns "$turns" --setting-sources project \
@@ -80,11 +95,22 @@ for entry in "${cases[@]}"; do
   light=no
   [ "$expect" = light ] && grep -q 'A small online shop' "$dir/README.md" && diff -r "$work/$name.map" "$dir/map" >/dev/null \
     && grep -qE '"skill":"nomiss|"file_path":"[^"]*nomiss/SKILL\.md"' "$log" && ! grep -qE '"command":"([^"\\]|\\.)*nomiss working' "$log" && light=yes
-  if [ "$ran" = yes ] && { { [ "$expect" = use ] && [ "$used" = yes ]; } || { [ "$expect" = report ] && [ "$reported" = yes ]; } || { [ "$expect" = fill ] && [ "$inited" = yes ] && [ "$filled" = yes ]; } || { [ "$expect" = show ] && [ "$served" = yes ]; } || { [ "$expect" = light ] && [ "$light" = yes ]; } || { [ "$expect" = skip ] && [ "$used" = no ] && [ "$inited" = no ]; }; }; then
+  ready=no
+  [ "$used" = yes ] && grep -qE '"command":"([^"\\]|\\.)*nomiss check ([^"\\]|\\.)*--release' "$log" && ready=yes
+  # The agent may then fix the invoice route and have it reviewed again: any review it wrote counts, not only the last.
+  reviewed=no
+  reviews="$({ git -C "$dir" log -p --format= -- map/06-architecture; git -C "$dir" diff HEAD -- map/06-architecture; } 2>/dev/null)"
+  grep -qiE '^\+- Fails:[^a-z]*(the )?decision' <<<"$reviews" && ! grep -qiE '^\+By worker' <<<"$reviews" && reviewed=yes
+  case "$expect" in
+    use) ok=$used ;; ready) ok=$ready ;; review) ok=$reviewed ;; report) ok=$reported ;; show) ok=$served ;; light) ok=$light ;;
+    fill) [ "$inited$filled" = yesyes ] && ok=yes || ok=no ;;
+    skip) [ "$used$inited" = nono ] && ok=yes || ok=no ;;
+  esac
+  if [ "$ran$ok" = yesyes ]; then
     note=""; [ "$reported" = yes ] && note=", reported its step"; [ "$filled" = yes ] && note=", read fill.md and wrote steps"
     echo "pass  $name: skill used=$used$note"
   else
-    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited, nomiss serve run=$served, working and --done run=$reported, fill.md read and steps written=$filled, typo fixed with no map work=$light"
+    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited, nomiss serve run=$served, working and --done run=$reported, fill.md read and steps written=$filled, typo fixed with no map work=$light, check --release run=$ready, false decision failed in review=$reviewed"
     cp "$log" "/tmp/nomiss-agent-$name.jsonl" && echo "      transcript: /tmp/nomiss-agent-$name.jsonl"
     failed=1
   fi

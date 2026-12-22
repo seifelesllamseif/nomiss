@@ -32,7 +32,7 @@ Options:
   --json         JSON output, for agents and scripts (check, self check, name)
   --agents       For init: also add the stop hook for the agent hosts in use
   --staged       For check: only the done steps a commit changes the files of (the commit hook)
-  --release      For check: also fail on unfinished key steps in phases the project has reached
+  --release      For check: also fail until every key step up to deployment is settled
   --port <n>     Port for serve [default: 6420, or NOMISS_PORT]
   --as <name>    Which agent is working, for working [default: agent]
   --done         The agent finished its step, for working

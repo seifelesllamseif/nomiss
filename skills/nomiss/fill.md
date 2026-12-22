@@ -36,19 +36,24 @@ cannot.
    none), read from the code: server code or a database, sign-in, a payment
    provider, a mail sender, calls to a model, content users publish for
    others to see.
-4. Walk the phases from 01 up to `stage`, reporting to the live map as you
-   go: run `nomiss working <phase>/<step> --as <your name>` before writing
+4. Write the key steps first: `nomiss check --json` lists them under `key`, the
+   most damaging to skip first (who can read what, secrets, backups, the way
+   back from a bad release). Then walk the phases from 01 up to `stage` for the
+   rest. Report to the live map as you go: run `nomiss working <phase>/<step> --as <your name>` before writing
    each step's file, in the loop too when a script writes them, so whoever
    has the map open sees where the fill is. A subagent uses its own name.
    For each step in the phase's `nodes:`
-   list, use [phases.md](phases.md) to find the evidence, then write the step's
-   file (`map/<phase>/<step>.md`). Writing many at once from a script?
-   `nomiss data` lists every step that applies, in order, with its `id`,
-   `version` and `status`; a phase with `skipped` set is not counted. Each
+   list, use the phase's file in [phases/](phases/) to find the evidence, then
+   write the step's file (`map/<phase>/<step>.md`). Writing many at once from a
+   script? `nomiss data` lists every step that applies, in order, under
+   `phases[].items[]` with its `id`, `version` and `status`; leave out a phase
+   with `skipped` set. Each
    file's `guidance` is that step's `version` from `nomiss data`, never a guess:
    a lower one shows as stale.
    - Found it in the code: the decision in one sentence, the files or commits
-     as **Evidence**. Then read the blueprint step's **Done when** and check
+     as **Evidence**. Write what the code does, not what the README or the
+     design says it does: before all, only, every, no, never, a number or a
+     list, search the whole code for the exception. Then read the blueprint step's **Done when** and check
      each line against the code. **Done only when every line holds**, each
      written into Evidence as `- Holds: <the line>. Checked: <the file you
      read or the command you ran>`. A file that exists, a server that starts,
@@ -69,7 +74,7 @@ cannot.
      Leave it that way until it is really started or decided; that report is
      the point.
    - Cannot tell from the code: collect it as a question.
-5. Ask the collected questions, at most ten, in phase order, one at a time in
+5. Ask the collected questions, at most ten, those on key steps first, one at a time in
    your tool's question prompt (choices the user clicks): say "Question 2 of
    7 (Discovery)", give the two to four likely answers the code points to as
    options, and let the user type their own. Each question asks one thing:
@@ -79,8 +84,9 @@ cannot.
    one message, grouped by phase, each answerable in a line. A subagent cannot
    ask: it returns the questions to its parent, which asks. A question that is skipped,
    dismissed or comes back empty is not an answer, and neither is one past the
-   tenth: open its step as `in-progress` with the question under **Tasks** and
-   no Decision. The map then shows it waiting on the user, not missed.
+   tenth: open its step as `in-progress` with `- Ask the user: <the question>`
+   under **Tasks** and no Decision. The map then shows it waiting on the user,
+   not missed.
 6. Mark `key: true` on the few decisions that shape everything else: the stack,
    the architecture, the MVP scope, the data model.
 7. Move what existing TODO or checklist files say into the steps they belong
@@ -93,14 +99,15 @@ cannot.
    then `nomiss check`, and report the result, then say where the map came
    from: the steps read from the code, the steps the user answered, and the
    questions still open. Never write a guess as a decision. Many steps done
-   on a first fill is a sign of thin proof: re-read their Holds lines.
+   on a first fill is a sign of thin proof: re-read their Holds lines, then
+   have them reviewed (SKILL.md, "After").
 
 For a new idea with no code, walk phases 01 to 03 as an interview instead:
-one phase at a time, the questions from [phases.md](phases.md), the answers
+one phase at a time, the questions from its file in [phases/](phases/), the answers
 written into the steps as you go. No one to answer (you are a
 subagent, or the run cannot ask)? Write each step of the phase anyway, as
-`in-progress` with its questions under **Tasks**, so the map shows what waits
-on the user. Stop at the end of each phase and show what
+`in-progress` with its questions under **Tasks** (`- Ask the user: …`), so the
+map shows what waits on the user. Stop at the end of each phase and show what
 was recorded. If you can search the web, search existing-alternatives and
 market-research yourself before asking: write what you found with links and
 keep both `in-progress` until the user confirms (market-research until they

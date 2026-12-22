@@ -2,6 +2,7 @@
 title: Package publishing
 version: 1
 changeability: hard
+key: true
 ongoing: true
 for: [library, cli]
 depends_on: [10-deployment/release-integrity, 10-deployment/release-pipeline, 06-architecture/public-interface]

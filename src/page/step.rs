@@ -1,8 +1,9 @@
 use super::history::History;
-use super::labels::{gist, titleize};
+use super::labels::titleize;
 use super::markdown::to_html;
-use crate::check::Report;
+use crate::check::{Report, is_key, step_of};
 use crate::helpers::git;
+use crate::helpers::text::first_sentence;
 use crate::model::Document;
 use crate::model::step_file::tasks;
 use crate::store::{Blueprint, Project};
@@ -30,18 +31,18 @@ impl<'a> Steps<'a> {
     pub fn new(blueprint: &'a Blueprint, project: Option<&'a Project>, report: Option<&Report>, history: History, linked: Vec<(String, Project)>) -> Self {
         let missed = report.iter().flat_map(|r| r.missed.iter().chain(&r.behind)).cloned().collect();
         let stale = report.iter().flat_map(|r| &r.stale).map(|line| {
-            let id = id_of(line);
+            let id = step_of(line);
             (id.to_string(), line[id.len()..].trim().to_string())
         }).collect();
         let after_id = |list: &[String]| -> BTreeMap<String, String> { list.iter().map(|line| {
-            let id = id_of(line);
+            let id = step_of(line);
             (id.to_string(), line.get(id.len() + 2..).unwrap_or("").to_string())
         }).collect() };
         let changed = report.map(|r| after_id(&r.changed)).unwrap_or_default();
         let unreviewed = report.map(|r| after_id(&r.unreviewed)).unwrap_or_default();
         let mut gaps: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for line in report.iter().flat_map(|r| &r.gaps) {
-            let id = id_of(line);
+            let id = step_of(line);
             gaps.entry(id.to_string()).or_default().push(line.get(id.len() + 2..).unwrap_or("").to_string());
         }
         let github = project.and_then(|p| git::github(&p.dir));
@@ -94,8 +95,8 @@ impl<'a> Steps<'a> {
             "unreviewed": self.unreviewed.get(&id),
             "gaps": self.gaps.get(&id).cloned().unwrap_or_default(),
             "tools": to_html(&self.blueprint.catalog(&id, &self.project.map(Project::types).unwrap_or_default()).join("\n")),
-            "key": !decision.is_empty() && (decided.is_some_and(|d| d.is("key", "true")) || guide.is_some_and(|g| g.is("changeability", "hard") || g.is("key", "true"))),
-            "gist": gist(decision),
+            "key": is_key(self.blueprint, &id, decided),
+            "gist": first_sentence(decision),
             "linked": self.linked.iter().filter_map(|(name, other)| {
                 let step = other.steps.get(&id)?;
                 let decision = step.section("Decision");
@@ -159,8 +160,4 @@ fn linked(text: &str, dir: &Path, github: &str) -> String {
         }
         token.to_string()
     }).into_owned()
-}
-
-fn id_of(line: &str) -> &str {
-    line.split([' ', ':']).next().unwrap_or("")
 }

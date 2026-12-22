@@ -12,10 +12,3 @@ pub fn titleize(slug: &str) -> String {
         }
     }).collect::<Vec<_>>().join(" ")
 }
-
-pub fn gist(decision: &str) -> String {
-    let flat = re!(r"\s+").replace_all(decision, " ").replace(['*', '`'], "");
-    let flat = flat.trim();
-    let sentence = re!(r"^.{20,}?\.(\s|$)").find(flat).map_or(flat, |m| m.as_str());
-    re!(r"\.\s*$").replace(sentence, "").into_owned()
-}

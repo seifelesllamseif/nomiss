@@ -4,6 +4,13 @@ pub fn collapse(text: &str) -> String {
     re!(r"\s+").replace_all(text, " ").trim().to_string()
 }
 
+/// The first sentence without its markdown marks or full stop: what a decision says in one line.
+pub fn first_sentence(text: &str) -> String {
+    let flat = collapse(&text.replace(['*', '`'], ""));
+    let sentence = re!(r"^.{20,}?\.(\s|$)").find(&flat).map_or(flat.as_str(), |m| m.as_str());
+    re!(r"\.\s*$").replace(sentence, "").into_owned()
+}
+
 pub fn utf16_len(text: &str) -> usize {
     text.encode_utf16().count()
 }

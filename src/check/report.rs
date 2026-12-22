@@ -1,7 +1,12 @@
 #[derive(Debug, Default)]
 pub struct Report {
-    /// Only in release mode: steps this project has reached and not settled.
+    /// Every key step that applies to this project, whatever its state, the most damaging to skip first.
+    pub key: Vec<String>,
+    /// Only before a release: key steps up to deployment that are not settled. It fails.
     pub unfinished: Vec<String>,
+    /// Only before a release: what was decided away (key steps n/a or deferred, skipped phases, reviews off),
+    /// for whoever approves it. It never fails.
+    pub set_aside: Vec<String>,
     pub missed: Vec<String>,
     pub behind: Vec<String>,
     pub stale: Vec<String>,

@@ -110,7 +110,7 @@ export function graphSvg(scope: string, v: Snap, changed: Set<string> | null, da
     phases.forEach((ph, i) => {
       const x = i * (W + GAP)
       const n = ph.items.filter((s) => !["not-started", "in-progress", "missed", "blocked", "unwritten"].includes(statusAt(s, v))).length
-      out += heading(`${num(ph.num)} ${ph.title}`, x, 14, ph.later ? "Not in v1" : ph.skipped != null ? "Skipped" : P ? `${n} of ${ph.items.length} settled` : `${ph.items.length} steps`)
+      out += heading(`${num(ph.num)} ${ph.title}`, x, 14, ph.skipped != null ? "Skipped" : P ? `${n} of ${ph.items.length} settled` : `${ph.items.length} steps`)
       let y = 64
       for (const s of ph.items) { const [svg, b] = box(s, x, y, st(s), !!changed?.has(s.id)); out += svg; y += b.h + ROW }
       height = Math.max(height, y)
@@ -217,7 +217,7 @@ function Doc({ scope, v, base }: { scope: string; v: Snap; base: Snap | null }) 
                 <h3>{s.title}</h3>
                 <p className="meta">
                   {base && statusAt(s, older) !== statusAt(s, newer) ? `${STATUS[statusAt(s, older)]} → ${STATUS[statusAt(s, newer)]}` : STATUS[statusAt(s, newer)]}
-                  {s.key ? " · Key decision" : ""}
+                  {s.key ? " · Key step" : ""}
                 </p>
                 {base ? (
                   <div className="diff">{diffWords(text(s, older), text(s, newer)).map((d, i) => <span key={i} className={d.added ? "add" : d.removed ? "del" : undefined}>{d.value}</span>)}</div>

@@ -18,4 +18,4 @@ Install, `nomiss init`, ask the agent to fill the map, then the agent opens the 
 
 ## Notes
 
-- Still holds after 0.2.26: a small change (a typo, copy) now takes the light path in the skill, and the release half of the workflow is `nomiss check --release` (skills/nomiss/SKILL.md, docs/usage.md).
+- Still holds after 0.2.26: a small change (a typo, copy) now takes the light path in the skill, and the release half of the workflow is `nomiss check --release` (skills/nomiss/SKILL.md, docs/usage.md). The review now starts by trying to prove the Decision wrong; who does what, and when, is unchanged.

@@ -15,6 +15,8 @@ fn reports_missed_stale_gaps_and_unknown() {
         ("11-production-operations/metrics.md", &fm("version: 1", "")),
         ("11-production-operations/uptime.md", &fm("version: 1", "")),
         ("11-production-operations/on-call.md", &fm("version: 1", "")),
+        ("11-production-operations/tracing.md", &fm("version: 2", "")),
+        ("11-production-operations/dashboards.md", &fm("version: 1", "")),
         ("12-analytics-feedback/events.md", &fm("version: 1", "")),
     ]);
     let project = tree(&[
@@ -23,6 +25,9 @@ fn reports_missed_stale_gaps_and_unknown() {
         ("map/11-production-operations/alerting.md", &fm("status: in-progress\nguidance: 1", "")),
         // Waiting on an answer: the question under Tasks, no Decision yet. Not a gap.
         ("map/11-production-operations/on-call.md", &fm("status: in-progress\nguidance: 1", "## Tasks\n- Ask: who is paged at night?")),
+        // Nothing decided yet, so no older guidance to catch up with; and proof is asked of done steps only.
+        ("map/11-production-operations/tracing.md", &fm("status: not-started\nguidance: 1", "")),
+        ("map/11-production-operations/dashboards.md", &fm("status: in-progress\nguidance: 1", "## Decision\nx\n## Evidence\nsrc/")),
         ("map/11-production-operations/cost.md", &fm("status: done\nguidance: 1", "## Decision\ncaps\n## Evidence\nlooks fine")),
         ("map/11-production-operations/metrics.md", &fm("status: done # comment\nguidance: 1", "## Decision\nvercel\n## Evidence\n<!-- todo -->")),
         ("map/11-production-operations/gone.md", &fm("status: done", "")),
@@ -32,7 +37,7 @@ fn reports_missed_stale_gaps_and_unknown() {
     ]);
     let report = run_check(&project, &blueprint);
     assert_eq!(report.missed, ["10-deployment/rollback"]);
-    assert_eq!(report.not_started, ["12-analytics-feedback/events"]);
+    assert_eq!(report.not_started, ["11-production-operations/tracing", "12-analytics-feedback/events"]);
     assert_eq!(report.stale, ["11-production-operations/logs (decided on v1, blueprint is v2)"]);
     assert_eq!(sorted(report.gaps), [
         "11-production-operations/alerting: in-progress with no Decision",
@@ -45,7 +50,6 @@ fn reports_missed_stale_gaps_and_unknown() {
 #[test]
 fn catches_what_the_production_trials_found() {
     let blueprint = tree(&[
-        ("04-planning/_phase.md", &fm("title: x\nscope: later\nnodes: [legal]", "")),
         ("07-foundations/_phase.md", &fm("title: x\nnodes: [environments, migrations, logging, tooling]", "")),
         ("08-implementation/_phase.md", &fm("title: x\nnodes: [payments, webhooks]", "")),
         ("08-implementation/payments.md", &fm("version: 1", "")),
@@ -91,15 +95,26 @@ fn respects_skipped_phases_and_the_projects_own_steps() {
         ("map/data-migration/import.md", &fm("title: Import\nstatus: in-progress", "## Decision\nnightly batches")),
         ("map/10-deployment/_phase.md", &fm("status: done", "")),
         ("map/nameless/_phase.md", &fm("after: 08", "")),
+        // Nowhere in the order: its steps would never count, not even before a release.
+        ("map/placeless/_phase.md", &fm("title: Placeless", "")),
+        ("map/loose/stripe.md", &fm("title: Stripe\nstatus: in-progress\nkey: true", "## Decision\nx")),
+        // A skipped phase's steps stop counting, the decided ones too.
+        ("map/04-planning/budget.md", &fm("status: done", "")),
     ]);
     let report = run_check(&project, &blueprint);
     assert!(report.missed.is_empty());
     assert_eq!(report.behind, ["08-implementation/sync-worker"]);
+    // The blueprint has no guidance for the project's own step to point at.
+    let own = nomiss::check::Report { behind: report.behind.clone(), ..Default::default() };
+    assert!(own.next(&Blueprint::load(&blueprint)).unwrap().action.starts_with("start map/08-implementation/sync-worker.md; defer it"));
     assert_eq!(report.unknown, ["08-implementation/typo"]);
     assert_eq!(sorted(report.invalid), [
-        "map/10-deployment/_phase.md: a project phase needs a title",
+        "map/10-deployment/_phase.md: status \"done\" can only be skipped",
+        "map/loose/stripe.md: not in a phase; move it into the folder of the phase it belongs to, or give its folder a _phase.md with title: and after:",
         "map/nameless/_phase.md: a project phase needs a title",
+        "map/placeless/_phase.md: a project phase needs after: and the phase it comes after, such as after: 08-implementation",
     ]);
+    assert!(report.gaps.is_empty(), "{:?}", report.gaps);
 }
 
 #[test]
@@ -197,6 +212,13 @@ fn an_unfinished_map_head_is_a_gap() {
 
     let filled = tree(&[("map/MAP.md", &fm("stage: 1\ntypes: [web]", "\n# shop\n\nA small online shop, not live yet.\n"))]);
     assert!(run_check(&filled, &blueprint).gaps.is_empty());
+
+    // A head check cannot use never reads as a project with nothing to do.
+    let check = |head: &str| run_check(&tree(&[("map/MAP.md", head)]), &blueprint);
+    assert_eq!(check(&fm("types: [web]", "")).gaps, ["MAP: stage is not set; write the furthest phase the project has reached, 1 to 14"]);
+    assert_eq!(check(&fm("stage: 99\ntypes: [web]", "")).invalid, ["map/MAP.md: stage \"99\" is not a phase number (1 to 14)"]);
+    let unread = check("<<<<<<< HEAD\n---\nstage: 8\n---\n=======\n---\nstage: 9\n---\n>>>>>>> theirs\n");
+    assert!(unread.gaps.is_empty() && unread.invalid[0].starts_with("map/MAP.md: an unresolved merge conflict"), "{unread:?}");
 }
 
 #[test]
@@ -441,6 +463,7 @@ fn renames_merges_the_whole_repo_and_shallow_clones() {
     let report = run_check(&shallow, &blueprint);
     assert!(report.changed.is_empty());
     assert!(report.gaps.iter().any(|g| g.contains("only part of the git history")), "{:?}", report.gaps);
+    assert!(report.next(&Blueprint::load(&blueprint)).unwrap().action.starts_with("this clone has only part"));
 }
 
 /// A formatting commit the project lists in .git-blame-ignore-revs does not reopen anything.
@@ -471,19 +494,22 @@ fn commits_listed_for_blame_to_ignore_are_not_changes() {
 #[test]
 fn with_review_all_a_decided_step_needs_a_fresh_review_by_someone_else() {
     let blueprint = tree(&[
-        ("08-implementation/_phase.md", &fm("title: x\nnodes: [auth, api, admin, email, search, cache]", "")),
+        ("08-implementation/_phase.md", &fm("title: x\nnodes: [auth, api, admin, email, search, cache, scaling]", "")),
         ("08-implementation/auth.md", &fm("version: 1", "## Done when\n\n- Sessions expire.\n- Roles are checked on the server.")),
+        ("08-implementation/scaling.md", &fm("version: 1", "## Done when\n\n- The decision and its reason are written.")),
     ]);
     let step = |by: &str, review: &str| fm(&format!("status: done{by}"), &format!("## Decision\nx\n## Evidence\nsrc/a.ts\n## Review\n{review}"));
-    let good = "By reviewer, on abc123.\n\n- Holds: Sessions expire. Checked: src/a.ts.\n- Holds: Roles are checked on the server. Checked: npm test.";
+    let good = "By reviewer, on abc123.\n\n- Holds: the Decision. Checked: no other session code in src/.\n- Holds: Sessions expire. Checked: src/a.ts.\n- Holds: Roles are checked on the server. Checked: npm test.";
     let project = tree(&[
         ("map/MAP.md", &fm("stage: 8\nreview: all", "")),
         ("map/08-implementation/auth.md", &step("\nby: worker", good)),
         ("map/08-implementation/api.md", &fm("status: done\nby: worker", "## Decision\nx\n## Evidence\nsrc/a.ts")),
         ("map/08-implementation/admin.md", &step("\nby: worker", "By Worker.\n- Holds: it works. Checked: src/a.ts.")),
         ("map/08-implementation/email.md", &step("", "By reviewer.\n- Holds: it works. Checked: src/a.ts.")),
-        ("map/08-implementation/search.md", &step("\nby: worker", "By reviewer.\n- Holds: it works.\n- Fails: no index. Checked: src/a.ts.")),
+        ("map/08-implementation/search.md", &step("\nby: worker", "By reviewer.\n- Holds: the Decision. Checked:\n- Fails: no index. Checked: src/a.ts.")),
         ("map/08-implementation/cache.md", &fm("status: n/a\nby: worker", "## Decision\nno cache\n## Review\nBy reviewer.\n- Fails: the reason holds. Checked: src/a.ts.")),
+        // Quotes a Done when line that starts with "The decision": it says nothing about the Decision itself.
+        ("map/08-implementation/scaling.md", &step("\nby: worker", "By reviewer.\n- Holds: The decision and its reason are written. Checked: src/a.ts.")),
         ("src/a.ts", ""),
     ]);
     // Not in git yet: the review is as new as the rest.
@@ -492,17 +518,25 @@ fn with_review_all_a_decided_step_needs_a_fresh_review_by_someone_else() {
         "08-implementation/api: done with no review",
         "08-implementation/cache: review fails: Fails: the reason holds. Checked: src/a.ts.",
         "08-implementation/email: names no author; add by: with who did the work",
-        "08-implementation/search: review line says nothing was checked: - Holds: it works.",
+        "08-implementation/scaling: review has no Holds or Fails line for \"the Decision\"",
+        "08-implementation/search: review line says nothing was checked: - Holds: the Decision. Checked:",
     ]);
-    for id in ["api", "admin", "email", "search", "cache"] {
+    for id in ["api", "admin", "email", "search", "cache", "scaling"] {
         std::fs::remove_file(project.join(format!("map/08-implementation/{id}.md"))).unwrap();
     }
     let auth = project.join("map/08-implementation/auth.md");
-    std::fs::write(&auth, step("\nby: worker", "By reviewer.\n- Holds: Sessions expire. Checked: src/a.ts.")).unwrap();
-    assert_eq!(run_check(&project, &blueprint).unreviewed, ["08-implementation/auth: review checks 1 of its 2 Done when lines; no Holds or Fails line quotes: \"Roles are checked on the server.\""]);
-    // The same line twice is still one line checked.
-    std::fs::write(&auth, step("\nby: worker", "By reviewer.\n- Holds: Sessions expire. Checked: src/a.ts.\n- Holds: Sessions expire. Checked: src/a.ts.")).unwrap();
-    assert!(run_check(&project, &blueprint).unreviewed[0].starts_with("08-implementation/auth: review checks 1 of its 2"));
+    // The Decision and each Done when line need their own line; the same line twice is still one line checked.
+    let decision = "- Fails: **the Decision**, src/b.ts has its own sessions. Checked: src/.";
+    let sessions = "- Holds: Sessions expire. Checked: src/a.ts.";
+    for (lines, problem) in [
+        (format!("{sessions}\n- Holds: Roles are checked on the server. Checked: npm test."), "no Holds or Fails line for \"the Decision\""),
+        (format!("{decision}\n{sessions}"), "no Holds or Fails line for \"Roles are checked on the server.\""),
+        (format!("{sessions}\n{sessions}"), "no Holds or Fails line for \"the Decision\", \"Roles are checked on the server.\""),
+        ("Looks fine.".into(), "no Holds or Fails line"),
+    ] {
+        std::fs::write(&auth, step("\nby: worker", &format!("By reviewer.\n{lines}"))).unwrap();
+        assert_eq!(run_check(&project, &blueprint).unreviewed, [format!("08-implementation/auth: review has {problem}")]);
+    }
     std::fs::write(&auth, step("\nby: worker", good)).unwrap();
 
     let git = |args: &[&str]| String::from_utf8(std::process::Command::new("git").arg("-C").arg(&project).args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).output().unwrap().stdout).unwrap();
@@ -692,4 +726,85 @@ fn a_release_also_waits_for_unsettled_steps_in_reached_phases() {
     for settled in ["done", "deferred", "n/a"] {
         assert!(!run(&project(settled)).unfinished.iter().any(|entry| entry.contains("backups")), "{settled}");
     }
+}
+
+#[test]
+fn a_release_is_judged_at_deployment_whatever_the_stage_says() {
+    let blueprint = tree(&[
+        ("01-idea/_phase.md", &fm("title: x\nnodes: [problem]", "")),
+        ("01-idea/problem.md", &fm("version: 1\nchangeability: hard", "")),
+        ("06-architecture/_phase.md", &fm("title: x\nnodes: [stack]", "")),
+        ("06-architecture/stack.md", &fm("version: 1\nchangeability: hard", "")),
+        ("10-deployment/_phase.md", &fm("title: x\nnodes: [backups, cdn, dns, rollback]", "")),
+        ("10-deployment/backups.md", &fm("version: 1\nkey: true", "")),
+        ("10-deployment/dns.md", &fm("version: 1\nkey: true", "")),
+        ("10-deployment/rollback.md", &fm("version: 1\nkey: true", "")),
+        ("11-production-operations/_phase.md", &fm("title: x\nnodes: [alerting, cost]", "")),
+        ("11-production-operations/alerting.md", &fm("version: 1\nkey: true\nrequired_from: 10", "")),
+        ("11-production-operations/cost.md", &fm("version: 1\nkey: true", "")),
+        ("12-analytics-feedback/_phase.md", &fm("title: x\nnodes: [events]", "")),
+        ("13-growth/_phase.md", &fm("title: x\nnodes: [seo]", "")),
+    ]);
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 8", "")),
+        ("map/06-architecture/stack.md", &fm("status: done", "## Decision\nx\n## Evidence\nhttps://x.dev")),
+        ("map/10-deployment/rollback.md", &fm("status: deferred", "## Decision\nRedeploy the **last build** by hand. Write a runbook once there are two deploys a week.")),
+        // Not readable as a status: invalid says so, once.
+        ("map/10-deployment/dns.md", &fm("status: Done", "## Decision\nx")),
+        ("map/12-analytics-feedback/_phase.md", "---\nstatus: skipped\n---\n"),
+        ("map/13-growth/_phase.md", "---\nstatus: skipped\n---\n\nAn internal tool, nothing to grow.\n"),
+    ]);
+    assert_eq!(run_check(&project, &blueprint).missed, ["01-idea/problem"]);
+
+    // Opened or not, every key step up to deployment is in one list, the most damaging to skip first; the rest of
+    // the later phases stay where they were.
+    let blueprint = Blueprint::load(&blueprint);
+    let mut report = release(&blueprint, &Project::load(&project));
+    assert_eq!(report.unfinished, ["10-deployment/backups (not opened)", "11-production-operations/alerting (not opened)", "01-idea/problem (not opened)"]);
+    assert!(report.missed.is_empty() && report.failing());
+    assert_eq!(std::mem::take(&mut report.invalid).len(), 1);
+    assert_eq!(report.not_started, ["10-deployment/cdn", "11-production-operations/cost"]);
+    let next = report.next(&blueprint).unwrap();
+    assert_eq!(next.step, "10-deployment/backups");
+    assert!(next.action.starts_with("write map/10-deployment/backups.md before the release"), "{}", next.action);
+    // What was decided away is shown, and fails nothing.
+    assert_eq!(report.set_aside, [
+        "10-deployment/rollback (deferred): Redeploy the last build by hand",
+        "12-analytics-feedback (phase skipped): no reason written",
+        "13-growth (phase skipped): An internal tool, nothing to grow",
+        "MAP (no review): nobody but its author has checked any step",
+    ]);
+}
+
+#[test]
+fn what_does_the_most_damage_when_skipped_comes_first() {
+    let blueprint = tree(&[
+        ("02-discovery/_phase.md", &fm("title: x\nnodes: [risks]", "")),
+        ("06-architecture/_phase.md", &fm("title: x\nnodes: [cache, stack]", "")),
+        ("06-architecture/stack.md", &fm("version: 1\nchangeability: hard", "")),
+        ("07-foundations/_phase.md", &fm("title: x\nnodes: [secrets, style]", "")),
+        ("07-foundations/secrets.md", &fm("version: 1\nkey: true", "")),
+        ("09-quality/_phase.md", &fm("title: x\nnodes: [access, load]", "")),
+        ("09-quality/access.md", &fm("version: 1\nkey: true", "")),
+    ]);
+    let project = tree(&[
+        ("map/MAP.md", &fm("stage: 8", "")),
+        ("map/07-foundations/secrets.md", &fm("status: not-started", "")),
+    ]);
+    let loaded = Blueprint::load(&blueprint);
+    let next = || run_check(&project, &blueprint).next(&loaded).unwrap().step;
+    let report = run_check(&project, &blueprint);
+    assert_eq!(report.key, ["07-foundations/secrets", "09-quality/access", "06-architecture/stack"]);
+    assert_eq!(report.missed, ["06-architecture/stack", "02-discovery/risks", "06-architecture/cache", "07-foundations/style"]);
+    assert_eq!(next(), "07-foundations/secrets");
+    std::fs::write(project.join("map/07-foundations/secrets.md"), fm("status: deferred", "## Decision\nx")).unwrap();
+    assert_eq!(next(), "06-architecture/stack");
+    // Nothing waiting: the earliest phase ahead, its key step first.
+    std::fs::write(project.join("map/MAP.md"), fm("stage: 1", "")).unwrap();
+    for id in ["02-discovery/risks", "06-architecture/stack", "06-architecture/cache", "07-foundations/style"] {
+        let file = project.join(format!("map/{id}.md"));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, fm("status: n/a", "## Decision\nx")).unwrap();
+    }
+    assert_eq!(next(), "09-quality/access");
 }

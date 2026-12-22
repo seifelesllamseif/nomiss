@@ -1,6 +1,6 @@
 ---
 title: Repository
-version: 2
+version: 3
 changeability: easy
 ongoing: false
 depends_on: [06-architecture/technology-selection]
@@ -28,7 +28,9 @@ up well is cheap; fixing ownership or history later is disruptive.
   public has been copied.
 - Add an ignore file before the first commit: env files, build output,
   dependencies, local data, keystores and signing files.
-- Commit the lockfile.
+- Commit the lockfile, and what the team relies on: tests, docs, migrations,
+  instructions for agents. An ignore rule that hides one of these keeps it on
+  one machine.
 - Scan the full history for secrets, and turn on push protection if the host
   has it. ==Rotate any key found==; deleting it is not enough.
 - Write a README: what it is, how to run it, where the docs are.
@@ -42,6 +44,7 @@ up well is cheap; fixing ownership or history later is disruptive.
   CI and reviews tied to it.
 - A secret committed early, still readable in history.
 - No lockfile, so CI and production install different versions.
+- Tests or docs ignored by git, which everyone but their author believes exist.
 - A public repo with no license, or a client repo with no stated owner.
 
 ## Deliverables
@@ -54,6 +57,8 @@ up well is cheap; fixing ownership or history later is disruptive.
 - A secret scanner run over the full history finds nothing that is not
   already rotated.
 - At least two people can administer the repository.
+- A fresh clone has the tests, docs, migrations and agent instructions the team
+  relies on; the ignore file hides none of them.
 - The host, the reason for it and the way off it are recorded.
 
 ## From experience

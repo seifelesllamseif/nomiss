@@ -9,7 +9,7 @@ nomiss init       # map/MAP.md, a pointer line in AGENTS.md or CLAUDE.md, a comm
 nomiss serve      # the map on http://127.0.0.1:6420, live
 nomiss check      # what is missed, stale or missing evidence
 nomiss check --release   # before a release: unfinished key steps fail too
-nomiss view       # the map once, as a static page in /tmp
+nomiss view       # the map once, as a static page in the temp folder; prints its path
 nomiss working 08-implementation/frontend --as main   # agents run this; --done when finished
 nomiss name conjugo conjugo.app   # is the name free as a domain, in the app stores, as handles?
 ```
@@ -48,11 +48,12 @@ UTF-8 text is left as it was, and `init` then exits 1, as it does when a link
 fails.
 
 Every command finds the map by walking up from where it runs, and stops at the
-repository root: a worktree or submodule without its own map has none.
+repository root: a worktree or submodule without its own map has none. A folder
+given as the last argument has to be the one that holds `map/`.
 
 Then ask your agent to fill the map ("fill the nomiss map"). The skill has
 it set `stage`, walk each phase up to it, find the evidence in the code
-(`skills/nomiss/phases.md` says where to look for every step), and ask
+(`skills/nomiss/phases/` says where to look for every step), and ask
 you only what the code cannot answer, one question at a time with likely
 answers to pick from. A step is done only where the code meets every one of
 its **Done when** lines; one the docs, a mockup or a plan describe stays
@@ -65,6 +66,7 @@ the map current around every task, and runs the check before a release.
 $ cd shop && nomiss init
 created /Users/you/shop/map/MAP.md
 pointed AGENTS.md at the map
+the commit hook now runs nomiss: /Users/you/shop/.git/hooks/pre-commit
 linked the skill into /Users/you/.agents/skills
 linked the skill into /Users/you/.claude/skills
 
@@ -135,15 +137,16 @@ It is laid out like a Figma file:
 - **Layers** (left): the phases and their steps as a list. Click one to zoom
   to it.
 - **Inspector** (right): with nothing selected, the project's progress bar and
-  its key decisions. Select a step to see the project's decision and evidence,
+  its key steps. Select a step to see the project's decision and evidence,
   then its guidance, folded. A step the catalog has tools for lists them under
   **Tools to consider**, the ones that suit the project's `types`: on the step
   while it is undecided, and in its Guidance tab. Lines on the canvas show what the step depends on
   (solid) and where its findings feed back (dashed).
 
-A node is key when the project or the blueprint marks it `key: true` (skipping
-it does real damage), or when the blueprint says it is hard to change later
-(`changeability: hard`).
+A step is key when skipping it hurts users, their data or the money (`key: true`
+in the blueprint), when it is hard to change later (`changeability: hard`), or
+when the project marks it `key: true` itself. `check` puts them first in every
+list, in that order, and marks them `[key]`.
 
 A project can decide a node whose guidance is not written yet (the stack gets
 chosen before anyone writes "technology selection"): give it a file under
@@ -152,18 +155,24 @@ chosen before anyone writes "technology selection"): give it a file under
 ## What check reports
 
 - **missed**: a step with no file, in a phase at or before the project's
-  `stage`, whether or not its guidance is written yet. This is the forgotten
-  work. Open it: decide it, defer it or mark it n/a, but do not leave it
+  `stage`, whether or not its guidance is written yet, or a later step a
+  launch already needs (backups, alerting: `required_from` in the blueprint).
+  This is the forgotten work. Open it: decide it, defer it or mark it n/a, but do not leave it
   unopened.
 - **behind**: a step still `not-started` in a phase the project has moved past
   (a phase before `stage`). Opening a file is not a decision.
-- **unfinished** (only with `--release`): a key step (`key: true`, or one the
-  blueprint marks hard to change) in a phase at or before the project's `stage`
-  that is not settled: `in-progress`, `blocked`, or `not-started` in the current
-  phase. Done, deferred and n/a steps and skipped phases are settled. Steps
-  already listed as missed or behind stay there.
-- **stale**: the blueprint guidance changed since the node was decided
-  (`guidance` < the node's `version`). Re-read it and update the node.
+- **unfinished** (only with `--release`): every key step up to deployment, and
+  the later ones a launch needs, that
+  is not settled, whatever the map's `stage` says: not opened, `not-started`,
+  `in-progress` or `blocked`, with how many of its tasks are open. Done,
+  deferred and n/a steps and skipped phases are settled. A step listed here is
+  not repeated under missed or behind.
+- **set aside** (only with `--release`): what the release goes out without, for
+  whoever approves it: key steps deferred or n/a with the reason, skipped
+  phases, and a map nobody but its author has reviewed. It never fails.
+- **stale**: the blueprint's guidance changed since the step was decided
+  (`guidance` < the step's `version`), not your code. Re-read it and update the
+  step. A step not started yet is never stale.
 - **changed**: a done step whose code changed after its file was last
   committed: a file its Evidence names (or its `watch` list, files or
   folders) changed in a later commit, was deleted, or has uncommitted edits.
@@ -174,22 +183,30 @@ chosen before anyone writes "technology selection"): give it a file under
 - **unreviewed**: with `review: all` (what `init` writes; `key` for key steps
   only, `none` for no review) in `map/MAP.md`, a done,
   deferred or n/a step that no one but its author (`by:`) has checked: no
-  `## Review`, a review by the author, fewer lines than the step's **Done
-  when**, a line that does not say what was checked, a line that fails, a
+  `## Review`, a review by the author, no line for its Decision or for one of
+  its **Done when** lines, a line that does not say what was checked, a line that fails, a
   review committed together with other changes to the step, or a step file
   changed after its review (a merge that brings one in counts).
-- **gaps**: a `map/MAP.md` still holding what `init` wrote (the placeholder
-  description, empty `types`), in progress with no decision, done with no
-  evidence, evidence that names no URL, commit, PR (`#142`) or file that
-  exists in the project, or a done step whose Evidence does not show each of
-  the blueprint's **Done when** lines holding (`- Holds: <line>. Checked:
-  <file, commit or command>`, one each, quoting the line: most of its words in
-  order) or has a `- Fails:` line. Commits, and files on another branch written
-  `production:src/app.ts`, count only when git has them.
-  A folder, or a file under `map/`, is not proof.
-- **invalid**: files check cannot trust: no frontmatter, a status that is not
-  one of the six, a `stage` that is not a phase number, or merge conflict
-  markers left in the file.
+- **gaps**:
+  - `map/MAP.md` still holds what `init` wrote (the placeholder description,
+    empty `types`), or sets no `stage` or `features`.
+  - A decided, blocked or in-progress step with no Decision. An in-progress one
+    may say under Tasks what it waits on instead.
+  - A done step with no evidence, or evidence that names no URL, commit, PR
+    (`#142`) or file that exists in the project. A folder, or a file under
+    `map/`, is not proof. A commit counts when git has it, and so does a file on
+    another branch, written `production:src/app.ts`.
+  - A done step whose Evidence does not show each of the blueprint's **Done
+    when** lines holding (`- Holds: <line>. Checked: <file, commit or command>`,
+    one each, quoting the line: most of its words, and every no, not or never),
+    or has a `- Fails:` line.
+  - A `watch` path that is not in the project, a rule or pitfall that names no
+    real step, or a clone without its full history, where **changed** cannot be
+    seen.
+- **invalid**: what check cannot trust: a file with no frontmatter or with merge
+  conflict markers left in it, a status that is not one of the six, a `stage`
+  that is not a phase number, a type or feature nomiss does not know, and a
+  phase of your own without a `title:` or an `after:`, or a step outside any phase.
 - **unknown**: map files that match no step, written or planned (a typo, a
   renamed step, or a step from a newer nomiss).
 - **older nomiss**: steps decided on newer guidance than the installed nomiss
@@ -197,27 +214,28 @@ chosen before anyone writes "technology selection"): give it a file under
   one. It does not fail the check, but until you run `nomiss update` your
   check can differ from theirs. The map page marks its version with an amber
   dot.
-- **blocked**, and **for the blueprint** notes waiting to be promoted.
+- **blocked** steps, which fail only `--release`, and **for the blueprint** notes waiting to be promoted.
 - **not started**: steps ahead of the stage, or in the current phase, counted
-  per phase (`--json` lists each one). A phase marked `scope: later` is never
-  reported.
+  per phase (`--json` lists each one).
 
 Last comes **NEXT**: the one step to do now, and what to do with it. Invalid
 files come first, then an unfinished `map/MAP.md` (no description yet, or no
-`types`, which decide what counts), then missed, behind, stale, changed, unreviewed, gaps, unknown,
-(with `--release`) unfinished, and only then the earliest step not started. A step whose `depends_on` names a
+`types`, which decide what counts), then (with `--release`) unfinished, then missed and behind, stale,
+changed, unreviewed, gaps, unknown, and only then the earliest step not started, key steps before
+others in each. A step whose `depends_on` names a
 step the project has not decided yet gives way to that step first. When the
 catalog lists tools for a missed or behind NEXT step, the line names the file,
 so the agent offers you the ones that fit before doing the work by hand.
 
 `nomiss check --json` prints the same report as JSON for agents and scripts:
-every list by name, `failing`, and `next` as `{ "step", "action" }`. Without a
-map it prints `{ "error", "fix": "nomiss init", "recovery": "agent" }`.
+every list by name, the project's `stage`, `key` (every key step that applies, the most damaging to skip first), `failing`, and
+`next` as `{ "step", "action" }`. Without a
+map it prints `{ "error", "fix": "nomiss init", "recovery": "agent" }` and exits 2.
 
 Exits 1 when anything is missed, behind, stale, changed, unreviewed, invalid, unknown or has a gap,
 so an agent or CI can stop on it. A step `in-progress` does not fail it, since
-work under way is normal between releases. Before a merge to main, a deploy or a
-launch, run `nomiss check --release`, which fails on **unfinished** key steps too:
+work under way is normal between releases. Before a deploy or a launch, and before a merge to a branch
+that deploys by itself, run `nomiss check --release`, which fails on **unfinished** key steps too:
 that is the moment forgotten work should surface, and it needs no dates.
 
 Run any command from anywhere inside the project: it uses the nearest folder up
@@ -231,14 +249,21 @@ line has a Holds line naming a file, command, commit or link, that a different
 name wrote the Review, and that watched files have not moved since. It does not
 run the commands, read the links, or judge whether a Decision is right. An agent
 or person who writes false lines, sets `review: none`, a low `stage` or a
-skipped phase, gets a green check. Each of those is a line in git that a
+skipped phase, gets a green check. `--release` narrows that: it ignores a low `stage`, and lists skipped
+phases, key steps put off and a map without reviews. Each of those is a line in git that a
 reviewer can see; read the map's diff in review like the code's.
+
+Why `review: all` is the default: in one test on a real project (26 steps, one
+run per model), about a third of the Decisions a mid-size model wrote, and more
+than half of a small model's, had a mistake a reviewer could point to, mostly a
+list that read as complete and was not. Telling the writer to look harder
+changed little; a reviewer told to prove each Decision wrong caught most.
 
 ## Check every pull request
 
 nomiss is also a GitHub Action, [nomiss check on the Marketplace](https://github.com/marketplace/actions/nomiss-check). It installs the binary and runs `nomiss check`,
-so a pull request fails while the map has anything missed, behind, stale or
-without evidence, and the report shows in the job summary:
+so a pull request fails on whatever fails that check, and the report shows in
+the job summary:
 
 ```yaml
 # .github/workflows/nomiss.yml

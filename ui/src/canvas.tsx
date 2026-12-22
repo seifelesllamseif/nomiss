@@ -345,7 +345,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, ve
               </span>
               <span className="flex max-w-full items-center gap-2 group-data-far/world:hidden">
                 {here && <span className="pulse shrink-0 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">You are here</span>}
-                {outOfScope(ph) ? <span className="text-xs text-muted-foreground">{ph.later ? "Not in v1" : "Skipped"}</span>
+                {outOfScope(ph) ? <span className="text-xs text-muted-foreground">Skipped</span>
                   : !written ? <span className="text-xs text-muted-foreground">No guidance yet</span>
                   : <Progress items={ph.items} label={P ? `${n}/${written}` : `${written}/${ph.items.length}`} />}
               </span>
@@ -365,7 +365,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, ve
                   data-selected={selected === s.id || undefined}
                   data-related={related.has(s.id) || undefined}
                   data-differs={differs || undefined}
-                  aria-label={`${s.title}: ${STATUS[statusOf(s)]}${differs ? `, ${STATUS[now!]} now` : ""}${s.key ? ", key decision" : ""}`}
+                  aria-label={`${s.title}: ${STATUS[statusOf(s)]}${differs ? `, ${STATUS[now!]} now` : ""}${s.key ? ", key step" : ""}`}
                   onClick={() => !viewport.moved && onStep(s.id)}
                   className={cn(
                     "relative flex w-full items-start gap-2 rounded-lg border bg-card px-3 py-2 text-left text-sm text-card-foreground shadow-xs outline-none transition-[opacity,border-color,box-shadow] hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-hover:border-ring data-related:border-info/60 data-selected:border-ring data-selected:ring-3 data-selected:ring-ring/50 data-differs:border-info data-differs:ring-2 data-differs:ring-info/30",

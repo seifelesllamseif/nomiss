@@ -3,6 +3,7 @@ title: Production migrations
 version: 1
 needs: [backend, accounts, payments, user-content, webhooks]
 changeability: hard
+key: true
 ongoing: true
 depends_on: [07-foundations/migrations, 10-deployment/release-pipeline, 10-deployment/app-versioning]
 feeds: [10-deployment/rollback, 11-production-operations/backups-and-restore, 08-implementation/database]

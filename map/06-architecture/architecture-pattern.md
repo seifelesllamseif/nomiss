@@ -18,4 +18,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, check,
 
 ## Notes
 
-- Still holds after 0.2.26: `--release` is a flag on check in the same binary, and action.yml passes it through with a `release` input.
+- Still holds after 0.2.26: `--release` is a flag on check in the same binary, and action.yml passes it through with a `release` input. The page's rebuild and action.yml's new description change no boundary.

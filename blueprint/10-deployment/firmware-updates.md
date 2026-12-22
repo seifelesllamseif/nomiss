@@ -2,6 +2,7 @@
 title: Firmware updates
 version: 1
 changeability: hard
+key: true
 ongoing: true
 for: [embedded]
 depends_on: [06-architecture/device-security, 10-deployment/release-integrity, 10-deployment/signing-keys, 10-deployment/release-pipeline]

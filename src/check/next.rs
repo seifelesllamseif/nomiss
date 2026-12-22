@@ -1,4 +1,4 @@
-use super::Report;
+use super::{Report, rank, step_of};
 use crate::store::Blueprint;
 use std::collections::BTreeSet;
 
@@ -10,53 +10,58 @@ pub struct Next {
 impl Report {
     pub fn next(&self, blueprint: &Blueprint) -> Option<Next> {
         let first = |list: &[String]| list.first().cloned();
-        let id_before = |entry: &str, sep: &str| entry.split_once(sep).map_or(entry, |(id, _)| id).to_string();
+        let about = |entry: &str| {
+            let id = step_of(entry).to_string();
+            let what = entry.strip_prefix(&format!("{id}: ")).unwrap_or(entry).to_string();
+            (id, what)
+        };
 
         if let Some(entry) = first(&self.invalid) {
-            let file = id_before(&entry, ": ");
+            let file = entry.split(": ").next().unwrap_or(&entry);
             let step = file.trim_start_matches("map/").trim_end_matches(".md").trim_end_matches("/_phase").to_string();
             return Some(Next { step, action: format!("fix {entry}") });
         }
         if let Some(entry) = self.gaps.iter().find(|gap| gap.starts_with("MAP: ")) {
-            return Some(Next { step: "MAP".into(), action: format!("fix map/MAP.md: {}", &entry[5..]) });
+            let what = &entry[5..];
+            // The clone is what lacks something here, not the file.
+            let action = if what.starts_with("this clone") { what.into() } else { format!("fix map/MAP.md: {what}") };
+            return Some(Next { step: "MAP".into(), action });
         }
-        if let Some(id) = first(&self.missed).or_else(|| first(&self.behind)) {
-            return Some(self.undecided(blueprint, id));
+        if let Some(entry) = first(&self.unfinished) {
+            let id = step_of(&entry).to_string();
+            let verb = if entry.ends_with("(not opened)") { "write" } else { "finish" };
+            let done_when = if blueprint.knows(&id) { format!("every Done when line in {} holds", guidance(blueprint, &id)) } else { "its Tasks are done".into() };
+            let action = format!("{verb} map/{id}.md before the release, until {done_when}; defer it or mark it n/a only if that is the real decision, with the reason");
+            return Some(Next { step: id, action });
+        }
+        if let Some(id) = self.missed.iter().chain(&self.behind).min_by_key(|id| rank(&self.key, id)) {
+            return Some(self.undecided(blueprint, id.clone()));
         }
         if let Some(entry) = first(&self.stale) {
-            let id = id_before(&entry, " (");
+            let id = step_of(&entry).to_string();
             let action = format!("re-read {}, update map/{id}.md, then set its guidance to the blueprint's version", guidance(blueprint, &id));
             return Some(Next { step: id, action });
         }
         if let Some(entry) = first(&self.changed) {
-            let id = id_before(&entry, ": ");
-            let what = entry.strip_prefix(&format!("{id}: ")).unwrap_or(&entry);
+            let (id, what) = about(&entry);
             let action = format!("{what}: re-read map/{id}.md against those changes, update its Decision if it no longer holds or say under Notes that it still does, then commit it");
             return Some(Next { step: id, action });
         }
         if let Some(entry) = first(&self.unreviewed) {
-            let id = id_before(&entry, ": ");
-            let what = entry.strip_prefix(&format!("{id}: ")).unwrap_or(&entry);
+            let (id, what) = about(&entry);
             let action = if what.starts_with("review fails") {
                 format!("{what}: fix the work, then have the reviewer check map/{id}.md again")
             } else {
-                format!("{what}: start the reviewer yourself now, a fresh subagent that did not do the work, and give it only map/{id}.md, the Done when lines in {} and the code, never your summary; it writes the step's ## Review. Only if you cannot start one, ask the user", if blueprint.knows(&id) { guidance(blueprint, &id) } else { format!("map/{id}.md") })
+                format!("{what}: start the reviewer yourself now, a fresh subagent that did not do the work, and give it only map/{id}.md, the Done when lines in {} and the code, never your summary; it tries to prove the Decision wrong, checks each Done when line, and writes the step's ## Review. Only if you cannot start one, ask the user", if blueprint.knows(&id) { guidance(blueprint, &id) } else { format!("map/{id}.md") })
             };
             return Some(Next { step: id, action });
         }
         if let Some(entry) = first(&self.gaps) {
-            let id = id_before(&entry, ": ");
-            let problem = entry.strip_prefix(&format!("{id}: ")).unwrap_or(&entry);
+            let (id, problem) = about(&entry);
             return Some(Next { action: format!("fix map/{id}.md: {problem}"), step: id });
         }
         if let Some(id) = first(&self.unknown) {
             let action = format!("rename map/{id}.md to a blueprint step, or give it a title to keep it as a project step");
-            return Some(Next { step: id, action });
-        }
-        if let Some(entry) = first(&self.unfinished) {
-            let id = id_before(&entry, " (");
-            let done_when = if blueprint.knows(&id) { format!("every Done when line in {} holds", guidance(blueprint, &id)) } else { "its Tasks are done".into() };
-            let action = format!("finish map/{id}.md before the release, until {done_when}; defer it or mark it n/a only if that is the real decision, with the reason");
             return Some(Next { step: id, action });
         }
         first(&self.not_started).map(|id| self.undecided(blueprint, id))
@@ -75,7 +80,8 @@ impl Report {
         let mut action = if self.missed.contains(&id) {
             format!("read {read}, then write map/{id}.md with what this project decided")
         } else if self.behind.contains(&id) {
-            format!("start map/{id}.md (guidance in {read}); defer it or mark it n/a only if that is the real decision")
+            let read = if blueprint.steps.contains_key(&id) { format!(" (guidance in {read})") } else { String::new() }; // none for the project's own
+            format!("start map/{id}.md{read}; defer it or mark it n/a only if that is the real decision")
         } else {
             format!("when the project gets there, read {read} and write map/{id}.md")
         };

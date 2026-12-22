@@ -2,6 +2,7 @@
 title: Auto-update
 version: 1
 changeability: hard
+key: true
 ongoing: true
 for: [desktop]
 depends_on: [10-deployment/release-integrity, 10-deployment/signing-keys, 10-deployment/release-pipeline, 10-deployment/app-versioning]

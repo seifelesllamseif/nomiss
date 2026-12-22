@@ -32,10 +32,6 @@ impl Blueprint {
         self.phases.contains_key(name)
     }
 
-    pub fn later_phases(&self) -> BTreeSet<String> {
-        self.phases.iter().filter(|(_, phase)| phase.is("scope", "later")).map(|(name, _)| name.clone()).collect()
-    }
-
     pub fn product_phases(&self) -> BTreeSet<String> {
         self.phases.iter().filter(|(_, phase)| phase.is("level", "product")).map(|(name, _)| name.clone()).collect()
     }

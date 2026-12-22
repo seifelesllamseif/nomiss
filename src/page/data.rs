@@ -64,7 +64,7 @@ fn phases(blueprint: &Blueprint, project: Option<&Project>, steps: &Steps) -> Ve
         let items: Vec<Value> = steps.own(name, &[]).iter().map(|slug| steps.json(name, slug)).collect();
         let text = body(&read(&project.map_dir().join(name).join("_phase.md")));
         out.insert(at, json!({
-            "id": name, "num": after as f64 + 0.5, "title": phase.json("title"), "later": false, "mine": true,
+            "id": name, "num": after as f64 + 0.5, "title": phase.json("title"), "mine": true,
             "skipped": null, "body": to_html(text.trim()), "items": items,
         }));
     }
@@ -92,7 +92,6 @@ fn blueprint_phase(blueprint: &Blueprint, project: Option<&Project>, steps: &Ste
         "id": name,
         "num": leading_int(name),
         "title": phase.json("title").unwrap_or_else(|| titleize(name.get(3..).unwrap_or("")).into()),
-        "later": phase.is("scope", "later"),
         "skipped": skipped,
         "body": to_html(&body(&read(&blueprint.dir.join(name).join("_phase.md")))),
         "items": items,

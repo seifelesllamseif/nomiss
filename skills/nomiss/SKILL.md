@@ -12,8 +12,12 @@ evidence. The general guidance for every step lives in the blueprint.
 - `blueprint/`: one folder per phase; `_phase.md` lists its steps in `nodes:`.
   A step with no file has no guidance written yet.
 - `FORMAT.md`: the file format.
-- What to look for in the code, and what to ask, for every phase and step:
-  [phases.md](phases.md). Read the part for the phase you are in.
+
+Beside this file, [phases/](phases/) says what each step looks like in a
+codebase, one file per phase, such as `phases/06-architecture.md`. Read the one
+for the phase you are in. **Look** is where the answer usually sits, **Ask** the
+question for the user when the code cannot answer, **Missed when** the sign
+that the step was skipped, not just unwritten.
 
 The map replaces TODO.md, CHECKLIST.md, PLAN.md and NOTES.md. Never create
 those. Remaining work goes under **Tasks** in the step it belongs to.
@@ -28,12 +32,14 @@ the request without this skill, and do not mention nomiss or run `nomiss init`.
    `nomiss working` as you write it and `--done` when the fill ends.
 2. **Work**: you are about to change code. Go to "Around every task".
 3. **Status**: the user asks where things stand. Run `nomiss check --json`,
-   then answer in three lines: the phase, what is missed, behind, stale or changed, and
-   its `next`.
-4. **Release**: before a merge to main, a deploy or a launch, run
-   `nomiss check --release` and refuse to call it ready while it exits 1
-   (anything unfinished, missed, behind, stale, changed, unreviewed, invalid,
-   unknown or with a gap). Say what is missing; the user decides.
+   then answer in three lines: the phase; what is missed, behind, stale or
+   changed (steps under `key` by name, the rest as a count); and its `next`.
+   What waits on the user: `grep -rnE '(Ask|Confirm with) the user' map/`.
+4. **Release**: before a deploy or a launch, and before a merge to a branch
+   that deploys by itself, run `nomiss check --release`. It asks for every key
+   step up to deployment, whatever `stage` says. Refuse to call it ready while
+   it exits 1; say what is missing, the first ones first, and what it lists as
+   set aside. The user decides. Any other merge: `nomiss check`.
 5. **Show**: the user asks to see the map, the plan, the graph or the
    progress, in any words ("show me the map", "open the plan"). Start
    `nomiss serve` yourself as a background command (it never exits on its
@@ -75,7 +81,9 @@ Before:
 While working, record decisions in their step as you make them, and in any
 other step they change. Rewrite **Decision** in place and say why under
 **Rationale**; never keep the old plan beside it. Its first sentence is what
-the map shows: the decision itself.
+the map shows: the decision itself. It says what the code does, not what it was
+meant to do: before you write all, only, every, no, never, a number or a list,
+search the whole code for the exception.
 
 After:
 
@@ -98,14 +106,23 @@ After:
 - `review` set in `map/MAP.md` (`all`, or `key` for key steps): put your name
   in `by:` on each step you decide, and never review your own work. Commit
   the work, then start the reviewer yourself, before you report: a fresh
-  subagent that did not do the work, given only the step file, the blueprint
-  step's **Done when** and the code, never your summary. An unreviewed step
-  is unfinished work, not the user's to pick up. It writes `## Review`: `By <its name>, on
-  <commit>.`, then one `- Holds:` or `- Fails:` line per Done when line, quoting it, each
-  ending `Checked:` with the file it read or the command it ran. It trusts
-  nothing the step claims that it did not see itself. Commit the review on
-  its own. A Fails line: fix the work and review again. No way to start a reviewer: ask the user; never write
-  the review yourself.
+  subagent that did not do the work, given only the step files, their
+  blueprint steps' **Done when** and the code, never your summary. One reviewer
+  can take every step that waits. An unreviewed step is unfinished work, not
+  the user's to pick up. Have it write `## Review` in each step:
+  1. `By <its name>, on <commit>.`
+  2. The Decision, which it tries to prove wrong: for each all, only, every,
+     no, never, number and list in it, it searches the whole code for the
+     exception, not just the files the step names. `- Holds: the Decision.
+     Checked: <what would contradict it, and where it looked>`, or
+     `- Fails: the Decision.` with what it found.
+  3. One `- Holds:` or `- Fails:` line per Done when line, quoting it, each
+     ending `Checked:` with the file it read or the command it ran.
+
+  Deferred and n/a take one line: whether the reason holds. It trusts nothing
+  the step claims that it did not see itself. Commit the review on its own. A
+  Fails line: fix the work, or the Decision, and review again. No way to start
+  a reviewer: ask the user; never write the review yourself.
 - A changed step: update its **Decision** if the change altered it; if it
   still holds, one line under **Notes** says what changed and why it stands.
   Commit the map with the code: the viewer's History tab compares committed
@@ -192,7 +209,7 @@ like `n/a`.
 ```markdown
 ---
 status: in-progress   # not-started | in-progress | done | deferred | n/a | blocked
-key: true             # only for the few shaping decisions
+key: true             # only for this project's own few; the blueprint marks the rest
 stack: [Next.js, React, Tailwind CSS]  # optional: the tools this step chose, by name
 guidance: 1           # the step's `version`, as `nomiss data` lists it; 0 if it has no guidance file yet
 ---

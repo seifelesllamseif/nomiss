@@ -23,7 +23,7 @@ title: Error tracking
 version: 2              # bump when the guidance changes in a way that matters
 required_from: 10       # missed from this stage on, when earlier than its own phase
 changeability: easy     # easy | moderate | hard: how painful to change later
-key: true               # optional: skipping it does real damage (a breach, lost data, an outage)
+key: true               # optional: skipping it hurts users, their data or the money; these come first in check
 ongoing: true           # set up once, then keeps running after it is "done"
 for: [web, mobile]      # optional: only for these project types
 needs: [accounts]       # optional: only when the product has one of these features
@@ -116,7 +116,7 @@ unopened branch stays visible instead of silently skipped.
 ```markdown
 ---
 status: done            # not-started | in-progress | done | deferred | n/a | blocked
-key: true               # optional: show it under Key decisions
+key: true               # optional: a key step of this project's own, on top of the blueprint's
 stack: [Next.js, React] # optional: tools this step chose; the viewer shows their logos
 guidance: 2             # the blueprint version this was decided against
 owner: you
@@ -125,7 +125,7 @@ watch: [src/auth]       # optional: files or folders that reopen a done step whe
 by: worker              # who did the work; needed when MAP.md sets review
 ---
 
-## Decision       what this project decided            (required once in progress, unless it waits on a question under Tasks)
+## Decision       what this project decided            (required once in progress, unless Tasks says what it waits on)
 ## Evidence       links: commits, PRs, dashboards, docs (required once done)
 ## Rationale      why                                  (optional)
 ## Tasks          what is left                         (optional)
@@ -176,15 +176,19 @@ the code and the step file, not the worker's account of it, and writes:
 
 By reviewer, on 3f2a91c.
 
+- Holds: the Decision. Checked: searched src/ for a second place that starts a session; there is none.
 - Holds: Sessions expire. Checked: src/session.ts, `npm test session`.
 - Fails: Roles are checked on the server. Checked: src/api/orders.ts reads the role from the request.
 ```
 
-One line per **Done when** line of the step (one for deferred and n/a: whether
-the reason holds), each quoting its line as a done step's Evidence does and
-saying what was checked. `check` reports the step as
-**unreviewed** while it has no review, its review is by its `by:`, a line says
-nothing was checked, a line fails, or the step file changed after the review.
+First the **Decision**, which the reviewer tries to prove wrong: it searches the
+whole code for the exception to each all, only, every, no, number and list in
+it, not just the files the step names. Then one line per **Done when** line,
+each quoting its line as a done step's Evidence does. Every line says what was
+checked. Deferred and n/a take one line: whether the reason holds. `check`
+reports the step as **unreviewed** while it has no review, its review is by its
+`by:`, the Decision or a Done when line has no line, a line has nothing after
+`Checked:`, a line fails, or the step file changed after the review.
 The review is a commit of its own, after the work: one that also changes the
 rest of the step, or a merge that brings in a change the review never saw,
 does not count.
@@ -219,7 +223,7 @@ any two versions word by word.
 When the blueprint does not fit the project:
 
 - **Skip a phase**: `map/<phase>/_phase.md` with `status: skipped` and the
-  reason as its body. Its steps stop counting. Delete the file to bring it back.
+  reason as its body. Its steps stop counting, decided ones too. Delete the file to bring it back.
 - **Add a step**: a step file the blueprint lacks, with a `title:` line.
 - **Add a phase**: `map/<slug>/_phase.md` with `title:` and
   `after: <blueprint phase>`. Its steps go in the same folder.

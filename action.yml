@@ -1,5 +1,5 @@
 name: nomiss check
-description: Fail a pull request when the project's nomiss map has missed, behind, stale or changed steps.
+description: Fail a pull request when the project's nomiss map has steps missed, behind, stale, changed, unreviewed or without proof.
 branding:
   icon: check-square
   color: green
@@ -9,7 +9,7 @@ inputs:
     description: nomiss version to run, such as 0.2.9. Defaults to the version of this action's tag, or the latest release.
     default: ""
   release:
-    description: "Set to true to check before a release: unfinished steps in phases the project has reached fail too."
+    description: "Set to true to check before a release: it also fails until every key step up to deployment is settled."
     default: "false"
 
 runs:

@@ -37,7 +37,6 @@ export interface Phase {
   id: string
   num: number
   title: string
-  later: boolean
   skipped?: string | null
   mine?: boolean
   body: string
@@ -72,7 +71,7 @@ const blank = (id: string, title: string): Step => ({
 for (const ph of local.phases) {
   const after = DATA.phases.findIndex((p) => p.id === ph.after), at = after < 0 ? DATA.phases.length : after + 1
   const n = after < 0 ? Math.floor(DATA.phases.at(-1)!.num) : Math.floor(DATA.phases[after].num)
-  DATA.phases.splice(at, 0, { id: ph.id, num: n + 0.5, title: ph.title, later: false, mine: true, body: ph.about ? `<p>${ph.about.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</p>` : "", items: [] })
+  DATA.phases.splice(at, 0, { id: ph.id, num: n + 0.5, title: ph.title, mine: true, body: ph.about ? `<p>${ph.about.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</p>` : "", items: [] })
 }
 for (const st of local.steps) DATA.phases.find((p) => p.id === st.id.split("/")[0])?.items.push(blank(st.id, st.title))
 DATA.phases = DATA.phases.filter((p) => !local.hidden.includes(p.id))
@@ -107,13 +106,13 @@ for (const s of steps) {
 /** The furthest phase the project has reached: `stage` in map/MAP.md. */
 export const reached = P ? DATA.phases.find((p) => p.num === P.stage) ?? null : null
 /** Where the work is: the first phase, up to the one reached, that still has an open step. */
-export const stage = reached && (DATA.phases.find((p) => p.num <= reached.num && !p.later && p.skipped == null && p.items.some((s) => OPEN.has(s.status))) ?? reached)
+export const stage = reached && (DATA.phases.find((p) => p.num <= reached.num && p.skipped == null && p.items.some((s) => OPEN.has(s.status))) ?? reached)
 
 export const statusOf = (s: Step): Status => (P || s.status === "unwritten" ? s.status : "not-started")
 
 export const num = (n: number) => String(Math.floor(n)).padStart(2, "0") + (Number.isInteger(n) ? "" : "+")
 
-export const outOfScope = (p: Phase) => p.later || p.skipped != null
+export const outOfScope = (p: Phase) => p.skipped != null
 export const settled = (p: Phase) => {
   const w = p.items.filter((i) => i.status !== "unwritten")
   return { written: w.length, settled: w.filter((i) => !OPEN.has(i.status)).length }

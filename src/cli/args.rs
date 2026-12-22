@@ -13,7 +13,7 @@ pub struct Args {
     pub json: bool,
     /// For check: only the steps the staged files touch, for the commit hook.
     pub staged: bool,
-    /// For check: also fail on reached steps that are not settled.
+    /// For check: also fail until every key step up to deployment is settled.
     pub release: bool,
     /// For init: also add the stop hook for the agent hosts in use.
     pub agents: bool,

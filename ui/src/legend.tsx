@@ -19,7 +19,7 @@ export function StatusLegend() {
         ))}
         <div className="flex items-start gap-2">
           <span aria-hidden className="mt-1.5 ms-1 me-1 size-1.5 shrink-0 rounded-full bg-primary" />
-          <div><dt className="font-medium">Key decision</dt><dd className="text-muted-foreground">Shapes the rest of the project</dd></div>
+          <div><dt className="font-medium">Key step</dt><dd className="text-muted-foreground">Real damage if skipped, or hard to change later</dd></div>
         </div>
         <div className="flex items-start gap-2">
           <span aria-hidden className="hatched mt-0.5 size-4 shrink-0 rounded-sm border" />

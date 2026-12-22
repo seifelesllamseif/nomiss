@@ -1,5 +1,5 @@
-//! With `review: all` in MAP.md, a decided step counts only once someone other than its author has checked it
-//! against its Done when lines, and only until the step changes again.
+//! With `review: all` in MAP.md, a decided step counts only once someone other than its author has checked its
+//! Decision and its Done when lines, and only until the step changes again.
 use super::changed::{HISTORY, commits, decisions};
 use super::{items, named, unquoted};
 use crate::helpers::git;
@@ -30,9 +30,14 @@ pub fn unreviewed(dir: &Path, steps: &[(&String, &Document, Vec<String>)]) -> Ve
             .map(|rest| rest.split(',').next().unwrap_or("").trim().trim_end_matches('.').to_string()).unwrap_or_default();
         let lines: Vec<String> = items(review).into_iter().filter(|l| l.starts_with("- Holds:") || l.starts_with("- Fails:")).collect();
         // Only a done step is checked line by line; otherwise one line says whether the reason holds.
-        let done_when: &[String] = if status == "done" { done_when } else { &[] };
-        let want = done_when.len().max(1);
-        let missing = unquoted(done_when, &lines);
+        // The Decision has a line of its own: a reviewer who reads only the Done when lines leaves a wrong one standing.
+        let decision = "- the Decision".to_string();
+        let mut missing = if status == "done" { unquoted(done_when, &lines) } else { vec![] };
+        // A Done when line can start with the same words: "The decision and its reason are written".
+        let on_decision = |l: &String| re!(r"(?i)^- (holds|fails):\W*((the|its|this|the step's) )?decision\b").is_match(l) && unquoted(done_when, std::slice::from_ref(l)).len() == done_when.len();
+        if status == "done" && !lines.iter().any(on_decision) {
+            missing.insert(0, &decision);
+        }
         let problem = if by.is_empty() {
             "names no author; add by: with who did the work".to_string()
         } else if reviewer.is_empty() {
@@ -40,10 +45,10 @@ pub fn unreviewed(dir: &Path, steps: &[(&String, &Document, Vec<String>)]) -> Ve
         } else if reviewer.eq_ignore_ascii_case(&by) {
             format!("reviewed by its own author, {by}")
         } else if lines.is_empty() {
-            format!("review checks 0 of its {want} Done when lines")
+            "review has no Holds or Fails line".to_string()
         } else if !missing.is_empty() {
-            format!("review checks {} of its {want} Done when lines; no Holds or Fails line quotes: {}", want - missing.len(), named(&missing))
-        } else if let Some(line) = lines.iter().find(|l| !l.contains("Checked:")) {
+            format!("review has no Holds or Fails line for {}", named(&missing))
+        } else if let Some(line) = lines.iter().find(|l| l.rsplit_once("Checked:").is_none_or(|(_, how)| how.trim().is_empty())) {
             format!("review line says nothing was checked: {line}")
         } else if let Some(line) = lines.iter().find(|l| l.starts_with("- Fails:")) {
             format!("review fails: {}", &line[2..])

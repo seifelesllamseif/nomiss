@@ -2,6 +2,7 @@
 title: Authorization
 version: 2
 changeability: hard
+key: true
 ongoing: true
 needs: [accounts]
 depends_on: [06-architecture/authentication, 06-architecture/data-relationships]

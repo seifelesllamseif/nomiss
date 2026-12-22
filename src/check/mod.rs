@@ -9,15 +9,21 @@ pub use evidence::{has_evidence, on_branch};
 pub use next::Next;
 pub use report::Report;
 
-use crate::model::{Document, Value};
-use crate::store::blueprint::applies;
 use crate::helpers::fs::read;
-use crate::store::{Blueprint, DESCRIBE_ME, Project};
+use crate::helpers::text::first_sentence;
+use crate::model::document::body;
+use crate::model::step_file::tasks;
+use crate::model::value::leading_int;
+use crate::model::{Document, Value};
+use crate::store::{Blueprint, DESCRIBE_ME, Project, phase_of};
 use scope::Scope;
 use std::collections::BTreeSet;
 use std::path::Path;
 
 pub const STATUSES: [&str; 6] = ["not-started", "in-progress", "done", "deferred", "n/a", "blocked"];
+
+/// The phase a release is judged at, whatever `stage` says: deploying is what a release does.
+const DEPLOYMENT: i64 = 10;
 
 pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     let mut report = Report::default();
@@ -34,50 +40,100 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
         }
     }
     if !done.is_empty() && changed::shallow(&project.dir) {
-        report.gaps.push("MAP: this clone has only part of the git history, so code changed since a step was decided cannot be seen; fetch all of it (in GitHub Actions, fetch-depth: 0)".to_string());
+        report.gaps.push("MAP: this clone has only part of the git history, so code changed since a step was decided cannot be seen; run git fetch --unshallow (in GitHub Actions, fetch-depth: 0)".to_string());
     } else {
         report.changed = changed::changed(&project.dir, &done);
     }
-    let mode = project.head.as_ref().and_then(|head| head.text("review")).unwrap_or_default();
+    let mode = review_mode(project);
     if mode == "all" || mode == "key" {
         let decided: Vec<_> = project.steps.iter()
-            .filter(|(_, step)| step.problem.is_none() && ["done", "n/a", "deferred"].iter().any(|s| step.is("status", s)))
-            .filter(|(id, step)| mode == "all" || is_key(blueprint, id, step))
+            .filter(|(id, step)| !scope.is_out(id) && step.problem.is_none() && ["done", "n/a", "deferred"].iter().any(|s| step.is("status", s)))
+            .filter(|(id, step)| mode == "all" || is_key(blueprint, id, Some(step)))
             .map(|(id, step)| (id, step, items(blueprint.steps.get(id).unwrap_or(step).section("Done when"))))
             .collect();
         report.unreviewed = review::unreviewed(&project.dir, &decided);
     }
+    let ids: BTreeSet<&String> = blueprint.planned.iter().chain(blueprint.steps.keys()).chain(project.steps.keys()).collect();
+    report.key = ids.into_iter().filter(|id| scope.counts(id) && is_key(blueprint, id, project.steps.get(*id))).cloned().collect();
+    report.key.sort_by_key(|id| !hurts(blueprint, id));
+    let Report { key, missed, behind, stale, changed, unreviewed, gaps, not_started, .. } = &mut report;
+    for list in [missed, behind, stale, changed, unreviewed, gaps] {
+        list.sort_by_key(|entry| rank(key, entry));
+    }
+    not_started.sort_by(|a, b| (phase_of(a), rank(key, a)).cmp(&(phase_of(b), rank(key, b))));
     report
 }
 
-/// A key step: the project marks it `key: true`, or the blueprint says it is hard to change.
-fn is_key(blueprint: &Blueprint, id: &str, step: &Document) -> bool {
-    step.is("key", "true") || blueprint.steps.get(id).is_some_and(|g| g.is("changeability", "hard") || g.is("key", "true"))
+/// Where a report line comes in its list: the map's own head, then key steps, the most damaging to skip first.
+fn rank(key: &[String], entry: &str) -> usize {
+    let id = step_of(entry);
+    if id == "MAP" { 0 } else { 1 + key.iter().position(|k| k == id).unwrap_or(key.len()) }
 }
 
-/// `check` before a release: a key step in a phase the project has reached that is not settled (done, deferred
-/// or n/a, or its phase skipped) fails too. Missed and behind steps already fail, so they stay where they are.
+/// A key step: skipping it hurts users, their data or the project's money (`key: true` in the blueprint), or it
+/// is hard to change later. A project can mark its own with `key: true`.
+pub fn is_key(blueprint: &Blueprint, id: &str, step: Option<&Document>) -> bool {
+    hurts(blueprint, id) || step.is_some_and(|step| step.is("key", "true")) || blueprint.steps.get(id).is_some_and(|g| g.is("changeability", "hard"))
+}
+
+fn hurts(blueprint: &Blueprint, id: &str) -> bool {
+    blueprint.steps.get(id).is_some_and(|g| g.is("key", "true"))
+}
+
+/// The step a report line is about: `id`, `id: what` or `id (what)`.
+pub fn step_of(entry: &str) -> &str {
+    entry.split([' ', ':']).next().unwrap_or("")
+}
+
+fn review_mode(project: &Project) -> String {
+    project.head.as_ref().and_then(|head| head.text("review")).unwrap_or_default()
+}
+
+/// `check` before a release: every key step up to deployment that is not settled (done, deferred or n/a, or its
+/// phase skipped) fails too, opened or not, in one list. What was set aside is listed for whoever approves it.
 /// ponytail: key only, since a live product has reached every phase and other steps are rightly in progress.
 pub fn release(blueprint: &Blueprint, project: &Project) -> Report {
     let mut report = check(blueprint, project);
-    let scope = Scope::new(blueprint, project, &mut Report::default());
-    report.unfinished = project.steps.iter()
-        .filter(|(id, step)| step.problem.is_none() && !scope.is_out(id) && scope.reached(id) && is_key(blueprint, id, step))
-        .filter(|(id, step)| !["done", "deferred", "n/a"].iter().any(|s| step.is("status", s)) && !report.behind.contains(id) && !report.unknown.contains(id))
-        .map(|(id, step)| {
-            let open = step.section("Tasks").lines().map(str::trim_start).filter(|l| l.starts_with("- ") && !l.to_lowercase().starts_with("- [x]")).count();
-            let tasks = if open > 0 { format!(", {open} open task{}", if open == 1 { "" } else { "s" }) } else { String::new() };
-            format!("{id} ({}{tasks})", step.get("status").map_or("not-started".into(), |s| s.text()))
-        })
-        .collect();
-    report.not_started.retain(|id| !report.unfinished.iter().any(|entry| entry.starts_with(&format!("{id} ("))));
+    let scope = Scope::new(blueprint, project, &mut Report::default()).at_least(DEPLOYMENT);
+    let why = |text: &str| Some(first_sentence(text)).filter(|s| !s.is_empty()).unwrap_or("no reason written".into());
+    // A file check cannot read or place fails on its own already.
+    let broken = |id: &String| report.unknown.contains(id) || report.invalid.iter().any(|entry| entry.starts_with(&format!("map/{id}.md: ")));
+    for id in report.key.iter().filter(|id| scope.reached(id) && !broken(id)) {
+        let Some(step) = project.steps.get(id) else {
+            report.unfinished.push(format!("{id} (not opened)"));
+            continue;
+        };
+        let status = step.text("status").unwrap_or("not-started".into());
+        match status.as_str() {
+            "done" => {}
+            "deferred" | "n/a" => report.set_aside.push(format!("{id} ({status}): {}", why(step.section("Decision")))),
+            _ => {
+                let open = match tasks(step.section("Tasks")).iter().filter(|task| !task.done).count() {
+                    0 => String::new(),
+                    1 => ", 1 open task".into(),
+                    n => format!(", {n} open tasks"),
+                };
+                report.unfinished.push(format!("{id} ({status}{open})"));
+            }
+        }
+    }
+    let waiting: BTreeSet<&str> = report.unfinished.iter().map(|entry| step_of(entry)).collect();
+    for list in [&mut report.missed, &mut report.behind, &mut report.not_started] {
+        list.retain(|id| !waiting.contains(id.as_str()));
+    }
+    for name in project.phases.keys().filter(|name| project.is_skipped(name)) {
+        report.set_aside.push(format!("{name} (phase skipped): {}", why(&body(&read(&project.map_dir().join(name).join("_phase.md"))))));
+    }
+    if !["all", "key"].contains(&review_mode(project).as_str()) {
+        report.set_aside.push("MAP (no review): nobody but its author has checked any step".into());
+    }
     report
 }
 
 /// Each done step with the paths it follows: its `watch` list (files or folders), or the files its Evidence names.
 fn followed(project: &Project) -> Vec<(String, Vec<String>, bool)> {
     project.steps.iter()
-        .filter(|(_, step)| step.problem.is_none() && step.is("status", "done"))
+        .filter(|(id, step)| !project.is_skipped(phase_of(id)) && step.problem.is_none() && step.is("status", "done"))
         .map(|(id, step)| {
             let watch = step.list("watch");
             if watch.is_empty() { (id.clone(), evidence::paths(step.section("Evidence")), false) } else { (id.clone(), watch, true) }
@@ -120,12 +176,16 @@ pub fn turn(blueprint: &Blueprint, project: &Project, since: Option<std::time::S
         out.push(format!("- map/{id}.md: {what}. Update its Decision, or say under Notes that it still holds, and commit it."));
     }
     for (id, what) in report.unreviewed.iter().map(split).filter(|(id, _)| files.contains(&format!("map/{id}.md"))) {
-        out.push(format!("- map/{id}.md: {what}. Start a fresh reviewer for it now, given only the step, its Done when lines and the code."));
+        out.push(format!("- map/{id}.md: {what}. Start a fresh reviewer for it now, given only the step, its Done when lines and the code, to try to prove its Decision wrong and check each line."));
     }
     out
 }
 
 fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
+    if let Some(problem) = project.head.as_ref().and_then(|head| head.problem.as_ref()) {
+        report.invalid.push(format!("map/MAP.md: {problem}"));
+        return;
+    }
     if read(&project.map_dir().join("MAP.md")).contains(DESCRIBE_ME) {
         report.gaps.push("MAP: still says \"What this project is\"; write what it is, who uses it, whether it is live".into());
     }
@@ -144,7 +204,7 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     if let Some(review) = project.head.as_ref().and_then(|head| head.text("review"))
         && !["all", "key", "none"].contains(&review.as_str())
     {
-        report.gaps.push(format!("MAP: review is \"{review}\"; set it to all (every decided step needs a review by someone else), key (only key steps and ones hard to change) or none"));
+        report.gaps.push(format!("MAP: review is \"{review}\"; set it to all (every decided step needs a review by someone else), key (only key steps) or none"));
     }
     let product = project.product();
     for linked in project.linked() {
@@ -167,12 +227,14 @@ fn check_phase_files(blueprint: &Blueprint, project: &Project, report: &mut Repo
     for (name, phase) in &project.phases {
         if let Some(problem) = &phase.problem {
             report.invalid.push(format!("map/{name}/_phase.md: {problem}"));
+        } else if phase.has("status") && !phase.is("status", "skipped") {
+            report.invalid.push(format!("map/{name}/_phase.md: status \"{}\" can only be skipped", phase.text("status").unwrap_or_default()));
         } else if blueprint.has_phase(name) {
-            if phase.has("status") && !phase.is("status", "skipped") {
-                report.invalid.push(format!("map/{name}/_phase.md: status \"{}\" can only be skipped", phase.text("status").unwrap_or_default()));
-            }
+            continue;
         } else if !phase.has("title") {
             report.invalid.push(format!("map/{name}/_phase.md: a project phase needs a title"));
+        } else if !phase.text("after").and_then(|after| leading_int(&after)).is_some_and(|n| (1..=14).contains(&n)) {
+            report.invalid.push(format!("map/{name}/_phase.md: a project phase needs after: and the phase it comes after, such as after: 08-implementation"));
         }
     }
 }
@@ -180,12 +242,8 @@ fn check_phase_files(blueprint: &Blueprint, project: &Project, report: &mut Repo
 fn check_unopened(scope: &Scope, report: &mut Report) {
     let (blueprint, project) = (scope.blueprint, scope.project);
     let ids: BTreeSet<&String> = blueprint.planned.iter().chain(blueprint.steps.keys()).collect();
-    for id in ids {
-        let opened = project.steps.get(id);
-        if scope.is_out(id) || (opened.is_none() && !applies(blueprint.step_meta(id), &scope.types, scope.features.as_deref())) {
-            continue;
-        }
-        match opened {
+    for id in ids.into_iter().filter(|id| scope.counts(id)) {
+        match project.steps.get(id) {
             None if scope.reached(id) => report.missed.push(id.clone()),
             None => report.not_started.push(id.clone()),
             Some(step) if step.get("status").is_none_or(|s| s.is("not-started")) => {
@@ -209,19 +267,26 @@ fn check_step_files(scope: &Scope, report: &mut Report) {
             report.unknown.push(id.clone());
             continue;
         }
+        if own && !blueprint.has_phase(phase_of(id)) && !project.phases.contains_key(phase_of(id)) {
+            report.invalid.push(format!("map/{id}.md: not in a phase; move it into the folder of the phase it belongs to, or give its folder a _phase.md with title: and after:"));
+            continue;
+        }
+        if scope.is_out(id) {
+            continue;
+        }
         let status = step.get("status").cloned().unwrap_or(Value::Text("not-started".into()));
         if !STATUSES.iter().any(|known| status.is(known)) {
             report.invalid.push(format!("map/{id}.md: status \"{}\" is not one of {}", status.text(), STATUSES.join(", ")));
             continue;
         }
         let status = status.text();
-        if own && status == "not-started" && !scope.is_out(id) && scope.passed(id) {
+        if own && status == "not-started" && scope.passed(id) {
             report.behind.push(id.clone());
         }
         if let Some(guidance) = guidance {
             let want = guidance.get("version").cloned().unwrap_or(Value::Number(1.0));
             let have = step.get("guidance").cloned().unwrap_or(Value::Number(1.0));
-            if have.number() < want.number() {
+            if have.number() < want.number() && status != "not-started" {
                 report.stale.push(format!("{id} (decided on v{}, blueprint is v{})", have.text(), want.text()));
             } else if have.number() > want.number() {
                 report.older.push(format!("{id} (decided on v{}, this nomiss has v{})", have.text(), want.text()));
@@ -307,7 +372,7 @@ fn check_sections(id: &str, status: &str, step: &Document, project_dir: &Path, r
     let evidence = step.section("Evidence");
     if status == "done" && evidence.is_empty() {
         report.gaps.push(format!("{id}: done with no Evidence"));
-    } else if !evidence.is_empty() && !has_evidence(evidence, project_dir) {
+    } else if status == "done" && !has_evidence(evidence, project_dir) {
         report.gaps.push(format!("{id}: Evidence names no URL, commit, PR or existing file (a folder is not enough: name the file)"));
     }
     if status == "blocked" {
