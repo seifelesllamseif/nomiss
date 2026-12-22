@@ -39,3 +39,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - Words that rise into place use the browser's own animation, started from ui/src/motion.ts instead of the stylesheet: no library added.
 - Undo and the filter menu use the parts already here: no library added.
 - The history is a file of JSON lines, like the agents' reports: no library added.
+- The page's checks were made steadier on slow machines with the tools already here.

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 guidance: 2
 ---
 
@@ -11,10 +11,11 @@ One thing is done by hand: ticking the release for the GitHub Marketplace, since
 
 ## Tasks
 
-- A failing test on main blocks the production deploy: since 0.3.0 release.yml runs ci.yml first and `build` waits for it; see it happen on the next release. Tags are still unprotected, and the only ruleset on main (30028656) blocks deletion and force-push and requires no status checks.
+- [ ] Protect the `v*` tags and require the checks on main: the only ruleset (30028656) blocks deletion and force-push. A release is safe without it, since it runs the checks itself.
 
 ## Evidence
 
+- Holds: A failing test on main blocks the production deploy. Checked: the first run for v0.3.0 (51198734171, at 19cd76f) failed in the `page` job on 2026-12-23; its build, release, npm and homebrew jobs never ran and npm stayed at 0.2.25. The fixed commit 7d5e237 went through run 51199540183.
 - .github/workflows/release.yml
 - packaging/build.sh
 - Holds: The live version of each deployable can be matched to a commit. Checked: npm nomiss@0.2.22 provenance names refs/tags/v0.2.22 at acf8ebe; `git log -1 v0.2.22` is acf8ebe; the tap's Formula/nomiss.rb is version 0.2.22 with urls and bottle root_url on the v0.2.22 release; release run 50957194607 head_sha acf8ebe; the Action and the flake are the repo at a tag.
