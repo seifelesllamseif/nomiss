@@ -3,7 +3,7 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
-## 0.2.20
+## 0.2.20 (2026-12-22)
 
 - **Launch when every launch bar is met, not most.** The acceptance criteria step (now version 2) asks to give each measured criterion two bars, the level below which it cannot launch and the level past which more work is not worth it, and to launch only when every launch bar is met. The AI features step (now version 5) asks to bring each model feature up to its bar or cut it before launch, since a feature that is only right most of the time teaches users not to trust the whole product. Maps that decided these steps on the old versions show them as stale.
 - **A first result worth sharing.** The onboarding step (now version 2) asks, where a product grows by people showing it to each other, to check that the first result a new user gets still makes sense as a screenshot or shared link on its own. Maps that decided this step on version 1 show it as stale.

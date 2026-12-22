@@ -208,7 +208,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: seifelesllamseif/nomiss@v0.2.19
+      - uses: seifelesllamseif/nomiss@v0.2.20
 ```
 
 The tag pins the nomiss version too; use a newer release tag to move up, or
