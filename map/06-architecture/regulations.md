@@ -32,3 +32,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 - The libraries changed (THIRD-PARTY.md lists the new ones, under the MIT and Apache 2.0 licences); no area above does.
 - An agent started from the page is the person's own program under their own account; nomiss passes it the project's map on this computer and sends nothing itself, so no area above changes.
 - The fixes to starting an agent send nothing anywhere; the key a page keeps stays on this computer.
+- The card that starts an agent now ignores the second half of a double click; no law is touched by it.
