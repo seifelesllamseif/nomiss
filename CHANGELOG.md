@@ -3,7 +3,7 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
-## 0.2.21
+## 0.2.21 (2026-12-22)
 
 - **The live map moves even when the agent never reports.** A step file that changes while no agent has reported that step now shows on the map as work in progress: on the card, in the strip at the bottom and in the top bar's count. When one agent is at work, the edit counts as that agent's, so the map follows it from step to step; otherwise it shows as "someone". It clears when an agent reports done or after two quiet minutes. The skill also now has an agent filling a map run `nomiss working` before each step it writes and `--done` at the end.
 
