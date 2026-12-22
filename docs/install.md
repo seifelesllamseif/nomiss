@@ -44,7 +44,7 @@ Every one of them installs the same single binary. The npm, pnpm, bun and Yarn
 packages start it through a small Node launcher, so those four need Node. To try
 it without installing: `npx nomiss check`, `bunx nomiss check`, or
 `nix run github:seifelesllamseif/nomiss -- check`. pnpm passes over a release
-that is less than a day old; `nomiss update` (from v0.2.26) takes it.
+that is less than a day old; `nomiss update` (from v0.3.0) takes it.
 
 Then, in your project: `nomiss init`. On first run nomiss unpacks the blueprint
 and the skill to `~/.nomiss` (`nomiss path` prints it). Built in a clone with

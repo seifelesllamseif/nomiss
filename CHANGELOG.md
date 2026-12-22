@@ -3,7 +3,7 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
-## 0.2.26
+## 0.3.0 (2026-12-23)
 
 - **Start your agent from the map.** The live map has a button that starts the agent you choose, of the ones you have installed (Claude Code, Codex, Gemini CLI or OpenCode, signed in as you and with your model), on one step, on every open step of a phase or on the whole map. You watch it move from step to step, and each step turns green in front of you. What it needs to know it asks you there, one question at a time, with likely answers to click, your own words, or "You decide". It leaves its changes uncommitted, so you can look first, and Stop ends it. For any other agent it copies the prompt.
 - **You never fill in a map yourself.** On a new map the first button is Fill the map: your agent reads the project, writes the steps and asks only what it cannot find, and you can leave any answer to it. An idea with no code gets a draft to correct instead of an interview. When a map falls behind, one button has an agent bring all of it up to date, and another has it ask you the questions that still wait.

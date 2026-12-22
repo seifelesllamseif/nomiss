@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-`npm run check` in ui/ opens the page in Chrome, in CI on every push and pull request: axe-core on every main screen in light and dark, and a keyboard pass over the map and its dialogs. Phone width and 200 percent zoom were checked by hand before 0.2.26. No screen reader has been tried.
+`npm run check` in ui/ opens the page in Chrome, in CI on every push and pull request: axe-core on every main screen in light and dark, and a keyboard pass over the map and its dialogs. Phone width and 200 percent zoom were checked by hand before 0.3.0. No screen reader has been tried.
 
 ## Tasks
 

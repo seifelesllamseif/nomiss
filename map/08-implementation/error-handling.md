@@ -9,7 +9,7 @@ Commands print a plain message and exit non-zero; a file nomiss cannot read as t
 
 ## Tasks
 
-- A search finds no empty catch, or one that only logs, on an I/O path: `grep -rn 'let _ = \|unwrap_or_default()\|\.ok()' src` still finds some. Read one by one for 0.2.26: a file `read` (src/helpers/fs.rs) cannot open comes back empty, and `check` reports that step as invalid or missed; git refusing the repository is reported by `check` and `scan`; `serve` drops the error of a connection the browser closed. Left: a single git call that fails in a repository git can read (a damaged one) still counts as nothing changed (src/check/changed.rs, src/check/review.rs) or no history (src/page/history.rs).
+- A search finds no empty catch, or one that only logs, on an I/O path: `grep -rn 'let _ = \|unwrap_or_default()\|\.ok()' src` still finds some. Read one by one for 0.3.0: a file `read` (src/helpers/fs.rs) cannot open comes back empty, and `check` reports that step as invalid or missed; git refusing the repository is reported by `check` and `scan`; `serve` drops the error of a connection the browser closed. Left: a single git call that fails in a repository git can read (a damaged one) still counts as nothing changed (src/check/changed.rs, src/check/review.rs) or no history (src/page/history.rs).
 
 ## Evidence
 

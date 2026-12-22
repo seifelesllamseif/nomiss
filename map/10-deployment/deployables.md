@@ -31,5 +31,5 @@ The skill, blueprint, catalog and page travel inside the binary. How each is pul
 
 ## Notes
 
-- The program is less than a third of its size since 0.2.26 (Cargo.toml, build.rs, packaging/build.sh); what ships, and how, is the same.
+- The program is less than a third of its size since 0.3.0 (Cargo.toml, build.rs, packaging/build.sh); what ships, and how, is the same.
 - `nomiss review` and `nomiss skill` are two more commands of the same binary; what ships, and how, is the same.

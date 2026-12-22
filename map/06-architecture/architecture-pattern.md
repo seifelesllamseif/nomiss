@@ -17,7 +17,7 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 
 ## Notes
 
-- Still holds after 0.2.26: `--release` is a flag on check in the same binary, and action.yml passes it through with a `release` input. The page's rebuilds change no boundary (it now tells by its open line whether its server is there), nor does action.yml picking the version of the commit it is pinned to. `src/scan/` is a new area: it reads a project's code for what it ships and does, and both `nomiss scan` and `check` use it. THIRD-PARTY.md is built in and unpacked with the rest.
+- Still holds after 0.3.0: `--release` is a flag on check in the same binary, and action.yml passes it through with a `release` input. The page's rebuilds change no boundary (it now tells by its open line whether its server is there), nor does action.yml picking the version of the commit it is pinned to. `src/scan/` is a new area: it reads a project's code for what it ships and does, and both `nomiss scan` and `check` use it. THIRD-PARTY.md is built in and unpacked with the rest.
 - The daily look for a newer release changes no boundary: it is git, which nomiss runs already, left to finish by itself.
 - `nomiss working`, `review` and `skill` are commands of the same binary; no boundary moved.
 - The page can start an agent program: src/server runs it as a child process and ends it with nomiss. No boundary moved.

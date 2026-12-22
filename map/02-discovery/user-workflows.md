@@ -23,8 +23,8 @@ Install, `nomiss init`, then fill the map: press Fill the map on the live page a
 
 ## Notes
 
-- Still holds after 0.2.26: a small change (a typo, copy) now takes the light path in the skill, and the release half of the workflow is `nomiss check --release` (skills/nomiss/SKILL.md, docs/usage.md). The review now starts by trying to prove the Decision wrong; who does what, and when, is unchanged. `init` and the page now write only inside the project, and a folder with an apostrophe in its name can commit. Where git refuses to read the project, `scan` and `check` say so.
-- Also in 0.2.26: during a phase `check` asks first for the steps that cannot wait and lists the rest as not started, so a filled map holds fewer files, and `nomiss working all` gives the agent each due step's Done when lines. The order of the workflow is the same.
+- Still holds after 0.3.0: a small change (a typo, copy) now takes the light path in the skill, and the release half of the workflow is `nomiss check --release` (skills/nomiss/SKILL.md, docs/usage.md). The review now starts by trying to prove the Decision wrong; who does what, and when, is unchanged. `init` and the page now write only inside the project, and a folder with an apostrophe in its name can commit. Where git refuses to read the project, `scan` and `check` say so.
+- Also in 0.3.0: during a phase `check` asks first for the steps that cannot wait and lists the rest as not started, so a filled map holds fewer files, and `nomiss working all` gives the agent each due step's Done when lines. The order of the workflow is the same.
 - `check`, `scan` and `init` say when a newer nomiss is out, and the agent passes it on once and offers to update. The user decides, and the workflow is the same.
 - The program is smaller and unpacks its files from a compressed stream (src/assets.rs), and the quick start says what they take on disk; the workflow is the same.
 - The agent is asked for once on a computer, not once per project. The workflow is the same.

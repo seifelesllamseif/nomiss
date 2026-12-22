@@ -458,12 +458,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: seifelesllamseif/nomiss@v0.2.25
+      - uses: seifelesllamseif/nomiss@v0.3.0
 ```
 
-The tag pins the nomiss version too, and so does a commit (from v0.2.26); use a
+The tag pins the nomiss version too, and so does a commit (from v0.3.0); use a
 newer one to move up (Dependabot can propose it), or set `with: version:`. Where a run guards a release (a pull request into your
-production branch, a deploy workflow), add `with: release: true` (from v0.2.26)
+production branch, a deploy workflow), add `with: release: true` (from v0.3.0)
 to run `nomiss check --release`. It fetches the full history itself, since
 evidence can name a commit or another branch. Linux and macOS runners.
 

@@ -20,7 +20,7 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 ## Notes
 
 - What made a 4.5 MB program 1.3 MB on a Mac: packing the files (1.5 MB), `regex-lite` in place of `regex` (780 KB), optimizing for size, Rust's own library built along with it (280 KB; most of it names functions in a crash report, which a stripped program cannot do), LZMA in place of deflate (80 KB), and a page without motion's React half, with rounded icons and only the font weights in use (70 KB). Not taken: `panic = "abort"` (200 KB, but one panic would end the live page) and PPMd packing (50 KB, but the page would open a tenth of a second later, by a crate of unsafe code). The small engine reads letter by letter, so a scan looks for a pattern's plain text first (src/scan/mod.rs), which keeps it as fast as before on 30,000 files.
-- Still holds after 0.2.26: git, which nomiss runs already, also looks for a newer release once a day; nothing new is built in.
+- Still holds after 0.3.0: git, which nomiss runs already, also looks for a newer release once a day; nothing new is built in.
 - `nomiss working` finds the steps for a task with a word search of its own, in one small file (src/cli/find.rs): no search library.
 - Starting agents added no library: child processes and pipes of Rust's own, and a shell (or cmd) that ends the agent once nomiss is gone.
 - The fixes to starting an agent add no library, and changing a line of MAP.md no longer builds a pattern for it.

@@ -16,4 +16,4 @@ Only the code host's runners and release storage, the npm registry and the tap r
 
 ## Notes
 
-- Still holds after 0.2.26: a release compiles Rust's own library too (packaging/build.sh), seconds more on the same free runners.
+- Still holds after 0.3.0: a release compiles Rust's own library too (packaging/build.sh), seconds more on the same free runners.

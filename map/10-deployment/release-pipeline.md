@@ -11,7 +11,7 @@ One thing is done by hand: ticking the release for the GitHub Marketplace, since
 
 ## Tasks
 
-- A failing test on main blocks the production deploy: since 0.2.26 release.yml runs ci.yml first and `build` waits for it; see it happen on the next release. Tags are still unprotected, and the only ruleset on main (30028656) blocks deletion and force-push and requires no status checks.
+- A failing test on main blocks the production deploy: since 0.3.0 release.yml runs ci.yml first and `build` waits for it; see it happen on the next release. Tags are still unprotected, and the only ruleset on main (30028656) blocks deletion and force-push and requires no status checks.
 
 ## Evidence
 

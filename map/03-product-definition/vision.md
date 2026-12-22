@@ -16,7 +16,7 @@ A record in your repo of everything a software project has decided, from idea to
 
 ## Notes
 
-- Still holds after 0.2.26: the README now says the check verifies that proof is written down, not that it is true; the product sentence is unchanged. The quick start now says the map starts with the steps that fit and grows with the project; the blueprint is still the whole life, all 195 steps.
+- Still holds after 0.3.0: the README now says the check verifies that proof is written down, not that it is true; the product sentence is unchanged. The quick start now says the map starts with the steps that fit and grows with the project; the blueprint is still the whole life, all 195 steps.
 - The licences of what nomiss is built from now travel with it (THIRD-PARTY.md, listed in Cargo.toml): a part of the package, not of the promise.
 - The quick start now says nomiss tells you when a newer one is out; the promise is the same.
 - Smaller libraries (Cargo.toml) change the size of the program, not the promise.
