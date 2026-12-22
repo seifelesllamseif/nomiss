@@ -28,3 +28,5 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 - The second click of a double one, however slow, no longer picks an agent and starts it (`Choices` in ui/src/ask.tsx, `agents` in ui/check.mjs). What may start one is the same.
 - A phase's list shows each step's purpose as plain text (`textContent` in ui/src/dialogs.tsx), so nothing in it can run.
 - The map keeps its place while someone answers which steps fit; nothing it reads or sends changed.
+- The button to the current phase shows when you are there; nothing the page reads or sends changed.
+- The smoother motion reads and sends nothing.

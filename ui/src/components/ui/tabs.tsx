@@ -72,10 +72,21 @@ function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
   return (
     <TabsPrimitive.Panel
       data-slot="tabs-content"
-      className={cn("flex-1 rounded-xl text-sm focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring", className)}
+      className={cn("animate-in fade-in-0 duration-150 flex-1 rounded-xl text-sm focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring", className)}
       {...props}
     />
   )
 }
 
-export { Tabs, TabsList, TabsTrigger, TabsContent, tabsListVariants }
+/** The highlight of the open tab: it glides to the next one. */
+function TabsIndicator({ className, ...props }: TabsPrimitive.Indicator.Props) {
+  return (
+    <TabsPrimitive.Indicator
+      data-slot="tabs-indicator"
+      className={cn("absolute top-(--active-tab-top) left-(--active-tab-left) -z-1 h-(--active-tab-height) w-(--active-tab-width) rounded-lg bg-muted transition-[top,left,width,height] duration-300 ease-spring motion-reduce:transition-none", className)}
+      {...props}
+    />
+  )
+}
+
+export { Tabs, TabsIndicator, TabsList, TabsTrigger, TabsContent, tabsListVariants }

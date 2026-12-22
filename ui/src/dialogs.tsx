@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Stack } from "@/stack"
 import { Tip } from "@/tip"
 import { useDark } from "@/theme"
@@ -108,10 +108,10 @@ const TABS: [Tab, string, typeof FileText][] = [
 const side = {
   root: "relative flex h-full min-h-0 flex-row gap-0 max-sm:flex-col",
   nav: "flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-e bg-popover px-4 pt-6 pb-4 max-sm:w-full max-sm:gap-3 max-sm:overflow-visible max-sm:border-e-0 max-sm:border-b max-sm:px-2 max-sm:pt-4 max-sm:pb-2",
-  list: "h-auto w-full flex-col items-stretch gap-1 bg-transparent p-0 max-sm:flex-row max-sm:justify-start max-sm:overflow-x-auto",
+  list: "relative isolate h-auto w-full flex-col items-stretch gap-1 bg-transparent p-0 max-sm:flex-row max-sm:justify-start max-sm:overflow-x-auto",
   foot: "mt-auto grid gap-1 max-sm:flex max-sm:overflow-x-auto",
 }
-const navItem = "max-sm:w-auto max-sm:shrink-0 max-sm:py-2 flex h-auto w-full flex-none items-center justify-start gap-3 rounded-lg border-0 px-3 py-2.5 text-[15px] font-medium text-foreground/70 hover:bg-muted/60 hover:text-foreground data-active:bg-muted data-active:text-foreground data-active:shadow-none after:hidden [&_svg]:size-[18px]"
+const navItem = "max-sm:w-auto max-sm:shrink-0 max-sm:py-2 flex h-auto w-full flex-none items-center justify-start gap-3 rounded-lg border-0 px-3 py-2.5 text-[15px] font-medium text-foreground/70 hover:bg-muted/60 hover:text-foreground data-active:bg-transparent dark:data-active:bg-transparent data-active:text-foreground data-active:shadow-none after:hidden [&_svg]:size-[18px]"
 
 function Pane({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -299,6 +299,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
           {TABS.map(([v, label, Icon]) => (
             <TabsTrigger key={v} value={v} className={navItem}><Icon />{label}{(counts[v] ?? 0) > 0 && <span className="ms-auto text-xs text-muted-foreground tabular-nums">{counts[v]}</span>}</TabsTrigger>
           ))}
+          <TabsIndicator />
         </TabsList>
         <div className={side.foot}>
           <button type="button" onClick={() => onOpen(ph.id)} className={navItem}><Frame />Open phase</button>
@@ -306,7 +307,7 @@ function StepView({ step, tab, onTab, onOpen }: { step: Step; tab: Tab; onTab: (
           <button type="button" onClick={() => removeLocal(step.id)} className={navItem}><Trash2 />{step.local ? "Delete step" : "Hide in this browser"}</button>
         </div>
       </nav>
-      <div key={tab} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">
+      <div key={step.id + tab} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">
         <TabsContent value="decision">
           <Pane title="Decision" action={<div className="flex items-center gap-2">
             {canWrite && p && !step.local && <Tip label="Dictate a note" side="bottom" offset={6}><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => setTalking(true)}><Mic /></Button></Tip>}
@@ -405,6 +406,7 @@ function PhaseView({ id, tab = "steps", onTab, onOpen }: { id: string; tab?: str
           <TabsTrigger value="steps" className={navItem}><ListChecks />Steps<span className="ms-auto text-xs text-muted-foreground tabular-nums">{ph.items.length}</span></TabsTrigger>
           {later.length > 0 && <TabsTrigger value="waiting" className={navItem}><CircleEllipsis />Not yet<span className="ms-auto text-xs text-muted-foreground tabular-nums">{later.length}</span></TabsTrigger>}
           <TabsTrigger value="about" className={navItem}><BookOpen />About</TabsTrigger>
+          <TabsIndicator />
         </TabsList>
         <div className={side.foot}>
           {canWrite && !ph.mine && <Skip id={ph.id} skipped={ph.skipped != null} />}
@@ -515,6 +517,7 @@ function Overview({ tab = "summary", onTab, onOpen }: { tab?: string; onTab: (t:
           {tabs.map(([v, label, Icon, n]) => (
             <TabsTrigger key={v} value={v} className={navItem}><Icon />{label}{n > 0 && <span className="ms-auto text-xs text-muted-foreground tabular-nums">{n}</span>}</TabsTrigger>
           ))}
+          <TabsIndicator />
         </TabsList>
       </nav>
       <div key={tab} className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-muted/40">

@@ -35,3 +35,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 - The card that starts an agent now ignores the second half of a double click; no law is touched by it.
 - The page explains what a step is and shows what each is for; it takes in and sends nothing new.
 - The view that stays in place while someone answers touches no law.
+- The button to the current phase and the smoother motion touch no law.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn, plural } from "@/lib/utils"
+import { fades, smooth } from "@/motion"
 import { canWrite, num, phaseById, stepById } from "@/data"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -156,7 +157,7 @@ export function StepAgents({ id }: { id: string }) {
   const first = here[0], state = first?.state ?? "writing"
   const who = here.length > 1 ? `${here.length} agents` : first && first.name !== "agent" ? nameOf(first.name) : ""
   return (
-    <span aria-hidden className="agent-pill pointer-events-none absolute -top-2.5 right-2 flex items-center gap-1 rounded-full border bg-card py-0.5 ps-1 pe-2 text-[11px] leading-4 shadow-xs">
+    <span ref={fades} aria-hidden className="agent-pill pointer-events-none absolute -top-2.5 right-2 flex items-center gap-1 rounded-full border bg-card py-0.5 ps-1 pe-2 text-[11px] leading-4 shadow-xs">
       <AgentStar state={state} />
       <span className="font-medium">{first ? LABEL[state] : "Edited"}</span>
       {who && <span className="max-w-24 truncate text-muted-foreground">{who}</span>}
@@ -202,7 +203,7 @@ export function AgentStrip({ onOpen, onFollow }: { onOpen: (id: string) => void;
   if (!busy.length || run && run.state !== "working") return null
   const a = busy[turn % busy.length], own = run?.agent === a.name
   return (
-    <div className={cn("agent-strip flex flex-col rounded-t-xl border border-b-0 bg-muted dark:bg-card", prefs.min ? "ms-3 self-start" : "mx-3 self-stretch")}>
+    <div ref={smooth} className={cn("agent-strip flex flex-col overflow-clip rounded-t-xl border border-b-0 bg-muted dark:bg-card", prefs.min ? "ms-3 self-start" : "mx-3 self-stretch")}>
       {prefs.list && !prefs.min && (
         <ul className="max-h-[50vh] space-y-1 overflow-y-auto p-1.5 pb-0">
           {listed.map((g) => <AgentTasks key={g.name} agent={g} onOpen={onOpen} />)}

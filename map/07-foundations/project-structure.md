@@ -25,3 +25,5 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - The page was rebuilt; nothing moved.
 - The page was rebuilt for the lines under step names; nothing moved.
 - The page was rebuilt so that the view stays in place; nothing moved.
+- The button to the current phase stays in ui/src/app.tsx; nothing moved.
+- What comes, goes and moves smoothly is in ui/src/motion.ts.

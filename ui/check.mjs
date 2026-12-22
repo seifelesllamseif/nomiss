@@ -203,6 +203,18 @@ async function stopped() {
   assert.equal(await page.getByLabel("Name").inputValue(), "Data migration")
 }
 
+/** The button to the project's phase is only an icon there, and says where it goes from anywhere else. */
+async function going() {
+  const { page } = await open("going"), go = button(page, /^Go to phase/), there = page.locator("[aria-current=location]"), words = go.getByText(/^Go to phase/)
+  await there.waitFor()
+  await words.waitFor({ state: "hidden" })
+  await page.keyboard.press("Shift+1")
+  await there.waitFor({ state: "detached" })
+  await words.waitFor()
+  await go.click()
+  await there.waitFor()
+}
+
 /** Only the page's own scripts run, here and in the copy someone downloads. */
 async function scripts() {
   const { page } = await open("scripts")
@@ -281,7 +293,8 @@ async function fitting() {
   page.setDefaultTimeout(5000)
   await page.goto(url)
   const where = () => page.evaluate(() => document.querySelector("[data-hit]").getBoundingClientRect().toJSON())
-  await sleep(600)
+  await page.locator("[aria-current=location]").waitFor() // the page has taken its place
+  await sleep(350)
   const stood = await where()
   await button(page, "See which fit").click()
   const card = page.locator("#above > section"), done = card.getByRole("button", { name: /^Show only these/ }), next = card.getByRole("button", { name: "Next", exact: true })
@@ -296,6 +309,8 @@ async function fitting() {
     if (await next.count() && await next.isEnabled()) await next.click()
   }
   assert.match(head(), /^steps: all\b/m, "nothing is written before the person says so")
+  await sleep(500)
+  assert.equal(await page.locator(".leaving").count(), 0, "what fades out is taken away")
   assert.deepEqual(await where(), stood, "the map stays where the person was looking")
   await violations(page, "which steps fit", ABOVE)
   await press(page, /^Show only these/)
@@ -313,7 +328,7 @@ async function fitting() {
   await page.getByText("as it is now").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, going,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting }
 const results = await Promise.allSettled(Object.entries(checks).map(async ([name, check]) => {
   try { await check(); console.log("ok  ", name) } catch (error) { console.log("FAIL", name, "\n", (error.message ?? String(error)).split("\n").slice(0, 12).join("\n")); throw error }

@@ -20,9 +20,10 @@ import { RunCard, StartButton, StartCard, StartNote, closeStart, offers, start, 
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tip } from "@/tip"
+import { fades, smooth, still } from "@/motion"
 import { cn, plural } from "@/lib/utils"
 import { StatusIcon } from "@/status"
-import { AddInline, Canvas, Minimap, World, autoLayout, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
+import { AddInline, Canvas, Minimap, World, autoLayout, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
 import { Details, Logo, type Open } from "@/dialogs"
 import { ExportDialog, quickExport, scopeKind } from "@/export"
 import { SettingsDialog } from "@/settings"
@@ -204,7 +205,6 @@ export function App() {
     { id: "a:all", label: "Show all steps", icon: LayoutGrid, keys: "filter clear", run: () => setFilter("all") },
     ...(canWrite ? [{ id: "a:stop", label: "Stop the server", icon: Power, keys: "shut down quit close serve", run: stop }] : []),
   ]
-  const goLabel = stage ? `Go to phase ${stage.num}` : "Zoom to fit"
 
   return (
     <div className="relative h-dvh overflow-hidden bg-muted text-sm dark:bg-background">
@@ -261,7 +261,7 @@ export function App() {
       <SettingsDialog open={settings} onClose={() => setSettings(false)} />
       {prefs.minimap && <Minimap />}
       {stopped && (
-        <div role="status" className="fixed inset-0 z-60 grid place-items-center bg-background/90 backdrop-blur-sm">
+        <div role="status" className="animate-in fade-in-0 fixed inset-0 z-60 grid place-items-center bg-background/90 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-2 text-center">
             <Power className="size-5 text-muted-foreground" />
             <p className="text-base font-medium">The server is stopped</p>
@@ -271,7 +271,7 @@ export function App() {
       )}
 
       {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap; what is above it has that room too. */}
-      <section aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 max-w-(--room) -translate-x-1/2 items-center gap-2 max-sm:w-full max-sm:gap-1 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md [--room:calc(100vw-1.5rem)]", !min && "md:left-[calc(50%+9.75rem)] md:[--room:calc(100vw-21rem)]")}>
+      <section aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center gap-2 max-sm:w-full max-sm:gap-1 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md transition-[left] duration-220 ease-spring motion-reduce:transition-none [--room:calc(100vw-1.5rem)]", !min && "md:left-[calc(50%+9.75rem)] md:[--room:calc(100vw-21rem)]")}>
         {canWrite && (
           <div id="above" className="pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center *:pointer-events-auto">
             <Above fitting={fitting} onOpen={openStep} onFits={setFits} onFitted={() => setFitting(false)} />
@@ -288,7 +288,7 @@ export function App() {
           </Tip>
         </ToggleGroup>
         <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
-        <Button variant={canWrite ? "ghost" : "default"} aria-label={goLabel} onClick={() => goHere()} className={canWrite ? "px-3 max-sm:px-2" : "px-4 max-sm:px-3"}><Target /><span className={cn(canWrite && "max-sm:hidden")}>{goLabel}</span></Button>
+        <GoButton />
         {canWrite && <StartButton quiet={fitting} />}
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-lg:hidden" />
         <ToggleGroup value={[filter]} onValueChange={(v) => v[0] && setFilter(v[0] as Filter)} aria-label="Show" spacing={0} className="rounded-lg bg-muted p-0.5 max-lg:hidden">
@@ -377,11 +377,24 @@ function Viewing({ min }: { min: boolean }) {
   if (!viewing.rev) return null
   const differ = steps.filter(differsNow).length
   return (
-    <div role="status" className={cn("absolute bottom-18 left-1/2 z-10 flex h-12 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-xl border bg-sidebar ps-4 pe-2 text-sm text-sidebar-foreground shadow-md", !min && "md:left-[calc(50%+9.75rem)]")}>
+    <div ref={fades} role="status" className={cn("card-in absolute bottom-18 left-1/2 z-10 flex h-12 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-3 rounded-xl border bg-sidebar ps-4 pe-2 text-sm text-sidebar-foreground shadow-md", !min && "md:left-[calc(50%+9.75rem)]")}>
       <History className="size-4 text-muted-foreground" />
       <span className="truncate">The map on {day(viewing.date!)}: <span className="text-info">{differ ? `${plural(differ, "step")} differ from now` : "same as now"}</span></span>
       <Button variant="secondary" size="sm" onClick={() => viewAt(CURRENT)}>Back to now</Button>
     </div>
+  )
+}
+
+/** Back to the phase the project is in. There already, it is a lit icon, as in a maps app. */
+function GoButton() {
+  const here = useHere(), label = stage ? `Go to phase ${stage.num}` : "Zoom to fit"
+  return (
+    <Tip label={here ? `You are at phase ${stage!.num}` : label}>
+      <Button variant={canWrite || here ? "ghost" : "default"} aria-label={label} aria-current={here ? "location" : undefined} onClick={goHere} className={cn("gap-0 px-2", here && "text-info hover:text-info")}>
+        <Target />
+        <span className={cn("go-label grid transition-[grid-template-columns,opacity,visibility] duration-220 ease-spring motion-reduce:transition-[opacity,visibility]", canWrite && "max-sm:hidden", here ? "invisible grid-cols-[0fr] opacity-0" : "grid-cols-[1fr]")}><span className="min-w-0 overflow-hidden"><span className="ps-2 pe-1">{label}</span></span></span>
+      </Button>
+    </Tip>
   )
 }
 
@@ -424,14 +437,18 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
   const current = selected ? phaseOf(selected).id : null
   useEffect(() => {
     if (current) setExpanded((s) => (s.has(current) ? s : new Set(s).add(current)))
-    if (selected) requestAnimationFrame(() => document.getElementById("l:" + selected)?.scrollIntoView({ block: "nearest" }))
+    if (selected) {
+      // Once its phase has unfolded.
+      const t = setTimeout(() => document.getElementById("l:" + selected)?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" }), 220)
+      return () => clearTimeout(t)
+    }
   }, [current, selected])
   const hover = (id: string, on: boolean) => document.getElementById((isPhase(id) ? "f:" : "n:") + id)?.toggleAttribute("data-hover", on)
   const label = min ? "Expand UI" : "Minimize UI"
-  const row = "flex min-h-8 py-1.5 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-selected:bg-sidebar-accent data-selected:font-medium data-selected:text-sidebar-accent-foreground"
+  const row = "flex min-h-8 py-1.5 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring data-selected:bg-sidebar-accent data-selected:font-medium data-selected:text-sidebar-accent-foreground"
 
   return (
-    <aside aria-label="Layers" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80 max-sm:max-w-[calc(100vw-12.5rem)]" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
+    <aside ref={smooth} aria-label="Layers" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80 max-sm:max-w-[calc(100vw-12.5rem)]" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
       <header className={cn("flex h-12 shrink-0 items-center gap-1 px-2", !min && "border-b")}>
         <span className="grid size-8 shrink-0 place-items-center max-[359px]:hidden"><Logo /></span>
         <Button variant="ghost" onClick={onOverview} aria-label={`${P?.name ?? "nomiss"}, project overview`} className={cn("min-w-0 shrink justify-start px-2 text-sm font-semibold", !min && "flex-1")}>
@@ -442,7 +459,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
         </Tip>
       </header>
       {!min && (
-        <>
+        <div ref={fades} className="flex min-h-0 flex-1 flex-col sm:w-71.5">
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="flex flex-col gap-1 p-2">
               <div className="flex h-8 items-center justify-between ps-2">
@@ -479,7 +496,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
                         {ph === stage && <Badge variant="secondary">Here</Badge>}
                       </button>
                     </div>
-                    <CollapsibleContent className="flex flex-col gap-0.5 py-0.5">
+                    <CollapsibleContent><div className="flex flex-col gap-0.5 py-0.5">
                       {ph.items.map((s) => (
                         <button
                           key={s.id}
@@ -495,7 +512,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
                           <span className="min-w-0 flex-1 text-pretty wrap-anywhere">{s.title}</span>
                         </button>
                       ))}
-                    </CollapsibleContent>
+                    </div></CollapsibleContent>
                   </Collapsible>
                 )
               })}
@@ -507,7 +524,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
             <Version />
             <Help />
           </footer>
-        </>
+        </div>
       )}
     </aside>
   )

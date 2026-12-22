@@ -7,6 +7,7 @@ import { StatusIcon } from "@/status"
 import { Plus } from "lucide-react"
 import { DATA, OPEN, P, STATUS, addStep, canWrite, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
 import { TONES, usePrefs } from "@/prefs"
+import { placesIn, settle, type Places } from "@/motion"
 
 export type Tool = "move" | "hand"
 export type Filter = "all" | "open" | "key"
@@ -136,6 +137,13 @@ export function goHere() {
   const bs = DATA.phases.slice(start, start + n).map((p) => box(col(p.id)!))
   fit(union(bs), 1, true)
 }
+/** The phase the project is in can be read where the view is now: going there would change nothing. */
+function isHere() {
+  if (!stage || !viewport.canvas || viewport.z < 0.6) return false
+  const a = area(), b = box(col(stage.id)!), { x, y, z } = viewport, left = b.x * z + x, top = b.y * z + y
+  return left >= a.x && left + b.w * z <= a.x + a.w && top < a.y + a.h - 60 && top + b.h * z > a.y + 60
+}
+export const useHere = () => useSyncExternalStore(subscribe, isHere)
 export function restoreView() {
   const saved = JSON.parse(sessionStorage.getItem(SPOT) ?? "null")
   if (!saved) return false
@@ -314,14 +322,19 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
   }
   const related = new Set(sel ? links(sel).flatMap(([, ids]) => ids) : [])
 
+  const drawn = useRef(fits), places = useRef<Places>(new Map())
   useLayoutEffect(() => {
     viewport.world = ref.current
-    const draw = () => setFlow(phaseWires())
-    draw()
+    const draw = () => { const wires = phaseWires(); setFlow(wires); places.current = placesIn(ref.current!); return wires }
+    const was = places.current, wires = draw()
+    if (drawn.current !== fits) {
+      settle(was, places.current)
+      // A line whose ends moved comes back once they are there.
+      lines.current!.querySelectorAll("path.flow-line").forEach((p, i) => p.getAttribute("d") !== wires[i]?.d && p.animate({ opacity: [0, 0, 1] }, 400))
+    }
     document.fonts.ready.then(draw)
   }, [layout, fits])
   // The view stays; the overview draws the steps left. Not at first: where the view starts is not known yet.
-  const drawn = useRef(fits)
   useEffect(() => { if (drawn.current !== fits) apply(); drawn.current = fits }, [fits])
 
   useLayoutEffect(() => {
@@ -473,7 +486,7 @@ function Progress({ items, label }: { items: { status: Status }[]; label: string
   return (
     <span className="flex items-center gap-2" title={`${label} settled`}>
       <span className="flex h-1.5 w-20 overflow-hidden rounded-full bg-muted-foreground/15">
-        {P && ORDER.map(([st, bg]) => { const n = w.filter((i) => i.status === st).length; return n ? <span key={st} className={bg} style={{ width: `${(n / w.length) * 100}%` }} /> : null })}
+        {P && ORDER.map(([st, bg]) => { const n = w.filter((i) => i.status === st).length; return n ? <span key={st} className={cn(bg, "transition-[width] duration-300 ease-spring motion-reduce:transition-none")} style={{ width: `${(n / w.length) * 100}%` }} /> : null })}
       </span>
       <span className="text-xs text-muted-foreground tabular-nums">{label}</span>
     </span>

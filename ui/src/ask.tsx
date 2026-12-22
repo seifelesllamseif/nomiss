@@ -3,6 +3,7 @@ import { Check, ChevronLeft, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
+import { smooth } from "@/motion"
 
 /** The one card above the toolbar: what an agent asks or did, or which steps fit. */
 export function Card({ label, icon, title, at = 0, of = 1, escape, onBack, onClose, children, ...rest }: {
@@ -33,7 +34,7 @@ export function Card({ label, icon, title, at = 0, of = 1, escape, onBack, onClo
     return () => removeEventListener("keydown", key, true)
   }, [escape])
   return (
-    <section aria-label={label} aria-live="polite" {...rest} className="card-in mb-2 flex max-h-[min(38rem,calc(100dvh-9rem))] w-[min(34rem,var(--room))] flex-col gap-1 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-lg">
+    <section ref={smooth} aria-label={label} aria-live="polite" {...rest} className="card-in mb-2 flex overflow-clip max-h-[min(38rem,calc(100dvh-9rem))] w-[min(34rem,var(--room))] flex-col gap-1 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-lg">
       <header className="flex min-h-8 shrink-0 items-center gap-3 ps-2 text-[13px] leading-5 text-muted-foreground">
         <span className="grid size-6 shrink-0 place-items-center [&_svg]:size-4">{icon}</span>
         <p className="min-w-0 flex-1 text-pretty wrap-anywhere">{title}</p>

@@ -6,6 +6,7 @@ import { Ask, Body, Card, Choices, Foot, Wrong } from "@/ask"
 import { useStarting } from "@/run"
 import { Tip } from "@/tip"
 import { cn } from "@/lib/utils"
+import { fades } from "@/motion"
 import { DATA, canWrite, steps, write } from "@/data"
 
 type Word = { word: string; means: string; shown: string | null }
@@ -43,7 +44,7 @@ export function FitHint({ onOpen }: { onOpen: () => void }) {
   const [later, setLater] = useState(() => localStorage.getItem(LATER) === DATA.project?.name)
   if (scope.asked || later || run || card || note || agents.some((a) => a.state !== "idle")) return null
   return (
-    <div className="agent-strip flex min-h-10 items-center gap-2 rounded-t-xl border border-b-0 bg-muted py-1 ps-3.5 pe-1 dark:bg-card">
+    <div ref={fades} className="agent-strip flex min-h-10 items-center gap-2 rounded-t-xl border border-b-0 bg-muted py-1 ps-3.5 pe-1 dark:bg-card">
       <p className="text-muted-foreground">Are {scope.total} steps too many?</p>
       <Button variant="outline" size="sm" onClick={onOpen}>See which fit</Button>
       <Tip label="Not now"><Button variant="ghost" size="icon-sm" aria-label="Not now" onClick={() => { localStorage.setItem(LATER, DATA.project!.name); setLater(true) }} className="text-muted-foreground"><X /></Button></Tip>

@@ -26,3 +26,5 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - The page was rebuilt for a click it now ignores; no boundary moved.
 - The page shows what a step is and what each is for; no boundary moved.
 - Finding out which steps fit no longer moves the view; no boundary moved.
+- The page reads its own view to tell whether the current phase is in it; no boundary moved.
+- What fades, grows and glides is moved by the page alone, after it has drawn; no boundary moved.
