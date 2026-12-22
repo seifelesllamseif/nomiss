@@ -57,9 +57,10 @@ curl -fsSL https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/packag
 
 Or `npm install -g nomiss`. Windows, Homebrew and the rest are in [docs/install.md](docs/install.md).
 It is one program, about 1 MB to download and under 2 MB on disk with the map
-page in it, and needs only git. In every session your agent reads about 300
-tokens of it; before work that decides something, one answer of two to three
-thousand ([what it costs, measured](docs/usage.md#what-it-costs-your-agent)).
+page in it, plus the 1 MB of guidance it unpacks the first time. It needs only
+git. In every session your agent reads about 300 tokens of it; before work that
+decides something, one answer of two to three thousand
+([what it costs, measured](docs/usage.md#what-it-costs-your-agent)).
 
 2. **Set up the map** in your project:
 
