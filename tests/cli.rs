@@ -78,3 +78,13 @@ fn check_fails_on_unfinished_work_only_before_a_release() {
         assert_eq!((run(args(&["check", d])), run(args(&["check", "--release", d]))), (normal, before_release), "{status}");
     }
 }
+
+#[test]
+fn a_reader_that_stops_early_gets_no_panic() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 11\ntypes: [web]", "\n# demo\n"))]);
+    for args in [&["check"][..], &["check", "--json"], &["scan"]] {
+        let mut run = std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).args(args).arg(&dir).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap();
+        drop(run.stdout.take());
+        assert_eq!(String::from_utf8(run.wait_with_output().unwrap().stderr).unwrap(), "", "{args:?}");
+    }
+}

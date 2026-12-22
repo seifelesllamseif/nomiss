@@ -2,6 +2,7 @@
 title: Deep links
 version: 1
 for: [mobile]
+when: [users]
 changeability: moderate
 ongoing: false
 depends_on: [05-design/information-architecture, 08-implementation/frontend, 08-implementation/auth]

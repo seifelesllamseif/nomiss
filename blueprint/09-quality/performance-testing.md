@@ -2,6 +2,7 @@
 title: Performance testing
 version: 1
 changeability: moderate
+when: [public, critical, scale]
 ongoing: true
 depends_on: [03-product-definition/non-functional-requirements, 08-implementation/frontend, 08-implementation/database]
 feeds: [13-growth/performance-optimization, 06-architecture/scalability, 08-implementation/database]

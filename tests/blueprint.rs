@@ -4,15 +4,24 @@ use nomiss::store::Blueprint;
 fn every_link_type_and_listed_step_is_real() {
     let blueprint = Blueprint::installed();
     let known = blueprint.known_types.clone().unwrap_or_default();
+    let features = blueprint.known_features.clone().unwrap_or_default();
+    let situations: Vec<String> = blueprint.situations.iter().map(|(word, _)| word.clone()).collect();
     let mut problems = vec![];
+    problems.extend(blueprint.situations.iter().filter(|(word, means)| word == means).map(|(word, _)| format!("situation {word}: _types.md does not say what it means")));
+    for sign in include_str!("../src/scan/signs.txt").lines().filter_map(|line| line.strip_prefix('[')?.strip_suffix(']')) {
+        let (kind, word) = sign.split_once(' ').unwrap_or_default();
+        if !(if kind == "type" { &known } else { &features }).iter().any(|name| name == word) {
+            problems.push(format!("signs.txt: [{sign}]"));
+        }
+    }
     for id in &blueprint.planned {
         if !blueprint.steps.contains_key(id) {
             problems.push(format!("{id}: listed, no file"));
         }
     }
     for (id, step) in &blueprint.steps {
-        for name in step.list("for").iter().filter(|t| !known.contains(t)) {
-            problems.push(format!("{id}: for \"{name}\""));
+        for (key, known) in [("for", &known), ("needs", &features), ("when", &situations)] {
+            problems.extend(step.list(key).iter().filter(|word| !known.contains(word)).map(|word| format!("{id}: {key} \"{word}\"")));
         }
         for link in step.list("depends_on").iter().chain(&step.list("feeds")).filter(|l| !blueprint.knows(l)) {
             problems.push(format!("{id}: links to {link}"));

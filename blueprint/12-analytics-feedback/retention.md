@@ -2,6 +2,7 @@
 title: Retention
 version: 1
 changeability: easy
+when: [scale]
 ongoing: true
 depends_on: [12-analytics-feedback/engagement, 12-analytics-feedback/activation, 12-analytics-feedback/event-tracking]
 feeds: [13-growth/iteration, 13-growth/onboarding, 13-growth/acquisition]

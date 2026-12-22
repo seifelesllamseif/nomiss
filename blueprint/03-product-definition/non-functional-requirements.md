@@ -2,6 +2,7 @@
 title: Non-functional requirements
 version: 1
 changeability: hard
+when: [users, critical]
 ongoing: true
 depends_on: [03-product-definition/personas, 02-discovery/technical-feasibility]
 feeds: [06-architecture/technology-selection, 06-architecture/scalability, 06-architecture/security-and-privacy, 05-design/accessibility, 08-implementation/localization, 09-quality/performance-testing, 11-production-operations/availability]

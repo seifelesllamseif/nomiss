@@ -2,6 +2,7 @@
 title: Bug triage
 version: 1
 changeability: easy
+when: [client, team, scale]
 ongoing: true
 depends_on: [07-foundations/repository]
 feeds: [14-maintenance/bug-fixes, 09-quality/regression-testing, 13-growth/roadmap]

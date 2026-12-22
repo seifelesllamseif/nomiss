@@ -2,6 +2,7 @@
 title: Signing keys and store credentials
 version: 2
 for: [mobile, desktop, game, extension]
+when: [users]
 changeability: hard
 key: true
 ongoing: true

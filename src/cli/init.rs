@@ -2,7 +2,7 @@ use crate::assets;
 use crate::helpers::fs::link_dir;
 use crate::helpers::git;
 use crate::helpers::path::{basename, user_home};
-use crate::store::{Blueprint, DESCRIBE_ME};
+use crate::store::{ASK, Blueprint, DESCRIBE_ME, Project};
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -33,6 +33,9 @@ pub fn run(dir: &Path, agents: bool) -> i32 {
     }
     if !link_skill() {
         code = 1;
+    }
+    if Project::load(dir).head.is_some_and(|head| head.is("situation", ASK)) {
+        println!("next: ask your agent to fill the map. nomiss scan reads the code and has a few questions for you, so it starts with the steps that fit");
     }
     code
 }
@@ -82,7 +85,7 @@ fn write_head(dir: &Path) -> io::Result<()> {
     }
     let types = Blueprint::installed().known_types.unwrap_or_default().join(", ");
     let name = package_name(dir).unwrap_or_else(|| basename(dir));
-    fs::write(&head, format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\ntypes: []   # what it ships, any of: {types}\nreview: all   # every decided step counts once someone who did not do the work checks it; key or none to relax\n---\n\n# {name}\n\n{DESCRIBE_ME}\n"))?;
+    fs::write(&head, format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\ntypes: []   # what it ships, any of: {types}\nsituation: {ASK}   # who uses it and what hangs on it: nomiss scan reads the code and has the questions for the user\nreview: all   # every decided step counts once someone who did not do the work checks it; key or none to relax\n---\n\n# {name}\n\n{DESCRIBE_ME}\n"))?;
     println!("created {}", head.display());
     Ok(())
 }

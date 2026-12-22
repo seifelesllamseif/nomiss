@@ -4,6 +4,7 @@ version: 1
 changeability: moderate
 ongoing: true
 for: [library, cli, service]
+when: [users]
 depends_on: [06-architecture/public-interface, 06-architecture/api-contracts, 10-deployment/release-notes]
 feeds: [14-maintenance/retirement, 13-growth/roadmap, 12-analytics-feedback/support, 08-implementation/documentation]
 concerns: [risk, knowledge-transfer]

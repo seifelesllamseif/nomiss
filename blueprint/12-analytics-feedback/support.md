@@ -2,6 +2,7 @@
 title: Support
 version: 1
 changeability: easy
+when: [money, scale]
 ongoing: true
 depends_on: [12-analytics-feedback/user-feedback, 08-implementation/admin, 10-deployment/accounts-and-access]
 feeds: [12-analytics-feedback/feedback-triage, 08-implementation/admin, 08-implementation/documentation]

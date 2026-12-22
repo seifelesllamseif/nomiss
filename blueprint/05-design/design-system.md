@@ -4,6 +4,7 @@ version: 1
 changeability: moderate
 ongoing: true
 for: [web, mobile, desktop, game, extension]
+when: [money, client, team]
 depends_on: [05-design/ui-design]
 feeds: [08-implementation/frontend, 05-design/accessibility, 09-quality/accessibility-testing]
 concerns: [accessibility]

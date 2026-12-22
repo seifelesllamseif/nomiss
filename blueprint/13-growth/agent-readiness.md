@@ -2,6 +2,7 @@
 title: Agent readiness
 version: 1
 for: [web, service]
+when: [public]
 changeability: moderate
 ongoing: true
 depends_on: [13-growth/answer-engines, 08-implementation/api, 06-architecture/authentication]

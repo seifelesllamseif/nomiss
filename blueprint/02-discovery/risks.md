@@ -2,6 +2,7 @@
 title: Risks
 version: 1
 changeability: easy
+when: [money, client, critical]
 ongoing: true
 depends_on: [01-idea/assumptions, 02-discovery/validation-experiments, 02-discovery/technical-feasibility, 02-discovery/business-feasibility]
 feeds: [02-discovery/unknowns, 03-product-definition/scope-boundaries, 06-architecture/decision-records, 06-architecture/security-and-privacy]

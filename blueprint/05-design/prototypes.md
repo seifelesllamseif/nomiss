@@ -4,6 +4,7 @@ version: 1
 changeability: easy
 ongoing: false
 for: [web, mobile, desktop, game, extension]
+when: [client, team]
 depends_on: [05-design/wireframes, 05-design/user-flows]
 feeds: [05-design/usability-testing, 05-design/ui-design, 06-architecture/technology-selection]
 concerns: []

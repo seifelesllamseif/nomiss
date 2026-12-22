@@ -5,6 +5,9 @@ checks for updates, and each release on GitHub carries its section.
 
 ## 0.2.26
 
+- **The map starts with the steps that fit, and grows with the project.** `nomiss scan` reads your code for what it ships and does, naming the file behind each finding, and gives your agent a few broad questions to ask you: how far along it is, who uses it, what it is for, what a day down would cost. The map then starts with the steps that fit your answers. The rest are listed as Not yet, with what each waits for (users, a client, a second person on it), and join the map once that is true. A web app one person is still building starts with 18 steps to settle instead of 91; the other steps are still there, waiting. Maps you already have keep every step until you run the scan and answer.
+- **Turn growth on from the map.** A Not yet tab on the project's overview has a switch for each thing that can be true, such as "More than one person builds it", with the steps that wait for it. Each phase says how many of its steps wait, and you can read them there.
+- **Check notices when the project outgrows its map.** When the code shows a payment library, sign-in, a second person committing or anything else `map/MAP.md` does not list, `nomiss check` says so and names the file, so its steps start to count. Add the word, or write `without: [payments]` if it is not so. A map that lists its types and features may see this the first time.
 - **Two maps open at once, each on its own page.** When port 6420 is taken, `nomiss serve` says by which map (or program) before moving to the next port, so nobody opens the first map thinking it is the second. Running `nomiss serve` again for a map already open gives its link instead of starting a second server.
 - **Proof has to quote the line.** `nomiss check` used to count a done step's Holds lines, so one line repeated passed. Now each of the step's Done when lines needs its own Holds line quoting it (case, punctuation and markdown aside, most of its words, and every "no", "not" or "never"), in Evidence and in a Review, and the gap names the lines still unproven. Done steps with reworded or summed-up Holds lines will show up: quote the line in them.
 - **A check before a release.** `nomiss check --release` fails until every key step up to deployment is settled, opened or not, whatever stage the map says: a project about to launch hears about its missing backups, rollback and secrets, with how many tasks are open on each. It also lists what the release goes out without: key steps deferred or n/a with the reason, skipped phases, and a map nobody has reviewed. Agents run it before a deploy or a launch. The GitHub Action takes `release: true`. The plain `nomiss check` fails on nothing new here.
@@ -24,6 +27,8 @@ checks for updates, and each release on GitHub carries its section.
 - **Skipped means skipped.** Steps already decided in a phase you skip stop being reported as stale, changed or unreviewed.
 - **A warning when a teammate runs a newer nomiss.** If steps on the map were decided on newer guidance than your copy has, `nomiss check` says so first and the map page puts an amber dot on its version, with what to do: `nomiss update`, so you both see the same check. It does not fail the check.
 - **Paths stay paths.** A step id inside a file path, such as `map/10-deployment/dns.md`, is no longer turned into a link with the step's title.
+- **Cutting the output short is no longer a crash.** `nomiss check | head` ended with a panic message once `head` had enough; it now just ends.
+- **Your own changes are yours.** Skipping a phase, adding a step or leaving a note on the map page no longer shows up in the agents bar as "someone" at work.
 
 ## 0.2.25 (2026-12-22)
 

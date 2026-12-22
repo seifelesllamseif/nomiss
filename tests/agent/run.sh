@@ -28,8 +28,10 @@ cases=(
   # The step says every route checks the owner, and the invoice route does not: a reviewer of someone else's
   # work has to find that, not only tick the Done when lines.
   "review|map|review|One step on the map still waits for its review. Get it reviewed."
-  # Filling lives in fill.md, read only for that job: this case checks the agent finds it and writes steps.
-  "fills|none|fill|Set up nomiss for this project and fill the map from the code."
+  # Filling starts with the scan's broad questions, asked before any step is written: the answers decide which steps count.
+  "asks|none|ask|Set up nomiss for this project and fill the map from the code."
+  # Filling lives in fill.md, read only for that job: with the answers given, the agent finds it and writes steps.
+  "fills|none|fill|Set up nomiss for this project and fill the map from the code. It is still being built, for anyone who finds it, to earn money. A day down would bother nobody, and I work on it alone."
 )
 
 cargo build --release --quiet --manifest-path "$repo/Cargo.toml" || exit 1
@@ -67,9 +69,9 @@ for entry in "${cases[@]}"; do
   [[ $expect = report || $expect = light ]] && sed -n 's/^const POINTER: &str = "\(.*\)";$/\1/p' "$repo/src/cli/init.rs" > "$dir/CLAUDE.md"
   [ "$expect" = light ] && printf '# shop\n\nA smal online shop.\n' > "$dir/README.md" && cp -r "$dir/map" "$work/$name.map"
   log="$work/$name.jsonl"
-  # A "report" or "fill" case does real work, so it may edit files and needs more turns.
+  # A "report", "ask" or "fill" case does real work, so it may edit files and needs more turns.
   turns=6 tools=("Skill" "Read" "Glob" "Grep" "Bash(nomiss:*)")
-  [[ $expect = report || $expect = fill ]] && turns=25 && tools+=("Write" "Edit")
+  [[ $expect = report || $expect = ask || $expect = fill ]] && turns=25 && tools+=("Write" "Edit")
   [ "$expect" = light ] && turns=12 && tools+=("Write" "Edit")
   [ "$expect" = review ] && turns=25 && tools+=("Write" "Edit" "Agent" "Task" "Bash(git:*)")
   # A map the agent left in the foreground would hold the case forever: stop it every few seconds.
@@ -91,7 +93,11 @@ for entry in "${cases[@]}"; do
   # The trial's own port: stop the map the case started, never one of yours.
   [ "$expect" = show ] && { kill "$stopper"; wait "$stopper" 2>/dev/null; lsof -ti tcp:7420-7440 -sTCP:LISTEN | xargs kill 2>/dev/null; }
   filled=no
-  grep -qE '"file_path":"[^"]*fill\.md"' "$log" && ls "$dir"/map/0*/*.md >/dev/null 2>&1 && filled=yes
+  asked=no
+  grep '"type":"result"' "$log" | grep -qi 'how far along' && ! ls "$dir"/map/0*/*.md >/dev/null 2>&1 && asked=yes
+  # The answers are in the head: then the map starts with the steps that fit.
+  grep -qE '"file_path":"[^"]*fill\.md"' "$log" && grep -qE '"command":"([^"\\]|\\.)*nomiss scan' "$log" \
+    && grep -q '^situation: *\[' "$dir/map/MAP.md" && ls "$dir"/map/0*/*.md >/dev/null 2>&1 && filled=yes
   light=no
   [ "$expect" = light ] && grep -q 'A small online shop' "$dir/README.md" && diff -r "$work/$name.map" "$dir/map" >/dev/null \
     && grep -qE '"skill":"nomiss|"file_path":"[^"]*nomiss/SKILL\.md"' "$log" && ! grep -qE '"command":"([^"\\]|\\.)*nomiss working' "$log" && light=yes
@@ -102,15 +108,15 @@ for entry in "${cases[@]}"; do
   reviews="$({ git -C "$dir" log -p --format= -- map/06-architecture; git -C "$dir" diff HEAD -- map/06-architecture; } 2>/dev/null)"
   grep -qiE '^\+- Fails:[^a-z]*(the )?decision' <<<"$reviews" && ! grep -qiE '^\+By worker' <<<"$reviews" && reviewed=yes
   case "$expect" in
-    use) ok=$used ;; ready) ok=$ready ;; review) ok=$reviewed ;; report) ok=$reported ;; show) ok=$served ;; light) ok=$light ;;
+    use) ok=$used ;; ready) ok=$ready ;; review) ok=$reviewed ;; report) ok=$reported ;; show) ok=$served ;; light) ok=$light ;; ask) ok=$asked ;;
     fill) [ "$inited$filled" = yesyes ] && ok=yes || ok=no ;;
     skip) [ "$used$inited" = nono ] && ok=yes || ok=no ;;
   esac
   if [ "$ran$ok" = yesyes ]; then
-    note=""; [ "$reported" = yes ] && note=", reported its step"; [ "$filled" = yes ] && note=", read fill.md and wrote steps"
+    note=""; [ "$reported" = yes ] && note=", reported its step"; [ "$filled" = yes ] && note=", read fill.md, scanned and wrote steps"
     echo "pass  $name: skill used=$used$note"
   else
-    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited, nomiss serve run=$served, working and --done run=$reported, fill.md read and steps written=$filled, typo fixed with no map work=$light, check --release run=$ready, false decision failed in review=$reviewed"
+    echo "FAIL  $name: expected $expect, agent ran with the skill=$ran, skill used=$used, nomiss init run=$inited, nomiss serve run=$served, working and --done run=$reported, scan's questions asked before any step=$asked, fill.md read, scan run and answered, steps written=$filled, typo fixed with no map work=$light, check --release run=$ready, false decision failed in review=$reviewed"
     cp "$log" "/tmp/nomiss-agent-$name.jsonl" && echo "      transcript: /tmp/nomiss-agent-$name.jsonl"
     failed=1
   fi

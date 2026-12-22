@@ -87,3 +87,17 @@ fn a_step_id_in_the_text_links_to_that_step_but_not_inside_a_link_code_or_path()
     assert!(html.contains("map/10-deployment/dns.md") && html.contains("10-deployment/tls.md"), "{html}");
     assert_eq!(html.matches("data-step").count(), 1, "{html}");
 }
+
+#[test]
+fn a_waiting_step_is_on_the_page_apart_from_the_steps_that_count() {
+    let page = |situation: &str| build(&Blueprint::installed(), Some(&Project::load(&tree(&[("map/MAP.md", &fm(&format!("stage: 8\ntypes: [web]\nfeatures: []\nsituation: {situation}"), "\n# shop\n\nA shop.\n"))]))));
+    let of = |page: &serde_json::Value, list: &str| {
+        let phase = page["phases"].as_array().unwrap().iter().find(|phase| phase["id"] == "07-foundations").unwrap();
+        phase[list].as_array().unwrap().iter().find(|step| step["id"] == "07-foundations/branching").map(|step| step["waits"].clone())
+    };
+    let alone = page("[]");
+    assert_eq!((of(&alone, "items"), of(&alone, "waiting")), (None, Some(serde_json::json!(["users", "team", "critical"]))));
+    let grown = page("[team]");
+    assert_eq!((of(&grown, "items"), of(&grown, "waiting")), (Some(serde_json::Value::Null), None));
+    assert_eq!((&grown["project"]["situation"], &grown["situations"][4][0]), (&serde_json::json!(["team"]), &"team".into()));
+}

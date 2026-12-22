@@ -2,6 +2,7 @@
 title: Application logs
 version: 2
 needs: [backend, accounts, payments, user-content, webhooks]
+when: [users, money, critical]
 required_from: 10
 changeability: moderate
 key: true

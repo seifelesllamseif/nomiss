@@ -3,6 +3,7 @@ title: Availability and uptime
 version: 1
 required_from: 10
 changeability: easy
+when: [users, critical]
 ongoing: true
 depends_on: [10-deployment/production-infrastructure]
 feeds: [06-architecture/infrastructure, 11-production-operations/incident-response]

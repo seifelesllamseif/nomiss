@@ -5,16 +5,18 @@ guidance: 1
 
 ## Decision
 
-Install, `nomiss init`, ask the agent to fill the map, then the agent opens the touched steps before each task and records decisions after it, and `nomiss check` runs before a merge or release.
+Install, `nomiss init`, ask the agent to fill the map: it runs `nomiss scan`, asks the owner its broad questions, and writes the steps that fit. Then the agent opens the touched steps before each task and records decisions after it, and `nomiss check` runs before a merge or release. When the project grows, the owner or the agent says so in `map/MAP.md` and the steps that waited count.
 
 ## Evidence
 
 - README.md
 - skills/nomiss/SKILL.md
-- Holds: The workflow runs from a real trigger to a real outcome. Checked: README.md:45-66 and docs/usage.md:5-110: install, `nomiss init`, the agent fills the map, `nomiss check` reports what is missed before a merge or release; tests/init.rs and tests/check.rs run init and check on real temp repos.
-- Holds: Every handoff between people is marked and has a named state. Checked: two handoffs: agent to owner (a question it cannot answer from code stays `in-progress` with a task to confirm with the user, docs/usage.md:50-58, skills/nomiss/fill.md) and author to reviewer (`review: all`, `by:`, `## Review`, reported as `unreviewed`, docs/usage.md:164-171).
-- Holds: Every piece of information in it can be traced to a step that creates it. Checked: map/MAP.md is created by `nomiss init` (src/cli/init.rs), the step files by the agent's fill or task (skills/nomiss/SKILL.md, fill.md), the blueprint ships in the binary (src/assets.rs), and check's report is computed from those (src/check/).
-- Holds: At least one failure or correction case is written for the main job. Checked: docs/usage.md:66-110: the example run where check reports a MISSED authorization step and a BEHIND rollback, with NEXT saying what to do; docs/usage.md:198 the no-map error with `fix: nomiss init`.
+- skills/nomiss/fill.md
+- src/cli/scan.rs
+- Holds: The workflow runs from a real trigger to a real outcome. Checked: README.md:50-73 and docs/usage.md:5-121: install, `nomiss init`, the scan and its questions, the agent fills the map, `nomiss check` reports what is missed before a merge or release; tests/init.rs, tests/scan.rs and tests/check.rs run init, scan and check on real temp repos.
+- Holds: Every handoff between people is marked and has a named state. Checked: two handoffs: agent to owner (the scan's questions first, then one the code cannot answer, which stays `in-progress` with a task when nobody answers, docs/usage.md:51-68, skills/nomiss/fill.md) and author to reviewer (`review: all`, `by:`, `## Review`, reported as `unreviewed`, docs/usage.md:210-216).
+- Holds: Every piece of information in it can be traced to a step that creates it. Checked: map/MAP.md is created by `nomiss init` (src/cli/init.rs), the step files by the agent's fill or task (skills/nomiss/SKILL.md, fill.md), what the project ships and does from its code (src/scan/) and its situation from the owner's answers (src/cli/scan.rs), the blueprint ships in the binary (src/assets.rs), and check's report is computed from those (src/check/).
+- Holds: At least one failure or correction case is written for the main job. Checked: docs/usage.md:69-120: the example run where check reports a MISSED authorization step and a BEHIND rollback, with NEXT saying what to do; docs/usage.md:270 the no-map error with `fix: nomiss init`.
 
 ## Notes
 

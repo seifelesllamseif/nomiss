@@ -2,6 +2,7 @@
 title: Scaling
 version: 1
 changeability: moderate
+when: [scale]
 ongoing: true
 depends_on: [06-architecture/scalability, 11-production-operations/metrics, 09-quality/performance-testing]
 feeds: [06-architecture/infrastructure, 06-architecture/database-design, 14-maintenance/architecture-evolution]

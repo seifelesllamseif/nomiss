@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-export type Status = "done" | "in-progress" | "blocked" | "missed" | "deferred" | "n/a" | "not-started" | "unwritten"
+export type Status = "done" | "in-progress" | "blocked" | "missed" | "deferred" | "n/a" | "not-started" | "not-yet" | "unwritten"
 export type Section = [string, string]
 
 export interface Version { rev: string | null; date: string | null; subject: string; text: string; author?: string; login?: string | null }
@@ -25,6 +25,8 @@ export interface Step {
   stale: string | null
   changed?: string | null
   unreviewed?: string | null
+  /** What a step waits for before it counts, any one of them; null for one on the map. */
+  waits?: string[] | null
   gaps: string[]
   tools?: string
   key: boolean
@@ -41,10 +43,13 @@ export interface Phase {
   mine?: boolean
   body: string
   items: Step[]
+  waiting?: Step[]
 }
 
 export interface Data {
-  project: { name: string; stage: number; about: string; github: string | null } | null
+  project: { name: string; stage: number; about: string; github: string | null; situation: string[] | null } | null
+  /** What can be true of a project, such as team, each with what it means. */
+  situations: [string, string][]
   summary: { missed: number; stale: number; changed?: number; unreviewed?: number; gaps: number; blocked: number; older?: number } | null
   phases: Phase[]
   version: string
@@ -75,7 +80,10 @@ for (const ph of local.phases) {
 }
 for (const st of local.steps) DATA.phases.find((p) => p.id === st.id.split("/")[0])?.items.push(blank(st.id, st.title))
 DATA.phases = DATA.phases.filter((p) => !local.hidden.includes(p.id))
-for (const p of DATA.phases) p.items = p.items.filter((s) => !local.hidden.includes(s.id))
+for (const p of DATA.phases) {
+  p.items = p.items.filter((s) => !local.hidden.includes(s.id))
+  p.waiting = (p.waiting ?? []).filter((s) => !local.hidden.includes(s.id)).map((s) => ({ ...s, status: "not-yet" }))
+}
 const slug = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "step"
 export const addStep = (phase: string, title: string) => saveLocal({ ...local, steps: [...local.steps, { id: `${phase}/mine-${slug(title)}-${Date.now() % 1e5}`, title }] })
 export const addPhase = (title: string, after?: string, about?: string) => saveLocal({ ...local, phases: [...local.phases, { id: `mine-${slug(title)}-${Date.now() % 1e5}`, title, after, about }] })
@@ -88,13 +96,18 @@ export const removeLocal = (id: string) => saveLocal({
 
 export const STATUS: Record<Status, string> = {
   done: "Done", "in-progress": "In progress", blocked: "Blocked", missed: "Missed", deferred: "Deferred",
-  "n/a": "Not applicable", "not-started": "Not started", unwritten: "Not written yet",
+  "n/a": "Not applicable", "not-started": "Not started", "not-yet": "Not yet", unwritten: "Not written yet",
 }
 export const OPEN = new Set<Status>(["not-started", "in-progress", "missed", "blocked"])
 
 export const steps = DATA.phases.flatMap((p) => p.items)
 export const written = steps.filter((s) => s.status !== "unwritten")
-export const stepById = new Map(steps.map((s) => [s.id, s]))
+/** Steps that fit the project but do not count until it grows: they can be opened and read, and are in no other list. */
+export const waiting = DATA.phases.flatMap((p) => p.waiting ?? [])
+export const stepById = new Map([...steps, ...waiting].map((s) => [s.id, s]))
+const MEANS = new Map(DATA.situations)
+export const LOOK_BACK = "look back"
+export const waitsFor = (s: Step) => (s.waits?.includes(LOOK_BACK) ? "From a phase the project had passed when this map began" : `Once ${s.waits!.map((w) => MEANS.get(w) ?? w).join(", or ")}`)
 export const phaseById = new Map(DATA.phases.map((p) => [p.id, p]))
 export const phaseOf = (id: string) => phaseById.get(id.split("/")[0])!
 export const fedBy: Record<string, string[]> = {}
@@ -128,7 +141,7 @@ export const links = (s: Step) => [
 export const linkTo = (id: string) => location.origin + location.pathname + location.search + "#" + id
 
 export const canWrite = !!(window as { NOMISS_WRITE?: boolean }).NOMISS_WRITE
-export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "stop" | "update", body: Record<string, unknown>) {
+export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "stop" | "update", body: Record<string, unknown>) {
   const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   if (!r.ok) throw new Error(await r.text())
 }

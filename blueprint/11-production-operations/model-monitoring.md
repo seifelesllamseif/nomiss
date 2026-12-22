@@ -4,6 +4,7 @@ version: 1
 changeability: moderate
 ongoing: true
 for: [ml]
+when: [users, critical]
 depends_on: [09-quality/model-evaluation, 06-architecture/training-data, 11-production-operations/metrics, 11-production-operations/logs]
 feeds: [06-architecture/training-data, 09-quality/model-evaluation, 11-production-operations/alerting, 10-deployment/rollback]
 concerns: [risk, privacy]

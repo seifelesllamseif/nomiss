@@ -808,3 +808,79 @@ fn what_does_the_most_damage_when_skipped_comes_first() {
     }
     assert_eq!(next(), "09-quality/access");
 }
+
+const GROWS: [(&str, &str); 9] = [
+    ("_types.md", "---\ntypes: [web, cli]\nfeatures: [payments, email]\nsituations: [users, public, team]\n---\n\n## Situation\n\n- **users**: others use it.\n- **team**: more than one builds it.\n"),
+    ("07-foundations/_phase.md", "---\ntitle: x\nnodes: [secrets, branching, style, setup]\n---\n"),
+    ("07-foundations/secrets.md", "---\nversion: 1\nkey: true\n---\n"),
+    ("07-foundations/branching.md", "---\nversion: 1\nwhen: [team]\n---\n"),
+    ("07-foundations/setup.md", "---\nversion: 1\nneeds: [payments]\n---\n"),
+    ("08-implementation/_phase.md", "---\ntitle: x\nnodes: [api, help, review]\n---\n"),
+    ("08-implementation/help.md", "---\nversion: 1\nkey: true\nwhen: [users, public]\n---\n"),
+    ("08-implementation/review.md", "---\nversion: 1\nwhen: [team]\n---\n"),
+    ("08-implementation/api.md", "---\nversion: 1\n---\n"),
+];
+
+#[test]
+fn a_step_waits_until_the_project_grows_into_it() {
+    let blueprint = tree(&GROWS);
+    let check = |meta: &str, files: &[(&str, &str)]| {
+        let head = fm(&format!("stage: 8\ntypes: [web]\nfeatures: []\n{meta}"), "\n# x\n\nA thing.\n");
+        run_check(&tree(&[&[("map/MAP.md", head.as_str())], files].concat()), &blueprint)
+    };
+    let small = check("situation: []", &[]);
+    assert_eq!(small.missed, ["07-foundations/secrets", "07-foundations/style", "08-implementation/api"]);
+    assert_eq!(small.not_yet, ["07-foundations/branching (team)", "08-implementation/help (users, public)", "08-implementation/review (team)"]);
+    assert!(small.gaps.is_empty() && small.invalid.is_empty(), "{small:?}");
+    // Strangers are users too, and what the project opened counts whatever is true.
+    let grown = check("situation: [public]", &[("map/08-implementation/review.md", "---\nstatus: not-started\n---\n")]);
+    assert_eq!((grown.not_started, grown.not_yet), (vec!["08-implementation/review".into()], vec!["07-foundations/branching (team)".to_string()]));
+    assert!(grown.missed.contains(&"08-implementation/help".to_string()));
+    // No line, or no answer yet: every step counts.
+    assert_eq!((check("", &[]).missed.len(), check("", &[]).not_yet.len()), (6, 0));
+    let unanswered = check("situation: ask", &[]);
+    assert!(unanswered.missed.len() == 6 && unanswered.gaps[0].starts_with("MAP: not answered yet; run nomiss scan"), "{unanswered:?}");
+    assert_eq!(check("situation: [user]", &[]).invalid, ["map/MAP.md: situation \"user\" is not one of users, public, team"]);
+    // A release says which key steps it goes out without.
+    let project = tree(&[("map/MAP.md", &fm("stage: 8\ntypes: [web]\nfeatures: []\nsituation: []", "\n# x\n\nA thing.\n"))]);
+    assert!(release(&Blueprint::load(&blueprint), &Project::load(&project)).set_aside.contains(&"08-implementation/help (not yet: users, public)".to_string()));
+}
+
+#[test]
+fn a_map_begun_late_asks_the_earlier_phases_for_key_steps_and_for_what_is_new() {
+    let blueprint = tree(&GROWS);
+    let check = |features: &str, situation: &str, began: &str| run_check(&tree(&[("map/MAP.md", &fm(&format!("stage: 8\ntypes: [web]\nfeatures: [{features}]\nsituation: [{situation}]\nbegan: {began}"), "\n# x\n\nA thing.\n"))]), &blueprint);
+    let begun = check("", "users", "[8, web, users]");
+    assert_eq!(begun.missed, ["07-foundations/secrets", "08-implementation/help", "08-implementation/api"]);
+    assert_eq!(begun.not_yet, ["07-foundations/branching (team)", "07-foundations/style (look back)", "08-implementation/review (team)"]);
+    // Grown since: its steps count from every phase, not only from the one the map began at.
+    let grown = check("payments", "users, team", "[8, web, users]");
+    assert_eq!(grown.not_yet, ["07-foundations/style (look back)"]);
+    assert!(["07-foundations/branching", "07-foundations/setup"].iter().all(|id| grown.missed.contains(&id.to_string())), "{grown:?}");
+    // Already so when the map began: settled long ago, like the rest of its phase.
+    assert_eq!(check("", "team", "[8, web, team]").not_yet, ["07-foundations/branching (look back)", "07-foundations/style (look back)", "08-implementation/help (users, public)"]);
+    for wrong in ["8", "[9, web]", "[web, users]", "soon"] {
+        let report = check("", "users", wrong);
+        assert!(report.invalid[0].ends_with("such as began: [8, web, users]") && report.not_yet.len() == 2, "{wrong}: {report:?}");
+    }
+    assert_eq!(check("", "users", "[8, web, user]").invalid, ["map/MAP.md: began \"user\" is not one of web, cli, payments, email, users, public, team"]);
+}
+
+#[test]
+fn check_asks_about_what_the_code_shows_and_the_map_does_not_list() {
+    let blueprint = tree(&GROWS);
+    let head = |meta: &str| fm(&format!("stage: 8\n{meta}"), "\n# x\n\nA thing.\n");
+    let project = tree(&[("package.json", r#"{"private": true, "dependencies": {"next": "1", "stripe": "1"}}"#)]);
+    assert!(std::process::Command::new("git").arg("-C").arg(&project).args(["init", "-q"]).status().unwrap().success());
+    std::fs::create_dir_all(project.join("map")).unwrap();
+    let gaps = |meta: &str| {
+        std::fs::write(project.join("map/MAP.md"), head(meta)).unwrap();
+        run_check(&project, &blueprint).gaps
+    };
+    assert_eq!(gaps("types: [cli]\nfeatures: []"), [
+        "MAP: the code shows web (package.json: next) and types does not list it; add it, so its steps count, or write without: [web] if it is not so",
+        "MAP: the code shows payments (package.json: stripe) and features does not list it; add it, so its steps count, or write without: [payments] if it is not so",
+    ]);
+    assert!(gaps("types: [web]\nfeatures: [payments]").is_empty());
+    assert!(gaps("types: [cli]\nfeatures: []\nwithout: [web, payments]").is_empty());
+}

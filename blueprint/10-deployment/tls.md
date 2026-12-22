@@ -3,6 +3,7 @@ title: TLS and HTTPS
 version: 2
 changeability: easy
 key: true
+when: [users, money, critical]
 ongoing: true
 depends_on: [10-deployment/dns, 10-deployment/production-infrastructure]
 feeds: [11-production-operations/availability, 11-production-operations/alerting]

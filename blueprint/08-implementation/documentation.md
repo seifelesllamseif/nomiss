@@ -2,6 +2,7 @@
 title: Documentation
 version: 2
 changeability: easy
+when: [public, client, team]
 ongoing: true
 depends_on: [07-foundations/dev-environment, 07-foundations/project-structure, 07-foundations/env-and-secrets]
 feeds: [14-maintenance/documentation]

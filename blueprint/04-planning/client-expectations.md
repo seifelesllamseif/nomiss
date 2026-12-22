@@ -2,6 +2,7 @@
 title: Client expectations
 version: 1
 changeability: moderate
+when: [client]
 ongoing: true
 depends_on: [01-idea/opportunity-assessment, 03-product-definition/scope-boundaries, 03-product-definition/acceptance-criteria, 04-planning/milestones, 04-planning/estimates]
 feeds: [04-planning/delivery-agreement, 05-design/design-approval, 10-deployment/launch-approval, 12-analytics-feedback/support]

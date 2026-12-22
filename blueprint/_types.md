@@ -1,6 +1,7 @@
 ---
 types: [web, mobile, desktop, service, library, cli, game, ml, embedded, extension]
 features: [backend, accounts, payments, email, notifications, llm, user-content, webhooks]
+situations: [users, public, money, client, team, critical, scale]
 ---
 
 # Project types
@@ -50,3 +51,26 @@ applies, and check asks for one.
   uploads, messages or listings.
 - **webhooks**: it receives calls from another service, or sends them to its
   users.
+
+## Situation
+
+Types and features say what the project is; its situation says who uses it and
+what hangs on it. A step with `when:` waits until one of its words is true, so
+a small project starts with the steps that can hurt it now and gets the others
+as it grows. A project lists what is true in `map/MAP.md`:
+`situation: [users, public]`, or `situation: []` when nothing is yet. No
+`situation` line means every step counts.
+
+- **users**: people besides its makers use it, or will.
+- **public**: strangers can find it and use it.
+- **money**: it has to earn, or a business runs on it.
+- **client**: someone ordered it and has to accept it.
+- **team**: more than one person builds it.
+- **critical**: a day down, or a day of lost data, does real harm.
+- **scale**: many people use it every day.
+
+`public`, `client` and `scale` count as `users` too.
+
+A step waits only while the damage it prevents cannot happen, or costs nobody
+but the maker some time. One that can lose a lone maker's data, keys or money
+has no `when:`.

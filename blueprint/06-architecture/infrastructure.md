@@ -2,6 +2,7 @@
 title: Infrastructure
 version: 1
 changeability: moderate
+when: [users, money, critical]
 ongoing: true
 depends_on: [06-architecture/architecture-pattern, 06-architecture/technology-selection]
 feeds: [07-foundations/environments, 10-deployment/production-infrastructure, 10-deployment/deployables, 11-production-operations/cost]

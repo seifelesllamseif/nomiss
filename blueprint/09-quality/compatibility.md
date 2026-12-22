@@ -2,6 +2,7 @@
 title: Compatibility
 version: 2
 changeability: moderate
+when: [users]
 ongoing: true
 depends_on: [03-product-definition/non-functional-requirements, 05-design/responsive-behavior, 08-implementation/localization]
 feeds: [08-implementation/frontend, 10-deployment/app-store, 14-maintenance/compatibility]

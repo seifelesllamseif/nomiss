@@ -2,6 +2,7 @@
 title: On-call
 version: 1
 changeability: easy
+when: [team, critical]
 ongoing: true
 depends_on: [11-production-operations/alerting, 10-deployment/accounts-and-access]
 feeds: [11-production-operations/incident-response, 11-production-operations/alerting]

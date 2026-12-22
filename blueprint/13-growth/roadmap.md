@@ -2,6 +2,7 @@
 title: Roadmap
 version: 1
 changeability: easy
+when: [money, client, team]
 ongoing: true
 depends_on: [13-growth/iteration, 12-analytics-feedback/feedback-triage]
 feeds: [03-product-definition/prioritization, 06-architecture/decision-records]

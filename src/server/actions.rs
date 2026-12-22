@@ -1,5 +1,7 @@
-use super::watch::mark_own_write;
+use super::watch::{mark_own_write, mark_tick};
 use crate::helpers::text::{collapse, slug, utf16_len};
+use crate::model::Document;
+use crate::model::document::set_in_list;
 use crate::model::step_file::{add_note, set_task};
 use serde_json::Value;
 use std::fs;
@@ -13,6 +15,7 @@ pub enum Action {
     Unskip { phase: String },
     Phase { title: String, after: String, about: String },
     Step { title: String, phase: String },
+    Situation { word: String, on: bool },
 }
 
 pub struct Target {
@@ -65,22 +68,33 @@ impl Action {
                 }
                 Ok(Action::Step { title, phase: phase.to_string() })
             }
+            "situation" => {
+                let known = Document::load(&target.blueprint.join("_types.md")).list("situations");
+                let word = known.into_iter().find(|word| text("word") == Some(word)).ok_or_else(bad_request)?;
+                Ok(Action::Situation { word, on: body.get("on").and_then(Value::as_bool).ok_or_else(bad_request)? })
+            }
             _ => Err(bad_request()),
         }
     }
 
     pub fn apply(self, map: &Path) -> Result<(), String> {
+        mark_own_write();
         match self {
             Action::Tick { id, index, done } => {
                 let file = map.join(format!("{id}.md"));
                 let text = fs::read_to_string(&file).map_err(io_error)?;
-                mark_own_write();
+                mark_tick();
                 fs::write(&file, set_task(&text, index, done)?).map_err(io_error)
             }
             Action::Note { id, note } => {
                 let file = map.join(format!("{id}.md"));
                 let text = fs::read_to_string(&file).map_err(io_error)?;
                 fs::write(&file, add_note(&text, &note)).map_err(io_error)
+            }
+            Action::Situation { word, on } => {
+                let file = map.join("MAP.md");
+                let text = fs::read_to_string(&file).map_err(io_error)?;
+                fs::write(&file, set_in_list(&text, "situation", &word, on).ok_or("map/MAP.md has no situation line")?).map_err(io_error)
             }
             Action::Skip { phase, reason } => {
                 let file = map.join(&phase).join("_phase.md");

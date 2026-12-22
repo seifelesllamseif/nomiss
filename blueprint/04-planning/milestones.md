@@ -2,6 +2,7 @@
 title: Milestones
 version: 1
 changeability: easy
+when: [client, team]
 ongoing: true
 depends_on: [03-product-definition/mvp, 03-product-definition/prioritization, 03-product-definition/acceptance-criteria, 02-discovery/risks]
 feeds: [04-planning/estimates, 04-planning/delivery-agreement, 10-deployment/launch-approval, 13-growth/roadmap]

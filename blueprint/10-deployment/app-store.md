@@ -2,6 +2,7 @@
 title: App store release
 version: 2
 for: [mobile, desktop, game, extension]
+when: [users]
 changeability: moderate
 ongoing: true
 depends_on: [10-deployment/app-versioning, 10-deployment/signing-keys, 10-deployment/accounts-and-access, 06-architecture/personal-data, 10-deployment/legal-pages]

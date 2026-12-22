@@ -2,6 +2,7 @@
 title: Threat model
 version: 1
 changeability: moderate
+when: [public, money, critical, scale]
 ongoing: true
 depends_on: [06-architecture/system-design, 06-architecture/integrations, 06-architecture/authentication, 06-architecture/authorization]
 feeds: [06-architecture/security-and-privacy, 06-architecture/decision-records, 09-quality/security-testing, 02-discovery/risks]

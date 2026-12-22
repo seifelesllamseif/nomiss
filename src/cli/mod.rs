@@ -3,6 +3,7 @@ mod check;
 mod hook;
 mod init;
 mod name;
+mod scan;
 mod self_check;
 mod update;
 mod view;
@@ -17,6 +18,7 @@ Usage: nomiss <command> [project-dir] [options]
 
 Commands:
   init, i       Give a project a map/, point its agents at it, add the commit hook
+  scan          What the code shows, and the questions that fit the map to the project
   check, c      What is missed, behind or stale, and what to do next
   serve, s      Show the map live at http://127.0.0.1:6420
   view          Write the map once, as a static page
@@ -84,6 +86,7 @@ pub fn run(args: Vec<String>) -> i32 {
         },
         Some("check") if args.staged => check::staged(&args.dir),
         Some("check") => check::run(&args.dir, args.json, args.release),
+        Some("scan") => scan::run(&args.dir),
         Some("view") => view::page(&args.dir),
         Some("data") => view::data(&args.dir),
         Some("serve") => crate::server::serve(args.dir, args.port),
@@ -99,7 +102,7 @@ pub fn run(args: Vec<String>) -> i32 {
             println!("{}", help());
             0
         }
-        Some(other) => unknown("command", other, &["init", "check", "serve", "view", "data", "working", "name", "hook", "path", "self check", "update", "help"]),
+        Some(other) => unknown("command", other, &["init", "scan", "check", "serve", "view", "data", "working", "name", "hook", "path", "self check", "update", "help"]),
     }
 }
 

@@ -2,6 +2,7 @@
 title: Service levels
 version: 1
 changeability: moderate
+when: [critical, scale]
 ongoing: true
 depends_on: [11-production-operations/availability, 11-production-operations/metrics, 03-product-definition/non-functional-requirements]
 feeds: [11-production-operations/alerting, 10-deployment/staged-rollout, 06-architecture/scalability, 13-growth/roadmap]

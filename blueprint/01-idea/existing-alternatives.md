@@ -2,6 +2,7 @@
 title: Existing alternatives
 version: 2
 changeability: easy
+when: [users, money]
 ongoing: false
 depends_on: [01-idea/problem, 01-idea/target-audience]
 feeds: [01-idea/value-proposition, 02-discovery/market-research, 06-architecture/integrations]

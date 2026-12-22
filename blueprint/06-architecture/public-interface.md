@@ -4,6 +4,7 @@ version: 1
 changeability: hard
 ongoing: true
 for: [library, cli]
+when: [users]
 depends_on: [06-architecture/technology-selection, 06-architecture/system-design]
 feeds: [10-deployment/package-publishing, 10-deployment/release-notes, 14-maintenance/deprecation, 08-implementation/documentation, 09-quality/regression-testing]
 concerns: [risk, knowledge-transfer]

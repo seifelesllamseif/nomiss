@@ -2,6 +2,7 @@
 title: Resources
 version: 1
 changeability: easy
+when: [client, team]
 ongoing: true
 depends_on: [04-planning/budget, 04-planning/team, 04-planning/milestones, 02-discovery/technical-feasibility]
 feeds: [04-planning/dependencies, 06-architecture/technology-selection, 07-foundations/dev-environment, 10-deployment/accounts-and-access]

@@ -78,10 +78,10 @@ function Swatches({ label, value, onChange }: { label: string; value: Tone; onCh
   )
 }
 
-function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+export function Switch({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
-      className={cn("flex h-6 w-10 items-center rounded-full p-0.5 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50", on ? "justify-end bg-foreground" : "justify-start bg-muted-foreground/30")}>
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
+      className={cn("flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50", on ? "justify-end bg-foreground" : "justify-start bg-muted-foreground/30")}>
       <motion.span layout transition={spring} className="size-5 rounded-full bg-background shadow-sm" />
     </button>
   )

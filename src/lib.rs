@@ -7,5 +7,6 @@ pub mod cli;
 pub mod install;
 pub mod model;
 pub mod page;
+pub mod scan;
 pub mod server;
 pub mod store;

@@ -2,6 +2,7 @@
 title: Feature flags
 version: 1
 changeability: easy
+when: [team, critical, scale]
 ongoing: true
 depends_on: [07-foundations/environments, 07-foundations/env-and-secrets]
 feeds: [10-deployment/staged-rollout, 10-deployment/rollback, 13-growth/experimentation, 14-maintenance/technical-debt]

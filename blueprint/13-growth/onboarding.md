@@ -2,6 +2,7 @@
 title: Onboarding
 version: 2
 changeability: moderate
+when: [users]
 ongoing: true
 depends_on: [05-design/user-flows, 12-analytics-feedback/activation, 08-implementation/email-delivery]
 feeds: [12-analytics-feedback/activation, 05-design/user-flows]

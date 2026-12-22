@@ -26,6 +26,13 @@ map, keeping it current around every task, and what to check before a release.
   highlighter over it. None is better than two.
 - One node per file, the format in `FORMAT.md`. Keep every section, even if
   short.
+- `when:` holds a step back until something is true of the project (the words are
+  in `blueprint/_types.md`). Give a step one only when the damage it prevents
+  cannot happen before then, or costs nobody but the maker some time. Never cut
+  a step to make maps smaller: it waits instead.
+- `nomiss scan` finds what a project ships and does by `src/scan/signs.txt`. Add
+  a sign only if it is rarely wrong: `check` asks about each one a map does not
+  list.
 - Bump `version` when guidance changes in a way that would change a decision
   already recorded in a project (a new requirement, a reversed recommendation).
   Do not bump for wording, typos or examples. A bump flags every project that

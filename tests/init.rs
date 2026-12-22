@@ -72,6 +72,7 @@ fn check_sums_up_the_phases_not_reached() {
     let rest = &text[text.find("NOT STARTED (").expect(&text)..];
     let block: Vec<&str> = rest.lines().take_while(|l| !l.is_empty()).collect();
     assert!(block.len() <= 6 && block.iter().skip(1).all(|l| !l.contains('/') || l.contains("--json")), "{rest}");
+    assert!(text.contains("NEXT: MAP\n  fix map/MAP.md: not answered yet; run nomiss scan"), "{text}");
 }
 
 #[test]

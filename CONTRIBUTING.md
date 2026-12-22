@@ -13,10 +13,11 @@ experience is still empty.
 
 ```
 src/
-  cli/        the commands: init, check, view, data, serve, working, name, path, self check, update
+  cli/        the commands: init, scan, check, view, data, serve, working, name, path, self check, update
   model/      a markdown file: frontmatter values, sections, task and note edits
   store/      the blueprint and a project's map, loaded from disk
-  check/      what is missed, behind, stale or unproven
+  scan/       what the code shows it ships and does, by the signs in signs.txt
+  check/      what is missed, behind, stale or unproven, and what does not count yet
   page/       the data the page shows, and the page itself
   server/     the live page: HTTP, the writes it allows, file watching, updating from the page
   install/    how this copy was installed, how to update it, the latest release

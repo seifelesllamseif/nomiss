@@ -2,6 +2,7 @@
 title: Feature adoption
 version: 1
 changeability: easy
+when: [scale]
 ongoing: true
 depends_on: [12-analytics-feedback/event-tracking, 12-analytics-feedback/engagement]
 feeds: [13-growth/roadmap, 13-growth/experimentation, 14-maintenance/technical-debt]

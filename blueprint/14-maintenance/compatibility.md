@@ -2,6 +2,7 @@
 title: Compatibility and end of life
 version: 1
 changeability: moderate
+when: [users, critical]
 ongoing: true
 depends_on: [14-maintenance/dependency-updates, 10-deployment/production-infrastructure]
 feeds: [14-maintenance/migration-planning, 09-quality/compatibility, 13-growth/roadmap]

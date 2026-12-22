@@ -2,6 +2,7 @@
 title: Technical debt
 version: 1
 changeability: easy
+when: [money, team, critical, scale]
 ongoing: true
 depends_on: [08-implementation/code-review]
 feeds: [14-maintenance/refactoring, 14-maintenance/architecture-evolution, 13-growth/roadmap]

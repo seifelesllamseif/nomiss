@@ -4,6 +4,7 @@ version: 1
 changeability: moderate
 ongoing: true
 needs: [accounts, user-content, payments]
+when: [public]
 depends_on: [06-architecture/threat-model, 08-implementation/auth, 08-implementation/admin]
 feeds: [11-production-operations/cost, 11-production-operations/alerting]
 concerns: [security, cost, risk]

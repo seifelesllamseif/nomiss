@@ -2,6 +2,7 @@
 title: User feedback
 version: 1
 changeability: easy
+when: [users]
 ongoing: true
 depends_on: [06-architecture/personal-data, 08-implementation/frontend]
 feeds: [12-analytics-feedback/feedback-triage, 12-analytics-feedback/bug-reports, 12-analytics-feedback/feature-requests]

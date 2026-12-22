@@ -2,6 +2,7 @@
 title: Estimates
 version: 1
 changeability: easy
+when: [client, team]
 ongoing: true
 depends_on: [04-planning/milestones, 04-planning/team, 03-product-definition/functional-requirements, 02-discovery/unknowns]
 feeds: [04-planning/budget, 04-planning/delivery-agreement, 03-product-definition/mvp, 13-growth/roadmap]

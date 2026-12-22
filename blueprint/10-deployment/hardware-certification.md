@@ -4,6 +4,7 @@ version: 1
 changeability: hard
 ongoing: true
 for: [embedded]
+when: [public, money]
 depends_on: [06-architecture/technology-selection, 06-architecture/device-security]
 feeds: [06-architecture/system-design, 10-deployment/launch-approval, 14-maintenance/security-patches]
 concerns: [risk, cost, security, knowledge-transfer]

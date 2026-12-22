@@ -3,6 +3,7 @@ title: Security incidents
 version: 1
 changeability: easy
 key: true
+when: [users, money, critical]
 ongoing: true
 depends_on: [11-production-operations/incident-response, 11-production-operations/logs, 11-production-operations/secret-rotation, 06-architecture/personal-data]
 feeds: [06-architecture/threat-model, 09-quality/security-testing, 14-maintenance/security-patches]

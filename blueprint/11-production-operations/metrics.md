@@ -2,6 +2,7 @@
 title: Metrics and performance
 version: 1
 changeability: moderate
+when: [critical, scale]
 ongoing: true
 depends_on: [10-deployment/production-infrastructure]
 feeds: [06-architecture/database-design, 13-growth/performance-optimization, 11-production-operations/alerting]

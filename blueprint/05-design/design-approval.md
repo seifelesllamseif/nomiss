@@ -2,6 +2,7 @@
 title: Design approval
 version: 1
 changeability: easy
+when: [client, team]
 ongoing: false
 depends_on: [05-design/ui-design, 05-design/responsive-behavior, 05-design/accessibility, 05-design/usability-testing]
 feeds: [08-implementation/frontend, 09-quality/acceptance-testing]

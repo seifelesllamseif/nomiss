@@ -2,6 +2,7 @@
 title: User flows
 version: 1
 changeability: moderate
+when: [users]
 ongoing: true
 depends_on: [05-design/information-architecture, 03-product-definition/user-stories]
 feeds: [05-design/wireframes, 06-architecture/api-contracts, 09-quality/e2e-testing, 12-analytics-feedback/funnels]

@@ -2,6 +2,7 @@
 title: Budget
 version: 1
 changeability: moderate
+when: [money, client]
 ongoing: true
 depends_on: [04-planning/business-model, 02-discovery/business-feasibility, 01-idea/opportunity-assessment]
 feeds: [04-planning/team, 04-planning/resources, 06-architecture/infrastructure, 11-production-operations/cost]

@@ -2,6 +2,7 @@
 title: Launch approval
 version: 2
 changeability: easy
+when: [client, team]
 ongoing: false
 depends_on: [10-deployment/release-checklist, 09-quality/acceptance-testing, 09-quality/access-control-testing, 11-production-operations/error-tracking, 11-production-operations/alerting, 11-production-operations/availability, 11-production-operations/logs, 11-production-operations/backups-and-restore, 12-analytics-feedback/event-tracking]
 feeds: [10-deployment/release-checklist, 11-production-operations/incident-response]

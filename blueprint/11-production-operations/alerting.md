@@ -4,6 +4,7 @@ version: 1
 required_from: 10
 changeability: easy
 key: true
+when: [users, money, critical]
 ongoing: true
 depends_on: [11-production-operations/availability, 11-production-operations/error-tracking]
 feeds: [11-production-operations/incident-response]

@@ -3,6 +3,7 @@ title: Accounts and access
 version: 1
 changeability: moderate
 key: true
+when: [money, client, team, critical]
 ongoing: true
 depends_on: [10-deployment/deployables, 10-deployment/dns]
 feeds: [11-production-operations/secret-rotation, 11-production-operations/incident-response]

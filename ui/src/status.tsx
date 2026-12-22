@@ -1,4 +1,4 @@
-import { Ban, Circle, CircleAlert, CircleCheck, CircleDashed, CircleMinus, Contrast, type LucideIcon } from "lucide-react"
+import { Ban, Circle, CircleAlert, CircleCheck, CircleDashed, CircleEllipsis, CircleMinus, Contrast, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Status } from "@/data"
 
@@ -10,6 +10,7 @@ const ICON: Record<Status, [LucideIcon, string]> = {
   deferred: [CircleMinus, "text-muted-foreground"],
   "n/a": [CircleMinus, "text-muted-foreground"],
   "not-started": [Circle, "text-muted-foreground"],
+  "not-yet": [CircleEllipsis, "text-muted-foreground"],
   unwritten: [CircleDashed, "text-muted-foreground/60"],
 }
 

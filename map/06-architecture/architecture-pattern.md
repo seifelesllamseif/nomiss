@@ -6,16 +6,16 @@ guidance: 2
 
 ## Decision
 
-One crate, a library and a thin binary, split by area (cli, model, store, check, page, server, install, helpers). The blueprint, catalog and skill are files built into the binary and unpacked to `~/.nomiss`.
+One crate, a library and a thin binary, split by area (cli, model, store, scan, check, page, server, install, helpers). The blueprint, catalog and skill are files built into the binary and unpacked to `~/.nomiss`.
 
 ## Evidence
 
 - CONTRIBUTING.md
 - src/lib.rs
 - src/assets.rs
-- Holds: The folder structure and the deployables list match the named pattern. Checked: Cargo.toml is one [package] with no workspace; src/main.rs is 3 lines calling `nomiss::cli::run`; src/lib.rs declares exactly the areas named (helpers, activity, assets, check, cli, install, model, page, server, store); src/assets.rs:11-22 builds in blueprint/, catalog/, skills/ and ui/dist/view.html. Every deployable in map/10-deployment/deployables.md ships that one binary: packaging/npm/nomiss/bin/nomiss.js only spawns it, action.yml installs it with packaging/install.sh, packaging/homebrew/formula.sh points at the release archives.
+- Holds: The folder structure and the deployables list match the named pattern. Checked: Cargo.toml is one [package] with no workspace; src/main.rs only calls `nomiss::cli::run` and keeps a closed pipe from ending in a panic; src/lib.rs declares exactly the areas named (helpers, activity, assets, check, cli, install, model, page, scan, server, store); src/assets.rs:11-22 builds in blueprint/, catalog/, skills/ and ui/dist/view.html. Every deployable in map/10-deployment/deployables.md ships that one binary: packaging/npm/nomiss/bin/nomiss.js only spawns it, action.yml installs it with packaging/install.sh, packaging/homebrew/formula.sh points at the release archives.
 - Holds: Anyone on the project can say which deployable a given feature runs in. Checked: there is one deployable; CONTRIBUTING.md "Code" maps every area, the page included (ui/ built into ui/dist/view.html, served by src/server), to its folder in it, and the PR check is the same binary run by action.yml.
 
 ## Notes
 
-- Still holds after 0.2.26: `--release` is a flag on check in the same binary, and action.yml passes it through with a `release` input. The page's rebuild and action.yml's new description change no boundary.
+- Still holds after 0.2.26: `--release` is a flag on check in the same binary, and action.yml passes it through with a `release` input. The page's rebuild and action.yml's new description change no boundary. `src/scan/` is a new area: it reads a project's code for what it ships and does, and both `nomiss scan` and `check` use it.

@@ -2,6 +2,7 @@
 title: Staged rollout
 version: 1
 changeability: easy
+when: [critical, scale]
 ongoing: true
 depends_on: [10-deployment/release-pipeline, 10-deployment/rollback, 11-production-operations/error-tracking, 08-implementation/feature-flags]
 feeds: [10-deployment/rollback, 11-production-operations/alerting, 11-production-operations/incident-response]

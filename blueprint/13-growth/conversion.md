@@ -2,6 +2,7 @@
 title: Conversion
 version: 2
 changeability: easy
+when: [money]
 ongoing: true
 depends_on: [12-analytics-feedback/funnels, 08-implementation/auth, 08-implementation/payments]
 feeds: [13-growth/experimentation, 05-design/user-flows, 13-growth/iteration]

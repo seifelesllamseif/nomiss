@@ -2,6 +2,7 @@
 title: Acceptance testing
 version: 1
 changeability: easy
+when: [client]
 ongoing: true
 depends_on: [03-product-definition/acceptance-criteria, 09-quality/functional-testing]
 feeds: [10-deployment/launch-approval, 09-quality/bug-triage]

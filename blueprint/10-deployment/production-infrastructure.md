@@ -3,6 +3,7 @@ title: Production infrastructure
 version: 2
 changeability: hard
 key: true
+when: [users, money, critical]
 ongoing: true
 depends_on: [06-architecture/infrastructure, 10-deployment/deployables]
 feeds: [10-deployment/backups, 11-production-operations/availability, 11-production-operations/metrics, 11-production-operations/cost]

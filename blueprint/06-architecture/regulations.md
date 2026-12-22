@@ -2,6 +2,7 @@
 title: Regulations
 version: 1
 changeability: hard
+when: [users]
 ongoing: true
 depends_on: [01-idea/target-audience, 03-product-definition/scope-boundaries, 03-product-definition/non-functional-requirements]
 feeds: [06-architecture/personal-data, 06-architecture/infrastructure, 10-deployment/legal-pages]

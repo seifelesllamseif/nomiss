@@ -2,6 +2,7 @@
 title: Information architecture
 version: 1
 changeability: hard
+when: [users]
 ongoing: false
 depends_on: [03-product-definition/functional-requirements, 03-product-definition/personas]
 feeds: [05-design/user-flows, 08-implementation/frontend, 08-implementation/deep-links]

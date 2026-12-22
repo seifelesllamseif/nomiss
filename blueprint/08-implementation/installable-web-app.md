@@ -2,6 +2,7 @@
 title: Installable web app
 version: 1
 for: [web]
+when: [public]
 changeability: moderate
 ongoing: true
 depends_on: [08-implementation/frontend, 05-design/design-system, 07-foundations/environments]

@@ -3,6 +3,7 @@ title: CI foundations
 version: 1
 changeability: easy
 key: true
+when: [users, team, critical]
 ongoing: true
 depends_on: [07-foundations/branching, 07-foundations/conventions, 07-foundations/tooling]
 feeds: [09-quality/unit-testing, 09-quality/security-testing, 10-deployment/release-pipeline]

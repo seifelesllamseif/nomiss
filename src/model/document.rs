@@ -58,6 +58,22 @@ impl Document {
     }
 }
 
+/// Puts a word in a frontmatter list or takes it out, and leaves every other character as it was. None when the
+/// frontmatter has no such line.
+pub fn set_in_list(text: &str, key: &str, word: &str, on: bool) -> Option<String> {
+    let line = regex::Regex::new(&format!(r"(?m)^{key}:[ \t]*(\[[^\]\r\n]*\]|[\w-]*)")).ok()?;
+    let value = line.captures(text)?.get(1)?;
+    if re!(r"(?m)^---").find_iter(&text[..value.start()]).count() != 1 {
+        return None;
+    }
+    let mut words = if value.as_str().starts_with('[') { Value::parse(value.as_str()).list() } else { vec![] };
+    words.retain(|have| have != word);
+    if on {
+        words.push(word.to_string());
+    }
+    Some(format!("{}[{}]{}", &text[..value.start()], words.join(", "), &text[value.end()..]))
+}
+
 pub fn body(text: &str) -> String {
     let without_meta = re!(r"(?s)\A---[ \t]*\r?\n(?:.*?\r?\n)?---[ \t]*(?:\r?\n|\z)").replace(text, "");
     re!(r"(?s)<!--.*?-->").replace_all(&without_meta, "").into_owned()

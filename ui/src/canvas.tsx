@@ -236,11 +236,12 @@ function phaseWires(): Wire[] {
   return out
 }
 
-export const World = memo(function World({ selected, filter, onStep, onPhase, version }: {
+export const World = memo(function World({ selected, filter, onStep, onPhase, onWaiting, version }: {
   selected: string | null
   filter: Filter
   onStep: (id: string) => void
   onPhase: (id: string) => void
+  onWaiting: (id: string) => void
   version?: string | null
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -290,8 +291,10 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, ve
   }, [layout])
 
   useLayoutEffect(() => {
-    if (!sel) return setRels([])
-    const a = box(card(sel.id)!), ay = a.y + a.h / 2, out: Wire[] = []
+    // A step that does not count yet has no card.
+    const from = sel && card(sel.id)
+    if (!from) return setRels([])
+    const a = box(from), ay = a.y + a.h / 2, out: Wire[] = []
     for (const [, ids, feed] of links(sel)) for (const t of ids) {
       const el = card(t)
       if (!el) continue
@@ -346,7 +349,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, ve
               <span className="flex max-w-full items-center gap-2 group-data-far/world:hidden">
                 {here && <span className="pulse shrink-0 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">You are here</span>}
                 {outOfScope(ph) ? <span className="text-xs text-muted-foreground">Skipped</span>
-                  : !written ? <span className="text-xs text-muted-foreground">No guidance yet</span>
+                  : !written ? <span className="text-xs text-muted-foreground">{ph.waiting?.length ? "Not yet" : "No guidance yet"}</span>
                   : <Progress items={ph.items} label={P ? `${n}/${written}` : `${written}/${ph.items.length}`} />}
               </span>
             </button>
@@ -384,6 +387,11 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, ve
                 </button>
               )
             })}
+            {!outOfScope(ph) && !!ph.waiting?.length && (
+              <button type="button" data-hit onClick={() => !viewport.moved && onWaiting(ph.id)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+                <StatusIcon status="not-yet" />{ph.waiting.length} not yet
+              </button>
+            )}
             {!outOfScope(ph) && <AddInline label="Add step" onAdd={(t) => canWrite && !ph.id.startsWith("mine-") ? write("step", { phase: ph.id, title: t }) : addStep(ph.id, t)} className="opacity-0 pointer-coarse:opacity-100 group-hover/phase:opacity-100 focus-within:opacity-100 has-[input]:opacity-100" />}
           </section>
         )

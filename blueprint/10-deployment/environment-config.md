@@ -2,6 +2,7 @@
 title: Environment configuration
 version: 1
 changeability: moderate
+when: [users, critical]
 ongoing: true
 depends_on: [07-foundations/environments, 07-foundations/env-and-secrets, 10-deployment/deployables]
 feeds: [10-deployment/production-secrets, 10-deployment/release-pipeline, 07-foundations/environments]

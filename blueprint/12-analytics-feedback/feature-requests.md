@@ -2,6 +2,7 @@
 title: Feature requests
 version: 1
 changeability: easy
+when: [scale]
 ongoing: true
 depends_on: [12-analytics-feedback/user-feedback]
 feeds: [12-analytics-feedback/feedback-triage, 13-growth/roadmap, 03-product-definition/scope-boundaries]

@@ -2,6 +2,7 @@
 title: Code review
 version: 1
 changeability: easy
+when: [users, team]
 ongoing: true
 depends_on: [07-foundations/branching, 07-foundations/ci-foundations]
 feeds: [09-quality/regression-testing, 14-maintenance/technical-debt]

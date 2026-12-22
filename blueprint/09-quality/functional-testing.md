@@ -2,6 +2,7 @@
 title: Functional testing
 version: 1
 changeability: easy
+when: [money, client, team]
 ongoing: true
 depends_on: [03-product-definition/functional-requirements, 03-product-definition/acceptance-criteria]
 feeds: [09-quality/bug-triage, 09-quality/acceptance-testing, 09-quality/e2e-testing]

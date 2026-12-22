@@ -2,6 +2,7 @@
 title: Activation
 version: 1
 changeability: easy
+when: [money, scale]
 ongoing: true
 depends_on: [12-analytics-feedback/event-tracking, 01-idea/value-proposition]
 feeds: [13-growth/onboarding, 12-analytics-feedback/funnels, 05-design/user-flows]

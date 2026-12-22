@@ -2,6 +2,7 @@
 title: Release checklist
 version: 1
 changeability: easy
+when: [users, team, critical]
 ongoing: true
 depends_on: [10-deployment/deployables, 10-deployment/rollback, 09-quality/acceptance-testing]
 feeds: [10-deployment/launch-approval]

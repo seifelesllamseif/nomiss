@@ -2,6 +2,7 @@
 title: Prioritization
 version: 1
 changeability: easy
+when: [money, client, team]
 ongoing: true
 depends_on: [03-product-definition/user-stories, 02-discovery/user-needs, 02-discovery/risks]
 feeds: [03-product-definition/mvp, 03-product-definition/scope-boundaries, 13-growth/roadmap]

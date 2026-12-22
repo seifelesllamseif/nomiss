@@ -34,7 +34,7 @@ let C = PAPER
 const pageDark = () => document.documentElement.classList.contains("dark")
 const TONE: Record<Status, string> = {
   done: "#16a34a", "in-progress": "#2563eb", missed: "#d97706", blocked: "#dc2626",
-  deferred: "#a3a3a3", "n/a": "#a3a3a3", "not-started": "#a3a3a3", unwritten: "#d4d4d4",
+  deferred: "#a3a3a3", "n/a": "#a3a3a3", "not-started": "#a3a3a3", "not-yet": "#d4d4d4", unwritten: "#d4d4d4",
 }
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
@@ -51,7 +51,7 @@ type Box = { id: string; x: number; y: number; h: number }
 function box(s: Step, x: number, y: number, status: Status, changed: boolean): [string, Box] {
   const ls = lines(s.title, 30)
   const h = ls.length === 1 ? 30 : 46
-  const filled = status !== "not-started" && status !== "unwritten" && status !== "deferred" && status !== "n/a"
+  const filled = !["not-started", "not-yet", "unwritten", "deferred", "n/a"].includes(status)
   const text = ls.map((l, i) => `<text x="${x + 28}" y="${y + 19 + i * 16}" font-size="12" fill="${C.ink}">${esc(l)}</text>`).join("")
   return [
     `<rect x="${x}" y="${y}" width="${W}" height="${h}" rx="6" fill="${C.card}" stroke="${changed ? "#2563eb" : C.box}" stroke-width="${changed ? 2 : 1}"/>` +

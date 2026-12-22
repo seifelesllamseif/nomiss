@@ -3,6 +3,8 @@ use crate::model::Document;
 use std::path::{Path, PathBuf};
 
 pub const DESCRIBE_ME: &str = "What this project is, in two or three sentences.";
+/// What `init` writes as the situation, for the agent to replace with the user's answers.
+pub const ASK: &str = "ask";
 
 pub struct Project {
     pub dir: PathBuf,
@@ -35,6 +37,11 @@ impl Project {
         self.head.as_ref().filter(|head| head.has("features")).map(|head| head.list("features"))
     }
 
+    /// What is true of the project now, such as `users` or `money`. None until MAP.md says: then every step counts.
+    pub fn situation(&self) -> Option<Vec<String>> {
+        self.head.as_ref().filter(|head| head.has("situation") && !head.is("situation", ASK)).map(|head| with_users(head.list("situation")))
+    }
+
     pub fn product(&self) -> Option<String> {
         self.head.as_ref().and_then(|head| head.text("product")).filter(|p| !p.is_empty())
     }
@@ -48,4 +55,12 @@ impl Project {
     pub fn is_skipped(&self, phase: &str) -> bool {
         self.phases.get(phase).is_some_and(|p| p.is("status", "skipped"))
     }
+}
+
+/// Strangers, a client and a crowd are users too; a step names only `users`.
+pub fn with_users(mut words: Vec<String>) -> Vec<String> {
+    if words.iter().any(|word| ["public", "client", "scale"].contains(&word.as_str())) && !words.iter().any(|word| word == "users") {
+        words.push("users".into());
+    }
+    words
 }

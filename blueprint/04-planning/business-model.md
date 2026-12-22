@@ -2,6 +2,7 @@
 title: Business model
 version: 1
 changeability: hard
+when: [money]
 ongoing: false
 depends_on: [01-idea/value-proposition, 01-idea/target-audience, 02-discovery/market-research, 02-discovery/business-feasibility]
 feeds: [04-planning/budget, 04-planning/pricing, 06-architecture/system-design, 08-implementation/payments, 12-analytics-feedback/business-metrics]

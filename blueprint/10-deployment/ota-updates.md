@@ -2,6 +2,7 @@
 title: Over-the-air updates
 version: 1
 for: [mobile]
+when: [users]
 changeability: moderate
 ongoing: true
 depends_on: [10-deployment/app-versioning, 10-deployment/release-pipeline]

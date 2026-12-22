@@ -2,6 +2,7 @@
 title: Legal pages
 version: 1
 changeability: easy
+when: [public]
 ongoing: true
 depends_on: [06-architecture/personal-data, 10-deployment/dns]
 feeds: [10-deployment/app-store, 10-deployment/launch-approval, 06-architecture/personal-data]

@@ -18,6 +18,8 @@ pub struct Report {
     pub blocked: Vec<String>,
     pub for_blueprint: Vec<String>,
     pub not_started: Vec<String>,
+    /// Steps that fit the project but do not count yet, each with what it waits for. It never fails.
+    pub not_yet: Vec<String>,
     /// Steps decided on guidance newer than this nomiss has: someone on the team runs a newer nomiss.
     pub older: Vec<String>,
 }

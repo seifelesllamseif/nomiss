@@ -5,6 +5,7 @@ changeability: hard
 key: true
 ongoing: true
 for: [embedded]
+when: [users]
 depends_on: [06-architecture/device-security, 10-deployment/release-integrity, 10-deployment/signing-keys, 10-deployment/release-pipeline]
 feeds: [10-deployment/staged-rollout, 10-deployment/rollback, 11-production-operations/error-tracking, 09-quality/compatibility]
 concerns: [security, risk]

@@ -2,6 +2,7 @@
 title: Localization
 version: 1
 changeability: moderate
+when: [public]
 ongoing: true
 depends_on: [03-product-definition/non-functional-requirements, 05-design/responsive-behavior, 08-implementation/frontend]
 feeds: [09-quality/compatibility, 05-design/design-system]

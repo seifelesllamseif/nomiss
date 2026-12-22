@@ -5,6 +5,7 @@ changeability: hard
 key: true
 ongoing: true
 for: [library, cli]
+when: [users]
 depends_on: [10-deployment/release-integrity, 10-deployment/release-pipeline, 06-architecture/public-interface]
 feeds: [10-deployment/release-notes, 14-maintenance/deprecation, 11-production-operations/secret-rotation]
 concerns: [security, risk]

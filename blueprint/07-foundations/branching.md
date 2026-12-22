@@ -2,6 +2,7 @@
 title: Branching
 version: 2
 changeability: easy
+when: [users, team, critical]
 ongoing: true
 depends_on: [07-foundations/repository]
 feeds: [07-foundations/ci-foundations, 08-implementation/code-review, 10-deployment/release-pipeline]

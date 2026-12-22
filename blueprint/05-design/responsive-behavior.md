@@ -2,6 +2,7 @@
 title: Responsive behavior
 version: 2
 for: [web, mobile, desktop, game, extension]
+when: [users]
 changeability: moderate
 ongoing: true
 depends_on: [05-design/ui-design, 03-product-definition/non-functional-requirements]

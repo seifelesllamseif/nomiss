@@ -2,6 +2,7 @@
 title: End-to-end testing
 version: 1
 changeability: moderate
+when: [money, team, critical, scale]
 ongoing: true
 depends_on: [03-product-definition/acceptance-criteria, 07-foundations/environments, 08-implementation/frontend]
 feeds: [09-quality/regression-testing, 10-deployment/release-pipeline]

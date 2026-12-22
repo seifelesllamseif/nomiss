@@ -2,6 +2,7 @@
 title: Refactoring
 version: 1
 changeability: easy
+when: [users, money, team, critical]
 ongoing: true
 depends_on: [14-maintenance/technical-debt, 09-quality/regression-testing]
 feeds: [14-maintenance/technical-debt, 09-quality/unit-testing]

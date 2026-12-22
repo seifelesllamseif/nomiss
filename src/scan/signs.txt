@@ -1,0 +1,150 @@
+# What shows that a project ships a type or does a feature: a dependency's name (* stands for anything), a path
+# (a regex), or text in its source. mod.rs reads this and adds what a manifest says about itself.
+# `check` asks about every sign MAP.md does not list, so a sign that is often wrong costs more than a missing one.
+
+[type web]
+dependency next nuxt astro @sveltejs/kit gatsby @remix-run/* @tanstack/react-start @tanstack/solid-start @analogjs/platform
+dependency @11ty/eleventy @docusaurus/core vitepress livewire/livewire inertiajs/inertia-laravel wagtail github.com/a-h/templ
+path (^|/)(next|nuxt|astro)\.config\.\w+$
+path (^|/)app/views/layouts/application\.html\.
+path (^|/)resources/views/layouts/
+path \.(cshtml|razor|heex)$
+code render_template(
+code render(request,
+code TemplateResponse(
+
+[type mobile]
+dependency react-native expo flutter @capacitor/ios @capacitor/android cordova-ios cordova-android @nativescript/core
+path (^|/)AndroidManifest\.xml$
+
+[type desktop]
+dependency electron @tauri-apps/api @tauri-apps/cli tauri @neutralinojs/lib github.com/wailsapp/wails* fyne.io/fyne*
+dependency pyqt5 pyqt6 pyside2 pyside6 customtkinter eframe iced slint gtk4
+path (^|/)(electron\.vite\.config|electron-builder|forge\.config)\.\w+$
+code NSApplicationDelegate
+code MenuBarExtra(
+
+[type service]
+dependency express fastify koa hono elysia restify @hapi/hapi @nestjs/core @apollo/server graphql-yoga
+dependency django flask fastapi starlette sanic litestar tornado rails sinatra grape
+dependency laravel/framework symfony/framework-bundle slim/slim phoenix serverpod shelf dart_frog
+dependency github.com/gin-gonic/gin github.com/labstack/echo* github.com/gofiber/fiber* github.com/go-chi/chi*
+dependency axum actix-web rocket warp poem *spring-boot-starter-web* *ktor-server* *quarkus-rest* microsoft.net.sdk.web
+code .ListenAndServe(
+code .ListenAndServeTLS(
+
+[type library]
+path \.gemspec$
+
+[type cli]
+dependency github.com/spf13/cobra github.com/urfave/cli* github.com/alecthomas/kong
+
+[type game]
+dependency phaser kaplay kaboom excalibur bevy macroquad ggez pygame pygame-ce monogame.framework*
+path (^|/)project\.godot$
+path (^|/)ProjectSettings/ProjectVersion\.txt$
+path \.uproject$
+
+[type ml]
+dependency torch tensorflow tensorflow-gpu keras scikit-learn jax xgboost lightgbm catboost pytorch-lightning ultralytics
+
+[type embedded]
+dependency embassy-* cortex-m cortex-m-rt esp-idf-* esp-hal
+path (^|/)platformio\.ini$
+path (^|/)sdkconfig(\.defaults)?$
+path (^|/)west\.yml$
+path \.ino$
+
+[type extension]
+dependency wxt plasmo @crxjs/vite-plugin @vscode/vsce obsidian @raycast/api @figma/plugin-typings
+
+[feature backend]
+dependency prisma @prisma/client drizzle-orm typeorm sequelize knex kysely mongoose mongodb pg postgres mysql2 better-sqlite3
+dependency @supabase/* supabase* firebase firebase-admin cloud_firestore @react-native-firebase/firestore convex appwrite
+dependency node-appwrite pocketbase @neondatabase/serverless @planetscale/database @libsql/client expo-sqlite sqflite hive isar
+dependency drift realm @nozbe/watermelondb sqlalchemy sqlmodel psycopg* asyncpg pymongo sqlx diesel sea-orm rusqlite ecto_sql
+dependency gorm.io/gorm github.com/jackc/pgx* androidx.room:* com.google.firebase:firebase-firestore*
+path (^|/)(app|pages)/api/.*\.[jt]sx?$
+path (^|/)app/(.*/)?[^./]+/route\.[jt]sx?$
+path \+(page\.|layout\.)?server\.[jt]s$
+path (^|/)server/(api|routes)/.*\.[jt]s$
+path (^|/)(supabase|netlify)/(functions|migrations)/.*\.\w+$
+path (^|/)schema\.prisma$
+path \.xcdatamodeld/
+code 'use server'
+code "use server"
+
+[feature accounts]
+dependency next-auth @auth/* @clerk/* better-auth lucia passport @supabase/ssr @supabase/auth-* auth0 auth0-* @auth0/* @workos-inc/*
+dependency @kinde-oss/* @stytch/* @descope/* @logto/* @okta/* keycloak-js @azure/msal* @aws-amplify/auth @convex-dev/auth
+dependency firebase_auth @react-native-firebase/auth serverpod_auth* com.google.firebase:firebase-auth* devise omniauth
+dependency django-allauth djoser fastapi-users flask-login flask-security laravel/sanctum laravel/passport laravel/breeze
+dependency laravel/jetstream laravel/fortify ueberauth *spring-boot-starter-security* microsoft.aspnetcore.identity*
+path (^|/)(sign|log)[-_]?(in|up)/(page|\+page|index|route|actions?)\.\w+$
+path (^|/)(app|pages|routes|screens|views)/(.*/)?(sign|log)[-_]?(in|up)([-_]?(page|screen|view))?\.\w+$
+code .auth.signIn
+code .auth.signUp(
+code .auth.verifyOtp(
+code .auth.getUser(
+code .auth.getClaims(
+code signInWithEmailAndPassword(
+code has_secure_password
+
+[feature payments]
+dependency stripe stripe-* @stripe/* @paddle/* @lemonsqueezy/* braintree braintree-* @paypal/* razorpay @mollie/* mollie-* squareup
+dependency @adyen/* @polar-sh/* dodopayments @revenuecat/* react-native-purchases* purchases_flutter purchases-ios*
+dependency com.revenuecat.purchases:* react-native-iap expo-iap in_app_purchase flutter_stripe com.stripe:* com.android.billingclient:*
+dependency github.com/stripe/stripe-go* stripity_stripe laravel/cashier* dj-stripe pay moyasar* paymob*
+code api.stripe.com
+code buy.stripe.com
+code stripe-signature
+code api-m.paypal.com
+code api.moyasar.com
+code api.tap.company
+code accept.paymob.com
+code oppwa.com
+code Transaction.currentEntitlements
+
+[feature email]
+dependency resend nodemailer @sendgrid/* sendgrid postmark postmark-* mailgun* @react-email/* react-email @aws-sdk/client-ses*
+dependency @mailchimp/* @getbrevo/brevo loops mailersend @emailjs/* django-anymail flask-mail fastapi-mail lettre swoosh
+dependency phpmailer/phpmailer symfony/mailer github.com/resend/* github.com/sendgrid/*
+code api.resend.com
+code api.sendgrid.com
+code api.postmarkapp.com
+code api.mailgun.net
+code api.brevo.com
+code api.mailersend.com
+code api.mailchimp.com
+code resetPasswordForEmail(
+code emailRedirectTo
+code smtplib
+code send_mail(
+
+[feature notifications]
+dependency web-push expo-notifications @react-native-firebase/messaging firebase_messaging com.google.firebase:firebase-messaging*
+dependency onesignal* @onesignal/* react-onesignal react-native-onesignal twilio @novu/* @knocklabs/* @vonage/* plivo
+dependency flutter_local_notifications @notifee/react-native
+code api.twilio.com
+code fcm.googleapis.com
+code registerForRemoteNotifications
+code UNUserNotificationCenter
+code .pushManager.subscribe
+
+[feature llm]
+dependency openai @openai/* anthropic @anthropic-ai/* ai @ai-sdk/* @google/generative-ai @google/genai google-generativeai google-genai
+dependency langchain* @langchain/* llama-index* llamaindex cohere cohere-ai @mistralai/* mistralai groq groq-sdk ollama replicate
+dependency @huggingface/inference @openrouter/* litellm async-openai pydantic-ai* ruby-openai openai-php/*
+dependency github.com/sashabaranov/go-openai github.com/openai/openai-go* github.com/anthropics/*
+code api.openai.com
+code api.anthropic.com
+code api.groq.com
+code api.mistral.ai
+code api.deepseek.com
+code generativelanguage.googleapis.com
+code openrouter.ai/api
+
+[feature webhooks]
+dependency svix standardwebhooks @octokit/webhooks
+path (^|/)(api|routes?|functions|controllers|handlers|server)/(.*/)?[\w.-]*webhooks?[\w.-]*(/.*)?\.(ts|js|mjs|py|rb|php|go|rs|java|kt|cs|exs?|dart)$
+code webhooks.constructEvent

@@ -2,6 +2,7 @@
 title: Migration planning
 version: 1
 changeability: moderate
+when: [users, critical]
 ongoing: true
 depends_on: [14-maintenance/compatibility, 14-maintenance/architecture-evolution, 14-maintenance/database-maintenance]
 feeds: [13-growth/roadmap, 06-architecture/decision-records, 10-deployment/release-checklist]

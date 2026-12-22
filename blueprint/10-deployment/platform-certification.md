@@ -4,6 +4,7 @@ version: 1
 changeability: moderate
 ongoing: true
 for: [game]
+when: [public]
 depends_on: [10-deployment/accounts-and-access, 10-deployment/release-pipeline, 10-deployment/app-versioning]
 feeds: [10-deployment/release-checklist, 10-deployment/launch-approval, 08-implementation/localization, 05-design/accessibility]
 concerns: [risk, cost]

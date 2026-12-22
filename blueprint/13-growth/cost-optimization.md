@@ -2,6 +2,7 @@
 title: Cost optimization
 version: 1
 changeability: moderate
+when: [money, scale]
 ongoing: true
 depends_on: [11-production-operations/cost, 11-production-operations/metrics]
 feeds: [06-architecture/infrastructure, 13-growth/scaling]

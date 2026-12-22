@@ -2,6 +2,7 @@
 title: Business feasibility
 version: 1
 changeability: moderate
+when: [money]
 ongoing: false
 depends_on: [01-idea/opportunity-assessment, 02-discovery/technical-feasibility]
 feeds: [02-discovery/risks, 06-architecture/infrastructure, 11-production-operations/cost]

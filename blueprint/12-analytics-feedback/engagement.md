@@ -2,6 +2,7 @@
 title: Engagement
 version: 1
 changeability: easy
+when: [scale]
 ongoing: true
 depends_on: [12-analytics-feedback/event-tracking, 12-analytics-feedback/activation]
 feeds: [12-analytics-feedback/retention, 13-growth/iteration]

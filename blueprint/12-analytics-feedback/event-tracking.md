@@ -3,6 +3,7 @@ title: Event tracking
 version: 1
 required_from: 10
 changeability: moderate
+when: [public, money, scale]
 ongoing: true
 depends_on: [06-architecture/personal-data, 08-implementation/frontend, 08-implementation/backend]
 feeds: [06-architecture/personal-data, 10-deployment/app-store, 12-analytics-feedback/activation, 12-analytics-feedback/funnels]

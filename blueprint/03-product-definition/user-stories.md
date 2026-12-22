@@ -2,6 +2,7 @@
 title: User stories
 version: 1
 changeability: easy
+when: [client, team]
 ongoing: true
 depends_on: [03-product-definition/personas, 03-product-definition/functional-requirements]
 feeds: [03-product-definition/acceptance-criteria, 03-product-definition/prioritization, 05-design/user-flows]

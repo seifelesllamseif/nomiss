@@ -2,6 +2,7 @@
 title: Market research
 version: 1
 changeability: easy
+when: [money]
 ongoing: true
 depends_on: [01-idea/existing-alternatives, 01-idea/opportunity-assessment]
 feeds: [03-product-definition/scope-boundaries, 06-architecture/technology-selection, 06-architecture/integrations]

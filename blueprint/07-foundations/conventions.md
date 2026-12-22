@@ -2,6 +2,7 @@
 title: Conventions
 version: 1
 changeability: easy
+when: [team]
 ongoing: true
 depends_on: [06-architecture/technology-selection, 07-foundations/repository]
 feeds: [07-foundations/ci-foundations, 07-foundations/tooling, 08-implementation/code-review]

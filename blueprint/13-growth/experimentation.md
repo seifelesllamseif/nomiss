@@ -2,6 +2,7 @@
 title: Experimentation and feature flags
 version: 2
 changeability: easy
+when: [scale]
 ongoing: true
 depends_on: [12-analytics-feedback/event-tracking, 07-foundations/environments]
 feeds: [13-growth/iteration, 14-maintenance/technical-debt]

@@ -2,6 +2,7 @@
 title: Security testing
 version: 3
 changeability: moderate
+when: [users, critical]
 ongoing: true
 depends_on: [06-architecture/security-and-privacy, 06-architecture/authorization, 08-implementation/api, 08-implementation/auth]
 feeds: [08-implementation/api, 08-implementation/auth, 14-maintenance/security-patches]

@@ -11,6 +11,8 @@ pub struct Blueprint {
     pub planned: BTreeSet<String>,
     pub known_types: Option<Vec<String>>,
     pub known_features: Option<Vec<String>>,
+    /// What can be true of a project, such as `team`, each with what it means.
+    pub situations: Vec<(String, String)>,
 }
 
 impl Blueprint {
@@ -20,8 +22,12 @@ impl Blueprint {
         let types_file = dir.join("_types.md");
         let types_doc = types_file.exists().then(|| Document::load(&types_file));
         let known_types = types_doc.as_ref().map(|doc| doc.list("types"));
-        let known_features = types_doc.map(|doc| doc.list("features")).filter(|features| !features.is_empty());
-        Blueprint { dir: dir.to_path_buf(), steps: load_steps(dir), phases, planned, known_types, known_features }
+        let known_features = types_doc.as_ref().map(|doc| doc.list("features")).filter(|features| !features.is_empty());
+        let situations = types_doc.map(|doc| {
+            let means = |word: &str| doc.section("Situation").lines().find_map(|line| line.strip_prefix(&format!("- **{word}**: "))).unwrap_or(word).trim_end_matches('.').to_string();
+            doc.list("situations").into_iter().map(|word| { let means = means(&word); (word, means) }).collect()
+        }).unwrap_or_default();
+        Blueprint { dir: dir.to_path_buf(), steps: load_steps(dir), phases, planned, known_types, known_features, situations }
     }
 
     pub fn installed() -> Self {

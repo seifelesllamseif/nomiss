@@ -2,6 +2,7 @@
 title: Vision
 version: 1
 changeability: moderate
+when: [money, team]
 ongoing: false
 depends_on: [01-idea/problem, 01-idea/value-proposition, 02-discovery/user-needs]
 feeds: [03-product-definition/mvp, 03-product-definition/scope-boundaries, 06-architecture/technology-selection]

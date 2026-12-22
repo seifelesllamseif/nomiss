@@ -22,6 +22,7 @@ pub fn build(blueprint: &Blueprint, project: Option<&Project>) -> Value {
     data.insert("project".into(), project.and_then(about).unwrap_or(Value::Null));
     data.insert("summary".into(), report.as_ref().map_or(Value::Null, summary));
     data.insert("phases".into(), phases(blueprint, project, &steps).into());
+    data.insert("situations".into(), json!(blueprint.situations));
     data.insert("version".into(), env!("CARGO_PKG_VERSION").into());
     Value::Object(data)
 }
@@ -36,6 +37,7 @@ fn about(project: &Project) -> Option<Value> {
         "stage": number_json(if stage.is_nan() { 0.0 } else { stage }),
         "about": to_html(&re!(r"(?m)^# .*$").replace(&text, "")),
         "github": crate::helpers::git::github(&project.dir),
+        "situation": project.situation(),
     }))
 }
 
@@ -79,13 +81,13 @@ fn blueprint_phase(blueprint: &Blueprint, project: Option<&Project>, steps: &Ste
     let order: Vec<String> = listed.iter().cloned().chain(written).collect();
     let types = project.map(Project::types).unwrap_or_default();
     let features = project.and_then(Project::features);
-    let items: Vec<Value> = order.iter().cloned().chain(steps.own(name, &order))
+    let (waiting, items): (Vec<Value>, Vec<Value>) = order.iter().cloned().chain(steps.own(name, &order))
         .filter(|slug| {
             let id = format!("{name}/{slug}");
             steps.opened(&id).is_some() || applies(blueprint.step_meta(&id), &types, features.as_deref())
         })
         .map(|slug| steps.json(name, &slug))
-        .collect();
+        .partition(|step| !step["waits"].is_null());
     let kept_elsewhere = project.and_then(Project::product).filter(|_| phase.is("level", "product")).map(|product| format!("Kept in the product's map, {product}."));
     let skipped = project.filter(|p| p.is_skipped(name)).map(|p| body(&read(&p.map_dir().join(name).join("_phase.md"))).trim().to_string()).or(kept_elsewhere);
     json!({
@@ -95,5 +97,6 @@ fn blueprint_phase(blueprint: &Blueprint, project: Option<&Project>, steps: &Ste
         "skipped": skipped,
         "body": to_html(&body(&read(&blueprint.dir.join(name).join("_phase.md")))),
         "items": items,
+        "waiting": waiting,
     })
 }

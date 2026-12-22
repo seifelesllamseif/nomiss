@@ -109,6 +109,7 @@ export function App() {
   // The hand tool (or holding Space) only moves the canvas: a click picks the card and shows its connections, no dialog.
   const onStep = useCallback((id: string) => (viewport.hand ? select(id) : openStep(id, false)), [openStep, select])
   const onPhase = useCallback((id: string) => (viewport.hand ? select(id) : openStep(id)), [openStep, select])
+  const onWaiting = useCallback((id: string) => { select(id); setOpen({ kind: "phase", id, tab: "waiting" }) }, [select])
   const overview = () => setOpen({ kind: "overview" })
   const toggleMin = () => setMin((m) => !m)
   const flash = (t: string) => { setCopied(t); setTimeout(() => setCopied(""), 1200) }
@@ -178,7 +179,7 @@ export function App() {
   return (
     <div className="relative h-dvh overflow-hidden bg-muted text-sm dark:bg-background">
       <Canvas tool={tool} onBackground={() => select(null)}>
-        <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={onPhase} />
+        <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={onPhase} onWaiting={onWaiting} />
       </Canvas>
 
       <Sidebar min={min} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settingsRef={settingsRef} onSettings={() => setSettings(true)} onAddPhase={() => setAdding(true)} />
@@ -274,7 +275,7 @@ export function App() {
         open={open}
         onClose={() => setOpen(null)}
         onOpen={openStep}
-        onTab={(t) => setOpen((o) => (o?.kind === "step" ? { ...o, tab: t } : o))}
+        onTab={(t) => setOpen((o) => o && ({ ...o, tab: t } as Open))}
       />
 
       <Palette open={cmd} onClose={() => setCmd(false)} places={places} actions={actions} onStep={openStep} onPhase={openStep} />

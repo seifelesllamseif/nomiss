@@ -8,6 +8,7 @@ mod scope;
 pub use evidence::{has_evidence, on_branch};
 pub use next::Next;
 pub use report::Report;
+pub use scope::LOOK_BACK;
 
 use crate::helpers::fs::read;
 use crate::helpers::text::first_sentence;
@@ -15,7 +16,8 @@ use crate::model::document::body;
 use crate::model::step_file::tasks;
 use crate::model::value::leading_int;
 use crate::model::{Document, Value};
-use crate::store::{Blueprint, DESCRIBE_ME, Project, phase_of};
+use crate::scan::scan;
+use crate::store::{ASK, Blueprint, DESCRIBE_ME, Project, phase_of};
 use scope::Scope;
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -29,6 +31,7 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     let mut report = Report::default();
     let scope = Scope::new(blueprint, project, &mut report);
     check_head(blueprint, project, &mut report);
+    check_growth(project, &mut report);
     check_phase_files(blueprint, project, &mut report);
     check_unopened(&scope, &mut report);
     check_step_files(&scope, &mut report);
@@ -54,6 +57,7 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
         report.unreviewed = review::unreviewed(&project.dir, &decided);
     }
     let ids: BTreeSet<&String> = blueprint.planned.iter().chain(blueprint.steps.keys()).chain(project.steps.keys()).collect();
+    report.not_yet = scope.not_yet(ids.iter().copied());
     report.key = ids.into_iter().filter(|id| scope.counts(id) && is_key(blueprint, id, project.steps.get(*id))).cloned().collect();
     report.key.sort_by_key(|id| !hurts(blueprint, id));
     let Report { key, missed, behind, stale, changed, unreviewed, gaps, not_started, .. } = &mut report;
@@ -121,6 +125,9 @@ pub fn release(blueprint: &Blueprint, project: &Project) -> Report {
     for list in [&mut report.missed, &mut report.behind, &mut report.not_started] {
         list.retain(|id| !waiting.contains(id.as_str()));
     }
+    // A key step this project does not need yet is part of what the release goes out without.
+    let held = report.not_yet.iter().filter(|entry| is_key(blueprint, step_of(entry), None) && scope.reached(step_of(entry)));
+    report.set_aside.extend(held.map(|entry| entry.replacen('(', "(not yet: ", 1)));
     for name in project.phases.keys().filter(|name| project.is_skipped(name)) {
         report.set_aside.push(format!("{name} (phase skipped): {}", why(&body(&read(&project.map_dir().join(name).join("_phase.md"))))));
     }
@@ -186,17 +193,23 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
         report.invalid.push(format!("map/MAP.md: {problem}"));
         return;
     }
+    let unanswered = project.head.as_ref().is_some_and(|head| head.is("situation", ASK));
+    if unanswered {
+        report.gaps.push("MAP: not answered yet; run nomiss scan: it shows the types and features the code has, and has the questions for the user that set stage, situation and began".into());
+    }
     if read(&project.map_dir().join("MAP.md")).contains(DESCRIBE_ME) {
         report.gaps.push("MAP: still says \"What this project is\"; write what it is, who uses it, whether it is live".into());
     }
     if let Some(known) = &blueprint.known_types
         && project.head.is_some()
+        && !unanswered
         && project.types().is_empty()
     {
         report.gaps.push(format!("MAP: types is empty; list what it ships, any of: {}", known.join(", ")));
     }
     if let Some(known) = &blueprint.known_features
         && project.head.is_some()
+        && !unanswered
         && project.features().is_none()
     {
         report.gaps.push(format!("MAP: features is not set; list what the product does, any of: {}, or features: [] for none", known.join(", ")));
@@ -220,6 +233,26 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
                 report.gaps.push(format!("MAP: {list} names {}, which is not a step", &named[1]));
             }
         }
+    }
+}
+
+/// The project grew: the code shows something MAP.md does not list, so its steps are not asked for. `without` names
+/// what was looked at and is not so.
+fn check_growth(project: &Project, report: &mut Report) {
+    let types = Some(project.types()).filter(|types| !types.is_empty());
+    let (features, situation) = (project.features(), project.situation());
+    if types.is_none() && features.is_none() && situation.is_none() { return }
+    let (Some(found), Some(head)) = (scan(&project.dir), &project.head) else { return };
+    let without = head.list("without");
+    let mut ask = |key: &str, word: &str, shown_by: &str| if !without.iter().any(|w| w == word) {
+        report.gaps.push(format!("MAP: the code shows {word} ({shown_by}) and {key} does not list it; add it, so its steps count, or write without: [{word}] if it is not so"));
+    };
+    for (key, have, found) in [("types", types, &found.types), ("features", features, &found.features)] {
+        let Some(have) = have else { continue };
+        found.iter().filter(|f| !have.iter().any(|word| word == f.word)).for_each(|f| ask(key, f.word, &f.shown_by));
+    }
+    if found.people > 1 && situation.is_some_and(|now| !now.iter().any(|word| word == "team")) {
+        ask("situation", "team", &format!("{} people commit here", found.people));
     }
 }
 

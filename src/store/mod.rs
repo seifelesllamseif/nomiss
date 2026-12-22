@@ -2,7 +2,7 @@ pub mod blueprint;
 pub mod project;
 
 pub use blueprint::Blueprint;
-pub use project::{DESCRIBE_ME, Project};
+pub use project::{ASK, DESCRIBE_ME, Project};
 
 use crate::helpers::fs::{files, names};
 use crate::model::Document;

@@ -2,6 +2,7 @@
 title: Accessibility testing
 version: 1
 changeability: moderate
+when: [users]
 ongoing: true
 depends_on: [05-design/accessibility, 08-implementation/frontend]
 feeds: [08-implementation/frontend, 05-design/design-system]

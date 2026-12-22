@@ -2,6 +2,7 @@
 title: Database maintenance
 version: 1
 needs: [backend, accounts, payments, user-content, webhooks]
+when: [critical, scale]
 changeability: moderate
 ongoing: true
 depends_on: [06-architecture/database-design, 07-foundations/migrations, 11-production-operations/metrics]

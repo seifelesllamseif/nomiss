@@ -31,3 +31,19 @@ fn skip_and_unskip_own_their_own_file() {
     Action::Unskip { phase: "13-growth".into() }.apply(&map).unwrap();
     assert!(!file.exists());
 }
+
+#[test]
+fn a_situation_switch_changes_that_list_and_nothing_else() {
+    let turn = |head: &str, word: &str, on: bool| {
+        let dir = tree(&[("map/MAP.md", head)]);
+        Action::Situation { word: word.into(), on }.apply(&dir.join("map")).map(|_| fs::read_to_string(dir.join("map/MAP.md")).unwrap())
+    };
+    let head = "---\r\nstage: 8   # raise it\r\nsituation: [users]   # who uses it\r\nreview: all\r\n---\r\n\r\nsituation: [none] is only text here.\r\n";
+    let grown = head.replace("[users]", "[users, team]");
+    assert_eq!(turn(head, "team", true).unwrap(), grown);
+    assert_eq!(turn(&grown, "team", true).unwrap(), grown);
+    assert_eq!(turn(&grown, "team", false).unwrap(), head);
+    assert_eq!(turn("---\nsituation: ask   # answer\n---\n", "money", true).unwrap(), "---\nsituation: [money]   # answer\n---\n");
+    assert_eq!(turn("---\nsituation:\n---\n", "money", true).unwrap(), "---\nsituation:[money]\n---\n");
+    assert!(turn("---\nstage: 8\n---\n\nsituation: [users]\n", "team", true).is_err());
+}

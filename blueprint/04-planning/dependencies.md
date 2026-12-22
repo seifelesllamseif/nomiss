@@ -2,6 +2,7 @@
 title: Dependencies
 version: 1
 changeability: easy
+when: [money, client, team]
 ongoing: true
 depends_on: [04-planning/milestones, 04-planning/resources, 02-discovery/risks]
 feeds: [02-discovery/risks, 06-architecture/integrations, 08-implementation/payments, 10-deployment/release-checklist]

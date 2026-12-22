@@ -2,6 +2,7 @@
 title: Delivery agreement
 version: 1
 changeability: hard
+when: [client]
 ongoing: false
 depends_on: [04-planning/client-expectations, 04-planning/milestones, 04-planning/estimates, 04-planning/legal-and-compliance, 03-product-definition/acceptance-criteria]
 feeds: [09-quality/acceptance-testing, 10-deployment/accounts-and-access, 10-deployment/launch-approval, 14-maintenance/documentation]

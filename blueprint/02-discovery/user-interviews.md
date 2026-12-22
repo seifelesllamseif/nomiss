@@ -2,6 +2,7 @@
 title: User interviews
 version: 1
 changeability: easy
+when: [users, money]
 ongoing: true
 depends_on: [01-idea/target-audience, 01-idea/assumptions]
 feeds: [02-discovery/user-needs, 02-discovery/user-workflows, 03-product-definition/personas, 01-idea/assumptions]

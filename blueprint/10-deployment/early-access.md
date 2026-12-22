@@ -2,6 +2,7 @@
 title: Early access
 version: 1
 changeability: easy
+when: [public]
 ongoing: false
 depends_on: [10-deployment/release-pipeline, 08-implementation/feature-flags, 12-analytics-feedback/event-tracking]
 feeds: [10-deployment/launch-approval, 12-analytics-feedback/user-feedback]

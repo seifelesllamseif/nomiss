@@ -2,6 +2,7 @@
 title: Personas
 version: 1
 changeability: hard
+when: [users]
 ongoing: false
 depends_on: [01-idea/target-audience, 02-discovery/user-interviews, 02-discovery/user-needs]
 feeds: [03-product-definition/user-stories, 05-design/user-flows, 06-architecture/authorization, 06-architecture/database-design]

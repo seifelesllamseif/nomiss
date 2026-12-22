@@ -2,6 +2,7 @@
 title: Documentation upkeep
 version: 1
 changeability: easy
+when: [client, team]
 ongoing: true
 depends_on: [08-implementation/documentation, 07-foundations/dev-environment]
 feeds: [08-implementation/documentation, 07-foundations/dev-environment]

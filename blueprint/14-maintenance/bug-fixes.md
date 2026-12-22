@@ -2,6 +2,7 @@
 title: Bug fixes
 version: 1
 changeability: easy
+when: [users]
 ongoing: true
 depends_on: [09-quality/bug-triage, 12-analytics-feedback/bug-reports, 11-production-operations/error-tracking]
 feeds: [09-quality/regression-testing, 14-maintenance/technical-debt]

@@ -2,6 +2,7 @@
 title: Assumptions
 version: 1
 changeability: easy
+when: [money, client]
 ongoing: true
 depends_on: [01-idea/problem, 01-idea/value-proposition, 01-idea/initial-concept]
 feeds: [02-discovery/validation-experiments, 02-discovery/technical-feasibility, 02-discovery/risks, 02-discovery/unknowns]

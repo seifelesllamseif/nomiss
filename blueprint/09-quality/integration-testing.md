@@ -2,6 +2,7 @@
 title: Integration testing
 version: 1
 changeability: moderate
+when: [users, critical]
 ongoing: true
 depends_on: [07-foundations/local-services, 07-foundations/migrations, 08-implementation/database, 08-implementation/api]
 feeds: [08-implementation/backend, 08-implementation/api, 09-quality/regression-testing]

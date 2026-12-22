@@ -2,6 +2,7 @@
 title: AI answers and citations
 version: 1
 changeability: moderate
+when: [public]
 ongoing: true
 depends_on: [13-growth/acquisition, 08-implementation/frontend, 06-architecture/security-and-privacy]
 feeds: [12-analytics-feedback/funnels, 13-growth/conversion, 13-growth/agent-readiness]

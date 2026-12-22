@@ -2,6 +2,7 @@
 title: User workflows
 version: 1
 changeability: moderate
+when: [users, money]
 ongoing: false
 depends_on: [02-discovery/user-interviews, 02-discovery/user-needs]
 feeds: [03-product-definition/user-stories, 05-design/user-flows, 05-design/information-architecture, 06-architecture/database-design, 06-architecture/authorization]

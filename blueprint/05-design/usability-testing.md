@@ -2,6 +2,7 @@
 title: Usability testing
 version: 1
 changeability: easy
+when: [users, money]
 ongoing: true
 depends_on: [05-design/prototypes, 03-product-definition/personas, 05-design/user-flows]
 feeds: [05-design/user-flows, 05-design/ui-design, 12-analytics-feedback/user-feedback]

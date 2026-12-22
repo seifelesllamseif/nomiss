@@ -2,6 +2,7 @@
 title: Integrations
 version: 1
 changeability: moderate
+when: [users, critical]
 ongoing: true
 depends_on: [06-architecture/system-design]
 feeds: [08-implementation/integrations, 08-implementation/webhooks, 06-architecture/personal-data, 07-foundations/env-and-secrets, 11-production-operations/cost]

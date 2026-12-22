@@ -1,0 +1,229 @@
+//! What a codebase shows about its project: what it ships, what it does, and whether more than one person builds it.
+//! Every finding names the file that shows it, so whoever reads it can look before believing it.
+use crate::helpers::fs::read;
+use crate::helpers::git;
+use regex::{Regex, RegexBuilder};
+use serde_json::Value;
+use std::path::Path;
+use std::sync::LazyLock;
+
+pub struct Found {
+    pub word: &'static str,
+    /// The file, and what in it: `package.json: stripe`.
+    pub shown_by: String,
+}
+
+#[derive(Default)]
+pub struct Scan {
+    pub types: Vec<Found>,
+    pub features: Vec<Found>,
+    /// People with at least three, and a twentieth, of the last 200 commits: two or more is a team.
+    pub people: usize,
+}
+
+#[derive(Default)]
+struct Sign {
+    is_type: bool,
+    word: &'static str,
+    dependencies: Vec<&'static str>,
+    paths: Vec<&'static str>,
+    code: Vec<&'static str>,
+}
+
+/// Samples, tests, docs, built files and other people's code: not what the project itself does.
+const ASIDE: &str = r"(?i)(^|/)(\.[^/]+|node_modules|vendor|third_party|pods|examples?|samples?|fixtures|__tests__|__mocks__|tests?|e2e|specs?|docs?|dist|build|out|coverage|target|benchmarks?)/|\.(test|spec|stories)\.\w+$|_test\.\w+$|\.(generated|gen|min)\.\w+$";
+
+const SOURCE: [&str; 21] = ["*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs", "*.vue", "*.svelte", "*.astro", "*.html", "*.py", "*.rb", "*.php", "*.go", "*.rs", "*.java", "*.kt", "*.swift", "*.dart", "*.cs", "*.ex", "*.exs"];
+
+static SIGNS: LazyLock<Vec<Sign>> = LazyLock::new(|| {
+    let mut signs: Vec<Sign> = Vec::new();
+    for line in include_str!("signs.txt").lines() {
+        if let Some((kind, word)) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')).and_then(|l| l.split_once(' ')) {
+            signs.push(Sign { is_type: kind == "type", word, ..Sign::default() });
+        } else if let (Some((by, what)), Some(sign)) = (line.split_once(' '), signs.last_mut()) {
+            match by {
+                "dependency" => sign.dependencies.extend(what.split(' ')),
+                "path" => sign.paths.push(what),
+                _ => sign.code.push(what),
+            }
+        }
+    }
+    signs
+});
+
+impl Sign {
+    fn uses(&self, name: &str) -> bool {
+        self.dependencies.iter().any(|d| match (d.strip_prefix('*'), d.strip_suffix('*')) {
+            (Some(_), Some(_)) => name.contains(d.trim_matches('*')),
+            (None, Some(start)) => name.starts_with(start),
+            _ => *d == name,
+        })
+    }
+}
+
+/// The features the code can show. The rest of the blueprint's are for whoever reads the code.
+pub fn features() -> Vec<&'static str> {
+    SIGNS.iter().filter(|sign| !sign.is_type).map(|sign| sign.word).collect()
+}
+
+/// None outside git: its file list is what leaves out installed and generated code.
+pub fn scan(dir: &Path) -> Option<Scan> {
+    let list = git::output(dir, &["-c", "core.quotePath=false", "ls-files", "--cached", "--others", "--exclude-standard"])?;
+    let own: Vec<&str> = list.lines().filter(|file| !re!(ASIDE).is_match(file)).collect();
+    let mut out = Scan { people: people(dir), ..Scan::default() };
+    let mut names: Vec<(String, &str)> = Vec::new();
+    for file in &own {
+        let Some(pattern) = manifest(base(file)) else { continue };
+        let text = read(&dir.join(file));
+        let used = dependencies(base(file), pattern, &text);
+        for word in ships(file, &text, &used, &own) {
+            out.add(true, word, file.to_string());
+        }
+        names.extend(used.into_iter().map(|name| (name, *file)));
+    }
+    for sign in SIGNS.iter() {
+        let path = RegexBuilder::new(&sign.paths.join("|")).case_insensitive(true).build().ok().filter(|_| !sign.paths.is_empty());
+        let by_name = names.iter().find(|(name, _)| sign.uses(name)).map(|(name, file)| format!("{file}: {name}"));
+        if let Some(shown_by) = by_name.or_else(|| own.iter().find(|file| path.as_ref().is_some_and(|p| p.is_match(file))).map(|file| file.to_string())) {
+            out.add(sign.is_type, sign.word, shown_by);
+        }
+    }
+    in_code(dir, &mut out);
+    // A page library or a bare index.html is a site only when nothing else here would hold it, as an app or a game does.
+    if out.types.iter().all(|t| t.word == "service") {
+        let library = names.iter().find(|(name, _)| ["react-dom", "vue", "svelte", "@angular/core", "solid-js", "preact"].contains(&name.as_str())).map(|(name, file)| format!("{file}: {name}"));
+        let page = || own.iter().find(|file| re!(r"^((public|site|website|landing|src|web|www)/)?index\.html$").is_match(file)).map(|file| file.to_string());
+        if let Some(shown_by) = library.or_else(page) {
+            out.add(true, "web", shown_by);
+        }
+    }
+    Some(out)
+}
+
+impl Scan {
+    fn list(&mut self, is_type: bool) -> &mut Vec<Found> {
+        if is_type { &mut self.types } else { &mut self.features }
+    }
+
+    fn add(&mut self, is_type: bool, word: &'static str, shown_by: String) {
+        let list = self.list(is_type);
+        if !list.iter().any(|found| found.word == word) {
+            list.push(Found { word, shown_by });
+        }
+    }
+}
+
+/// One search of the source for the text of every sign not found yet.
+fn in_code(dir: &Path, out: &mut Scan) {
+    let left: Vec<&Sign> = SIGNS.iter().filter(|sign| !out.list(sign.is_type).iter().any(|found| found.word == sign.word)).collect();
+    let mut args = vec!["-c", "core.quotePath=false", "grep", "--untracked", "-IFo"];
+    args.extend(left.iter().flat_map(|sign| &sign.code).flat_map(|text| ["-e", text]));
+    args.push("--");
+    args.extend(SOURCE);
+    for line in git::output(dir, &args).unwrap_or_default().lines() {
+        let Some((file, text)) = line.split_once(':').filter(|(file, _)| !re!(ASIDE).is_match(file)) else { continue };
+        if let Some(sign) = left.iter().find(|sign| sign.code.contains(&text)) {
+            out.add(sign.is_type, sign.word, format!("{file}: {}", text.trim_matches(['(', '.'])));
+        }
+    }
+}
+
+/// One person under several names and addresses counts once: a shared one joins them, and so does the login in
+/// GitHub's private address (123+login@users.noreply.github.com). Bots and agents do not count.
+fn people(dir: &Path) -> usize {
+    let log = git::output(dir, &["log", "-200", "--no-merges", "--format=%aN%x00%aE", "--", "."]).unwrap_or_default().to_lowercase().replace(' ', "");
+    let mut groups: Vec<(Vec<&str>, usize)> = Vec::new();
+    for line in log.lines().filter(|line| !re!(r"\[bot\]|noreply@anthropic|cursoragent|copilot|github-actions").is_match(line)) {
+        let (name, address) = line.split_once('\0').unwrap_or((line, line));
+        let mut ids: Vec<&str> = match address.strip_suffix("@users.noreply.github.com") {
+            Some(private) => private.split('+').chain([name]).collect(),
+            None => vec![name, address],
+        };
+        let mut count = 1;
+        groups.retain(|(known, n)| {
+            let same = known.iter().any(|id| ids.contains(id));
+            if same {
+                ids.extend(known);
+                count += n;
+            }
+            !same
+        });
+        groups.push((ids, count));
+    }
+    let all: usize = groups.iter().map(|(_, count)| count).sum();
+    groups.iter().filter(|(_, count)| *count >= 3 && count * 20 >= all).count()
+}
+
+fn base(file: &str) -> &str {
+    file.rsplit('/').next().unwrap_or(file)
+}
+
+/// The first word of each line and of each quoted text.
+const PYTHON: &str = r#"(?m)(?:^\s*(?:-\s*)?|["'])([A-Za-z0-9][\w.-]*)"#;
+
+/// How a manifest writes the names it depends on; empty for JSON.
+fn manifest(base: &str) -> Option<&'static str> {
+    Some(match base {
+        "package.json" | "composer.json" | "manifest.json" => "",
+        "Cargo.toml" => r"(?m)^(?:\[[\w.-]*dependencies\.)?([\w-]+)(?:\.workspace)?\s*(?:=|\])",
+        "go.mod" => r"(?m)^\s*(?:require\s+)?([\w.-]+\.[\w.-]+/[\w./-]+)\s+v\S+$",
+        "Gemfile" => r#"(?m)^\s*gem\s+["']([^"']+)"#,
+        "pubspec.yaml" => r"(?m)^  ([a-z0-9_]+):",
+        "build.gradle" | "build.gradle.kts" | "libs.versions.toml" => r#"["']([\w.-]+:[\w.-]+)"#,
+        "pom.xml" => r"<artifactId>([^<]+)</artifactId>",
+        "mix.exs" => r"\{:(\w+),",
+        "Podfile" => r#"(?m)^\s*pod\s+["']([^"'/]+)"#,
+        "Package.swift" | "project.pbxproj" => r#"(?:url:|repositoryURL =)\s*"[^"]*/([\w.-]+?)(?:\.git)?""#,
+        "pyproject.toml" | "Pipfile" | "setup.py" | "setup.cfg" | "environment.yml" => PYTHON,
+        _ if base.starts_with("requirements") && base.ends_with(".txt") => PYTHON,
+        _ if base.ends_with(".csproj") || base.ends_with(".fsproj") => r#"(?:Include|Sdk)="([^"]+)""#,
+        _ => return None,
+    })
+}
+
+fn dependencies(base: &str, pattern: &str, text: &str) -> Vec<String> {
+    if pattern.is_empty() {
+        let json: Value = serde_json::from_str(text).unwrap_or_default();
+        // What a published package only develops with is for its own tests and samples.
+        let lists = if published(&json) { &["dependencies", "require"][..] } else { &["dependencies", "require", "devDependencies"] };
+        return lists.iter().filter_map(|key| json[*key].as_object()).flat_map(|list| list.keys()).map(|name| name.to_lowercase()).collect();
+    }
+    let text = if base == "libs.versions.toml" { &text.replace("\", name = \"", ":") } else { text };
+    Regex::new(pattern).map(|r| r.captures_iter(text).map(|c| c[1].to_lowercase()).collect()).unwrap_or_default()
+}
+
+fn published(json: &Value) -> bool {
+    json["private"] != true && !(json["files"].is_null() && json["publishConfig"].is_null())
+}
+
+/// What a manifest itself says the project ships.
+fn ships(file: &str, text: &str, used: &[String], own: &[&str]) -> Vec<&'static str> {
+    let has = |part: &str| text.contains(part);
+    // A program built on one of these is an app, a game or a server, not a command.
+    let command = || !SIGNS.iter().any(|sign| ["desktop", "game", "service", "embedded"].contains(&sign.word) && used.iter().any(|name| sign.uses(name)));
+    let folder = &file[..file.len() - base(file).len()];
+    match base(file) {
+        "package.json" => {
+            let json: Value = serde_json::from_str(text).unwrap_or_default();
+            match (!json["engines"]["vscode"].is_null(), published(&json), json["bin"].is_null()) {
+                (true, ..) => vec!["extension"],
+                (_, true, true) => vec!["library"],
+                (_, true, false) => vec!["cli"],
+                _ => vec![],
+            }
+        }
+        "composer.json" if has("\"type\": \"library\"") => vec!["library"],
+        "manifest.json" if has("\"manifest_version\"") => vec!["extension"],
+        "Cargo.toml" if has("[[bin]]") || own.contains(&format!("{folder}src/main.rs").as_str()) => if command() { vec!["cli"] } else { vec![] },
+        // crates.io takes no package without these two.
+        "Cargo.toml" if has("\nlicense") && has("\ndescription") && !has("publish = false") => vec!["library"],
+        "pyproject.toml" if has("[project.scripts]") || has("[tool.poetry.scripts]") => if command() { vec!["cli"] } else { vec![] },
+        "pyproject.toml" | "setup.py" if has("classifiers") => vec!["library"],
+        "Package.swift" if folder.is_empty() && !has(".executableTarget(") => vec!["library"],
+        // Flutter makes a macOS project whether or not the app ships there.
+        "project.pbxproj" if has("IPHONEOS_DEPLOYMENT_TARGET") => vec!["mobile"],
+        "project.pbxproj" if has("SDKROOT = macosx") && !folder.contains("macos/Runner.") => vec!["desktop"],
+        name if name.ends_with(".csproj") && (has("<UseWPF>true") || has("<UseWindowsForms>true")) => vec!["desktop"],
+        _ => vec![],
+    }
+}

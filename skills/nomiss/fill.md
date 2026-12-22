@@ -13,41 +13,52 @@ cannot.
    One product in several repositories (a frontend and a backend): each gets
    its own map, and the product-level phases (01 to 04) live in one of them.
    The others point there with `product: ../<that repo>` in `map/MAP.md`.
-2. Set `stage` in `map/MAP.md` to the furthest phase reached. Signals: deployed
-   to production → at least 10; real users → 11; analytics in place → 12. Code
-   being written, not live → 8. Only an idea → 1. One map per repository, at
-   its root, even in a monorepo: `stage` is the furthest phase any shipped part
-   has reached, and a part that is behind (the mobile app still in store
-   review) says so in each step's **Decision** ("web: done; iOS: in review").
-   Built for a client (the README, AGENTS.md or history says so)? The client
-   usually made the idea and discovery decisions. Make that one of the
-   questions: if they were the client's, skip 01-idea and 02-discovery
-   (`map/<phase>/_phase.md` with `status: skipped` and that reason). Product
-   definition and planning stay: scope, expectations and the delivery
-   agreement are yours.
-3. Set `types` in `map/MAP.md` to what the repository ships, every one that
-   applies: `types: [web, service]`, `types: [mobile, service]`,
-   `types: [library]`. The names are in the blueprint's `_types.md`. Read
-   them from the code: what the build produces, what gets deployed or
-   published. Steps meant for other types drop out of the check and the view.
-   When the project starts shipping something new (a mobile app next to the
-   site), add its type and say so. Set `features` the same way, to what the
-   product does (`features: [backend, accounts, email]`, `features: []` for
-   none), read from the code: server code or a database, sign-in, a payment
-   provider, a mail sender, calls to a model, content users publish for
-   others to see.
+2. Run `nomiss scan`. It lists what the code shows, each finding with the file
+   that shows it, and a few broad questions with their choices.
+   - Open each file it names and drop what is not so. Add what it did not see:
+     whether people publish content for others to see is always yours to judge.
+   - Ask its questions now, before any other and before writing a step, one at
+     a time in your tool's question prompt, with its words and its choices.
+     They are broad on purpose: the user answers from what they know, not from
+     a document. Leave out one the user has answered already. No question
+     prompt? Send them all as your reply and end your turn there: the answers
+     come in the next message. Never answer them yourself, unless you were told
+     that nobody will: then take what the code, the README and the history point
+     to, the wider answer when unsure, and say in the report which you took.
+3. Write the answers into the head of `map/MAP.md`:
+   - `stage`: the furthest phase reached. The first question gives it; what runs
+     can show more: deployed to production → at least 10, real users → 11,
+     analytics in place → 12. One map per repository, at its root, even in a
+     monorepo: it is the furthest phase any shipped part has reached, and a part
+     that is behind (the mobile app still in store review) says so in each
+     step's **Decision** ("web: done; iOS: in review").
+   - `types` and `features`: what the repository ships and does, as you found it.
+     `features: []` for none.
+   - `situation`: every word an answer set, `[]` when none did.
+   - `began`, for a project already under way: the stage, then every word of the
+     three lists, such as `began: [11, web, backend, users]`. Earlier phases
+     then ask only for their key steps, and for what the project grows into
+     later. Leave it out when the user wants the earlier phases on the map too.
+
+   `nomiss check` now counts the steps that fit. Those under NOT YET wait until
+   the project grows: write none of them.
+
+   Built for a client? They usually made the idea and discovery decisions. Ask;
+   if they did, skip 01-idea and 02-discovery (`map/<phase>/_phase.md` with
+   `status: skipped` and that reason). Product definition and planning stay:
+   scope, expectations and the delivery agreement are yours.
 4. Write the key steps first: `nomiss check --json` lists them under `key`, the
    most damaging to skip first (who can read what, secrets, backups, the way
    back from a bad release). Then walk the phases from 01 up to `stage` for the
    rest. Report to the live map as you go: run `nomiss working <phase>/<step> --as <your name>` before writing
    each step's file, in the loop too when a script writes them, so whoever
    has the map open sees where the fill is. A subagent uses its own name.
-   For each step in the phase's `nodes:`
-   list, use the phase's file in [phases/](phases/) to find the evidence, then
+   For each step of the phase that counts, use the phase's file in
+   [phases/](phases/) to find the evidence, then
    write the step's file (`map/<phase>/<step>.md`). Writing many at once from a
-   script? `nomiss data` lists every step that applies, in order, under
-   `phases[].items[]` with its `id`, `version` and `status`; leave out a phase
-   with `skipped` set. Each
+   script? `nomiss data` lists every step that counts, in order, under
+   `phases[].items[]` with its `id`, `version` and `status` (those that wait
+   are under `waiting`); leave out a phase with `skipped` set. Each
    file's `guidance` is that step's `version` from `nomiss data`, never a guess:
    a lower one shows as stale.
    - Found it in the code: the decision in one sentence, the files or commits
@@ -74,7 +85,7 @@ cannot.
      Leave it that way until it is really started or decided; that report is
      the point.
    - Cannot tell from the code: collect it as a question.
-5. Ask the collected questions, at most ten, those on key steps first, one at a time in
+5. Ask the collected questions, at most ten on top of the scan's, those on key steps first, one at a time in
    your tool's question prompt (choices the user clicks): say "Question 2 of
    7 (Discovery)", give the two to four likely answers the code points to as
    options, and let the user type their own. Each question asks one thing:
@@ -98,14 +109,17 @@ cannot.
 8. When every step is written, run `nomiss working --done --as <your name>`,
    then `nomiss check`, and report the result, then say where the map came
    from: the steps read from the code, the steps the user answered, and the
-   questions still open. Never write a guess as a decision. Many steps done
+   questions still open. Say in one line how many steps wait and what opens
+   them (NOT YET). Never write a guess as a decision. Many steps done
    on a first fill is a sign of thin proof: re-read their Holds lines, then
    have them reviewed (SKILL.md, "After").
 
-For a new idea with no code, walk phases 01 to 03 as an interview instead:
-one phase at a time, the questions from its file in [phases/](phases/), the answers
-written into the steps as you go. No one to answer (you are a
-subagent, or the run cannot ask)? Write each step of the phase anyway, as
+For a new idea with no code, ask the scan's questions the same way, before any
+step, and take `types` and `features` from what the user says it will be and do.
+With those answered, walk the steps of phases 01 to 03 that count as an
+interview: one phase at a time, the questions from its file in
+[phases/](phases/), the answers written into the steps as you go. No question
+prompt for these? Write each step of the phase anyway, as
 `in-progress` with its questions under **Tasks** (`- Ask the user: …`), so the
 map shows what waits on the user. Stop at the end of each phase and show what
 was recorded. If you can search the web, search existing-alternatives and

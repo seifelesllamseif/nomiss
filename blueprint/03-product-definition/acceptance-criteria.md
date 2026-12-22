@@ -2,6 +2,7 @@
 title: Acceptance criteria
 version: 2
 changeability: easy
+when: [client, team]
 ongoing: true
 depends_on: [03-product-definition/user-stories, 03-product-definition/functional-requirements, 03-product-definition/non-functional-requirements]
 feeds: [09-quality/acceptance-testing, 09-quality/e2e-testing, 09-quality/functional-testing]

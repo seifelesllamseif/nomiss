@@ -2,6 +2,7 @@
 title: Minimum viable product
 version: 1
 changeability: moderate
+when: [users, money]
 ongoing: false
 depends_on: [03-product-definition/vision, 03-product-definition/prioritization]
 feeds: [03-product-definition/scope-boundaries, 06-architecture/system-design, 10-deployment/launch-approval]

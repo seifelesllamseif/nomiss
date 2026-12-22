@@ -2,6 +2,7 @@
 title: Opportunity assessment
 version: 1
 changeability: easy
+when: [money, client]
 ongoing: false
 depends_on: [01-idea/problem, 01-idea/existing-alternatives, 01-idea/initial-feasibility]
 feeds: [02-discovery/user-interviews, 02-discovery/market-research, 03-product-definition/vision]

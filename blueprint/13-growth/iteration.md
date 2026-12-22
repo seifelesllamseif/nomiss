@@ -2,6 +2,7 @@
 title: Iteration
 version: 1
 changeability: easy
+when: [money, scale]
 ongoing: true
 depends_on: [12-analytics-feedback/feedback-triage, 12-analytics-feedback/funnels, 12-analytics-feedback/feature-adoption]
 feeds: [13-growth/roadmap, 03-product-definition/prioritization, 13-growth/experimentation]

@@ -2,6 +2,7 @@
 title: Unknowns
 version: 1
 changeability: easy
+when: [money, client, team]
 ongoing: true
 depends_on: [01-idea/assumptions, 02-discovery/risks]
 feeds: [03-product-definition/scope-boundaries, 06-architecture/decision-records]

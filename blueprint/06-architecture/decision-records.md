@@ -2,6 +2,7 @@
 title: Decision records
 version: 1
 changeability: easy
+when: [client, team]
 ongoing: true
 depends_on: [06-architecture/technology-selection, 06-architecture/architecture-pattern]
 feeds: [14-maintenance/architecture-evolution, 08-implementation/documentation]

@@ -2,6 +2,7 @@
 title: Tooling
 version: 1
 changeability: easy
+when: [team]
 ongoing: true
 depends_on: [07-foundations/conventions, 07-foundations/dev-environment]
 feeds: [07-foundations/ci-foundations, 08-implementation/documentation]

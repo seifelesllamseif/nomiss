@@ -2,6 +2,7 @@
 title: Architecture evolution
 version: 1
 changeability: hard
+when: [team, scale]
 ongoing: true
 depends_on: [06-architecture/decision-records, 13-growth/scaling, 14-maintenance/technical-debt]
 feeds: [06-architecture/decision-records, 14-maintenance/refactoring, 14-maintenance/migration-planning, 13-growth/roadmap]

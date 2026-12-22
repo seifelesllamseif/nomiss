@@ -2,6 +2,7 @@
 title: Everything that ships
 version: 1
 changeability: moderate
+when: [money, team, critical]
 ongoing: true
 depends_on: [06-architecture/architecture-pattern, 06-architecture/infrastructure]
 feeds: [06-architecture/infrastructure, 10-deployment/release-pipeline, 10-deployment/rollback, 11-production-operations/error-tracking]

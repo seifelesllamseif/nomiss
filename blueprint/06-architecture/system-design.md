@@ -2,6 +2,7 @@
 title: System design
 version: 2
 changeability: moderate
+when: [team, critical, scale]
 ongoing: true
 depends_on: [06-architecture/architecture-pattern, 02-discovery/user-workflows]
 feeds: [06-architecture/api-contracts, 06-architecture/integrations, 08-implementation/background-jobs, 10-deployment/deployables]

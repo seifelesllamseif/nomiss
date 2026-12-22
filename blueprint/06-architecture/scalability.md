@@ -2,6 +2,7 @@
 title: Scalability
 version: 2
 changeability: moderate
+when: [critical, scale]
 ongoing: false
 depends_on: [03-product-definition/non-functional-requirements, 06-architecture/infrastructure, 06-architecture/database-design]
 feeds: [13-growth/scaling, 09-quality/performance-testing, 11-production-operations/metrics]

@@ -4,6 +4,7 @@ version: 1
 changeability: moderate
 ongoing: true
 for: [extension]
+when: [users]
 depends_on: [03-product-definition/scope-boundaries, 06-architecture/system-design, 06-architecture/personal-data]
 feeds: [10-deployment/app-store, 10-deployment/legal-pages, 09-quality/security-testing, 06-architecture/personal-data]
 concerns: [security, privacy]

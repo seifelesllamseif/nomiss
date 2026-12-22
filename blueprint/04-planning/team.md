@@ -2,6 +2,7 @@
 title: Team
 version: 1
 changeability: moderate
+when: [team]
 ongoing: true
 depends_on: [04-planning/budget, 04-planning/milestones, 01-idea/opportunity-assessment]
 feeds: [04-planning/estimates, 08-implementation/code-review, 10-deployment/accounts-and-access, 11-production-operations/on-call]

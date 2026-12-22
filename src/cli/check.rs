@@ -1,4 +1,4 @@
-use crate::check::{Report, check, release, step_of};
+use crate::check::{LOOK_BACK, Report, check, release, step_of};
 use crate::store::{Blueprint, Project};
 use serde_json::{Map, Value, json};
 use std::io::Write;
@@ -18,6 +18,7 @@ pub fn run(dir: &Path, as_json: bool, before_release: bool) -> i32 {
         for (key, _, list) in sections(&report) {
             out.insert(key.into(), json!(list));
         }
+        out.insert("not_yet".into(), json!(report.not_yet));
         out.insert("key".into(), json!(report.key));
         let _ = writeln!(std::io::stdout().lock(), "{}", serde_json::to_string_pretty(&out).unwrap_or_default());
     } else {
@@ -30,6 +31,13 @@ pub fn run(dir: &Path, as_json: bool, before_release: bool) -> i32 {
                 let mark = |entry: &String| if marked && report.key.iter().any(|k| k == step_of(entry)) { format!("[key] {entry}") } else { entry.clone() };
                 println!("\n{label} ({})\n  {}", list.len(), list.iter().map(mark).collect::<Vec<_>>().join("\n  "));
             }
+        }
+        if !report.not_yet.is_empty() {
+            println!("\nNOT YET ({}): these fit the project but wait until it grows. Once one of these is true, add its word to situation in map/MAP.md\n  {}\n  (nomiss check --json lists each step)", report.not_yet.len(), openers(&blueprint, &report.not_yet).join("\n  "));
+        }
+        let has_line = project.head.as_ref().is_none_or(|head| head.get("situation").is_some());
+        if !has_line && !(report.missed.is_empty() && report.behind.is_empty()) {
+            println!("\nEVERY STEP COUNTS: map/MAP.md has no situation line. nomiss scan has a few questions for the user; from the answers, steps that do not fit yet wait until the project grows");
         }
         if report.is_clean() {
             println!("map is current");
@@ -51,6 +59,15 @@ pub fn staged(dir: &Path) -> i32 {
         eprintln!("nomiss: this commit changes files these done steps follow. Update each step in this commit: its Decision, or a line under Notes that it still holds.{then}\n  {}", steps.join("\n  "));
     }
     0
+}
+
+/// How many steps each word would open, one line per word. A step that waits for any of several is in each.
+fn openers(blueprint: &Blueprint, not_yet: &[String]) -> Vec<String> {
+    let waiting = |word: &str| not_yet.iter().filter_map(|entry| entry.split_once(" (")).filter(|(_, why)| why.trim_end_matches(')').split(", ").any(|w| w == word)).count();
+    let mut lines: Vec<(usize, String)> = blueprint.situations.iter().map(|(word, means)| (waiting(word), format!("{word}: {means}"))).collect();
+    lines.sort_by_key(|(n, _)| std::cmp::Reverse(*n));
+    lines.push((waiting(LOOK_BACK), "a look back: from phases the project had passed when this map began; lower the phase in began to go through them too".into()));
+    lines.into_iter().filter(|(n, _)| *n > 0).map(|(n, line)| format!("{n} wait for {line}")).collect()
 }
 
 /// One line per four phases, "06-architecture 20", instead of a line per step; --json still lists every step.

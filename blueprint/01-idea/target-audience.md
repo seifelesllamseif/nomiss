@@ -2,6 +2,7 @@
 title: Target audience
 version: 1
 changeability: hard
+when: [users]
 ongoing: false
 depends_on: [01-idea/problem]
 feeds: [02-discovery/user-interviews, 03-product-definition/personas, 05-design/accessibility, 06-architecture/personal-data, 08-implementation/localization]

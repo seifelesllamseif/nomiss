@@ -2,6 +2,7 @@
 title: Business metrics
 version: 1
 changeability: easy
+when: [money]
 ongoing: true
 depends_on: [12-analytics-feedback/event-tracking, 08-implementation/payments, 12-analytics-feedback/retention]
 feeds: [13-growth/roadmap, 13-growth/conversion, 11-production-operations/alerting]

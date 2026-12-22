@@ -2,6 +2,7 @@
 title: Release retrospective
 version: 1
 changeability: easy
+when: [client, team]
 ongoing: true
 depends_on: [10-deployment/release-checklist]
 feeds: [10-deployment/release-checklist, 10-deployment/release-pipeline, 11-production-operations/incident-response]

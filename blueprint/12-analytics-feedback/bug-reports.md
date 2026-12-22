@@ -2,6 +2,7 @@
 title: Bug reports
 version: 1
 changeability: easy
+when: [users]
 ongoing: true
 depends_on: [12-analytics-feedback/user-feedback, 11-production-operations/error-tracking]
 feeds: [09-quality/bug-triage, 09-quality/regression-testing, 12-analytics-feedback/feedback-triage]

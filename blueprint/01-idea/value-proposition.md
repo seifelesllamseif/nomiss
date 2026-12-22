@@ -2,6 +2,7 @@
 title: Value proposition
 version: 1
 changeability: moderate
+when: [public, money]
 ongoing: false
 depends_on: [01-idea/problem, 01-idea/target-audience, 01-idea/existing-alternatives]
 feeds: [01-idea/initial-concept, 03-product-definition/non-functional-requirements, 03-product-definition/mvp, 12-analytics-feedback/activation]

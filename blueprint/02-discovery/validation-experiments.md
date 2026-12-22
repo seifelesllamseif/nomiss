@@ -2,6 +2,7 @@
 title: Validation experiments
 version: 1
 changeability: easy
+when: [money]
 ongoing: false
 depends_on: [01-idea/assumptions, 01-idea/value-proposition]
 feeds: [01-idea/assumptions, 02-discovery/risks, 03-product-definition/mvp, 12-analytics-feedback/event-tracking]

@@ -34,6 +34,7 @@ the request without this skill, and do not mention nomiss or run `nomiss init`.
 3. **Status**: the user asks where things stand. Run `nomiss check --json`,
    then answer in three lines: the phase; what is missed, behind, stale or
    changed (steps under `key` by name, the rest as a count); and its `next`.
+   Steps under `not_yet` are not missing: they wait until the project grows.
    What waits on the user: `grep -rnE '(Ask|Confirm with) the user' map/`.
 4. **Release**: before a deploy or a launch, and before a merge to a branch
    that deploys by itself, run `nomiss check --release`. It asks for every key
@@ -143,8 +144,13 @@ After:
   belongs to in parentheses, and that step's **Decision** says the same. Wrap
   the few words that carry it in `==like this==`: the map highlights them. How
   agents should work belongs in AGENTS.md, not here.
-- Moved into a new phase (first deploy, launch, first users)? Raise `stage`
-  and say so.
+- The project grew? Write it into `map/MAP.md` and tell the user which steps
+  that opened: `stage` for a new phase (first deploy, launch), `situation` for
+  what became true (first users, strangers, money, a client, a second person on
+  it, many daily users; the words are in the blueprint's `_types.md`), `types`
+  and `features` for what it now ships and does. Never change `began`. When
+  check says the code shows something the map does not list, open the file it
+  names: add the word, or put it under `without` if it is not so.
 - Run `nomiss working --done --as <your name>`.
 - A commit that prints `nomiss:` lines changed the files of done steps without
   them: update those steps and commit them before you push. No `nomiss check
@@ -152,7 +158,8 @@ After:
 - Run the check again and report it, including what is still not started in
   the phases you touched.
 
-Never mark a step done, n/a or deferred to make the check pass.
+Never mark a step done, n/a or deferred, or take a word out of `situation`, to
+make the check pass.
 
 ## Choosing a tool or service
 

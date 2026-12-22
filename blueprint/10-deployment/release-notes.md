@@ -2,6 +2,7 @@
 title: Release notes and changelog
 version: 1
 changeability: easy
+when: [users]
 ongoing: true
 depends_on: [10-deployment/release-pipeline, 07-foundations/conventions]
 feeds: [12-analytics-feedback/support, 08-implementation/documentation, 14-maintenance/deprecation]

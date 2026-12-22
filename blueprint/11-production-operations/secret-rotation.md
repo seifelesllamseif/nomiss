@@ -2,6 +2,7 @@
 title: Secret rotation
 version: 1
 changeability: moderate
+when: [users, money, critical]
 ongoing: true
 depends_on: [10-deployment/production-secrets, 10-deployment/accounts-and-access]
 feeds: [10-deployment/production-secrets, 07-foundations/env-and-secrets, 11-production-operations/incident-response]

@@ -2,6 +2,7 @@
 title: Release integrity
 version: 1
 changeability: moderate
+when: [public, critical]
 ongoing: true
 depends_on: [10-deployment/release-pipeline, 07-foundations/ci-foundations, 10-deployment/production-secrets]
 feeds: [10-deployment/package-publishing, 14-maintenance/dependency-updates, 14-maintenance/security-patches]

@@ -3,7 +3,7 @@ import { STATUS, type Status } from "@/data"
 
 const ITEMS: [Status, string][] = [
   ["done", "Decided, with evidence"], ["in-progress", "Started, not finished"], ["missed", "Not opened, in a phase already reached"],
-  ["blocked", "Waiting on something else"], ["deferred", "Left for later, with a reason"], ["not-started", "Not started yet"], ["unwritten", "No guidance written yet"],
+  ["blocked", "Waiting on something else"], ["deferred", "Left for later, with a reason"], ["not-started", "Not started yet"], ["not-yet", "Waits until the project grows into it"], ["unwritten", "No guidance written yet"],
 ]
 
 export function StatusLegend() {
@@ -23,7 +23,7 @@ export function StatusLegend() {
         </div>
         <div className="flex items-start gap-2">
           <span aria-hidden className="hatched mt-0.5 size-4 shrink-0 rounded-sm border" />
-          <div><dt className="font-medium">Striped phase</dt><dd className="text-muted-foreground">Outside v1 of the blueprint</dd></div>
+          <div><dt className="font-medium">Striped phase</dt><dd className="text-muted-foreground">Skipped, or kept in another map</dd></div>
         </div>
         <div className="flex items-start gap-2">
           <svg aria-hidden className="mt-1.5 h-2 w-4 shrink-0 overflow-visible"><path d="M0 4H16" className="stroke-(--color-blue-500) stroke-2" /></svg>

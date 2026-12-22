@@ -27,6 +27,7 @@ key: true               # optional: skipping it hurts users, their data or the m
 ongoing: true           # set up once, then keeps running after it is "done"
 for: [web, mobile]      # optional: only for these project types
 needs: [accounts]       # optional: only when the product has one of these features
+when: [team, client]    # optional: waits until one of these is true of the project
 depends_on: [10-deployment/release-pipeline]
 feeds: [08-implementation/error-handling]   # where its findings send work back to
 concerns: [security, privacy]               # cross-cutting concerns it carries
@@ -90,6 +91,26 @@ only when the project has one of them, so a command-line tool with
 `features: []` never sees payments or email delivery, and a site served as
 static files never sees the database or backup steps. Until `features` is set every step
 applies, and `check` asks for it.
+
+`situation` says who uses it and what hangs on it: any of users, public, money,
+client, team, critical, scale (`blueprint/_types.md` says what each means). A
+step with `when:` waits until one of its words is true, so a map starts with
+the steps that fit now and the others open as the project grows: when a second
+person joins, `team` goes on the list, and branching and code review count from
+then on. `check` lists the waiting steps under **not yet**, the viewer in its
+Not yet tab, and they fail nothing. A step the project already opened counts
+whatever is true. `nomiss scan` reads the code and has the questions that set
+this line; `init` writes `situation: ask` until they are answered, and until
+then, or with no such line, every step counts.
+
+`began: [11, web, backend, users]` is for a project that was under way when its
+map began: the phase it was in, and the types, features and situation it had.
+Earlier phases then ask only for their key steps, and for the steps that fit
+only since the project grew. It stays as it was written; lower its phase to go
+through the earlier phases as well.
+
+`without: [payments]` answers a gap that asks about a type, a feature or a team
+the code seems to show and the project does not have.
 
 Under its description, `MAP.md` can hold two short lists that every task
 reads first:

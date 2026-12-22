@@ -2,6 +2,7 @@
 title: Local services
 version: 1
 needs: [backend, accounts, payments, user-content, webhooks]
+when: [users, team]
 changeability: easy
 ongoing: true
 depends_on: [07-foundations/dev-environment, 06-architecture/database-design]

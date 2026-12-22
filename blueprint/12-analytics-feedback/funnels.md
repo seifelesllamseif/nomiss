@@ -2,6 +2,7 @@
 title: Funnels
 version: 1
 changeability: easy
+when: [scale]
 ongoing: true
 depends_on: [12-analytics-feedback/event-tracking, 05-design/user-flows]
 feeds: [13-growth/conversion, 05-design/user-flows, 09-quality/bug-triage]

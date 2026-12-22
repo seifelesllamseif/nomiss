@@ -2,6 +2,7 @@
 title: Incident response
 version: 2
 changeability: easy
+when: [critical, scale]
 ongoing: true
 depends_on: [11-production-operations/alerting, 11-production-operations/on-call, 10-deployment/rollback]
 feeds: [06-architecture/system-design, 09-quality/regression-testing, 11-production-operations/security-incidents]

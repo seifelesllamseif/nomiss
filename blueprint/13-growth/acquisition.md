@@ -2,6 +2,7 @@
 title: Acquisition and discoverability
 version: 2
 changeability: moderate
+when: [public]
 ongoing: true
 depends_on: [08-implementation/frontend, 08-implementation/deep-links, 10-deployment/dns]
 feeds: [12-analytics-feedback/funnels, 13-growth/conversion, 13-growth/answer-engines]

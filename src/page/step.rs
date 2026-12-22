@@ -22,6 +22,7 @@ pub struct Steps<'a> {
     stale: BTreeMap<String, String>,
     changed: BTreeMap<String, String>,
     unreviewed: BTreeMap<String, String>,
+    waits: BTreeMap<String, Vec<String>>,
     gaps: BTreeMap<String, Vec<String>>,
     github: Option<String>,
     linked: Vec<(String, Project)>,
@@ -40,13 +41,14 @@ impl<'a> Steps<'a> {
         }).collect() };
         let changed = report.map(|r| after_id(&r.changed)).unwrap_or_default();
         let unreviewed = report.map(|r| after_id(&r.unreviewed)).unwrap_or_default();
+        let waits = report.iter().flat_map(|r| &r.not_yet).filter_map(|line| line.split_once(" (")).map(|(id, why)| (id.to_string(), why.trim_end_matches(')').split(", ").map(String::from).collect())).collect();
         let mut gaps: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for line in report.iter().flat_map(|r| &r.gaps) {
             let id = step_of(line);
             gaps.entry(id.to_string()).or_default().push(line.get(id.len() + 2..).unwrap_or("").to_string());
         }
         let github = project.and_then(|p| git::github(&p.dir));
-        Steps { blueprint, project, history, missed, stale, changed, unreviewed, gaps, github, linked }
+        Steps { blueprint, project, history, missed, stale, changed, unreviewed, waits, gaps, github, linked }
     }
 
     pub fn own(&self, phase: &str, listed: &[String]) -> Vec<String> {
@@ -93,6 +95,7 @@ impl<'a> Steps<'a> {
             "stale": self.stale.get(&id),
             "changed": self.changed.get(&id),
             "unreviewed": self.unreviewed.get(&id),
+            "waits": self.waits.get(&id),
             "gaps": self.gaps.get(&id).cloned().unwrap_or_default(),
             "tools": to_html(&self.blueprint.catalog(&id, &self.project.map(Project::types).unwrap_or_default()).join("\n")),
             "key": is_key(self.blueprint, &id, decided),

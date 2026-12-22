@@ -1,0 +1,88 @@
+mod common;
+
+use common::tree;
+use nomiss::scan::{Found, Scan, scan};
+use std::path::Path;
+use std::process::Command;
+
+fn git(dir: &Path, args: &[&str]) {
+    assert!(Command::new("git").arg("-C").arg(dir).args(args).output().unwrap().status.success(), "{args:?}");
+}
+
+fn read(files: &[(&str, &str)]) -> Scan {
+    let dir = tree(files);
+    git(&dir, &["init", "-q"]);
+    scan(&dir).unwrap()
+}
+
+fn words(list: &[Found]) -> Vec<String> {
+    list.iter().map(|found| format!("{}: {}", found.word, found.shown_by)).collect()
+}
+
+#[test]
+fn every_finding_names_the_file_that_shows_it() {
+    let shop = read(&[
+        ("package.json", r#"{"private": true, "bin": "x.js", "dependencies": {"next": "1", "@stripe/stripe-js": "1"}}"#),
+        ("app/api/orders/route.ts", "export const POST = 1"),
+        ("app/login.ts", "await client.auth.signUp({ email })"),
+        ("requirements.txt", "# tools\nopenai>=1\n"),
+    ]);
+    assert_eq!(words(&shop.types), ["web: package.json: next"]);
+    assert_eq!(words(&shop.features), ["backend: app/api/orders/route.ts", "accounts: app/login.ts", "payments: package.json: @stripe/stripe-js", "llm: requirements.txt: openai"]);
+}
+
+#[test]
+fn tests_samples_and_installed_code_are_not_the_project() {
+    let library = read(&[
+        (".gitignore", "node_modules\n"),
+        ("package.json", r#"{"files": ["lib"], "devDependencies": {"stripe": "1", "react-dom": "1"}}"#),
+        ("node_modules/x/package.json", r#"{"dependencies": {"electron": "1"}}"#),
+        ("examples/shop/package.json", r#"{"dependencies": {"next": "1", "resend": "1"}}"#),
+        ("lib/send.test.ts", "fetch('https://api.openai.com')"),
+        ("docs/index.html", "<p>"),
+    ]);
+    assert_eq!((words(&library.types), words(&library.features)), (vec!["library: package.json".to_string()], vec![]));
+}
+
+#[test]
+fn a_command_an_app_and_a_page_are_told_apart() {
+    let types = |files: &[(&str, &str)]| read(files).types.iter().map(|found| found.word).collect::<Vec<_>>();
+    assert_eq!(types(&[("Cargo.toml", "[package]\nname = \"x\"\n[dependencies]\nregex = \"1\"\n"), ("src/main.rs", "")]), ["cli"]);
+    assert_eq!(types(&[("Cargo.toml", "[package]\nname = \"x\"\n[dependencies]\naxum = \"1\"\n"), ("src/main.rs", "")]), ["service"]);
+    assert_eq!(types(&[("src-tauri/Cargo.toml", "[dependencies]\ntauri = \"2\"\n"), ("src-tauri/src/main.rs", ""), ("package.json", r#"{"dependencies": {"react-dom": "1"}}"#)]), ["desktop"]);
+    assert_eq!(types(&[("pubspec.yaml", "dependencies:\n  flutter:\n    sdk: flutter\n"), ("macos/Runner.xcodeproj/project.pbxproj", "SDKROOT = macosx;")]), ["mobile"]);
+    assert_eq!(types(&[("index.html", "<p>")]), ["web"]);
+    assert!(types(&[("notes.md", "Try stripe.")]).is_empty());
+}
+
+#[test]
+fn one_person_under_two_names_is_one_and_a_bot_is_none() {
+    let dir = tree(&[]);
+    git(&dir, &["init", "-q"]);
+    let commit = |name: &str, address: &str, times: usize| for _ in 0..times {
+        let file = dir.join("log.txt");
+        std::fs::write(&file, std::fs::read_to_string(&file).unwrap_or_default() + name).unwrap();
+        git(&dir, &["add", "."]);
+        git(&dir, &["-c", &format!("user.name={name}"), "-c", &format!("user.email={address}"), "commit", "-q", "-m", "x"]);
+    };
+    let people = || scan(&dir).unwrap().people;
+    commit("Sam Lee", "sam@home.test", 3);
+    commit("samlee", "sam@work.test", 2);
+    commit("Sam", "7+samlee@users.noreply.github.com", 3);
+    commit("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com", 4);
+    commit("Kim", "kim@home.test", 2);
+    assert_eq!(people(), 1);
+    commit("Kim", "kim@home.test", 1);
+    assert_eq!(people(), 2);
+}
+
+#[test]
+fn the_command_reads_the_code_then_asks_only_what_it_cannot_know() {
+    let dir = tree(&[("package.json", r#"{"private": true, "dependencies": {"next": "1"}}"#)]);
+    let out = || String::from_utf8(Command::new(env!("CARGO_BIN_EXE_nomiss")).arg("scan").arg(&dir).output().unwrap().stdout).unwrap();
+    let outside = out();
+    assert!(outside.contains("not in a git repository") && outside.contains("1. How far along is it?") && outside.contains("5. Who builds it?"), "{outside}");
+    git(&dir, &["init", "-q"]);
+    let text = out();
+    assert!(text.contains("web: package.json: next") && text.contains("types: [web]") && text.contains("features: []"), "{text}");
+}

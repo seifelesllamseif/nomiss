@@ -2,6 +2,7 @@
 title: Regression testing
 version: 1
 changeability: easy
+when: [users, critical]
 ongoing: true
 depends_on: [09-quality/unit-testing, 09-quality/integration-testing, 09-quality/e2e-testing]
 feeds: [10-deployment/release-pipeline, 09-quality/bug-triage]

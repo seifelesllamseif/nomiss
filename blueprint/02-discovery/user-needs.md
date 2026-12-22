@@ -2,6 +2,7 @@
 title: User needs
 version: 1
 changeability: moderate
+when: [users]
 ongoing: false
 depends_on: [01-idea/problem, 02-discovery/user-interviews, 02-discovery/market-research]
 feeds: [03-product-definition/functional-requirements, 03-product-definition/non-functional-requirements, 03-product-definition/mvp]

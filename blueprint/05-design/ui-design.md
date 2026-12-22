@@ -4,6 +4,7 @@ version: 2
 changeability: moderate
 ongoing: true
 for: [web, mobile, desktop, game, extension]
+when: [users]
 depends_on: [05-design/wireframes, 05-design/prototypes, 03-product-definition/non-functional-requirements]
 feeds: [05-design/design-system, 05-design/responsive-behavior, 08-implementation/frontend]
 concerns: [accessibility]

@@ -2,6 +2,7 @@
 title: Performance optimization
 version: 1
 changeability: easy
+when: [scale]
 ongoing: true
 depends_on: [11-production-operations/metrics, 09-quality/performance-testing]
 feeds: [08-implementation/frontend, 08-implementation/database, 06-architecture/scalability]

@@ -2,6 +2,7 @@
 stage: 10   # the furthest phase reached; raise it as the project moves
 types: [cli]   # what it ships, any of: web, mobile, desktop, service, library, cli, game, ml, embedded, extension
 features: []
+situation: [users, public]   # anyone can install it; one person builds it, and it earns nothing
 ---
 
 # nomiss

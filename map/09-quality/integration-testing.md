@@ -5,12 +5,13 @@ guidance: 1
 
 ## Decision
 
-Tests run the commands against map folders built on disk: init, check, actions, unpack, install.
+Tests run the commands against map folders and small git repositories built on disk: init, scan, check, actions, unpack, install.
 
 ## Evidence
 
 - tests/cli.rs
 - tests/init.rs
+- tests/scan.rs
 - tests/actions.rs
 - tests/unpack.rs
 - Holds: CI builds a fresh database from the migrations and runs the integration tests on every pull request. Checked: nomiss has no database or migrations (map/MAP.md `features: []`, no migrations folder), so the database half is vacuous; .github/workflows/ci.yml:6 triggers on pull_request and line 19 runs `cargo test --locked --no-fail-fast`, which runs tests/cli.rs, init.rs, actions.rs, unpack.rs and the rest on Linux, macOS and Windows.
@@ -19,4 +20,4 @@ Tests run the commands against map folders built on disk: init, check, actions, 
 
 ## Notes
 
-- Still holds after 0.2.26: tests/cli.rs adds `check_fails_on_unfinished_work_only_before_a_release`, run on map folders on disk like the rest.
+- Still holds after 0.2.26: tests/cli.rs adds `check_fails_on_unfinished_work_only_before_a_release`, run on map folders on disk like the rest, and tests/scan.rs runs the scan on small repositories, one per thing it has to tell apart.

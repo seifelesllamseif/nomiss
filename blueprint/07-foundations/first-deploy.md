@@ -2,6 +2,7 @@
 title: First deploy
 version: 1
 changeability: easy
+when: [users]
 ongoing: false
 depends_on: [07-foundations/repository, 07-foundations/ci-foundations, 07-foundations/environments, 06-architecture/infrastructure]
 feeds: [10-deployment/production-infrastructure, 10-deployment/dns, 10-deployment/tls, 10-deployment/accounts-and-access, 10-deployment/release-pipeline]

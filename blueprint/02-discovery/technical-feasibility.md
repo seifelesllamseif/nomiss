@@ -2,6 +2,7 @@
 title: Technical feasibility
 version: 1
 changeability: moderate
+when: [users, money, critical]
 ongoing: false
 depends_on: [01-idea/initial-feasibility, 01-idea/assumptions]
 feeds: [02-discovery/risks, 06-architecture/technology-selection, 06-architecture/integrations, 06-architecture/decision-records]

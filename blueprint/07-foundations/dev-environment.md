@@ -2,6 +2,7 @@
 title: Development environment
 version: 1
 changeability: easy
+when: [team]
 ongoing: true
 depends_on: [07-foundations/repository, 06-architecture/technology-selection]
 feeds: [07-foundations/environments, 07-foundations/local-services, 08-implementation/documentation]

@@ -6,6 +6,7 @@ The commands, the live page, what `check` reports, and the GitHub Action. Back t
 
 ```bash
 nomiss init       # map/MAP.md, a pointer line in AGENTS.md or CLAUDE.md, a commit hook
+nomiss scan       # what the code shows, and the questions that fit the map to the project
 nomiss serve      # the map on http://127.0.0.1:6420, live
 nomiss check      # what is missed, stale or missing evidence
 nomiss check --release   # before a release: unfinished key steps fail too
@@ -51,8 +52,13 @@ Every command finds the map by walking up from where it runs, and stops at the
 repository root: a worktree or submodule without its own map has none. A folder
 given as the last argument has to be the one that holds `map/`.
 
-Then ask your agent to fill the map ("fill the nomiss map"). The skill has
-it set `stage`, walk each phase up to it, find the evidence in the code
+Then ask your agent to fill the map ("fill the nomiss map"). The skill has it
+start with `nomiss scan`, which reads the code for what the project ships and
+does, names the file that shows each finding, and has a few broad questions for
+the agent to ask you: how far along it is, who uses it, what it is for, what a
+day down would cost. From your answers the map starts with the steps that fit.
+The rest are listed as **not yet**, with what each waits for, and open as the
+project grows. The agent then walks each phase, finds the evidence in the code
 (`skills/nomiss/phases/` says where to look for every step), and ask
 you only what the code cannot answer, one question at a time with likely
 answers to pick from. A step is done only where the code meets every one of
@@ -69,23 +75,36 @@ pointed AGENTS.md at the map
 the commit hook now runs nomiss: /Users/you/shop/.git/hooks/pre-commit
 linked the skill into /Users/you/.agents/skills
 linked the skill into /Users/you/.claude/skills
+next: ask your agent to fill the map. nomiss scan reads the code and has a few questions for you, so it starts with the steps that fit
 
 You:   Fill in the nomiss map for this project.
-Agent: Read the code and history, and wrote a step file for each step
-       through phase 11, each with its decision and evidence.
+Agent: The code shows a website with a database, sign-in, payments and email.
+       Who uses it, or will?
+You:   Anyone who finds it.
+       (three more like it: how far along it is, what it is for, what a day down costs)
+Agent: Read the code and history, and wrote a step file for each step that
+       fits, each with its decision and evidence.
        Two things the code cannot tell me:
        1. Can a signed-in user open someone else's order by changing its id?
        2. Is there a way back if a deploy breaks checkout?
 
 $ nomiss check
 MISSED: not opened, in a phase this project has already reached (1)
-  06-architecture/authorization
+  [key] 06-architecture/authorization
 
 BEHIND: still not started, in a phase this project has moved past. Start it. Defer it or mark it n/a only if that is the real decision, with the reason (1)
-  10-deployment/rollback
+  [key] 10-deployment/rollback
 
-NOT STARTED (34), per phase
-  12-analytics-feedback 11, 13-growth 11, 14-maintenance 12
+NOT STARTED (22), per phase
+  12-analytics-feedback 5, 13-growth 8, 14-maintenance 9
+  (nomiss check --json lists each step)
+
+NOT YET (107): these fit the project but wait until it grows. Once one of these is true, add its word to situation in map/MAP.md
+  21 wait for team: more than one person builds it
+  19 wait for scale: many people use it every day
+  16 wait for client: someone ordered it and has to accept it
+  9 wait for critical: a day down, or a day of lost data, does real harm
+  68 wait for a look back: from phases the project had passed when this map began; lower the phase in began to go through them too
   (nomiss check --json lists each step)
 
 NEXT: 06-architecture/authorization
@@ -97,7 +116,8 @@ nomiss map for shop: http://127.0.0.1:6420  (live)
 
 The online store shipped, and nobody had decided who may read which order, or how to
 undo a bad deploy. From then on, the agent opens the steps a task touches
-before it starts, and records what it decided when it is done.
+before it starts, and records what it decided when it is done. The day a second
+person joins, 21 more steps open, such as branching and code review.
 
 ## Seeing the map, live
 
@@ -121,6 +141,12 @@ A step file that changes with no agent reporting it still shows work on the
 map: as the one agent at work, if only one is, otherwise as "someone", until
 an agent reports done or two quiet minutes pass.
 Reports live in the system's temp folder, one file per project, never in git.
+
+Under each phase, a line such as "4 not yet" opens the steps that wait until the
+project grows. Click the project's name at the top left for its overview: the
+**Not yet** tab has a switch for each thing that can be true of the project,
+such as "More than one person builds it", with the steps that wait for it.
+Turning one on writes the word into `map/MAP.md`, and its steps join the map.
 
 The version at the bottom of the sidebar checks for a new release (a dot marks
 one) and updates the way nomiss was installed, then starts the new nomiss on
@@ -168,8 +194,9 @@ chosen before anyone writes "technology selection"): give it a file under
   deferred and n/a steps and skipped phases are settled. A step listed here is
   not repeated under missed or behind.
 - **set aside** (only with `--release`): what the release goes out without, for
-  whoever approves it: key steps deferred or n/a with the reason, skipped
-  phases, and a map nobody but its author has reviewed. It never fails.
+  whoever approves it: key steps deferred or n/a with the reason, key steps the
+  project does not need yet with what they wait for, skipped phases, and a map
+  nobody but its author has reviewed. It never fails.
 - **stale**: the blueprint's guidance changed since the step was decided
   (`guidance` < the step's `version`), not your code. Re-read it and update the
   step. A step not started yet is never stale.
@@ -189,7 +216,11 @@ chosen before anyone writes "technology selection"): give it a file under
   changed after its review (a merge that brings one in counts).
 - **gaps**:
   - `map/MAP.md` still holds what `init` wrote (the placeholder description,
-    empty `types`), or sets no `stage` or `features`.
+    `situation: ask`), or sets no `stage`, `types` or `features`.
+  - The code shows something `map/MAP.md` does not list: a payment library,
+    sign-in, an app next to the site, a second person who commits. The gap names
+    the file that shows it. Add the word, so its steps count, or write it under
+    `without` if it is not so. It asks only about lists the file sets.
   - A decided, blocked or in-progress step with no Decision. An in-progress one
     may say under Tasks what it waits on instead.
   - A done step with no evidence, or evidence that names no URL, commit, PR
@@ -205,7 +236,8 @@ chosen before anyone writes "technology selection"): give it a file under
     seen.
 - **invalid**: what check cannot trust: a file with no frontmatter or with merge
   conflict markers left in it, a status that is not one of the six, a `stage`
-  that is not a phase number, a type or feature nomiss does not know, and a
+  that is not a phase number, a `began` that does not say what was true then, a
+  type, feature or situation nomiss does not know, and a
   phase of your own without a `title:` or an `after:`, or a step outside any phase.
 - **unknown**: map files that match no step, written or planned (a typo, a
   renamed step, or a step from a newer nomiss).
@@ -217,10 +249,15 @@ chosen before anyone writes "technology selection"): give it a file under
 - **blocked** steps, which fail only `--release`, and **for the blueprint** notes waiting to be promoted.
 - **not started**: steps ahead of the stage, or in the current phase, counted
   per phase (`--json` lists each one).
+- **not yet**: steps that fit what the project ships and does, but wait until
+  something is true of it, counted by what they wait for (`--json` lists each
+  one). Add the word to `situation` in `map/MAP.md` once it is true and they
+  count. They fail nothing; `--release` lists the key ones under set aside. A
+  map with no `situation` line has none: every step counts, and `check` says so.
 
 Last comes **NEXT**: the one step to do now, and what to do with it. Invalid
-files come first, then an unfinished `map/MAP.md` (no description yet, or no
-`types`, which decide what counts), then (with `--release`) unfinished, then missed and behind, stale,
+files come first, then an unfinished `map/MAP.md` (its questions not answered, no
+description, or no `types`: these decide what counts), then (with `--release`) unfinished, then missed and behind, stale,
 changed, unreviewed, gaps, unknown, and only then the earliest step not started, key steps before
 others in each. A step whose `depends_on` names a
 step the project has not decided yet gives way to that step first. When the
@@ -248,9 +285,9 @@ repository, monorepos included.
 line has a Holds line naming a file, command, commit or link, that a different
 name wrote the Review, and that watched files have not moved since. It does not
 run the commands, read the links, or judge whether a Decision is right. An agent
-or person who writes false lines, sets `review: none`, a low `stage` or a
-skipped phase, gets a green check. `--release` narrows that: it ignores a low `stage`, and lists skipped
-phases, key steps put off and a map without reviews. Each of those is a line in git that a
+or person who writes false lines, sets `review: none`, a low `stage`, a narrow
+`situation` or a skipped phase, gets a green check. `--release` narrows that: it ignores a low `stage`, and lists skipped
+phases, key steps put off or not needed yet, and a map without reviews. Each of those is a line in git that a
 reviewer can see; read the map's diff in review like the code's.
 
 Why `review: all` is the default: in one test on a real project (26 steps, one
