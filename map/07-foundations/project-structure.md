@@ -10,3 +10,5 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 ## Evidence
 
 - CONTRIBUTING.md
+- Holds: Every top-level folder is either obvious from its name or described in the README, and none is dead. Checked: `git ls-files` top-level folders are .github, blueprint, catalog, docs, map, packaging, skills, src, tests, ui; README.md:19-24 describes the blueprint and project maps, README.md:91 links catalog/README.md, and the rest are plain names, also described in CONTRIBUTING.md "Code". Each is used: src/assets.rs embeds blueprint, catalog, skills and ui/dist/view.html, release.yml and action.yml run packaging/, ci.yml runs tests/, README.md links docs/.
+- Holds: Importing a server-only module into client code fails the build. Checked: vacuous: the client is ui/ (TypeScript built by Vite) and the server is Rust in src/; ui/ has no server-only module, and the page cannot import Rust.

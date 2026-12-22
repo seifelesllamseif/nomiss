@@ -13,3 +13,6 @@ Tests run the commands against map folders built on disk: init, check, actions, 
 - tests/init.rs
 - tests/actions.rs
 - tests/unpack.rs
+- Holds: CI builds a fresh database from the migrations and runs the integration tests on every pull request. Checked: nomiss has no database or migrations (map/MAP.md `features: []`, no migrations folder), so the database half is vacuous; .github/workflows/ci.yml:6 triggers on pull_request and line 19 runs `cargo test --locked --no-fail-fast`, which runs tests/cli.rs, init.rs, actions.rs, unpack.rs and the rest on Linux, macOS and Windows.
+- Holds: A test proves one user cannot reach another's data on every endpoint that takes an id. Checked: vacuous; nomiss has no accounts or users (map/MAP.md `features: []`), and its only server listens on 127.0.0.1 only (src/server/mod.rs:32-33) for the one person running it.
+- Holds: The tests' configuration names no production database or live key. Checked: there is no database; `grep -rn 'https\?://' tests/*.rs` finds only fixture strings; tests/common/mod.rs builds projects in temp folders; ci.yml's test job uses no secrets.

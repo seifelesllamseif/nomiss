@@ -1,11 +1,17 @@
 ---
-status: done
+status: in-progress
 guidance: 1
 ---
 
 ## Decision
 
 One static binary per platform (macOS, Linux, Windows; Intel and ARM where the OS has both); no telemetry; the live page listens on 127.0.0.1 only; a file nomiss edits keeps its encoding, line endings and every line it does not own, and one it cannot read is left alone. English only.
+
+## Tasks
+
+- Languages, accessibility level, performance, availability, supported devices, privacy obligations and scale each have a written target or "not required": languages (English only), devices (five targets, .github/workflows/release.yml:16-20) and privacy (SECURITY.md:29) are written; accessibility level for the page, performance and availability have no target, and scale only a deferral (map/06-architecture/scalability.md).
+- Every performance and availability target names how it is measured: no performance or availability target is written.
+- Each target is linked to the architecture decision or test that checks it: platforms link to .github/workflows/ci.yml and release.yml and file preservation to tests/init.rs:13 and :35, but 127.0.0.1-only and no telemetry are linked to no test or decision record.
 
 ## Evidence
 

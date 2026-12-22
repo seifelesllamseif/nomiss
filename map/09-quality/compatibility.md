@@ -1,5 +1,5 @@
 ---
-status: done
+status: in-progress
 guidance: 1
 ---
 
@@ -7,7 +7,15 @@ guidance: 1
 
 Five targets: macOS on ARM and Intel, Linux on x86_64 and ARM (musl, static), Windows x64. CI runs on Linux, macOS and Windows, and the installers are tested under PowerShell 5.1 and 7. The page needs a current browser.
 
+## Tasks
+
+- The main flows have been checked on the oldest supported OS, on each platform's forced browser engine, on a low-end device, and on a tablet if tablets are supported: no oldest supported OS version is named for any target, and no record exists of the CLI or the page being checked on one, on WebKit on iOS, on a low-end device or on a tablet (or that tablets are unsupported). CI runs only on the runners' latest images (ci.yml: ubuntu-latest, macos-latest, windows-latest).
+- Every newer CSS and script feature in use is supported by the oldest browser of each engine you support, or has a fallback: the support is "a current browser", with no oldest version per engine; ui/vite.config.ts sets no build target and no browserslist, and no check of the page's CSS (Tailwind 4) and script features against an oldest Safari, Chrome and Firefox is recorded.
+- Animations and scrolling stay smooth on each engine, on a real device: no record of the page's canvas, animations and scrolling being checked on Chromium, WebKit and Gecko on a real device.
+
 ## Evidence
 
 - .github/workflows/ci.yml
 - .github/workflows/release.yml
+- Holds: The support matrix exists and the build config matches it. Checked: the Decision's five targets match .github/workflows/release.yml:16-20 (aarch64/x86_64-apple-darwin, x86_64/aarch64-unknown-linux-musl, x86_64-pc-windows-msvc), packaging/npm/publish.sh:12-16, packaging/homebrew/formula.sh:18-34 and packaging/install.sh:13-18; ci.yml tests on Linux, macOS and Windows and installs under PowerShell 7 and 5.1 (lines 21-34).
+- Holds: Right-to-left layouts have been checked on each platform, if any locale needs them. Checked: vacuous; map/08-implementation/localization.md records English only for the CLI, viewer, blueprint and skill, so no locale needs right-to-left.

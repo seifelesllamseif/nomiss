@@ -3,7 +3,7 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
-## 0.2.23
+## 0.2.23 (2026-12-22)
 
 - **Done means proven, line by line.** A done step's Evidence now shows each of its blueprint step's Done when lines holding, one `- Holds: <the line>. Checked: <the file or command>` line each, and `nomiss check` reports a done step that has fewer, or a `- Fails:` line, as a gap. A file that exists, a server that starts or a mockup that renders is no longer enough. Maps whose done steps were marked on the old rule show these gaps until each step is checked, or set back to in-progress with the missing lines as Tasks.
 - **Filling a map no longer decides for you.** An agent filling a map marks a step done only where the code meets every Done when line. A decision it reads from docs, plans, reports or mockups stays in-progress with a task to confirm it with you, until you answer.

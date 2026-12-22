@@ -13,3 +13,5 @@ One crate, a library and a thin binary, split by area (cli, model, store, check,
 - CONTRIBUTING.md
 - src/lib.rs
 - src/assets.rs
+- Holds: The folder structure and the deployables list match the named pattern. Checked: Cargo.toml is one [package] with no workspace; src/main.rs is 3 lines calling `nomiss::cli::run`; src/lib.rs declares exactly the areas named (helpers, activity, assets, check, cli, install, model, page, server, store); src/assets.rs:11-22 builds in blueprint/, catalog/, skills/ and ui/dist/view.html. Every deployable in map/10-deployment/deployables.md ships that one binary: packaging/npm/nomiss/bin/nomiss.js only spawns it, action.yml installs it with packaging/install.sh, packaging/homebrew/formula.sh points at the release archives.
+- Holds: Anyone on the project can say which deployable a given feature runs in. Checked: there is one deployable; CONTRIBUTING.md "Code" maps every area, the page included (ui/ built into ui/dist/view.html, served by src/server), to its folder in it, and the PR check is the same binary run by action.yml.

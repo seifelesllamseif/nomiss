@@ -592,7 +592,7 @@ fn the_catalog_shows_the_tools_that_suit_the_project_and_next_points_at_them() {
     let report = run_check(&project, &root.join("blueprint"));
     let next = report.next(&blueprint).unwrap();
     assert_eq!(next.step, "09-quality/security-testing");
-    assert!(next.action.contains("offer the user the two or three tools in") && next.action.contains("catalog/09-quality/security-testing.md"), "{}", next.action);
+    assert!(next.action.contains("offer the user the two or three tools in") && next.action.contains(&blueprint.catalog_file("09-quality/security-testing").display().to_string()), "{}", next.action);
     std::fs::create_dir_all(project.join("map/09-quality")).unwrap();
     std::fs::write(project.join("map/09-quality/security-testing.md"), fm("status: in-progress\nguidance: 1", "## Decision\nx")).unwrap();
     let next = run_check(&project, &root.join("blueprint")).next(&blueprint).unwrap();
