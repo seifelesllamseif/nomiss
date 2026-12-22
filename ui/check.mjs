@@ -134,12 +134,15 @@ async function keyboard() {
   const { page } = await open("keyboard")
   for (let i = 0; i < 90; i++) {
     await page.keyboard.press("Tab")
-    const card = await page.evaluate(() => {
-      const e = document.activeElement, r = e.getBoundingClientRect(), look = getComputedStyle(e)
-      const clear = [[r.left + 4, r.top + 4], [r.right - 4, r.bottom - 4]].every(([x, y]) => e.contains(document.elementFromPoint(x, y)))
-      return { name: e.getAttribute("aria-label") ?? e.innerText, clear, ring: look.boxShadow !== "none" }
+    const look = () => page.evaluate(() => {
+      const e = document.activeElement, r = e.getBoundingClientRect()
+      const over = [[r.left + 4, r.top + 4], [r.right - 4, r.bottom - 4]].map(([x, y]) => document.elementFromPoint(x, y)).filter((o) => !e.contains(o)).map((o) => o?.outerHTML.slice(0, 80) ?? "outside")
+      return { name: e.getAttribute("aria-label") ?? e.innerText, over, at: [r.left, r.top, r.right, r.bottom].map(Math.round), ring: getComputedStyle(e).boxShadow !== "none" }
     })
-    assert.ok(card.clear && card.ring, `focus is hidden on ${JSON.stringify(card)}`)
+    // On a slow machine the map is still on its way there.
+    let card = await look()
+    for (let n = 0; n < 20 && (card.over.length || !card.ring); n++) { await sleep(100); card = await look() }
+    assert.ok(!card.over.length && card.ring, `focus is hidden on ${JSON.stringify(card)}`)
   }
   for (const name of ["Search", "Settings", "Add phase", "shop, project overview"]) await opened(page, name)
   await page.locator(CARD).focus()
@@ -349,9 +352,9 @@ async function choosing() {
   assert.match(await (await page.waitForFunction(() => window.paper)).jsonValue(), /Technology selection/)
 }
 
-/** The old and the new just after `el` was pressed: how much one sees of each. All goes at a tenth of its speed, or a slow machine sees only the end. */
+/** The old and the new just after `el` was pressed: how much one sees of each. All goes fifty times slower, or a slow machine sees only the end. */
 const between = async (cdp, el, next) => {
-  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.1 })
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.02 })
   const seen = await el.evaluate(async (el, next) => {
     el.click()
     await new Promise(requestAnimationFrame)

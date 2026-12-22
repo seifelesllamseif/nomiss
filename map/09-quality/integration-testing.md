@@ -46,3 +46,4 @@ Tests run the commands against map folders and small git repositories built on d
 - `tabbing` failed on GitHub's slower machine, where the fade was over before the first look; it now slows the page's animations ten times, waits for a panel to have opened, and passed with the processor slowed six times. `waiting` finds a phase that waits saying so, and `choosing` turns the legend off.
 - tests/server.rs takes a skip back, does it again, and finds a file changed since left alone; `undoing` in ui/check.mjs does it with the keys and the arrows.
 - tests/server.rs reads the history after the temp folder lost its reports; `undoing` in ui/check.mjs finds the page's and an agent's lines in it.
+- `keyboard` and `tabbing` failed on GitHub by looking too early or too late: the first now waits for the map to stop where the focus went, the second slows the page fifty times.
