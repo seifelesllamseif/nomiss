@@ -322,6 +322,41 @@ async function exporting() {
   assert.doesNotMatch(paper, /nomiss/i)
 }
 
+/** Wherever there are tabs, what was read fades out before the next one fades in. */
+async function tabbing() {
+  const { page } = await open("tabbing")
+  const fades = async (where) => {
+    const tabs = page.getByRole("tab"), many = await tabs.count()
+    assert.ok(many > 1, where)
+    for (let i = many - 1; i >= 0; i--) {
+      if (await tabs.nth(i).getAttribute("aria-selected") === "true") continue
+      const [was, next] = await tabs.nth(i).evaluate(async (tab) => {
+        tab.click()
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+        const old = document.querySelector(".leaving") ?? document.querySelector("[data-slot=tabs-content][hidden]")
+        const light = (e) => (e?.checkVisibility() ? Number(getComputedStyle(e).opacity) : 0)
+        return [light(old), light(document.querySelector("[data-slot=tabs-content]:not([hidden], .leaving *)"))]
+      })
+      assert.ok(was > 0 && next < 1, `${where}, tab ${i + 1}: the old at ${was}, the new at ${next}`)
+      await still(page)
+    }
+  }
+  await button(page, "Help").click()
+  await fades("help")
+  await page.keyboard.press("Escape")
+  await page.getByRole("tab").first().waitFor({ state: "detached" })
+  await page.locator(CARD).click()
+  await fades("a step")
+  const path = page.getByRole("navigation", { name: "Where you are" })
+  await path.getByRole("button", { name: /^08 / }).click()
+  await still(page)
+  await fades("a phase")
+  await path.getByRole("button", { name: /project overview/ }).click()
+  await still(page)
+  await fades("the overview")
+}
+
 /** What waits is a look away: a phase says which of its steps do, and those with nothing else can be hidden and stay so. */
 async function waiting() {
   const { page, dir } = await open("waiting", { reducedMotion: "reduce", bypassCSP: true })
@@ -463,7 +498,7 @@ async function fitting() {
   await page.getByText("as it is now").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, exporting, waiting, going, moving, dragging,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, exporting, waiting, tabbing, going, moving, dragging,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))

@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react"
 import { Check } from "lucide-react"
 import { Popover, PopoverContent } from "@/components/ui/popover"
 import { setPref, TONES, usePrefs, type Background, type Prefs, type Tone } from "@/prefs"
 import { setTheme, useTheme, type Mode } from "@/theme"
+import { Pill } from "@/pill"
 import { Tip } from "@/tip"
 import { cn } from "@/lib/utils"
 
@@ -35,14 +35,9 @@ function Tiles<T extends string>({ label, value, onChange, options }: { label: s
 }
 
 export function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: [T, string][] }) {
-  const row = useRef<HTMLDivElement>(null), [pill, setPill] = useState({ left: 0, width: 0 })
-  useLayoutEffect(() => {
-    const { offsetLeft, offsetWidth } = row.current!.querySelector<HTMLElement>("[aria-checked=true]")!
-    setPill({ left: offsetLeft, width: offsetWidth })
-  }, [value])
   return (
-    <div ref={row} role="radiogroup" aria-label={label} className="relative inline-flex rounded-full bg-muted p-0.5">
-      <span style={pill} className="absolute inset-y-0.5 rounded-full bg-background shadow-sm transition-[left,width] duration-300 ease-spring motion-reduce:transition-none dark:bg-input" />
+    <div role="radiogroup" aria-label={label} className="relative isolate inline-flex rounded-full bg-muted p-0.5">
+      <Pill className="rounded-full bg-background shadow-sm dark:bg-input" />
       {options.map(([v, name]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
           className={cn("relative rounded-full px-3 py-1 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", value === v && "text-foreground")}>

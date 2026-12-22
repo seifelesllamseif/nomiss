@@ -33,3 +33,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Menus were redrawn; nothing else moved.
 - The page takes in a change through `/data` and draws itself anew from it (`take` in ui/src/data.ts); it loads again only when another version of nomiss answers.
 - Hiding the phases that wait only changes what the page draws; the map's files and its exports keep every phase.
+- Tabs that fade and highlights that slide stay in the page.

@@ -240,6 +240,8 @@
 @media (prefers-reduced-motion: reduce) { .pulse, [data-move] .flow-line { animation: none; } }
 
 @layer base {
+  /* Tabs in one place: the one that goes stays while it fades. In this layer, where Tailwind's own rule for `hidden` wins over any class. */
+  .stacked > [hidden] { display: block !important; }
   button:not(:disabled), [role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="switch"], [role="checkbox"], [role="radio"], a[href], summary, label[for], select { cursor: pointer; }
   [aria-disabled="true"], button:disabled { cursor: not-allowed; }
   [data-hand] [data-hit] { cursor: inherit; }

@@ -1,9 +1,10 @@
+import { Star } from "lucide-react"
 import { StatusIcon } from "@/status"
 import { STATUS, type Status } from "@/data"
 
 const ITEMS: [Status, string][] = [
   ["done", "Decided, with evidence"], ["in-progress", "Started, not finished"], ["missed", "Not opened, in a phase already reached"],
-  ["blocked", "Waiting on something else"], ["deferred", "Left for later, with a reason"], ["not-started", ""], ["not-yet", "Waits until the project grows into it"], ["unwritten", ""],
+  ["blocked", "Waiting on something else"], ["deferred", "Left for later or not needed, with a reason"], ["not-started", "Nothing decided here so far"], ["not-yet", "Waits until the project grows into it"], ["unwritten", "Has a name, but no guidance"],
 ]
 
 export function StatusLegend() {
@@ -13,11 +14,11 @@ export function StatusLegend() {
         {ITEMS.map(([s, hint]) => (
           <div key={s} className="flex items-start gap-2">
             <StatusIcon status={s} className="mt-0.5" />
-            <div><dt className="font-medium">{STATUS[s]}</dt>{hint && <dd className="text-muted-foreground">{hint}</dd>}</div>
+            <div><dt className="font-medium">{STATUS[s]}</dt><dd className="text-muted-foreground">{hint}</dd></div>
           </div>
         ))}
         <div className="flex items-start gap-2">
-          <span aria-hidden className="mt-1.5 ms-1 me-1 size-1.5 shrink-0 rounded-full bg-primary" />
+          <Star aria-hidden className="mt-0.5 size-4 shrink-0 fill-current" />
           <div><dt className="font-medium">Key step</dt><dd className="text-muted-foreground">Skipping it hurts users, their data or the money</dd></div>
         </div>
         <div className="flex items-start gap-2">

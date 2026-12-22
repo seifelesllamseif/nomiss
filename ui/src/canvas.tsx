@@ -4,7 +4,7 @@ import { StartPill } from "@/run"
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
-import { Plus } from "lucide-react"
+import { Plus, Star } from "lucide-react"
 import { DATA, OPEN, idle, type Phase, type Step, P, STATUS, addStep, canWrite, derive, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
 import { TONES, setPref, usePrefs } from "@/prefs"
 import { flushSync } from "react-dom"
@@ -462,7 +462,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
                     {s.stack.length > 0 && <StackIcons names={s.stack} />}
                     {differs && <span className="mt-0.5 flex items-center gap-1 text-xs text-info"><StatusIcon status={now!} className="size-3" />{STATUS[now!]} now</span>}
                   </span>
-                  {s.key && <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />}
+                  {s.key && <Star aria-hidden className="mt-1 size-3 shrink-0 fill-current text-muted-foreground" />}
                 </button>
                 {canWrite && <StepAgents id={s.id} />}
                 {!version && !fits && <StartPill step={s} moved={() => viewport.moved} />}

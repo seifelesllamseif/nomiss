@@ -20,6 +20,7 @@ import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/compo
 import banner from "@/banner.webp"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Pill } from "@/pill"
 import { Tip } from "@/tip"
 import { fades, smooth, still } from "@/motion"
 import { cn, plural } from "@/lib/utils"
@@ -290,22 +291,24 @@ export function App() {
             {canFit && !fitting && <FitHint onOpen={() => setFitting(true)} />}
           </div>
         )}
-        <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1}>
+        <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1} className="relative isolate">
+          <Pill className="inset-y-0 rounded-lg bg-primary" />
           <Tip label="Move" keys={["V"]}>
-            <ToggleGroupItem value="move" aria-label="Move" className="data-pressed:bg-primary data-pressed:text-primary-foreground"><MousePointer2 /></ToggleGroupItem>
+            <ToggleGroupItem value="move" aria-label="Move" className="aria-pressed:bg-transparent data-pressed:text-primary-foreground"><MousePointer2 /></ToggleGroupItem>
           </Tip>
           <Tip label="Hand tool" keys={["H"]}>
-            <ToggleGroupItem value="hand" aria-label="Hand tool" className="max-[359px]:hidden data-pressed:bg-primary data-pressed:text-primary-foreground"><Hand /></ToggleGroupItem>
+            <ToggleGroupItem value="hand" aria-label="Hand tool" className="max-[359px]:hidden aria-pressed:bg-transparent data-pressed:text-primary-foreground"><Hand /></ToggleGroupItem>
           </Tip>
         </ToggleGroup>
         <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
         <GoButton />
         {canWrite && <StartButton quiet={fitting} />}
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-lg:hidden" />
-        <ToggleGroup value={[filter]} onValueChange={(v) => v[0] && setFilter(v[0] as Filter)} aria-label="Show" spacing={0} className="rounded-lg bg-muted p-0.5 max-lg:hidden">
+        <ToggleGroup value={[filter]} onValueChange={(v) => v[0] && setFilter(v[0] as Filter)} aria-label="Show" spacing={0} className="relative isolate rounded-lg bg-muted p-0.5 max-lg:hidden">
+          <Pill className="rounded-md bg-background shadow-xs dark:bg-input/50" />
           {([["all", "All steps", LayoutGrid], ["open", "Still open", CircleAlert], ["key", "Key steps", Star]] as const).map(([v, label, Icon]) => (
             <Tip key={v} label={label}>
-              <ToggleGroupItem value={v} aria-label={label} size="sm" className="rounded-md! text-muted-foreground data-pressed:bg-background data-pressed:text-foreground data-pressed:shadow-xs dark:data-pressed:bg-input/50">
+              <ToggleGroupItem value={v} aria-label={label} size="sm" className="rounded-md! text-muted-foreground aria-pressed:bg-transparent data-pressed:text-foreground">
                 <Icon />
               </ToggleGroupItem>
             </Tip>
@@ -671,7 +674,7 @@ function Version() {
 }
 
 const HELP_TAB = "h-full bg-transparent! data-active:border-transparent! data-active:shadow-none!"
-const HELP_PANEL = "px-1 pb-1 transition-[opacity,visibility] duration-200 ease-in-out not-[[hidden]]:delay-100 [&[hidden]]:invisible [&[hidden]]:block [&[hidden]]:opacity-0"
+const HELP_PANEL = "px-1 pb-1 transition-[opacity,visibility] duration-200 ease-in-out not-[[hidden]]:delay-150 [&[hidden]]:invisible [&[hidden]]:opacity-0"
 function Help() {
   const rows: [string, string[][]][] = [
     ["Search", [[MOD, "K"]]],
@@ -699,7 +702,7 @@ function Help() {
           <TabsIndicator className="rounded-md bg-background shadow-sm dark:bg-input/60" />
         </TabsList>
         {/* Both in one place, so the panel is as high for the one as for the other. */}
-        <div className="grid *:col-start-1 *:row-start-1">
+        <div className="stacked grid *:col-start-1 *:row-start-1">
         <TabsContent value="marks" keepMounted className={HELP_PANEL}><StatusLegend /></TabsContent>
         <TabsContent value="keys" keepMounted className={HELP_PANEL}>
         <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 text-[13px] [&_kbd]:h-5 [&_kbd]:min-w-5 [&_kbd]:text-[11px]">
