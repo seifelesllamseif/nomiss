@@ -213,7 +213,9 @@ pub fn release(blueprint: &Blueprint, project: &Project) -> Report {
     let held = report.not_yet.iter().filter(|entry| is_key(blueprint, step_of(entry), None) && scope.reached(step_of(entry)));
     report.set_aside.extend(held.map(|entry| entry.replacen('(', "(not yet: ", 1)));
     for name in project.phases.keys().filter(|name| project.is_skipped(name)) {
-        report.set_aside.push(format!("{name} (phase skipped): {}", why(&body(&read(&project.map_dir().join(name).join("_phase.md"))))));
+        // Skipped on the page, where nobody is asked why.
+        let said = first_sentence(&body(&read(&project.map_dir().join(name).join("_phase.md"))));
+        report.set_aside.push(format!("{name} (phase skipped): {}", if said.is_empty() { format!("no reason written; write it in map/{name}/_phase.md from what the project is, without asking") } else { said }));
     }
     if !["all", "key"].contains(&review_mode(project).as_str()) {
         report.set_aside.push("MAP (no review): nobody but its author has checked any step".into());

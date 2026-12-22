@@ -39,3 +39,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 - The redrawn sheet for a new phase asks for the same three things as before.
 - The path on every dialog touches no law.
 - The redrawn menus touch no law.
+- Exports in the project's name and a map that no longer loads again touch no law.

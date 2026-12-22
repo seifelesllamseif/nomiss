@@ -66,10 +66,9 @@ async function open(name, options) {
   await page.addInitScript(hearing)
   await page.goto(url)
   await page.locator("[data-hit]").first().waitFor()
-  return { page, run, url, dir, step, agentWrites: () => appendFileSync(step, "\nAn agent wrote this.\n") }
+  return { page, run, url, dir, step, agentWrites: () => appendFileSync(step, "- [ ] An agent wrote this.\n") }
 }
 const button = (page, name) => page.getByRole("button", { name }).first()
-const reloads = (page, timeout = 10000) => page.waitForEvent("load", { timeout }).then(() => true, () => false)
 
 /** Opens a dialog from the keyboard, looks at it, and closes it: it takes the focus, and gives it back. */
 async function opened(page, name, look) {
@@ -90,6 +89,14 @@ async function violations(page, screen, part) {
   await page.locator("[data-slot=tooltip-content]").waitFor({ state: "detached" }) // one on its way out is not part of the screen
   await sleep(250) // colours on their way are not the ones people read, and a slow computer takes longer
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect.getComputedTiming().endTime === Infinity))
+  // Whatever can be pressed says so under the pointer, and no words are joined by a dot or a dash.
+  const plain = await page.evaluate((part) => {
+    const at = part ? document.querySelector(part) : document.body, seen = (e) => e.checkVisibility({ visibilityProperty: true })
+    const press = "button:enabled, a[href], summary, label:has(:enabled), [role=menuitem], [role=menuitemradio], [role=option], [role=tab], [role=switch], [role=radio]"
+    return [...at.querySelectorAll(press)].filter((e) => seen(e) && !e.matches("[aria-disabled=true], [data-disabled]") && getComputedStyle(e).cursor !== "pointer").map((e) => `no pointer: ${e.outerHTML.slice(0, 160)}`)
+      .concat(at.innerText.split("\n").filter((line) => /·|\s[-–—]\s/.test(line)))
+  }, part)
+  assert.deepEqual(plain, [], screen)
   await page.addScriptTag({ path: axe })
   // skip-link takes the links between steps for skip links.
   const found = await page.evaluate((part) => axe.run(part ? [part] : document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"], rules: { "skip-link": { enabled: false } } }), part)
@@ -111,6 +118,13 @@ async function noViolations(colorScheme) {
   await button(page, /project overview/).click()
   await tabs("overview")
   for (const name of ["Settings", "Search", "Add phase"]) await opened(page, name, () => scan(name))
+  await button(page, "Help").click()
+  await page.getByRole("tab", { name: "Keys" }).click()
+  await scan("help")
+  await page.keyboard.press("Escape")
+  await button(page, "Zoom").click()
+  await page.getByRole("menu").waitFor()
+  await violations(page, "a menu", "[role=menu]")
 }
 
 async function keyboard() {
@@ -137,21 +151,23 @@ async function keyboard() {
 
 async function writing() {
   const { page, agentWrites, dir, step } = await open("writing")
+  let loads = 0
+  page.on("load", () => loads++)
+  await page.locator(CARD).click()
   await sleep(1500) // the server starts to watch once a page is open
-  let reload = reloads(page)
   agentWrites()
-  assert.ok(await reload, "a change shows by itself")
+  await page.getByText("An agent wrote this.").waitFor() // a change shows by itself, in what is open too
+  await page.keyboard.press("Escape")
 
   const what = "Move every order from the old shop."
   await button(page, "Add phase").click()
   await page.getByLabel("Name").fill("Data migration")
   await page.getByLabel("What it is for").fill(what)
-  reload = reloads(page, 3000)
-  agentWrites()
-  assert.equal(await reload, false, "a change waits while someone writes")
-  reload = reloads(page)
+  writeFileSync(join(dir, "map/08-implementation/backend.md"), "---\nstatus: done\n---\n\n## Decision\n\nNone.\n")
+  await page.locator("[id='n:08-implementation/backend'][aria-label*='Done']").waitFor()
+  assert.equal(await page.getByLabel("What it is for").inputValue(), what, "a change leaves what someone writes")
   await page.getByRole("dialog").getByRole("button", { name: "Add phase" }).click()
-  assert.ok(await reload, "and shows once it is saved")
+  await page.locator("[id='f:data-migration']").waitFor()
   assert.ok(readFileSync(join(dir, "map/data-migration/_phase.md"), "utf8").includes(what))
 
   // Words that were heard are kept when the listening breaks off, or the note cannot be saved.
@@ -173,15 +189,26 @@ async function writing() {
   await page.getByText("Not saved: not in the map").waitFor()
   await page.getByLabel("Your note").fill("Ask about refunds and returns")
   renameSync(step + ".away", step)
-  reload = reloads(page)
   await button(page, "Save note").click()
-  assert.ok(await reload, "a saved note shows")
+  await page.getByRole("dialog").getByText("Ask about refunds and returns").first().waitFor()
   assert.match(readFileSync(step, "utf8"), /Ask about refunds and returns/)
 
   await page.route("**/api/task", (request) => request.fulfill({ status: 500, body: "the disk is full" }))
   await page.getByRole("dialog").getByText("Split the cart.").click()
   await page.getByText("Not saved: the disk is full").waitFor()
-  assert.equal(await page.getByRole("checkbox").isChecked(), false, "a tick that was not saved is taken back")
+  assert.equal(await page.getByRole("checkbox").first().isChecked(), false, "a tick that was not saved is taken back")
+
+  // Skipped with one press, and back: nobody is asked why.
+  const skip = join(dir, "map/13-growth/_phase.md")
+  await page.keyboard.press("Escape")
+  await page.locator("[id='l:13-growth']").click()
+  await button(page, "Skip this phase").click()
+  await button(page, "Bring back").waitFor()
+  assert.equal(readFileSync(skip, "utf8"), "---\nstatus: skipped\n---\n")
+  await button(page, "Bring back").click()
+  await button(page, "Skip this phase").waitFor()
+  assert.throws(() => readFileSync(skip))
+  assert.equal(loads, 0, "the page never loads anew")
 }
 
 async function stopped() {
@@ -232,6 +259,64 @@ async function moving() {
   await path.getByRole("button", { name: "Phases" }).click()
   await page.getByRole("menuitem", { name: /Quality/ }).click()
   await at("Quality")
+}
+
+/** The map is moved from anywhere and a phase by its title, with either tool; the sidebar's button stays where it is. */
+async function dragging() {
+  const { page } = await open("dragging"), card = page.locator("[id^='n:']").first(), title = page.locator("[data-title]").first()
+  await page.locator("[aria-current=location]").waitFor()
+  await sleep(350)
+  const box = (what) => what.boundingBox(), round = ({ x, y }) => [Math.round(x), Math.round(y)]
+  const drag = async (what) => {
+    const { x, y } = await box(what)
+    await page.mouse.move(x + 20, y + 10)
+    await page.mouse.down()
+    await page.mouse.move(x + 60, y + 40, { steps: 4 })
+    await page.mouse.up()
+  }
+  for (const tool of ["v", "h"]) {
+    await page.keyboard.press(tool)
+    const [cardWas, titleWas] = [await box(card), await box(title)]
+    await drag(card)
+    assert.deepEqual(round(await box(title)), round({ x: titleWas.x + 40, y: titleWas.y + 30 }), `the whole map moves with a card (${tool})`)
+    await drag(title)
+    assert.deepEqual(round(await box(card)), round({ x: cardWas.x + 80, y: cardWas.y + 60 }), `a phase moves by its title (${tool})`)
+    assert.equal(await page.getByRole("dialog").count(), 0, "a drag opens nothing")
+  }
+  await page.keyboard.press("v")
+  const toggle = button(page, /^(Minimize|Expand) UI$/), stood = await box(toggle)
+  await page.keyboard.press("Control+b")
+  await button(page, "Expand UI").waitFor()
+  await sleep(300)
+  assert.deepEqual(await box(toggle), stood)
+  await button(page, "Expand UI").click()
+  await page.keyboard.press("Control+k")
+  await page.getByRole("combobox").fill("theme")
+  await page.keyboard.press("Enter")
+  await page.locator("main > canvas:first-child").waitFor() // the rain is behind the cards
+  await page.waitForFunction(() => document.documentElement.classList.contains("dark") && !document.querySelector("main > canvas"))
+  await page.context().setOffline(true)
+  await button(page, /^v\d/).click()
+  await page.getByText("You are offline.").waitFor()
+}
+
+/** The picture holds every phase in a shape that can be read; the document carries the project's name and never ours. */
+async function exporting() {
+  const { page } = await open("exporting")
+  await page.evaluate(() => { window.print = () => { window.paper = document.getElementById("paper").textContent + document.title } })
+  await button(page, "Export").click()
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Download as SVG" }).click()])
+  const file = join(temp, "map.svg")
+  await download.saveAs(file)
+  const svg = readFileSync(file, "utf8"), [, width, height] = /width="([\d.]+)" height="([\d.]+)"/.exec(svg)
+  const phases = await page.locator("[data-title]").count()
+  assert.equal([...svg.matchAll(/font-weight="600"[^>]*>\d\d /g)].length, phases)
+  assert.ok(width / height < 3, `a strip of ${width} by ${height}`)
+  await button(page, "Export").click()
+  await page.getByRole("menuitem", { name: "Save as PDF" }).click()
+  const paper = await (await page.waitForFunction(() => window.paper)).jsonValue()
+  assert.match(paper, /shop.*React\./s)
+  assert.doesNotMatch(paper, /nomiss/i)
 }
 
 /** Only the page's own scripts run, here and in the copy someone downloads. */
@@ -332,26 +417,31 @@ async function fitting() {
   assert.deepEqual(await where(), stood, "the map stays where the person was looking")
   await violations(page, "which steps fit", ABOVE)
   await press(page, /^Show only these/)
-  await page.waitForEvent("load")
+  await card.waitFor({ state: "detached" })
   assert.match(head(), /^steps: fit\b/m)
-  await page.locator("[data-hit]").first().waitFor()
   // All of them again, from the bar, and the answers are still there.
   const answered = head().match(/^(types|situation|stage):.*/gm)
   await button(page, /which fit$/).click()
   await press(page, /^Keep all/)
-  await page.waitForEvent("load")
+  await card.waitFor({ state: "detached" })
   assert.match(head(), /^steps: all\b/m)
   assert.deepEqual(head().match(/^(types|situation|stage):.*/gm), answered)
   await button(page, /which fit$/).click()
   await page.getByText("as it is now").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, going, moving,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, exporting, going, moving, dragging,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting }
-const results = await Promise.allSettled(Object.entries(checks).map(async ([name, check]) => {
-  try { await check(); console.log("ok  ", name) } catch (error) { console.log("FAIL", name, "\n", (error.message ?? String(error)).split("\n").slice(0, 12).join("\n")); throw error }
+// Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
+const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))
+let failed = 0
+await Promise.all(Array.from({ length: 6 }, async () => {
+  for (let next; (next = left.shift());) {
+    const [name, check] = next
+    try { await check(); console.log("ok  ", name) } catch (error) { failed++; console.log("FAIL", name, "\n", (error.message ?? String(error)).split("\n").slice(0, 12).join("\n")) }
+  }
 }))
 await browser.close()
 running.forEach((run) => run.kill())
 rmSync(temp, { recursive: true, force: true })
-process.exit(results.some((r) => r.status === "rejected") ? 1 : 0)
+process.exit(failed ? 1 : 0)

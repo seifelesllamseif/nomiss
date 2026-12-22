@@ -2,11 +2,13 @@ import { useMemo, useState } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { diffWords } from "diff"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { flower } from "@/flower"
+import { StatusIcon } from "@/status"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { CURRENT, DATA, P, STATUS, at, fedBy, neededBy, num, phaseById, phaseOf, statusAt, stepById, steps, versionsOf, type Snap, type Status, type Step } from "@/data"
+import { CURRENT, DATA, OPEN, P, STATUS, at, fedBy, neededBy, num, phaseById, phaseOf, statusAt, stepById, steps, versionsOf, sentMap, type Phase, type Snap, type Status, type Step } from "@/data"
 
 type Format = "pdf" | "image" | "both"
 
@@ -18,8 +20,13 @@ const scopeName = (scope: string) => {
   const ph = phaseById.get(scope)!
   return `${num(ph.num)} ${ph.title}`
 }
+const brand = () => P?.name ?? "Blueprint"
+const open = (s: Step, v: Snap) => OPEN.has(statusAt(s, v)) || statusAt(s, v) === "unwritten"
+const settledText = (phases: Phase[], v: Snap) => { const all = phases.flatMap((ph) => ph.items); return `${all.filter((s) => !open(s, v)).length} of ${all.length} settled` }
+const countText = (ph: Phase, v: Snap) =>
+  ph.skipped != null ? "Skipped" : !P ? `${ph.items.length} steps` : ph.items.length || !ph.waiting?.length ? settledText([ph], v) : "Not yet"
 const when = (v: Snap) => (v.date ? new Date(v.date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "")
-const label = (v: Snap) => (v.rev ? `${when(v)} · ${v.subject}` : "Current")
+const label = (v: Snap) => (v.rev ? `${when(v)} / ${v.subject}` : "Current")
 
 const body = (text: string) => text.replace(/^---\n[\s\S]*?\n---\n/, "").trim()
 
@@ -34,7 +41,7 @@ let C = PAPER
 const pageDark = () => document.documentElement.classList.contains("dark")
 const TONE: Record<Status, string> = {
   done: "#16a34a", "in-progress": "#2563eb", missed: "#d97706", blocked: "#dc2626",
-  deferred: "#a3a3a3", "n/a": "#a3a3a3", "not-started": "#a3a3a3", "not-yet": "#d4d4d4", unwritten: "#d4d4d4",
+  deferred: "#a3a3a3", "n/a": "#d4d4d4", "not-started": "#a3a3a3", "not-yet": "#d4d4d4", unwritten: "#d4d4d4",
 }
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
@@ -47,15 +54,25 @@ function lines(t: string, max: number) {
 }
 const W = 220, GAP = 48, ROW = 8, FONT = `font-family="system-ui, -apple-system, Segoe UI, sans-serif"`
 
+let drawn: Record<string, string> | undefined
+/** The map's own status icons, as plain SVG. */
+const icons = () => drawn ??= Object.fromEntries((Object.keys(STATUS) as Status[]).map((s) => {
+  const at = document.createElement("div"), root = createRoot(at)
+  flushSync(() => root.render(<StatusIcon status={s} />))
+  const svg = at.innerHTML.replace(/ (class|width|height|aria-hidden)="[^"]*"/g, "").replace("<svg", `<svg width="16" height="16" color="${TONE[s]}"`)
+  root.unmount()
+  return [s, s === "in-progress" ? svg.replace("<path", '<path fill="currentColor"') : svg]
+}))
+const mark = (x: number, y: number, s: Status) => icons()[s].replace("<svg", `<svg x="${x}" y="${y}"`)
+
 type Box = { id: string; x: number; y: number; h: number }
 function box(s: Step, x: number, y: number, status: Status, changed: boolean): [string, Box] {
   const ls = lines(s.title, 30)
   const h = ls.length === 1 ? 30 : 46
-  const filled = !["not-started", "not-yet", "unwritten", "deferred", "n/a"].includes(status)
-  const text = ls.map((l, i) => `<text x="${x + 28}" y="${y + 19 + i * 16}" font-size="12" fill="${C.ink}">${esc(l)}</text>`).join("")
+  const text = ls.map((l, i) => `<text x="${x + 32}" y="${y + 19 + i * 16}" font-size="12" fill="${C.ink}">${esc(l)}</text>`).join("")
   return [
     `<rect x="${x}" y="${y}" width="${W}" height="${h}" rx="6" fill="${C.card}" stroke="${changed ? "#2563eb" : C.box}" stroke-width="${changed ? 2 : 1}"/>` +
-      `<circle cx="${x + 14}" cy="${y + 15}" r="4.5" fill="${filled ? TONE[status] : C.card}" stroke="${TONE[status]}" stroke-width="1.5"${status === "unwritten" ? ` stroke-dasharray="2 2"` : ""}/>` + text,
+      mark(x + 8, y + 7, status) + text,
     { id: s.id, x, y, h },
   ]
 }
@@ -64,15 +81,15 @@ function heading(t: string, x: number, y: number, sub: string) {
   return ls.map((l, i) => `<text x="${x}" y="${y + i * 16}" font-size="13" font-weight="600" fill="${C.ink}">${esc(l)}</text>`).join("") +
     `<text x="${x}" y="${y + ls.length * 16 + 2}" font-size="11" fill="${C.muted}">${esc(sub)}</text>`
 }
-function legend(used: Set<Status>, y: number, extra: string[]) {
+function legend(used: Set<Status>, y: number, extra: string[]): [string, number] {
   let x = 0, out = ""
   for (const s of Object.keys(STATUS) as Status[]) {
     if (!used.has(s)) continue
-    out += `<circle cx="${x + 5}" cy="${y - 4}" r="4.5" fill="${TONE[s]}"/><text x="${x + 15}" y="${y}" font-size="11" fill="${C.muted}">${STATUS[s]}</text>`
-    x += 24 + STATUS[s].length * 6.5
+    out += mark(x, y - 12, s) + `<text x="${x + 22}" y="${y}" font-size="11" fill="${C.muted}">${STATUS[s]}</text>`
+    x += 40 + STATUS[s].length * 6
   }
   for (const e of extra) { out += `<text x="${x}" y="${y}" font-size="11" fill="${C.muted}">${esc(e)}</text>`; x += 24 + e.length * 6.2 }
-  return out
+  return [out, x]
 }
 
 export function graphSvg(scope: string, v: Snap, changed: Set<string> | null, dark = false) {
@@ -107,19 +124,33 @@ export function graphSvg(scope: string, v: Snap, changed: Set<string> | null, da
   } else {
 
     const phases = scope ? [phaseById.get(scope)!] : DATA.phases
+    // The whole map in two rows, as on the page: in one it is a strip nobody can read without zooming in on a phase.
+    const across = phases.length > 7 ? Math.ceil(phases.length / 2) : phases.length
+    let top = 0
+    if (!scope) {
+      out += `<text x="0" y="22" font-size="26" font-weight="600" fill="${C.ink}">${esc(brand())}</text>`
+      if (P) out += `<text x="0" y="46" font-size="14" fill="${C.muted}">${settledText(phases, v)}</text>`
+      top = height = 84
+    }
     phases.forEach((ph, i) => {
-      const x = i * (W + GAP)
-      const n = ph.items.filter((s) => !["not-started", "in-progress", "missed", "blocked", "unwritten"].includes(statusAt(s, v))).length
-      out += heading(`${num(ph.num)} ${ph.title}`, x, 14, ph.skipped != null ? "Skipped" : P ? `${n} of ${ph.items.length} settled` : `${ph.items.length} steps`)
-      let y = 64
+      const x = (i % across) * (W + GAP), later = ph.skipped == null ? ph.waiting?.length ?? 0 : 0
+      if (i && i % across === 0) top = height + 40
+      out += heading(`${num(ph.num)} ${ph.title}`, x, top + 14, countText(ph, v))
+      let y = top + 64
       for (const s of ph.items) { const [svg, b] = box(s, x, y, st(s), !!changed?.has(s.id)); out += svg; y += b.h + ROW }
+      if (later) {
+        out += `<rect x="${x}" y="${y}" width="${W}" height="30" rx="6" fill="none" stroke="${C.line}" stroke-dasharray="4 4"/><text x="${x + 14}" y="${y + 19}" font-size="12" fill="${C.muted}">${later} not yet</text>`
+        y += 30 + ROW
+      }
       height = Math.max(height, y)
-      if (i) out += `<path d="M${x - GAP + 8} 10 H${x - 10}" stroke="${C.line}" stroke-width="1.5" marker-end="url(#a)"/>`
+      if (i % across) out += `<path d="M${x - GAP + 8} ${top + 10} H${x - 10}" stroke="${C.line}" stroke-width="1.5" marker-end="url(#a)"/>`
     })
-    width = phases.length * (W + GAP) - GAP
+    width = across * (W + GAP) - GAP
   }
   height += 24
-  out += legend(used, height, extra)
+  const [key, keyWidth] = legend(used, height, extra)
+  out += key
+  width = Math.max(width, keyWidth)
   height += 10
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 ${width + 40} ${height + 40}" width="${width + 40}" height="${height + 40}" ${FONT}>` +
     `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${C.line}"/></marker></defs>` +
@@ -174,57 +205,98 @@ const scopeKind = (scope: string) => {
 }
 export { scopeKind }
 
+const clean = (t: string) => t.replace(/\s*\n\s*/g, " ").split(/(\*\*.+?\*\*|==.+?==|`[^`]+`)/).map((x, i) =>
+  x.startsWith("`") ? <code key={i}>{x.slice(1, -1)}</code> : i % 2 ? <b key={i}>{x.slice(2, -2)}</b> : x.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\b\d\d-[a-z-]+\/[a-z0-9-]+\b/g, (id) => stepById.get(id)?.title ?? id))
+
 function Md({ text }: { text: string }) {
   const blocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)
-  const clean = (t: string) => t.replace(/\*\*|`/g, "")
   return (
     <>
       {blocks.map((b, i) => {
-        if (b.startsWith("## ")) return <h4 key={i}>{b.slice(3)}</h4>
-        if (b.startsWith("<!--")) return null
+        if (/^\|.*\|\n\|[-:| ]+\|/.test(b)) {
+          const [head, , ...rows] = b.split("\n").map((l) => l.replace(/^\||\|\s*$/g, "").split("|"))
+          return <table key={i}><thead><tr>{head.map((c, j) => <th key={j}>{clean(c)}</th>)}</tr></thead><tbody>{rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}>{clean(c)}</td>)}</tr>)}</tbody></table>
+        }
         if (/^[-*] |^\d+\. /.test(b))
-          return <ul key={i}>{b.split(/\n(?=[-*] |\d+\. )/).map((l, j) => <li key={j}>{clean(l.replace(/^[-*] |^\d+\. /, "").replace(/\s*\n\s*/g, " "))}</li>)}</ul>
-        return <p key={i}>{clean(b.replace(/\s*\n\s*/g, " "))}</p>
+          return <ul key={i}>{b.split(/\n(?=[-*] |\d+\. )/).map((l, j) => {
+            const [, tick, line] = /^(?:[-*]|\d+\.) (?:\[([ xX])\] )?([\s\S]*)$/.exec(l)!
+            return <li key={j} data-tick={tick && (tick === " " ? "open" : "done")}>{clean(line)}</li>
+          })}</ul>
+        return <p key={i}>{clean(b.replace(/^#+ /, ""))}</p>
       })}
     </>
   )
 }
 
+/** A step's text as the page has it: what each part is called, and what it says. Parts with nothing in them are left out. */
+const parts = (text: string) => text.replace(/<!--[\s\S]*?-->/g, "").split(/^## /m).slice(1)
+  .map((t) => [t.split("\n", 1)[0].trim(), t.slice(t.indexOf("\n") + 1).trim()] as const).filter(([title, t]) => t && t !== title)
+
+/** The first paragraph of what a phase is for. */
+const lead = (html: string) => /<p>[\s\S]*?<\/p>/.exec(html)?.[0] ?? ""
+
+/** A project's document opens on its cover, and each phase on a page of its own; one step, or what changed, opens with its name. */
 function Doc({ scope, v, base }: { scope: string; v: Snap; base: Snap | null }) {
-  const list = scopeSteps(scope)
+  const list = scopeSteps(scope), one = stepById.has(scope), pages = !one && !base
   const [older, newer] = order(v, base)
   const text = (s: Step, x: Snap) => body(at(s, x)?.text ?? "")
   const changed = base ? changedIn(list, older, newer) : null
   const shown = changed ? list.filter((s) => changed.has(s.id)) : list
-  const opened = (s: Step) => (P ? !!at(s, v) : s.written)
-  const sub = base ? `Changes from ${label(older)} to ${label(newer)}` : label(v) === "Current" ? (P ? `Stage: phase ${P.stage} of ${DATA.phases.length}` : "Guidance") : `As of ${label(v)}`
+  const phases = one ? [phaseOf(scope)] : scope ? [phaseById.get(scope)!] : DATA.phases
+  const states = (Object.keys(STATUS) as Status[]).map((s) => [s, list.filter((x) => statusAt(x, newer) === s).length] as const).filter(([, n]) => n)
+  const day = when(v) || new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
   return (
-    <article className="nomiss-print">
-      <h1>{scopeName(scope)}</h1>
-      <p className="sub">{scope && !stepById.has(scope) && P ? `${P.name} · ` : ""}{sub}</p>
-      <figure dangerouslySetInnerHTML={{ __html: graphSvg(scope, newer, changed) }} />
-      {changed && <p className="sub">{changed.size ? `${changed.size} of ${list.length} steps changed.` : "Nothing changed between these versions."}</p>}
-      {(stepById.has(scope) ? [phaseOf(scope)] : scope ? [phaseById.get(scope)!] : DATA.phases).map((ph) => {
+    <article className="paper">
+      {pages && !scope ? (
+        <header className="cover">
+          <img alt="" src={flower(brand(), "#fafafa")} />
+          <p className="top">{day}</p>
+          <h1 dir="auto">{brand()}</h1>
+          {P?.about && <div className="about" dir="auto" dangerouslySetInnerHTML={{ __html: lead(P.about) }} />}
+          {P && (
+            <>
+              <p className="total"><strong>{list.filter((s) => !open(s, newer)).length}</strong> of {list.length} settled</p>
+              <div className="towers">
+                {phases.map((ph) => <span key={ph.id}><span>{ph.items.map((s) => { const x = statusAt(s, newer); return <i key={s.id} style={{ borderColor: TONE[x], background: x === "not-started" ? undefined : TONE[x] }} /> })}</span></span>)}
+              </div>
+              <p className="states">{states.map(([s, n]) => <span key={s}><StatusIcon status={s} />{STATUS[s]} <b>{n}</b></span>)}</p>
+            </>
+          )}
+          <ol>{phases.map((ph) => <li key={ph.id}><b>{num(ph.num)}</b>{ph.title}<span>{countText(ph, newer)}</span></li>)}</ol>
+        </header>
+      ) : !pages && (
+        <header>
+          <p className="top">{scope ? `${brand()}, ` : ""}{day}{one && !base && <span><StatusIcon status={statusAt(list[0], newer)} />{STATUS[statusAt(list[0], newer)]}</span>}</p>
+          <h1 dir="auto">{scope ? scopeName(scope) : brand()}</h1>
+          {base && <p className="about">{changed!.size ? `${changed!.size} of ${list.length} steps changed` : "Nothing changed"}, from {label(older)} to {label(newer)}</p>}
+          {one && <figure dangerouslySetInnerHTML={{ __html: graphSvg(scope, newer, changed) }} />}
+        </header>
+      )}
+      {phases.map((ph) => {
         const items = shown.filter((s) => phaseOf(s.id) === ph)
-        if (!items.length) return null
-        const full = items.filter((s) => changed || opened(s))
-        const rest = items.filter((s) => !changed && !opened(s))
-        return (
+        const full = items.filter((s) => changed || one || (P ? parts(text(s, newer)).length > 0 : s.written))
+        return items.length > 0 && (
           <section key={ph.id}>
-            {!stepById.has(scope) && <h2>{num(ph.num)} {ph.title}</h2>}
+            {pages && (
+              <div className="opener">
+                <img alt="" src={flower(brand(), "#171717", (DATA.phases.indexOf(ph) + 1) / DATA.phases.length, 120)} />
+                <p className="number">{num(ph.num)}</p>
+                <h2>{ph.title}</h2>
+                <div className="about" dir="auto" dangerouslySetInnerHTML={{ __html: lead(ph.body) }} />
+                <p className="count">{countText(ph, newer)}</p>
+                <ul>{items.map((s) => <li key={s.id}><StatusIcon status={statusAt(s, newer)} />{s.title}</li>)}</ul>
+              </div>
+            )}
+            {!pages && !one && <h2>{num(ph.num)} {ph.title}</h2>}
             {full.map((s) => (
               <div key={s.id} className="step">
-                <h3>{s.title}</h3>
-                <p className="meta">
-                  {base && statusAt(s, older) !== statusAt(s, newer) ? `${STATUS[statusAt(s, older)]} → ${STATUS[statusAt(s, newer)]}` : STATUS[statusAt(s, newer)]}
-                  {s.key ? " · Key step" : ""}
-                </p>
+                {(!one || base) && <h3><StatusIcon status={statusAt(s, newer)} />{s.title}<span>{base && statusAt(s, older) !== statusAt(s, newer) ? `${STATUS[statusAt(s, older)]} to ${STATUS[statusAt(s, newer)].toLowerCase()}` : STATUS[statusAt(s, newer)]}</span></h3>}
                 {base ? (
                   <div className="diff">{diffWords(text(s, older), text(s, newer)).map((d, i) => <span key={i} className={d.added ? "add" : d.removed ? "del" : undefined}>{d.value}</span>)}</div>
-                ) : P ? <Md text={text(s, v)} /> : s.guide.map(([h, html]) => <div key={h}><h4>{h}</h4><div dangerouslySetInnerHTML={{ __html: html }} /></div>)}
+                ) : P ? parts(text(s, newer)).map(([title, t]) => <div key={title} className="part"><h4>{title}</h4><div dir="auto"><Md text={t} /></div></div>)
+                  : s.guide.map(([title, html]) => <div key={title} className="part"><h4>{title}</h4><div dangerouslySetInnerHTML={{ __html: html }} /></div>)}
               </div>
             ))}
-            {rest.length > 0 && <p className="meta">Not started: {rest.map((s) => s.title).join(", ")}.</p>}
           </section>
         )
       })}
@@ -234,6 +306,9 @@ function Doc({ scope, v, base }: { scope: string; v: Snap; base: Snap | null }) 
 
 function downloadHtml(name: string) {
   const page = document.documentElement.cloneNode(true) as HTMLElement
+  // The map as it is now, not as it was when the page opened.
+  const data = [...page.querySelectorAll("script")].find((s) => s.textContent!.startsWith("window.DATA = "))!
+  data.textContent = `window.DATA = ${JSON.stringify(sentMap()).replace(/</g, "\\u003c")}`
   page.classList.remove("dark")
   page.querySelector("link[rel=manifest]")?.remove()
   for (const script of page.querySelectorAll("script")) script.setAttribute("nonce", script.nonce ?? "") // the browser hides it
@@ -247,18 +322,30 @@ function downloadHtml(name: string) {
 }
 
 function printDoc(scope: string, v: Snap, base: Snap | null) {
+  icons() // before the document, which cannot draw while it is drawn itself
   const el = document.createElement("div")
-  el.id = "nomiss-print"
+  el.id = "paper"
   document.body.append(el)
-  const root = createRoot(el)
+  // The project's name and the page number under every page; a margin of its own also keeps the browser's address out.
+  const foot = document.createElement("style")
+  foot.textContent = `@media print { @page { @bottom-left { content: ${JSON.stringify(brand()).replace(/</g, "\\3c ")}; } @bottom-right { content: counter(page); } }${scope || base ? "" : " @page :first { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }"} }`
+  el.append(foot)
+  const sheet = el.appendChild(document.createElement("div"))
+  const root = createRoot(sheet)
   flushSync(() => root.render(<Doc scope={scope} v={v} base={base} />))
   const title = document.title
-  document.title = scopeName(scope)
+  document.title = scope ? `${brand()}, ${scopeName(scope)}` : brand()
   addEventListener("afterprint", () => { root.unmount(); el.remove(); document.title = title }, { once: true })
   print()
 }
 
-export function ExportDialog({ open, onClose, initial }: { open: boolean; onClose: () => void; initial: string | null }) {
+export const ExportDialog = ({ open, ...rest }: { open: boolean; onClose: () => void; initial: string | null }) => (
+  <Dialog open={open} onOpenChange={(o) => !o && rest.onClose()}>
+    <DialogContent className="sm:max-w-md"><Export {...rest} /></DialogContent>
+  </Dialog>
+)
+
+function Export({ onClose, initial }: { onClose: () => void; initial: string | null }) {
   const [scope, setScope] = useState(initial ?? "")
   const [vi, setVi] = useState(0)
   const [bi, setBi] = useState(-1)
@@ -286,11 +373,9 @@ export function ExportDialog({ open, onClose, initial }: { open: boolean; onClos
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+    <>
         <DialogHeader>
           <DialogTitle>Export</DialogTitle>
-          <DialogDescription>For someone who can't run the map: a PDF with the graph and the details, or the graph as an image.</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-[6rem_1fr] items-center gap-x-4 gap-y-3 py-2">
           <span className="text-muted-foreground">What</span>
@@ -338,7 +423,6 @@ export function ExportDialog({ open, onClose, initial }: { open: boolean; onClos
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={go}>Export</Button>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </>
   )
 }

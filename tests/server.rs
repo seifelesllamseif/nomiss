@@ -78,11 +78,11 @@ fn only_a_page_opened_on_this_computer_reads_or_changes_the_map() {
     let origin = format!("Origin: http://{ours}");
     let json = "Content-Type: application/json";
 
-    for path in ["/", "/project", "/activity", "/events", "/update", "/scan"] {
+    for path in ["/", "/project", "/activity", "/events", "/update", "/scan", "/data"] {
         // A website that points its own name at 127.0.0.1 sends that name.
         assert_eq!(ask(&format!("GET {path} HTTP/1.1"), &["Host: site.test:6420"], ""), 403, "{path}");
     }
-    for path in ["/", "/project", "/activity"] {
+    for path in ["/", "/project", "/activity", "/data"] {
         assert_eq!(ask(&format!("GET {path} HTTP/1.1"), &[&host], ""), 200, "{path}");
     }
 

@@ -10,20 +10,24 @@ function leave(el: HTMLElement, parent: HTMLElement, place: Partial<CSSStyleDecl
   Object.assign(ghost.style, place)
   ghost.append(el)
   parent.append(ghost)
-  ghost.animate({ opacity: [1, 0], ...(y && !still() && { transform: ["none", `translateY(${y}px)`] }) }, { duration: 150, easing: "ease-out", fill: "forwards" }).onfinish = () => ghost.remove()
+  ghost.animate({ opacity: [1, 0], ...(y && !still() && { transform: ["none", `translateY(${y}px) scale(0.98)`] }) }, { duration: y ? 220 : 150, easing: y ? EASE : "ease-in-out", fill: "forwards" }).onfinish = () => ghost.remove()
 }
 
-/** For the `ref` of what comes and goes: it fades out when it goes. */
-export const fades = (el: HTMLElement | null) => () => {
+/** For the `ref` of what comes and goes: it leaves the way it came. */
+export const fades = (el: HTMLElement | null) => goes(el, 10)
+/** For what makes room for the next one in the same place, which fades in once this is gone. */
+export const swaps = (el: HTMLElement | null) => goes(el, 0)
+const goes = (el: HTMLElement | null, y: number) => () => {
   const parent = el?.offsetParent as HTMLElement | null
   if (!el || !parent) return
-  const scrolled = [...el.children].map((c) => c.scrollTop)
+  const scrolled = [el, ...el.children].map((c) => [c, c.scrollTop] as const)
   // What stands on the toolbar keeps its distance to it, the rest to the top.
   const place = { left: el.offsetLeft + "px", ...(parent.id === "above" ? { bottom: parent.clientHeight - el.offsetTop - el.offsetHeight + "px" } : { top: el.offsetTop + "px" }), width: el.offsetWidth + "px", height: el.offsetHeight + "px", translate: getComputedStyle(el).translate }
+  if (!y) parent.dataset.swapped = ""
   // After React's commit, before the next paint.
   queueMicrotask(() => {
-    leave(el, parent, place, 10)
-    scrolled.forEach((top, i) => { el.children[i]?.scrollTo(0, top) })
+    leave(el, parent, place, y)
+    scrolled.forEach(([c, top]) => { c.scrollTop = top })
   })
 }
 

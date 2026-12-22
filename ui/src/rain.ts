@@ -18,7 +18,6 @@ const RAIN = {
   mergeMs: 320,
   splashGravity: 2400,
   rippleMs: 380,
-  fadeMs: 260,
   watchdogMs: 3000,
 }
 
@@ -86,7 +85,7 @@ function stratified(n: number, w: number, h: number) {
   return cells.slice(0, n).map(([c, r]) => ({ x: ((c + Math.random()) * w) / cols, y: ((r + Math.random()) * h) / rows }))
 }
 
-function makeSpot(d: Drop, scale: number, hero: boolean): Spot {
+function makeSpot(d: Drop, scale: number): Spot {
   const lobes: Lobe[] = []
   const lobe = (off: [number, number], s: [number, number]) => {
     const a = rand(0, Math.PI * 2)
@@ -95,14 +94,14 @@ function makeSpot(d: Drop, scale: number, hero: boolean): Spot {
   }
   for (let l = 3 + ((Math.random() * 3) | 0); l > 0; l--) lobe([0.55, 0.85], [0.28, 0.46])
   for (let m = 2 + ((Math.random() * 4) | 0); m > 0; m--) lobe([1.2, 1.9], [0.06, 0.14])
-  return { x: d.landX, y: d.landY, born: d.land, lobes, r0: 1.5 + 2.5 * d.z, rmax: (hero ? 64 : 10 + 38 * d.z) * scale * rand(0.9, 1.15) }
+  return { x: d.landX, y: d.landY, born: d.land, lobes, r0: 1.5 + 2.5 * d.z, rmax: (10 + 38 * d.z) * scale * rand(0.9, 1.15) }
 }
 
-function plan(w: number, h: number, origin?: { x: number; y: number }) {
+function plan(w: number, h: number) {
   const tan = Math.tan((RAIN.windDeg * Math.PI) / 180)
   const nP = clamp(Math.round((w * h) / RAIN.puddleArea), RAIN.minPuddles, RAIN.maxPuddles)
   const scale = clamp(Math.sqrt((w * h) / (1280 * 800)), 0.75, 1.35)
-  const drop = (z: number, landX: number, landY: number, puddle: boolean, hero = false): Drop => {
+  const drop = (z: number, landX: number, landY: number, puddle: boolean): Drop => {
     const speed = 1800 + 1800 * z
     const len = (16 + 40 * z) * scale
     const y0 = -len - rand(0, 80)
@@ -111,18 +110,11 @@ function plan(w: number, h: number, origin?: { x: number; y: number }) {
       z, speed, len, width: 0.8 + 1.4 * z, alpha: 0.3 + 0.6 * z,
       x0: landX - tan * (landY - y0), y0, landX, landY, spawn, land: spawn + ((landY - y0) / speed) * 1000, landed: false,
     }
-    if (hero) {
-
-      const travel = d.land - d.spawn
-      d.land = Math.max(travel + 40, RAIN.spawnMs * 0.55 + travel * 0.5)
-      d.spawn = d.land - travel
-    }
-    if (puddle) d.spot = makeSpot(d, scale, hero)
+    if (puddle) d.spot = makeSpot(d, scale)
     return d
   }
   const drops = stratified(nP, w, h).map((p) => drop(rand(0.55, 1), p.x, p.y, true))
   for (let i = Math.round(nP * RAIN.ambientRatio); i > 0; i--) drops.push(drop(rand(0.1, 0.5), rand(-0.05, 1.05) * w, rand(0.05, 1.02) * h, false))
-  if (origin) drops.push(drop(1, origin.x, origin.y, true, true))
   const spots = drops.flatMap((d) => (d.spot ? [d.spot] : []))
   const mergeStart = Math.max(...spots.map((s) => s.born)) + 40
   return { drops, tan, scale, mergeStart, mergeK: Math.max(1, coverageScale(spots, mergeStart + RAIN.mergeMs, w, h)) }
@@ -132,7 +124,7 @@ function background(theme: "light" | "dark") {
   const html = document.documentElement
   const was = html.classList.contains("dark")
   html.classList.toggle("dark", theme === "dark")
-  const css = getComputedStyle(html).getPropertyValue("--background").trim() || (theme === "dark" ? "#252525" : "#fff")
+  const css = getComputedStyle(document.querySelector("main")!.parentElement!).backgroundColor
   html.classList.toggle("dark", was)
   const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!
   c.fillStyle = css
@@ -145,7 +137,7 @@ let running: (() => void) | null = null
 
 export const finishRain = () => running?.()
 
-export function rainTo(next: "light" | "dark", apply: () => void, origin?: Element | null) {
+export function rainTo(next: "light" | "dark", apply: () => void) {
   finishRain()
   const w = window.innerWidth
   const h = window.innerHeight
@@ -153,8 +145,7 @@ export function rainTo(next: "light" | "dark", apply: () => void, origin?: Eleme
 
   const rgb = background(next)
   const color = `rgb(${rgb})`
-  const o = origin?.getBoundingClientRect()
-  const p = plan(w, h, o && o.width ? { x: o.left + o.width / 2, y: o.top + o.height / 2 } : undefined)
+  const p = plan(w, h)
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2)
   const canvas = document.createElement("canvas")
@@ -162,8 +153,9 @@ export function rainTo(next: "light" | "dark", apply: () => void, origin?: Eleme
   canvas.width = Math.max(1, Math.round(w * dpr))
   canvas.height = Math.max(1, Math.round(h * dpr))
 
-  canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2147483647"
-  document.body.appendChild(canvas)
+  // Under the cards and panels: what is on screen can be read and used while it rains.
+  canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;pointer-events:none"
+  document.querySelector("main")!.prepend(canvas)
   const ctx = canvas.getContext("2d")!
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
@@ -174,18 +166,15 @@ export function rainTo(next: "light" | "dark", apply: () => void, origin?: Eleme
   const puddles: Spot[] = []
   const splashes: { x: number; y: number; vx: number; vy: number; r: number; born: number; life: number }[] = []
   const rings: { x: number; y: number; born: number; rmax: number; z: number }[] = []
-  let applied = false
   let raf = 0
-  let fade: Animation | undefined
 
   const end = () => {
     if (running !== end) return
     running = null
     cancelAnimationFrame(raf)
     clearTimeout(watchdog)
-    fade?.cancel()
     canvas.remove()
-    if (!applied) { applied = true; apply() }
+    apply()
   }
   running = end
   const watchdog = setTimeout(end, RAIN.watchdogMs)
@@ -267,10 +256,9 @@ export function rainTo(next: "light" | "dark", apply: () => void, origin?: Eleme
     ctx.globalAlpha = 1
     ctx.fillStyle = color
     ctx.fillRect(0, 0, w, h)
-    applied = true
-    apply()
-    fade = canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: RAIN.fadeMs, easing: "ease-out", fill: "forwards" })
-    fade.onfinish = end
+    // The background is the new colour already; everything on it follows in one short fade.
+    if (document.startViewTransition) document.startViewTransition(end)
+    else end()
   }
   raf = requestAnimationFrame(frame)
 }

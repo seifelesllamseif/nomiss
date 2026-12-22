@@ -3,7 +3,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import {
   ChevronDown, ChevronRight, CircleAlert, Frame, Hand, LayoutGrid, Link, Maximize, Minimize2, Monitor,
   MousePointer2, PanelLeft, Search, Settings, Star, History, Plus, Route, SunMoon, Target, FileText, Download, Check, CircleHelp, Copy, ImageDown, FileDown, FileCode, SlidersHorizontal, LayoutDashboard, Power, RefreshCw, ChevronsDownUp, ChevronsUpDown, ListFilter, Play } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Palette, type PaletteAction } from "@/palette"
@@ -17,6 +16,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { AgentStrip, AgentsButton, useActivity } from "@/agents"
 import { FitButton, FitCard, FitHint, canFit } from "@/fit"
 import { RunCard, StartButton, StartCard, StartNote, closeStart, offers, start, useStarting } from "@/run"
+import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import banner from "@/banner.webp"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tip } from "@/tip"
@@ -26,10 +27,10 @@ import { StatusIcon } from "@/status"
 import { AddInline, Canvas, Minimap, World, autoLayout, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
 import { Details, Logo, type Open } from "@/dialogs"
 import { ExportDialog, quickExport, scopeKind } from "@/export"
-import { SettingsDialog } from "@/settings"
+import { beside, SettingsPanel } from "@/settings"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
-import { CURRENT, DATA, P, canWrite, changedIn, differsNow, linkTo, reload, server, stopServer, write, num, outOfScope, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useViewing, viewAt } from "@/data"
+import { CURRENT, DATA, P, canWrite, changedIn, derive, differsNow, linkTo, load, server, stopServer, write, num, outOfScope, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useMap, useViewing, viewAt } from "@/data"
 import { toggleTheme, useDark } from "@/theme"
 
 const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -37,13 +38,14 @@ const SHIFT = MOD === "⌘" ? "⇧" : "Shift+"
 const OPEN_KEY = "nomiss-open:" + location.pathname
 const MIN_KEY = "nomiss-min"
 const known = (id: string) => stepById.has(id) || isPhase(id)
-const stageText = P ? (stage ? `Phase ${stage.num} of ${DATA.phases.length} · ${stage.title}${stage !== reached ? `, reached ${P.stage}` : ""}` : "Not started") : "The blueprint"
+const stageText = () => P ? (stage ? `Phase ${stage.num} of ${DATA.phases.length} / ${stage.title}${stage !== reached ? `, reached ${P.stage}` : ""}` : "Not started") : "The blueprint"
 
+/** nomiss starts again on another version, and the page waits for it. */
+let updating = false
 const savedOpen = (): Open => JSON.parse(sessionStorage.getItem(OPEN_KEY) ?? "null")
 
-// On a reload (the live page reloads on every map change) the hash is only the selection; what was open is in sessionStorage.
+// On a reload the hash is only the selection; what was open is in sessionStorage.
 const reloaded = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload"
-if (reloaded) { document.documentElement.dataset.again = ""; setTimeout(() => delete document.documentElement.dataset.again, 2000) }
 const linked = (hash: string) => !reloaded && known(hash) && (savedOpen() as { id?: string } | null)?.id !== hash
 
 function initialOpen(hash: string | null): Open {
@@ -67,9 +69,12 @@ function phaseInView() {
 }
 
 export function App() {
+  const turn = useMap()
   const hash = decodeURIComponent(location.hash.slice(1))
-  const [selected, setSelected] = useState<string | null>(known(hash) ? hash : null)
-  const [open, setOpen] = useState<Open>(() => initialOpen(known(hash) && !reloaded ? hash : null))
+  const [picked, setSelected] = useState<string | null>(known(hash) ? hash : null)
+  const [opened, setOpen] = useState<Open>(() => initialOpen(known(hash) && !reloaded ? hash : null))
+  // A change can take away what is open or selected.
+  const selected = picked && known(picked) ? picked : null, open = opened && (opened.kind === "overview" || known(opened.id)) ? opened : null
   const [cmd, setCmd] = useState(false)
   const dark = useDark()
   const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN_KEY); return saved ? saved === "1" : matchMedia("(max-width: 767px)").matches })
@@ -89,23 +94,26 @@ export function App() {
     if (!server) return
     const project = () => fetch("/project").then((r) => r.text())
     const mine = project()
-    // Asks until this project's server answers, then loads what changed meanwhile. Another project's map can have
+    // Asks until this project's server answers, then takes in what changed meanwhile. Another project's map can have
     // taken the address: what is written here must not end up there.
     const back = async () => {
       const same = (await project().catch(() => "")) === (await mine)
       setStopped(!same)
-      if (same) reload()
-      else setTimeout(back, 2000)
+      if (!same) return void setTimeout(back, 2000)
+      load()
+      listen(new EventSource(server!.url))
     }
-    server.onmessage = (e) => (e.data === "change" ? reload() : dispatchEvent(new Event("nomiss-activity")))
     // Not every browser tries the line again. A server that only started again answers within the half second.
-    server.onerror = () => { server!.close(); setTimeout(back, 500) }
+    const listen = (line: EventSource) => {
+      line.onmessage = (e) => (e.data === "change" ? load() : dispatchEvent(new Event("nomiss-activity")))
+      line.onerror = () => { line.close(); if (!updating) setTimeout(back, 500) }
+    }
+    listen(server)
   }, [])
   const viewing = useViewing()
   const prefs = usePrefs()
   const moved = Object.keys(useLayout()).length > 0
   const scope = selected ?? (open && "id" in open ? open.id : null)
-  const settingsRef = useRef<HTMLButtonElement>(null)
   const tab = useRef<Tab>(P ? "decision" : "guidance")
   if (open?.kind === "step") tab.current = open.tab
 
@@ -118,13 +126,16 @@ export function App() {
     document.fonts.ready.then(() => (selected ? zoomTo(selected) : goHere()))
   }, [])
 
+  const live = useRef({ open, cmd, selected })
+  live.current = { open, cmd, selected }
   const select = useCallback((id: string | null, pan = false) => {
     setSelected(id)
     history.replaceState(null, "", id ? "#" + id : location.pathname + location.search)
     if (id && pan) requestAnimationFrame(() => reveal(id))
   }, [])
+  // From one to the next in the dialog the map behind it stays still, and is there once it closes.
   const openStep = useCallback((id: string, pan = true) => {
-    select(id, pan)
+    select(id, pan && !live.current.open)
     setOpen(isPhase(id) ? { kind: "phase", id } : { kind: "step", id, tab: tab.current })
   }, [select])
   const follow = useCallback((id: string) => select(id, true), [select])
@@ -151,13 +162,11 @@ export function App() {
     return () => removeEventListener("nomiss-start", started)
   }, [select])
 
-  const live = useRef({ open, cmd, selected })
-  live.current = { open, cmd, selected }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
       if (mod && (e.key === "k" || e.key === "f")) { e.preventDefault(); setCmd((c) => !c); return }
-      if (mod && e.shiftKey && e.code === "Backslash") { e.preventDefault(); toggleMin(); return }
+      if (mod && !e.shiftKey && e.code === "KeyB") { e.preventDefault(); toggleMin(); return }
       const { open, cmd, selected } = live.current
       if (open || cmd || mod || (e.target instanceof Element && e.target.closest("input, textarea"))) return
       if (e.key === "Escape") select(null)
@@ -200,7 +209,7 @@ export function App() {
     { id: "a:theme", label: dark ? "Light theme" : "Dark theme", icon: SunMoon, keys: "theme mode toggle", run: () => toggleTheme() },
     { id: "a:link", label: "Copy link", icon: Link, keys: "share url", run: copy },
     { id: "a:md", label: "Copy as Markdown", icon: Copy, keys: "export", run: () => void quickExport("md", scope ?? "").then(() => flash("Copied")) },
-    { id: "a:min", label: min ? "Expand UI" : "Minimize UI", icon: Minimize2, shortcut: `${SHIFT}${MOD}\\`, run: toggleMin },
+    { id: "a:min", label: min ? "Expand UI" : "Minimize UI", icon: Minimize2, shortcut: `${MOD}B`, run: toggleMin },
     ...(moved ? [{ id: "a:layout", label: "Reset layout", icon: LayoutDashboard, keys: "reset moved phases", run: autoLayout }] : []),
     { id: "a:all", label: "Show all steps", icon: LayoutGrid, keys: "filter clear", run: () => setFilter("all") },
     ...(canWrite ? [{ id: "a:stop", label: "Stop the server", icon: Power, keys: "shut down quit close serve", run: stop }] : []),
@@ -209,13 +218,13 @@ export function App() {
   return (
     <div className="relative h-dvh overflow-hidden bg-muted text-sm dark:bg-background">
       <Canvas tool={tool} onBackground={() => { select(null); closeStart() }}>
-        <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={onPhase} onWaiting={onWaiting} fits={fits} />
+        <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={onPhase} onWaiting={onWaiting} fits={fits} turn={turn} />
       </Canvas>
 
-      <Sidebar min={min} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settingsRef={settingsRef} onSettings={() => setSettings(true)} onAddPhase={() => setAdding(true)} />
+      <Sidebar min={min} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settings={settings} onSettings={() => setSettings((s) => !s)} onAddPhase={() => setAdding(true)} />
 
       <header className="absolute top-3 right-3 z-10 flex h-12 items-center gap-1 rounded-xl border bg-sidebar ps-3 pe-2 text-sidebar-foreground shadow-md">
-        <span dir="auto" className="me-1 hidden max-w-72 truncate text-sm text-muted-foreground lg:block">{stageText}</span>
+        <span dir="auto" className="me-1 hidden max-w-72 truncate text-sm text-muted-foreground lg:block">{stageText()}</span>
         <ZoomMenu selected={selected} />
         <DropdownMenu>
           <Tip label="Export" side="bottom">
@@ -257,8 +266,8 @@ export function App() {
         )}
       </header>
       <Viewing min={min} />
-      <ExportDialog key={String(exporting)} open={exporting} onClose={() => setExporting(false)} initial={scope} />
-      <SettingsDialog open={settings} onClose={() => setSettings(false)} />
+      <ExportDialog open={exporting} onClose={() => setExporting(false)} initial={scope} />
+      <SettingsPanel open={settings} onClose={() => setSettings(false)} />
       {prefs.minimap && <Minimap />}
       {stopped && (
         <div role="status" className="animate-in fade-in-0 fixed inset-0 z-60 grid place-items-center bg-background/90 backdrop-blur-sm">
@@ -313,14 +322,14 @@ export function App() {
 
       <Details
         open={open}
-        onClose={() => setOpen(null)}
+        onClose={() => { setOpen(null); if (selected) reveal(selected) }}
         onOpen={openStep}
         onOverview={overview}
         onTab={(t) => setOpen((o) => o && ({ ...o, tab: t } as Open))}
       />
 
       <Palette open={cmd} onClose={() => setCmd(false)} places={places} actions={actions} onStep={openStep} onPhase={openStep} />
-      <AddPhaseDialog key={String(adding)} open={adding} onClose={() => setAdding(false)} />
+      <AddPhaseDialog open={adding} onClose={() => setAdding(false)} />
     </div>
   )
 }
@@ -346,7 +355,8 @@ function Swap({ on, from, to }: { on: boolean; from: React.ReactNode; to: React.
   return <span className="grid"><span className={look(!on)}>{from}</span><span className={look(on)}>{to}</span></span>
 }
 
-const VERSIONS = P ? versionsOf(steps) : [CURRENT]
+let VERSIONS: ReturnType<typeof versionsOf>
+derive(() => { VERSIONS = P ? versionsOf(steps) : [CURRENT] })
 const day = (d: string) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "short" })
 function Versions() {
   const viewing = useViewing()
@@ -367,7 +377,7 @@ function Versions() {
               <DropdownMenuRadioItem key={v.rev ?? "now"} value={String(n)} closeOnClick className="items-start">
                 <span className="grid min-w-0">
                   <span className="truncate">{v.rev ? v.subject : "Now"}</span>
-                  {v.rev && <span className="text-xs text-muted-foreground tabular-nums">{day(v.date!)} · {v.rev} · {plural(changedIn(v.rev), "step")} changed</span>}
+                  {v.rev && <span className="text-xs text-muted-foreground tabular-nums">{day(v.date!)}, {plural(changedIn(v.rev), "step")} changed</span>}
                 </span>
               </DropdownMenuRadioItem>
             ))}
@@ -428,14 +438,14 @@ function ZoomMenu({ selected }: { selected: string | null }) {
   )
 }
 
-function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, settingsRef, onSettings, onAddPhase }: {
+function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, settings, onSettings, onAddPhase }: {
   min: boolean
   selected: string | null
   onToggle: () => void
   onOverview: () => void
   onSearch: () => void
   onSelect: (id: string) => void
-  settingsRef: React.RefObject<HTMLButtonElement | null>
+  settings: boolean
   onSettings: () => void
   onAddPhase: () => void
 }) {
@@ -457,14 +467,14 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
 
   return (
     <aside ref={smooth} aria-label="Layers" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80 max-sm:max-w-[calc(100vw-12.5rem)]" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
-      <header className={cn("flex h-12 shrink-0 items-center gap-1 px-2", !min && "border-b")}>
-        <span className="grid size-8 shrink-0 place-items-center max-[359px]:hidden"><Logo /></span>
-        <Button variant="ghost" onClick={onOverview} aria-label={`${P?.name ?? "nomiss"}, project overview`} className={cn("min-w-0 shrink justify-start px-2 text-sm font-semibold", !min && "flex-1")}>
-          <span dir="auto" className="truncate">{P?.name ?? "nomiss"}</span>
-        </Button>
-        <Tip label={label} keys={[SHIFT, MOD, "\\"]} side="bottom">
+      <header className={cn("flex h-12 shrink-0 items-center gap-1 border-b px-2", min && "border-transparent")}>
+        {/* First, so that it stays under the pointer when the panel opens and closes. */}
+        <Tip label={label} keys={[MOD, "B"]} side="bottom">
           <Button variant="ghost" size="icon" aria-label={label} onClick={onToggle} className="text-muted-foreground"><PanelLeft /></Button>
         </Tip>
+        <Button variant="ghost" onClick={onOverview} aria-label={`${P?.name ?? "nomiss"}, project overview`} className="min-w-0 shrink justify-start gap-2 px-2 text-sm font-semibold">
+          <Logo className="max-[359px]:hidden" /><span dir="auto" className="truncate">{P?.name ?? "nomiss"}</span>
+        </Button>
       </header>
       {!min && (
         <div ref={fades} className="flex min-h-0 flex-1 flex-col sm:w-71.5">
@@ -499,9 +509,8 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
                         <ChevronRight className={cn("size-4 transition-transform motion-reduce:transition-none", isOpen && "rotate-90")} />
                       </CollapsibleTrigger>
                       <button type="button" id={"l:" + ph.id} data-selected={selected === ph.id || undefined} onClick={() => { onSelect(ph.id); if (!isOpen) toggle() }} className={cn(row, "ps-1", outOfScope(ph) && "text-muted-foreground")}>
-                        <Frame className="size-4 shrink-0 text-muted-foreground" />
-                        <span className="min-w-0 flex-1 text-pretty wrap-anywhere">{num(ph.num)} {ph.title}</span>
-                        {ph === stage && <Badge variant="secondary">Here</Badge>}
+                        {ph === stage ? <Target className="size-4 shrink-0 text-info" /> : <Frame className="size-4 shrink-0 text-muted-foreground" />}
+                        <span className="min-w-0 flex-1 text-pretty wrap-anywhere">{num(ph.num)} {ph.title}{ph === stage && <span className="sr-only">, you are here</span>}</span>
                       </button>
                     </div>
                     <CollapsibleContent><div className="flex flex-col gap-0.5 py-0.5">
@@ -528,7 +537,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
             </nav>
           </div>
           <footer className="flex shrink-0 items-center gap-1 border-t p-2">
-            <Button ref={settingsRef} variant="ghost" onClick={onSettings} className="flex-1 justify-start px-2 text-muted-foreground"><Settings />Settings</Button>
+            <Button id="settings" variant="ghost" aria-expanded={settings} onClick={onSettings} className="flex-1 justify-start px-2 text-muted-foreground"><Settings />Settings</Button>
             <Version />
             <Help />
           </footer>
@@ -571,8 +580,9 @@ function Version() {
   const [info, setInfo] = useState<Release | null>(null)
   const [state, setState] = useState<"" | "checking" | "updating" | "restarting" | "failed" | "gone">("")
   const [output, setOutput] = useState("")
-  const check = (fresh: boolean) => fetch(fresh ? "/update?fresh" : "/update").then((r) => r.json()).then(setInfo)
-    .catch(() => setInfo({ version: DATA.version, problem: "The server did not answer." }))
+  const head = useRef<HTMLParagraphElement>(null)
+  const check = (fresh: boolean) => (navigator.onLine ? fetch(fresh ? "/update?fresh" : "/update", { signal: AbortSignal.timeout(20000) }).then((r) => r.json()) : Promise.reject())
+    .catch(() => ({ problem: navigator.onLine ? "GitHub did not answer." : "You are offline." })).then((found: Partial<Release>) => setInfo((was) => ({ version: DATA.version, releases: was?.releases, ...found })))
   useEffect(() => { if (canWrite) check(false) }, [])
   const older = DATA.summary?.older ?? 0
   const olderText = `${plural(older, "step")} on this map ${older === 1 ? "was" : "were"} decided with a newer nomiss. Update it to see the check your teammates see.`
@@ -592,7 +602,7 @@ function Version() {
       return setState("failed")
     }
     // The server starts again on the new version: reload once it answers with it.
-    server!.onerror = null // away for a moment, not stopped
+    updating = true // away for a moment, not stopped
     setState("restarting")
     const since = Date.now()
     // A server too old to know /update answers 404: it is up, so reload.
@@ -614,10 +624,11 @@ function Version() {
           {label}{warn || (newer && <span aria-hidden className="size-1.5 rounded-full bg-info" />)}
         </PopoverTrigger>
       </Tip>
-      <PopoverContent side="top" align="start" className="w-96 max-w-[calc(100vw-2rem)] gap-0 p-0">
-        <div className="grid gap-0.5 px-4 pt-4 pb-3">
-          <p className="font-semibold" aria-live="polite">{title}</p>
-          <p className="text-xs text-muted-foreground">nomiss {DATA.version} · <a href="https://github.com/seifelesllamseif/nomiss" target="_blank" rel="noreferrer" className="underline decoration-foreground/40 hover:text-foreground hover:decoration-foreground">Source, issues and releases on GitHub</a></p>
+      <PopoverContent {...beside()} initialFocus={head} className="w-96 max-w-[calc(100vw-1.5rem)] gap-0 overflow-hidden rounded-xl p-0">
+        <img src={banner} alt="nomiss" width={768} height={232} className="h-auto w-full bg-black" />
+        <div className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-3">
+          <p ref={head} tabIndex={-1} className="font-semibold outline-none" aria-live="polite">{title}</p>
+          <p className="text-xs text-muted-foreground tabular-nums">{DATA.version}</p>
         </div>
         <div className="max-h-[min(24rem,55vh)] overflow-y-auto px-4 pb-3">
           {state === "failed" && <pre className="mb-3 max-h-48 overflow-auto rounded-md bg-muted p-2 text-xs whitespace-pre-wrap">{output}</pre>}
@@ -640,6 +651,7 @@ function Version() {
           </div>
         </div>
         <div className="flex items-center justify-end gap-2 border-t p-3">
+          <a href="https://github.com/seifelesllamseif/nomiss" target="_blank" rel="noreferrer" className="me-auto rounded-md px-1 text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">GitHub</a>
           <Button variant="outline" disabled={busy} onClick={recheck}><RefreshCw className={cn(state === "checking" && "animate-spin motion-reduce:animate-none")} />Check now</Button>
           {info?.newer && info.run && !busy && state !== "gone" && <HoldButton onDone={update} label={`Hold to update to ${info.latest}`}>Hold to update</HoldButton>}
         </div>
@@ -648,6 +660,8 @@ function Version() {
   )
 }
 
+const HELP_TAB = "h-full bg-transparent! data-active:border-transparent! data-active:shadow-none!"
+const HELP_PANEL = "px-1 pb-1 transition-[opacity,visibility] duration-200 ease-in-out not-[[hidden]]:delay-100 [&[hidden]]:invisible [&[hidden]]:block [&[hidden]]:opacity-0"
 function Help() {
   const rows: [string, string[][]][] = [
     ["Search", [[MOD, "K"]]],
@@ -660,17 +674,24 @@ function Help() {
     ["Zoom to selection", [[SHIFT, "2"]]],
     ["Zoom to 100%", [[SHIFT, "0"]]],
     ["Deselect, close", [["Esc"]]],
-    ["Minimize UI", [[SHIFT, MOD, "\\"]]],
+    ["Sidebar", [[MOD, "B"]]],
   ]
   return (
     <Popover>
       <Tip label="What the icons mean, and shortcuts" side="top">
         <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Help" className="text-muted-foreground" />}><CircleHelp /></PopoverTrigger>
       </Tip>
-      <PopoverContent side="top" align="start" className="w-[25rem] max-w-[calc(100vw-2rem)] gap-3 p-3.5">
-        <StatusLegend />
-        <Separator />
-        <h2 className="text-xs font-medium text-muted-foreground">Keys</h2>
+      <PopoverContent {...beside()} aria-label="Help" className="w-[25rem] max-w-[calc(100vw-1.5rem)] rounded-xl p-3">
+        <Tabs defaultValue="marks" className="gap-3">
+        <TabsList className="relative isolate h-9 w-full">
+          <TabsTrigger value="marks" className={HELP_TAB}>Marks</TabsTrigger>
+          <TabsTrigger value="keys" className={HELP_TAB}>Keys</TabsTrigger>
+          <TabsIndicator className="rounded-md bg-background shadow-sm dark:bg-input/60" />
+        </TabsList>
+        {/* Both in one place, so the panel is as high for the one as for the other. */}
+        <div className="grid *:col-start-1 *:row-start-1">
+        <TabsContent value="marks" keepMounted className={HELP_PANEL}><StatusLegend /></TabsContent>
+        <TabsContent value="keys" keepMounted className={HELP_PANEL}>
         <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 text-[13px] [&_kbd]:h-5 [&_kbd]:min-w-5 [&_kbd]:text-[11px]">
           {rows.map(([label, combos]) => (
             <div key={label} className="contents">
@@ -686,6 +707,9 @@ function Help() {
             </div>
           ))}
         </dl>
+        </TabsContent>
+        </div>
+        </Tabs>
       </PopoverContent>
     </Popover>
   )

@@ -1,7 +1,7 @@
 mod common;
 
 use common::tree;
-use nomiss::server::actions::Action;
+use nomiss::server::actions::{Action, Target};
 use std::fs;
 
 fn skip(phase: &str) -> Action {
@@ -28,6 +28,10 @@ fn skip_and_unskip_own_their_own_file() {
     assert_eq!(fs::read_to_string(&file).unwrap(), "---\nstatus: skipped\n---\n\nno users yet\n");
     Action::Skip { phase: "13-growth".into(), reason: "later".into() }.apply(&map).unwrap();
     assert!(fs::read_to_string(&file).unwrap().ends_with("later\n"));
+    // On the page nobody is asked why.
+    let target = Target { map: map.clone(), blueprint: std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("blueprint") };
+    Action::parse("skip", &serde_json::json!({ "phase": "13-growth" }), &target).unwrap().apply(&map).unwrap();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "---\nstatus: skipped\n---\n");
     Action::Unskip { phase: "13-growth".into() }.apply(&map).unwrap();
     assert!(!file.exists());
 }

@@ -254,7 +254,7 @@ function AgentTasks({ agent, onOpen }: { agent: Agent; onOpen: (id: string) => v
   return (
     <li>
       <details open className="group rounded-lg bg-background/60 dark:bg-muted/40">
-        <summary className="flex h-9 cursor-default list-none items-center gap-2 rounded-lg px-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <summary className="flex h-9 cursor-pointer list-none items-center gap-2 rounded-lg px-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
           <AgentStar state={agent.state} />
           <button type="button" disabled={!agent.step} onClick={(e) => { e.preventDefault(); if (agent.step) onOpen(agent.step) }} className="min-w-0 flex-1 truncate text-left font-medium hover:underline disabled:no-underline">
             {stepName(agent.step)}{agent.name !== "agent" && <span className="font-normal text-muted-foreground"> {nameOf(agent.name)}</span>}

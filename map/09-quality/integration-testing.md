@@ -39,3 +39,4 @@ Tests run the commands against map folders and small git repositories built on d
 - The page check waits for a reload and for what fades out instead of counting on a fast computer: two of its checks failed only on the slower one that runs them on GitHub.
 - `moving` in ui/check.mjs walks the path on every dialog: up, beside and down.
 - The redrawn menus are covered by `moving` and by what opens a menu in the other page checks.
+- ui/check.mjs also has `dragging` (map, phase, sidebar, theme, offline) and `exporting` (every phase in the picture, no name of ours in the document), looks for controls without the pointer, and runs six checks at a time. `writing` found that adding a phase left the page blank: the overview was drawn before the phase was there. Safari and Firefox were not tried.

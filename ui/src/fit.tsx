@@ -7,7 +7,7 @@ import { useStarting } from "@/run"
 import { Tip } from "@/tip"
 import { cn } from "@/lib/utils"
 import { fades } from "@/motion"
-import { DATA, canWrite, steps, write } from "@/data"
+import { DATA, canWrite, derive, steps, write } from "@/data"
 
 type Word = { word: string; means: string; shown: string | null }
 type Question = { ask: string; many: boolean; choices: [string, number, string[]][] }
@@ -16,8 +16,9 @@ interface Scan {
   said: { stage: number | null; types: string[]; features: string[] | null; situation: string[] | null }
 }
 
-export const canFit = canWrite && !!DATA.scope
-const scope = DATA.scope!
+export let canFit: boolean
+let scope: NonNullable<typeof DATA.scope>
+derive(() => { canFit = canWrite && !!DATA.scope; scope = DATA.scope! })
 const LABEL: Record<string, string> = {
   web: "Web app or site", mobile: "Phone app", desktop: "Desktop app", service: "Service or API", library: "Library", cli: "Command line tool", game: "Game", ml: "Its own AI model",
   embedded: "Device", extension: "Extension", backend: "Backend", database: "Data it keeps", accounts: "Accounts", payments: "Payments", email: "Email", notifications: "Notifications",

@@ -52,8 +52,8 @@ fn evidence_reads_as_short_links_to_the_repo() {
     std::fs::write(dir.join("map/08-implementation/auth.md"), fm("status: done", &evidence)).unwrap();
     let page = build(&Blueprint::installed(), Some(&Project::load(&dir))).to_string();
     assert!(page.contains(&format!(r#"<a href=\"https://github.com/acme/shop/commit/{sha}\" title=\"https://github.com/acme/shop/commit/{sha}\">{sha}</a>"#)));
-    assert!(page.contains(">app.ts · staging</a>"));
-    assert!(page.contains(">plan.md · main</a>"));
+    assert!(page.contains(">app.ts (staging)</a>"));
+    assert!(page.contains(">plan.md (main)</a>"));
     assert!(page.contains(">#7</a>"));
     assert!(page.contains(r#""github":"https://github.com/acme/shop""#));
 }

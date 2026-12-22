@@ -68,7 +68,7 @@ fn label(url: &str) -> String {
     let bare = re!(r"^https?://(www\.)?").replace(url, "");
     let bare = bare.trim_end_matches('/');
     if let Some(c) = re!(r"^github\.com/[^/]+/[^/]+/(?:blob|tree)/([^/]+)/(.+)$").captures(bare) {
-        return format!("{} · {}", c[2].rsplit('/').next().unwrap_or(&c[2]), &c[1]);
+        return format!("{} ({})", c[2].rsplit('/').next().unwrap_or(&c[2]), &c[1]);
     }
     if let Some(c) = re!(r"^github\.com/[^/]+/[^/]+/commit/([0-9a-f]{7})").captures(bare) {
         return c[1].to_string();

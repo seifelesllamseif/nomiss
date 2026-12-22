@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const CHANGELOG: &str = include_str!("../../CHANGELOG.md");
 const CHANGELOG_URL: &str = "https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/CHANGELOG.md";
-// The page reloads on every map change: look the release up once an hour, not on every load.
+// Look the release up once an hour, not on every load of the page.
 const KEEP: Duration = Duration::from_secs(3600);
 type Found = (Result<String, String>, String);
 static LOOKED_UP: Mutex<Option<(Instant, Found)>> = Mutex::new(None);
@@ -26,9 +26,12 @@ fn look_up(fresh: bool) -> Found {
     if let Some((_, found)) = kept.as_ref().filter(|(at, _)| !fresh && at.elapsed() < KEEP) {
         return found.clone();
     }
-    let online = Command::new("curl").args(["-fsSL", "--max-time", "10", CHANGELOG_URL]).output().ok().filter(|o| o.status.success());
-    let changelog = online.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_else(|| CHANGELOG.into());
-    let found = (release::latest(), changelog);
+    // Git waits a minute or more for a network that is not there, so curl finds out first.
+    let found = match Command::new("curl").args(["-fsSL", "--connect-timeout", "4", "--max-time", "8", CHANGELOG_URL]).output() {
+        Ok(out) if !out.status.success() => (Err("GitHub could not be reached.".into()), CHANGELOG.into()),
+        Ok(out) => (release::latest(), String::from_utf8_lossy(&out.stdout).into_owned()),
+        Err(_) => (release::latest(), CHANGELOG.into()),
+    };
     *kept = Some((Instant::now(), found.clone()));
     found
 }

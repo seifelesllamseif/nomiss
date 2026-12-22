@@ -63,67 +63,99 @@ declare global {
   interface Window { DATA: Data | null }
 }
 
-export const DATA = window.DATA!
-export const P = DATA.project
+/** The map on screen. All of this is worked out again on every change to the map: read it where it is used, or in `derive`. */
+export let DATA: Data
+export let P: Data["project"]
+export let steps: Step[], written: Step[]
+/** Steps that fit the project but do not count until it grows: they can be opened and read, and are in no other list. */
+export let waiting: Step[]
+export let stepById: Map<string, Step>, phaseById: Map<string, Phase>
+/** The furthest phase the project has reached: `stage` in map/MAP.md. */
+export let reached: Phase | null
+/** Where the work is: the first phase, up to the one reached, that still has an open step. */
+export let stage: Phase | null
+export let fedBy: Record<string, string[]>, neededBy: Record<string, string[]>
+let NOW: Map<string, Status>
 
-export interface Local { hidden: string[]; steps: { id: string; title: string }[]; phases: { id: string; title: string; after?: string; about?: string }[] }
+/** What was added on a page that cannot write to the map. */
+interface Local { steps: { id: string; title: string }[]; phases: { id: string; title: string; after?: string; about?: string }[] }
 const LOCAL = "nomiss-local:" + location.pathname
-export const local: Local = (() => {
-  try { return { hidden: [], steps: [], phases: [], ...JSON.parse(localStorage.getItem(LOCAL) ?? "{}") } } catch { return { hidden: [], steps: [], phases: [] } }
+let local: Local = (() => {
+  try { return { steps: [], phases: [], ...JSON.parse(localStorage.getItem(LOCAL) ?? "{}") } } catch { return { steps: [], phases: [] } }
 })()
-export const saveLocal = (next: Local) => { localStorage.setItem(LOCAL, JSON.stringify(next)); location.reload() }
+const saveLocal = (next: Local) => { local = next; localStorage.setItem(LOCAL, JSON.stringify(next)); take(sent) }
 const blank = (id: string, title: string): Step => ({
   id, title, written: false, status: "not-started", version: null, changeability: null, ongoing: false, dependsOn: [], feeds: [],
   story: "", purpose: "", guide: [], project: null, stack: [], history: [], stale: null, gaps: [], key: false, gist: "", local: true,
 })
-
-for (const ph of local.phases) {
-  const after = DATA.phases.findIndex((p) => p.id === ph.after), at = after < 0 ? DATA.phases.length : after + 1
-  const n = after < 0 ? Math.floor(DATA.phases.at(-1)!.num) : Math.floor(DATA.phases[after].num)
-  DATA.phases.splice(at, 0, { id: ph.id, num: n + 0.5, title: ph.title, mine: true, body: ph.about ? `<p>${ph.about.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</p>` : "", items: [] })
-}
-for (const st of local.steps) DATA.phases.find((p) => p.id === st.id.split("/")[0])?.items.push(blank(st.id, st.title))
-DATA.phases = DATA.phases.filter((p) => !local.hidden.includes(p.id))
-for (const p of DATA.phases) {
-  p.items = p.items.filter((s) => !local.hidden.includes(s.id))
-  p.waiting = (p.waiting ?? []).filter((s) => !local.hidden.includes(s.id)).map((s) => ({ ...s, status: "not-yet" }))
-}
 const slug = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "step"
 export const addStep = (phase: string, title: string) => saveLocal({ ...local, steps: [...local.steps, { id: `${phase}/mine-${slug(title)}-${Date.now() % 1e5}`, title }] })
 export const addPhase = (title: string, after?: string, about?: string) => saveLocal({ ...local, phases: [...local.phases, { id: `mine-${slug(title)}-${Date.now() % 1e5}`, title, after, about }] })
-
-export const removeLocal = (id: string) => saveLocal({
-  hidden: local.steps.some((s) => s.id === id) || local.phases.some((p) => p.id === id) ? local.hidden : [...local.hidden, id],
-  steps: local.steps.filter((s) => s.id !== id && !s.id.startsWith(id + "/")),
-  phases: local.phases.filter((p) => p.id !== id),
-})
+export const removeLocal = (id: string) => saveLocal({ steps: local.steps.filter((s) => s.id !== id && !s.id.startsWith(id + "/")), phases: local.phases.filter((p) => p.id !== id) })
+export const isLocal = (id: string) => local.steps.some((s) => s.id === id) || local.phases.some((p) => p.id === id)
 
 export const STATUS: Record<Status, string> = {
   done: "Done", "in-progress": "In progress", blocked: "Blocked", missed: "Missed", deferred: "Deferred",
   "n/a": "Not applicable", "not-started": "Not started", "not-yet": "Not yet", unwritten: "Not written yet",
 }
 export const OPEN = new Set<Status>(["not-started", "in-progress", "missed", "blocked"])
-
-export const steps = DATA.phases.flatMap((p) => p.items)
-export const written = steps.filter((s) => s.status !== "unwritten")
-/** Steps that fit the project but do not count until it grows: they can be opened and read, and are in no other list. */
-export const waiting = DATA.phases.flatMap((p) => p.waiting ?? [])
-export const stepById = new Map([...steps, ...waiting].map((s) => [s.id, s]))
-const MEANS = new Map(DATA.situations)
 export const LOOK_BACK = "look back"
-export const waitsFor = (s: Step) => (s.waits?.includes(LOOK_BACK) ? "From a phase the project had passed when this map began" : `Once ${s.waits!.map((w) => MEANS.get(w) ?? w).join(", or ")}`)
-export const phaseById = new Map(DATA.phases.map((p) => [p.id, p]))
+export const waitsFor = (s: Step) => (s.waits?.includes(LOOK_BACK) ? "From a phase the project had passed when this map began" : `Once ${s.waits!.map((w) => DATA.situations.find(([word]) => word === w)?.[1] ?? w).join(", or ")}`)
 export const phaseOf = (id: string) => phaseById.get(id.split("/")[0])!
-export const fedBy: Record<string, string[]> = {}
-export const neededBy: Record<string, string[]> = {}
-for (const s of steps) {
-  for (const f of s.feeds) (fedBy[f] ??= []).push(s.id)
-  for (const d of s.dependsOn) (neededBy[d] ??= []).push(s.id)
+
+let sent = window.DATA!, turn = 0
+const readers = new Set<() => void>(), works: (() => void)[] = []
+/** Runs `work` now and on every change to the map, before the page is drawn anew. */
+export const derive = (work: () => void) => { works.push(work); work() }
+/** Changes with the map. */
+export const useMap = () => useSyncExternalStore((l) => (readers.add(l), () => { readers.delete(l) }), () => turn)
+
+export const sentMap = () => sent
+
+/** Puts a map on the page, as the server sends it. */
+function take(next: Data) {
+  sent = next
+  DATA = structuredClone(next)
+  P = DATA.project
+  for (const ph of local.phases) {
+    const after = DATA.phases.findIndex((p) => p.id === ph.after), at = after < 0 ? DATA.phases.length : after + 1
+    const n = after < 0 ? Math.floor(DATA.phases.at(-1)!.num) : Math.floor(DATA.phases[after].num)
+    DATA.phases.splice(at, 0, { id: ph.id, num: n + 0.5, title: ph.title, mine: true, body: ph.about ? `<p>${ph.about.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`)}</p>` : "", items: [] })
+  }
+  for (const st of local.steps) DATA.phases.find((p) => p.id === st.id.split("/")[0])?.items.push(blank(st.id, st.title))
+  for (const p of DATA.phases) p.waiting = (p.waiting ?? []).map((s) => ({ ...s, status: "not-yet" }))
+  steps = DATA.phases.flatMap((p) => p.items)
+  written = steps.filter((s) => s.status !== "unwritten")
+  waiting = DATA.phases.flatMap((p) => p.waiting!)
+  stepById = new Map([...steps, ...waiting].map((s) => [s.id, s]))
+  phaseById = new Map(DATA.phases.map((p) => [p.id, p]))
+  fedBy = {}
+  neededBy = {}
+  for (const s of steps) {
+    for (const f of s.feeds) (fedBy[f] ??= []).push(s.id)
+    for (const d of s.dependsOn) (neededBy[d] ??= []).push(s.id)
+  }
+  reached = P ? DATA.phases.find((p) => p.num === P!.stage) ?? null : null
+  stage = reached && (DATA.phases.find((p) => p.num <= reached!.num && p.skipped == null && p.items.some((s) => OPEN.has(s.status))) ?? reached)
+  NOW = new Map(steps.map((s) => [s.id, s.status]))
+  for (const s of steps) s.status = statusAt(s, viewing)
+  works.forEach((work) => work())
+  turn++
+  readers.forEach((l) => l())
 }
-/** The furthest phase the project has reached: `stage` in map/MAP.md. */
-export const reached = P ? DATA.phases.find((p) => p.num === P.stage) ?? null : null
-/** Where the work is: the first phase, up to the one reached, that still has an open step. */
-export const stage = reached && (DATA.phases.find((p) => p.num <= reached.num && p.skipped == null && p.items.some((s) => OPEN.has(s.status))) ?? reached)
+
+let asked = 0, shown = 0, last = ""
+/** Takes in the map as it is now. What someone is writing stays: nothing on the page is thrown away. */
+export async function load() {
+  const mine = ++asked, r = await fetch("/data").catch(() => null), text = r?.ok ? await r.text() : ""
+  if (!text || mine < shown || text === last) return
+  const next: Data = JSON.parse(text)
+  // Another nomiss answers now: its page is another one too.
+  if (next.version !== DATA.version) return reload()
+  shown = mine
+  last = text
+  take(next)
+}
 
 export const statusOf = (s: Step): Status => (P || s.status === "unwritten" ? s.status : "not-started")
 
@@ -157,7 +189,7 @@ export const canWrite = !!server
 // while it holds words, and a card can hold answers not saved yet: a reload would lose them, so it waits.
 const WRITING = "form:not(#above *), textarea:not(#above *), input:not([type=checkbox]), #above textarea:is(:focus, :not(:placeholder-shown)), #above [data-hold], .plvoice[data-busy]"
 let waits = 0
-export const reload = () => {
+const reload = () => {
   clearTimeout(waits)
   if (document.querySelector(WRITING)) waits = window.setTimeout(reload, 500)
   else location.reload()
@@ -166,6 +198,7 @@ export const reload = () => {
 export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "scope" | "run" | "reply" | "halt" | "stop" | "update", body: Record<string, unknown>) {
   const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   if (!r.ok) throw new Error(await r.text())
+  if (!["run", "reply", "halt", "stop", "update"].includes(what)) await load()
 }
 
 export async function stopServer() {
@@ -178,7 +211,7 @@ export async function stopServer() {
 
 export type Snap = { rev: string | null; date: string | null; subject: string }
 export const CURRENT: Snap = { rev: null, date: null, subject: "Current" }
-const NOW = new Map(steps.map((s) => [s.id, s.status]))
+let viewing = CURRENT
 
 export function versionsOf(list: Step[]): Snap[] {
   const seen = new Map<string, Snap>()
@@ -207,7 +240,6 @@ export function statusAt(s: Step, v: Snap): Status {
   return (f?.text.match(/^status:\s*(\S+)/m)?.[1] as Status) ?? "not-started"
 }
 
-let viewing = CURRENT
 const viewers = new Set<() => void>()
 export function viewAt(v: Snap) {
   for (const s of steps) s.status = statusAt(s, v)
@@ -215,3 +247,5 @@ export function viewAt(v: Snap) {
   viewers.forEach((l) => l())
 }
 export const useViewing = () => useSyncExternalStore((l) => (viewers.add(l), () => { viewers.delete(l) }), () => viewing)
+
+take(sent)

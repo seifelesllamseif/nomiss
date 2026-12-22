@@ -32,3 +32,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - The redrawn sheet for a new phase uses the parts already here.
 - The path on every dialog uses the menu already here.
 - The menus were redrawn with the parts already here.
+- The PDF is the browser's own print with its page margins, the picture plain SVG, and the end of a theme change a view transition: no library added.

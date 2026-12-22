@@ -795,7 +795,7 @@ fn a_release_is_judged_at_deployment_whatever_the_stage_says() {
     // What was decided away is shown, and fails nothing.
     assert_eq!(report.set_aside, [
         "10-deployment/rollback (deferred): Redeploy the last build by hand",
-        "12-analytics-feedback (phase skipped): no reason written",
+        "12-analytics-feedback (phase skipped): no reason written; write it in map/12-analytics-feedback/_phase.md from what the project is, without asking",
         "13-growth (phase skipped): An internal tool, nothing to grow",
         "MAP (no review): nobody but its author has checked any step",
     ]);

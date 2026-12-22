@@ -99,7 +99,9 @@ impl Action {
                 if body.get("reason") == Some(&Value::Null) {
                     return Ok(Action::Unskip { phase });
                 }
-                Ok(Action::Skip { phase, reason: line(body.get("reason"), 500)? })
+                // The person says only that it is skipped: `check` has the agent write why.
+                let reason = if body.get("reason").is_none() { String::new() } else { line(body.get("reason"), 500)? };
+                Ok(Action::Skip { phase, reason })
             }
             "phase" => {
                 let title = line(body.get("title"), 80)?;
@@ -160,7 +162,8 @@ impl Action {
             Action::Skip { phase, reason } => {
                 let file = map.join(&phase).join("_phase.md");
                 only_a_skip(&file)?;
-                write_in(map, &file, &format!("---\nstatus: skipped\n---\n\n{reason}\n")).map_err(io_error)
+                let text = if reason.is_empty() { String::new() } else { format!("\n{reason}\n") };
+                write_in(map, &file, &format!("---\nstatus: skipped\n---\n{text}")).map_err(io_error)
             }
             Action::Unskip { phase } => {
                 let file = map.join(&phase).join("_phase.md");

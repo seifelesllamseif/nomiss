@@ -255,7 +255,7 @@ any two versions word by word.
 When the blueprint does not fit the project:
 
 - **Skip a phase**: `map/<phase>/_phase.md` with `status: skipped` and the
-  reason as its body. Its steps stop counting, decided ones too. Delete the file to bring it back.
+  reason as its body; one skipped on the page waits for an agent to write it. Its steps stop counting, decided ones too. Delete the file to bring it back.
 - **Add a step**: a step file the blueprint lacks, with a `title:` line.
 - **Add a phase**: `map/<slug>/_phase.md` with `title:` and
   `after: <blueprint phase>`. Its steps go in the same folder.

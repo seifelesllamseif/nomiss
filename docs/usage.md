@@ -154,9 +154,9 @@ person joins, 21 more steps open, such as branching and code review.
 Ask your agent to show you the map, in any words ("show me the plan"), and it
 starts the live map and gives you the link. Or run `nomiss serve` next to your
 dev server and keep the tab open. It
-watches the project's `map/` and the blueprint, and the page reloads whenever an
-agent (or you) changes a node. The node you had open stays open, and while you
-are writing in the page it waits until you are done. Port 6420, or
+watches the project's `map/` and the blueprint, and the page takes in every
+change an agent (or you) makes, where you are and without loading again: what
+you had open stays open and what you are writing stays. Port 6420, or
 the next free one: `serve` says which map or program holds a busy port, and a
 second `serve` for a map already open gives that link and exits. Choose another any time with `--port 7000`, or set
 `NOMISS_PORT` in your shell profile to change the default. Stop it with the power

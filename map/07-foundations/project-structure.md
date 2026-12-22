@@ -30,3 +30,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - The redrawn sheet stays in ui/src/add-phase.tsx.
 - The path on every dialog is `Path` in ui/src/dialogs.tsx.
 - The look of every menu is in ui/src/components/ui/dropdown-menu.tsx and select.tsx, not where a menu is used.
+- What a change to the map redraws is worked out in `derive` (ui/src/data.ts); the document and picture are in ui/src/export.tsx, their print look in ui/src/index.css.

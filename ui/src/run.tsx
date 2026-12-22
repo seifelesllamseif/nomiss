@@ -7,26 +7,15 @@ import { reveal } from "@/canvas"
 import { fades, smooth } from "@/motion"
 import { StatusIcon } from "@/status"
 import { cn, plural } from "@/lib/utils"
-import { DATA, OPEN, P, STATUS, canWrite, key, num, phaseById, phaseOf, nowOf, stage, stepById, steps, write, type Step } from "@/data"
+import { DATA, OPEN, P, STATUS, canWrite, derive, key, num, phaseById, phaseOf, nowOf, stage, stepById, steps, write, type Step } from "@/data"
 
 /** A step an agent can do something about: open, or decided and no longer sure to hold. */
 const canStart = (s: Step) => canWrite && !!P && !s.local && (OPEN.has(nowOf(s)) || (!!s.project && !!(s.stale || s.changed)))
 
-// What check says comes first, else the first open step of the phase the work is in, then of any.
-const named = stepById.get(DATA.next ?? "")
-const inOrder = [...(named ? [named] : []), ...(stage?.items ?? []), ...steps].filter(canStart)
-const next = inOrder[0] as Step | undefined
 const label = (s: Step) => `${num(phaseOf(s.id).num)} ${s.title}`
 
 /** Something an agent can be started on. */
 interface Offer { title: string; hint?: string; steps?: string[]; job?: "map" | "questions" }
-
-/** Nobody was asked about this project yet, so the map is as `nomiss init` made it. */
-const isNew = !!DATA.scope && !DATA.scope.asked
-// Steps of phases gone by that nobody opened: read out of the code all in one go, for a fraction of what one agent each costs.
-const untouched = steps.filter((s) => nowOf(s) === "missed" && !s.project).length
-const behind = untouched + steps.filter((s) => s.stale || s.changed || s.gaps.length).length
-const waitForYou = steps.flatMap((s) => (OPEN.has(nowOf(s)) && s.tasks) || []).filter((t) => !t.done && /^(ask|confirm with) the user/i.test(t.text)).length
 
 const forStep = (s: Step): Offer => ({ title: "Next step", hint: label(s), steps: [s.id] })
 function forPhase(id: string): Offer {
@@ -35,19 +24,32 @@ function forPhase(id: string): Offer {
 }
 
 /** What an agent could do for this map, the best first. */
-export const offers: Offer[] = (() => {
-  if (!canWrite || !P) return []
-  if (isNew) return [{ title: "Fill the map", job: "map" }]
+export let offers: Offer[] = []
+let inOrder: Step[], next: Step | undefined
+/** Nobody was asked about this project yet, so the map is as `nomiss init` made it. */
+let isNew: boolean
+derive(() => {
+  // What check says comes first, else the first open step of the phase the work is in, then of any.
+  const named = stepById.get(DATA.next ?? "")
+  inOrder = [...(named ? [named] : []), ...(stage?.items ?? []), ...steps].filter(canStart)
+  next = inOrder[0]
+  isNew = !!DATA.scope && !DATA.scope.asked
+  if (!canWrite || !P) return
+  if (isNew) { offers = [{ title: "Fill the map", job: "map" }]; return }
+  // Steps of phases gone by that nobody opened: read out of the code all in one go, for a fraction of what one agent each costs.
+  const untouched = steps.filter((s) => nowOf(s) === "missed" && !s.project).length
+  const behind = untouched + steps.filter((s) => s.stale || s.changed || s.gaps.length).length
+  const waitForYou = steps.flatMap((s) => (OPEN.has(nowOf(s)) && s.tasks) || []).filter((t) => !t.done && /^(ask|confirm with) the user/i.test(t.text)).length
   const phase = next && forPhase(phaseOf(next.id).id)
   const map: Offer[] = behind ? [{ title: "The whole map", hint: `${plural(behind, "step")} behind`, job: "map" }] : []
-  return [
+  offers = [
     ...(untouched > 5 ? map : []),
     ...(next ? [forStep(next)] : []),
     ...(phase && phase.steps!.length > 1 ? [phase] : []),
     ...(untouched > 5 ? [] : map),
     ...(waitForYou ? [{ title: "Your open questions", hint: String(waitForYou), job: "questions" as const }] : []),
   ]
-})()
+})
 
 /** The same work for an agent the person runs elsewhere, which asks them there. */
 const prompt = ({ steps: ids = [], job }: Offer) => job === "questions" ? "Ask me the questions that wait for me in this project's nomiss map (`grep -rnE '(Ask|Confirm with) the user' map/`), one at a time with likely answers to pick from, and write each answer into its step."

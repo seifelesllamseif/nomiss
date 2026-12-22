@@ -20,19 +20,16 @@ const paint = () => {
 }
 media.addEventListener("change", () => mode === "system" && paint())
 
-export function setTheme(next: Mode, origin?: Element | null) {
+export function setTheme(next: Mode) {
   finishRain()
-  const apply = () => {
-    mode = next
-    try { localStorage.setItem(KEY, next) } catch {  }
-    paint()
-  }
-  if (dark(next) === document.documentElement.classList.contains("dark")) apply()
-  else rainTo(dark(next) ? "dark" : "light", apply, origin)
+  mode = next
+  try { localStorage.setItem(KEY, next) } catch {  }
+  listeners.forEach((l) => l())
+  if (dark(next) !== document.documentElement.classList.contains("dark")) rainTo(dark(next) ? "dark" : "light", paint)
 }
-export const toggleTheme = (origin?: Element | null) => {
+export const toggleTheme = () => {
   finishRain()
-  setTheme(document.documentElement.classList.contains("dark") ? "light" : "dark", origin)
+  setTheme(document.documentElement.classList.contains("dark") ? "light" : "dark")
 }
 
 export const useTheme = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => mode)

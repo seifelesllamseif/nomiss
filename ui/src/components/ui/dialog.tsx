@@ -31,12 +31,28 @@ function DialogOverlay({
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/10 duration-220 data-closed:duration-150 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-black/10 duration-250 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
         className
       )}
       {...props}
     />
   )
+}
+
+// Where the last thing pressed was, from the middle of the window: a dialog grows out of it, and closes back into it.
+let from = { x: 0, y: 0 }
+const at = (x: number, y: number) => { from = { x: x - innerWidth / 2, y: y - innerHeight / 2 } }
+addEventListener("pointerdown", (e) => at(e.clientX, e.clientY), true)
+addEventListener("keydown", (e) => {
+  const r = (e.key === "Enter" || e.key === " ") && document.activeElement?.getBoundingClientRect()
+  if (r) at(r.left + r.width / 2, r.top + r.height / 2)
+  else from = { x: 0, y: 0 } // a shortcut is nowhere on the screen
+}, true)
+
+/** On the page only while it is open, so it keeps the place it came from. */
+function DialogPopup({ style, ...props }: DialogPrimitive.Popup.Props) {
+  const [{ x, y }] = React.useState(from)
+  return <DialogPrimitive.Popup {...props} style={{ ...style, transformOrigin: `calc(50% + ${x}px) calc(50% + ${y}px)` }} />
 }
 
 function DialogContent({
@@ -50,10 +66,10 @@ function DialogContent({
   return (
     <DialogPortal>
       <DialogOverlay forceRender />
-      <DialogPrimitive.Popup
+      <DialogPopup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-220 ease-spring data-closed:duration-150 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-98 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-99 motion-reduce:data-open:zoom-in-100 motion-reduce:data-closed:zoom-out-100",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-250 ease-spring outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-90 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-90 motion-reduce:data-open:zoom-in-100 motion-reduce:data-closed:zoom-out-100",
           className
         )}
         {...props}
@@ -75,7 +91,7 @@ function DialogContent({
             <span className="sr-only">Close</span>
           </DialogPrimitive.Close>
         )}
-      </DialogPrimitive.Popup>
+      </DialogPopup>
     </DialogPortal>
   )
 }

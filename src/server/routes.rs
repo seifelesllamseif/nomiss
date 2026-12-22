@@ -39,6 +39,11 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
     if request.url == "/update" || request.url == "/update?fresh" {
         return super::update::status(stream, request.url.ends_with("fresh"));
     }
+    // The map as it is now, for a page that is open: it takes this in without loading anew.
+    if request.url == "/data" {
+        let data = build(&Blueprint::installed(), Some(&Project::load(project)));
+        return respond(&mut stream, 200, Some("application/json"), &data.to_string());
+    }
     if request.url == "/scan" {
         return respond(&mut stream, 200, Some("application/json"), &questions(project).to_string());
     }

@@ -29,3 +29,4 @@ Install, `nomiss init`, then fill the map: press Fill the map on the live page a
 - The program is smaller and unpacks its files from a compressed stream (src/assets.rs), and the quick start says what they take on disk; the workflow is the same.
 - The agent is asked for once on a computer, not once per project. The workflow is the same.
 - An agent still starts no plan of its own beside the map, but writes a notes or todo file the user or another tool asks for. The workflow is the same.
+- A phase is skipped on the page in one press, without a reason; before a release `nomiss check` has the agent write it. The rest of the workflow stands.

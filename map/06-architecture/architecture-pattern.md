@@ -31,3 +31,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - The sheet that adds a phase was redrawn and more of the toolbar slides; both stay in the page.
 - One path on every dialog moves between project, phases and steps; it only changes which one the page shows.
 - Menus were redrawn; nothing else moved.
+- The page takes in a change through `/data` and draws itself anew from it (`take` in ui/src/data.ts); it loads again only when another version of nomiss answers.

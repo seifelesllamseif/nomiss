@@ -1,26 +1,16 @@
-import { useId, useLayoutEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { Check } from "lucide-react"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent } from "@/components/ui/popover"
 import { setPref, TONES, usePrefs, type Background, type Prefs, type Tone } from "@/prefs"
 import { setTheme, useTheme, type Mode } from "@/theme"
-import { local, saveLocal } from "@/data"
-import { autoLayout, useLayout } from "@/canvas"
 import { Tip } from "@/tip"
 import { cn } from "@/lib/utils"
 
-function Mini({ dark, pattern }: { dark?: boolean; pattern?: Background }) {
+function Mini({ dark }: { dark?: boolean }) {
   const bg = dark ? "#0a0a0a" : "#fafafa", card = dark ? "#1c1c1c" : "#fff", edge = dark ? "#2e2e2e" : "#e5e5e5", ink = dark ? "#3a3a3a" : "#d4d4d4"
-  const id = useId()
   return (
     <svg viewBox="0 0 120 72" preserveAspectRatio="xMidYMid slice" className="block h-full w-full" aria-hidden>
-      <defs>
-        <pattern id={id + "d"} width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="0.7" fill={ink} /></pattern>
-        <filter id={id + "g"}><feTurbulence type="fractalNoise" baseFrequency="1.2" numOctaves="2" /><feColorMatrix values="0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0.22 0" /></filter>
-      </defs>
       <rect width="120" height="72" fill={bg} />
-      {pattern === "dots" && <rect width="120" height="72" fill={`url(#${CSS.escape(id + "d")})`} />}
-      {pattern === "noise" && <rect width="120" height="72" filter={`url(#${CSS.escape(id + "g")})`} />}
       <path d="M50 23 H70" stroke={ink} strokeWidth="1.5" />
       {[[14, 18], [14, 32], [70, 18], [70, 32], [70, 46]].map(([x, y], i) => (
         <rect key={i} x={x} y={y} width="36" height="10" rx="2.5" fill={card} stroke={edge} strokeWidth="0.75" />
@@ -88,55 +78,37 @@ export function Switch({ label, on, onChange, disabled }: { label: string; on: b
   )
 }
 
-const Group = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <section className="grid gap-3">
-    <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
-    {children}
-  </section>
-)
 const Line = ({ name, children }: { name: string; children: React.ReactNode }) => (
-  <div className="flex min-h-9 items-center justify-between gap-6 text-sm"><span>{name}</span>{children}</div>
+  <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-6 gap-y-1"><span>{name}</span>{children}</div>
 )
 
-export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** Beside the open sidebar, so that what it lists stays in view. A phone has no room there: above its last row. */
+export const beside = () => {
+  const phone = innerWidth < 640
+  return { side: phone ? "top" : "right", align: "end", sideOffset: 8, anchor: () => document.querySelector(phone ? "aside footer" : "aside") ?? document.querySelector("aside") } as const
+}
+
+/** Beside the map and not over it, so what is picked shows at once where it counts. */
+export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const prefs = usePrefs()
   const mode = useTheme()
-  const moved = Object.keys(useLayout()).length
-  const mine = local.steps.length + local.phases.length + local.hidden.length
   const pref = <K extends keyof Prefs>(k: K) => (v: Prefs[K]) => setPref(k, v)
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[min(54rem,94vh)] gap-6 overflow-y-auto p-7 sm:max-w-xl">
-        <DialogTitle className="text-base font-semibold">Settings</DialogTitle>
-        <Group title="Theme">
-          <Tiles<Mode> label="Theme" value={mode} onChange={(m) => setTheme(m)} options={[
-            ["light", "Light", <Mini key="l" pattern="dots" />],
-            ["dark", "Dark", <Mini key="d" dark pattern="dots" />],
-            ["system", "System", <span key="s" className="absolute inset-0 grid grid-cols-2"><Mini pattern="dots" /><Mini dark pattern="dots" /></span>],
-          ]} />
-        </Group>
-        <Group title="Canvas">
-          <Tiles<Background> label="Canvas background" value={prefs.background} onChange={pref("background")} options={[
-            ["dots", "Dots", <Mini key="a" pattern="dots" />], ["noise", "Grain", <Mini key="b" pattern="noise" />], ["none", "Plain", <Mini key="c" />],
-          ]} />
+    // The button that opened it closes it by itself.
+    <Popover open={open} onOpenChange={(o, { event }) => !o && !(event.target as Element | null)?.closest?.("#settings") && onClose()}>
+      <PopoverContent {...beside()} aria-label="Settings" finalFocus={() => document.getElementById("settings")} className="w-96 max-w-[calc(100vw-1.5rem)] gap-4 rounded-xl p-4">
+        <Tiles<Mode> label="Theme" value={mode} onChange={(m) => setTheme(m)} options={[
+          ["light", "Light", <Mini key="l" />], ["dark", "Dark", <Mini key="d" dark />],
+          ["system", "System", <span key="s" className="absolute inset-0 grid grid-cols-2"><Mini /><Mini dark /></span>],
+        ]} />
+        <div className="grid">
+          <Line name="Background"><Segmented label="Background" value={prefs.background} onChange={pref("background")} options={[["dots", "Dots"], ["noise", "Grain"], ["none", "Plain"]]} /></Line>
+          <Line name="Moving arrows"><Segmented label="Moving arrows" value={prefs.animate} onChange={pref("animate")} options={[["off", "Off"], ["here", "Near you"], ["all", "All"]]} /></Line>
+          <Line name="Phase arrows"><Swatches label="Phase arrow colour" value={prefs.flow} onChange={pref("flow")} /></Line>
+          <Line name="Step connections"><Swatches label="Connection colour" value={prefs.links} onChange={pref("links")} /></Line>
           <Line name="Minimap"><Switch label="Minimap" on={prefs.minimap} onChange={pref("minimap")} /></Line>
-        </Group>
-        <Group title="Arrows">
-          <Line name="Phase to phase"><Swatches label="Phase arrow colour" value={prefs.flow} onChange={pref("flow")} /></Line>
-          <Line name="A step's connections"><Swatches label="Connection colour" value={prefs.links} onChange={pref("links")} /></Line>
-          <Line name="Moving">
-            <Segmented label="Moving arrows" value={prefs.animate} onChange={pref("animate")} options={[["off", "Off"], ["here", "Where you are"], ["all", "All"]]} />
-          </Line>
-        </Group>
-        <Group title="This browser">
-          <Line name={moved ? `${moved} phase${moved === 1 ? "" : "s"} moved` : "Phases in their places"}>
-            <Button variant="outline" size="sm" disabled={!moved} onClick={autoLayout}>Auto layout</Button>
-          </Line>
-          <Line name={mine ? `${local.steps.length + local.phases.length} added, ${local.hidden.length} hidden` : "Nothing added or hidden"}>
-            <Button variant="outline" size="sm" disabled={!mine} onClick={() => confirm(`Remove the ${local.steps.length + local.phases.length} steps and phases you added, and show the ${local.hidden.length} you hid, in this browser?`) && saveLocal({ hidden: [], steps: [], phases: [] })}>Undo all</Button>
-          </Line>
-        </Group>
-      </DialogContent>
-    </Dialog>
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }

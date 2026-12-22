@@ -5,18 +5,22 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStor
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { Plus } from "lucide-react"
-import { DATA, OPEN, P, STATUS, addStep, canWrite, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
+import { DATA, OPEN, P, STATUS, addStep, canWrite, derive, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
 import { TONES, usePrefs } from "@/prefs"
 import { placesIn, settle, type Places } from "@/motion"
 
 export type Tool = "move" | "hand"
 export type Filter = "all" | "open" | "key"
 
-// The page loads anew on every change to the map: the steps whose status is not what the last load showed.
+// The steps whose status is not what the map showed before, also when the page was away.
 const SEEN = "nomiss-seen:" + location.pathname
-const seen: Record<string, Status> = JSON.parse(sessionStorage.getItem(SEEN) ?? "{}")
-const turned = new Set(canWrite ? steps.filter((s) => seen[s.id] && seen[s.id] !== s.status).map((s) => s.id) : [])
-if (canWrite) sessionStorage.setItem(SEEN, JSON.stringify(Object.fromEntries(steps.map((s) => [s.id, s.status]))))
+let turned = new Set<string>()
+derive(() => {
+  if (!canWrite) return
+  const seen: Record<string, Status> = JSON.parse(sessionStorage.getItem(SEEN) ?? "{}")
+  turned = new Set(steps.filter((s) => seen[s.id] && seen[s.id] !== nowOf(s)).map((s) => s.id))
+  sessionStorage.setItem(SEEN, JSON.stringify(Object.fromEntries(steps.map((s) => [s.id, nowOf(s)]))))
+})
 const TURNED: Partial<Record<Status, string>> = { done: "success", "in-progress": "info", missed: "warning", blocked: "destructive" }
 
 const PER_ROW = 7
@@ -31,6 +35,7 @@ export const viewport = {
   inset: { left: 0, top: 0, right: 0, bottom: 0 },
   moved: false,
   hand: false,
+  space: false,
 }
 
 function apply(anim = false) {
@@ -100,7 +105,8 @@ const union = (bs: Rect[]): Rect => {
   const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y))
   return { x, y, w: Math.max(...bs.map((b) => b.x + b.w)) - x, h: Math.max(...bs.map((b) => b.y + b.h)) - y }
 }
-const all = () => union(DATA.phases.map((p) => box(col(p.id)!)))
+// The overview is drawn before a phase that was just added is on the page.
+const all = () => union(DATA.phases.flatMap((p) => col(p.id) ?? []).map(box))
 const fitZoom = () => { const a = area(), r = all(); return Math.min((a.w - 96) / r.w, (a.h - 152) / r.h) }
 export const fitAll = () => fit(all())
 export function zoomTo(id: string | null) {
@@ -139,7 +145,7 @@ export function goHere() {
 }
 /** The phase the project is in can be read where the view is now: going there would change nothing. */
 function isHere() {
-  if (!stage || !viewport.canvas || viewport.z < 0.6) return false
+  if (!stage || !col(stage.id) || !viewport.canvas || viewport.z < 0.6) return false
   const a = area(), b = box(col(stage.id)!), { x, y, z } = viewport, left = b.x * z + x, top = b.y * z + y
   return left >= a.x && left + b.w * z <= a.x + a.w && top < a.y + a.h - 60 && top + b.h * z > a.y + 60
 }
@@ -169,9 +175,10 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
   const { background } = usePrefs()
   const [space, setSpace] = useState(false)
   const [grabbing, setGrabbing] = useState(false)
-  const live = useRef({ tool, space, onBackground })
-  live.current = { tool, space, onBackground }
+  const live = useRef({ space, onBackground })
+  live.current = { space, onBackground }
   viewport.hand = tool === "hand" || space
+  viewport.space = space
 
   useEffect(() => {
     const el = ref.current!
@@ -183,27 +190,31 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
       if (e.ctrlKey || e.metaKey) zoomAt(viewport.z * Math.exp(-e.deltaY * (e.ctrlKey && !e.metaKey ? 0.01 : 0.002)), e.clientX - r.left, e.clientY - r.top)
       else { viewport.x -= e.deltaX; viewport.y -= e.deltaY; apply() }
     }
-    let drag: { x: number; y: number; vx: number; vy: number; hit: HTMLElement | null } | null = null
+    let drag: { x: number; y: number; vx: number; vy: number; hit: Element | null } | null = null
+    // From anywhere, a card too. A phase's title moves the phase instead, unless Space is held.
     const down = (e: PointerEvent) => {
       viewport.moved = false
-      const { tool, space } = live.current
-      const hit = (e.target as Element).closest<HTMLElement>("[data-hit]")
-      if (hit && tool === "move" && !space && e.button === 0) return
+      const hit = (e.target as Element).closest("[data-hit]")
+      if (hit?.matches("input") || (hit?.matches("[data-title]") && !live.current.space && e.button === 0)) return
       drag = { x: e.clientX, y: e.clientY, vx: viewport.x, vy: viewport.y, hit }
-      el.setPointerCapture(e.pointerId)
-      setGrabbing(true)
     }
     const move = (e: PointerEvent) => {
       if (!drag) return
+      if (!e.buttons) return up()
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y
-      if (Math.abs(dx) + Math.abs(dy) > 3) viewport.moved = true
+      if (!viewport.moved) {
+        if (Math.abs(dx) + Math.abs(dy) <= 3) return
+        viewport.moved = true
+        // Not before: a card that is only pressed gets its own click.
+        el.setPointerCapture(e.pointerId)
+        setGrabbing(true)
+      }
       viewport.x = drag.vx + dx
       viewport.y = drag.vy + dy
       apply()
     }
     const up = () => {
-
-      if (drag && !viewport.moved) drag.hit ? drag.hit.click() : live.current.onBackground()
+      if (drag && !drag.hit && !viewport.moved) live.current.onBackground()
       drag = null
       setGrabbing(false)
     }
@@ -248,6 +259,7 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
       ref={ref}
       aria-label="Canvas"
       data-hand={tool === "hand" || space || undefined}
+      data-grabbing={grabbing || undefined}
       className={cn("absolute inset-0 touch-none overflow-hidden select-none", background === "dots" && "bg-dots", background === "noise" && "bg-noise", (tool === "hand" || space) && "cursor-grab", grabbing && "cursor-grabbing")}
     >
       {children}
@@ -273,7 +285,7 @@ function phaseWires(): Wire[] {
   return out
 }
 
-export const World = memo(function World({ selected, filter, onStep, onPhase, onWaiting, fits, version }: {
+export const World = memo(function World({ selected, filter, onStep, onPhase, onWaiting, fits, version, turn }: {
   selected: string | null
   filter: Filter
   onStep: (id: string) => void
@@ -282,6 +294,8 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
   /** Only these are drawn, while the person finds out which steps fit. */
   fits: Set<string> | null
   version?: string | null
+  /** Another one for each change to the map. */
+  turn: number
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const lines = useRef<SVGSVGElement>(null)
@@ -292,7 +306,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
   const sel = selected ? stepById.get(selected) : undefined
 
   const drag = (id: string) => (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0 || viewport.hand) return
+    if (e.button !== 0 || viewport.space) return
     const el = col(id)!, start = { x: e.clientX, y: e.clientY }, o = offsets[id] ?? { x: 0, y: 0 }
     let at = o, frame = 0
     const follow = () => {
@@ -322,20 +336,20 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
   }
   const related = new Set(sel ? links(sel).flatMap(([, ids]) => ids) : [])
 
-  const drawn = useRef(fits), places = useRef<Places>(new Map())
+  const now = `${turn} ${fits && [...fits]}`, drawn = useRef(now), places = useRef<Places>(new Map())
   useLayoutEffect(() => {
     viewport.world = ref.current
     const draw = () => { const wires = phaseWires(); setFlow(wires); places.current = placesIn(ref.current!); return wires }
     const was = places.current, wires = draw()
-    if (drawn.current !== fits) {
+    if (drawn.current !== now) {
       settle(was, places.current)
       // A line whose ends moved comes back once they are there.
       lines.current!.querySelectorAll("path.flow-line").forEach((p, i) => p.getAttribute("d") !== wires[i]?.d && p.animate({ opacity: [0, 0, 1] }, 400))
     }
     document.fonts.ready.then(draw)
-  }, [layout, fits])
+  }, [layout, now])
   // The view stays; the overview draws the steps left. Not at first: where the view starts is not known yet.
-  useEffect(() => { if (drawn.current !== fits) apply(); drawn.current = fits }, [fits])
+  useEffect(() => { if (drawn.current !== now) apply(); drawn.current = now }, [now])
 
   useLayoutEffect(() => {
     // A step that does not count yet has no card.
@@ -352,7 +366,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
       out.push({ d, feed })
     }
     setRels(out)
-  }, [sel, layout])
+  }, [sel, layout, now])
 
   return (
     <div
@@ -378,17 +392,19 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
         ))}
       </svg>
       {DATA.phases.map((phase) => {
-        const here = phase === stage, ph = fits ? { ...phase, items: phase.items.filter((s) => fits.has(s.id)) } : phase
+        const here = phase === stage, ph = fits ? { ...phase, items: phase.items.filter((s) => fits.has(s.id) || !s.version) } : phase
+        const later = outOfScope(ph) ? 0 : phase.items.length - ph.items.length + (ph.waiting?.length ?? 0)
         const { written, settled: n } = settled(ph)
         return (
           <section key={ph.id} id={"f:" + ph.id} aria-label={`${num(ph.num)} ${ph.title}`} style={{ left: layout[ph.id]?.x ?? 0, top: layout[ph.id]?.y ?? 0 }} className={cn("group/phase relative flex flex-col gap-2 rounded-xl data-dragging:z-10 data-dragging:outline-2 data-dragging:outline-offset-8 data-dragging:outline-ring", outOfScope(ph) && "hatched -m-3 p-3")}>
             <button
               type="button"
               data-hit
+              data-title
               data-selected={selected === ph.id || undefined}
               onClick={() => !viewport.moved && onPhase(ph.id)}
               onPointerDown={drag(ph.id)}
-              className={cn("absolute bottom-full cursor-grab active:cursor-grabbing left-0 flex w-[calc(100%*min(var(--z,1),1))] group-data-far/world:w-[calc((100%+5rem)*min(var(--z,1),1))] origin-bottom-left scale-[calc(1/min(var(--z,1),1))] flex-col items-start gap-1.5 rounded-md pb-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50", outOfScope(ph) && "left-3")}
+              className={cn("absolute bottom-full left-0 flex w-[calc(100%*min(var(--z,1),1))] group-data-far/world:w-[calc((100%+5rem)*min(var(--z,1),1))] origin-bottom-left scale-[calc(1/min(var(--z,1),1))] flex-col items-start gap-1.5 rounded-md pb-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50", outOfScope(ph) && "left-3")}
             >
               <span className="max-w-full text-sm font-medium text-pretty text-muted-foreground group-hover/phase:text-foreground group-data-far/world:line-clamp-3 group-data-far/world:text-[13px] group-data-far/world:leading-4 in-data-hover:text-foreground in-data-selected:text-foreground">
                 {num(ph.num)} <span className="group-data-tiny/world:hidden">{ph.title}</span> <PhaseAgents id={ph.id} />
@@ -396,7 +412,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
               <span className="flex max-w-full items-center gap-2 group-data-far/world:hidden">
                 {here && <span className="pulse shrink-0 whitespace-nowrap rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">You are here</span>}
                 {outOfScope(ph) ? <span className="text-xs text-muted-foreground">Skipped</span>
-                  : !written ? <span className="text-xs text-muted-foreground">{fits || ph.waiting?.length ? "Not yet" : "No guidance yet"}</span>
+                  : !written ? !later && <span className="text-xs text-muted-foreground">No guidance yet</span>
                   : <Progress items={ph.items} label={P ? `${n}/${written}` : `${written}/${ph.items.length}`} />}
               </span>
             </button>
@@ -438,12 +454,13 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
                 </div>
               )
             })}
-            {!outOfScope(ph) && !!ph.waiting?.length && (
-              <button type="button" data-hit onClick={() => !viewport.moved && onWaiting(ph.id)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
-                <StatusIcon status="not-yet" />{ph.waiting.length} not yet
+            {later > 0 && (
+              // A phase with nothing in it yet shows the pile that waits, so its place does not look forgotten.
+              <button type="button" data-hit onClick={() => !viewport.moved && onWaiting(ph.id)} className={cn("relative flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", !ph.items.length && PILE)}>
+                <StatusIcon status="not-yet" />{later} not yet
               </button>
             )}
-            {!outOfScope(ph) && <AddInline label="Add step" onAdd={(t) => canWrite && !ph.id.startsWith("mine-") ? write("step", { phase: ph.id, title: t }) : addStep(ph.id, t)} className="opacity-0 pointer-coarse:opacity-100 group-hover/phase:opacity-100 focus-within:opacity-100 has-[input]:opacity-100" />}
+            {!outOfScope(ph) && <AddInline label="Add step" onAdd={(t) => canWrite && !ph.id.startsWith("mine-") ? write("step", { phase: ph.id, title: t }) : addStep(ph.id, t)} className="transition-opacity opacity-0 pointer-coarse:opacity-100 group-hover/phase:opacity-100 focus-within:opacity-100 has-[input]:opacity-100" />}
           </section>
         )
       })}
@@ -454,14 +471,11 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
 export function AddInline({ label, onAdd, className }: { label: string; onAdd: (title: string) => unknown; className?: string }) {
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState("")
-  if (!editing)
-    return (
-      <button type="button" data-hit onClick={() => { if (!viewport.moved) { setError(""); setEditing(true) } }} className={cn("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition-opacity outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", className)}>
+  return <div className={className}>{!editing ? (
+      <button type="button" data-hit onClick={() => { if (!viewport.moved) { setError(""); setEditing(true) } }} className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
         <Plus aria-hidden className="size-4" />{label}
       </button>
-    )
-  return (
-    <>
+    ) : <>
       <input
         data-hit
         autoFocus
@@ -473,13 +487,13 @@ export function AddInline({ label, onAdd, className }: { label: string; onAdd: (
           if (e.key === "Escape") setEditing(false)
           if (e.key === "Enter" && title) try { await onAdd(title); setEditing(false) } catch (error) { setError((error as Error).message) }
         }}
-        className="w-full rounded-lg border border-ring bg-card px-3 py-2 text-sm outline-none ring-3 ring-ring/50"
+        className="block h-9 w-full rounded-lg border border-ring bg-card px-3 text-sm outline-none ring-3 ring-ring/50 animate-in fade-in-0 duration-150 ease-in-out"
       />
       {error && <p role="alert" className="px-3 text-xs text-destructive">{error}</p>}
-    </>
-  )
+    </>}</div>
 }
 
+const PILE = "mb-3 border border-dashed border-muted-foreground/35 bg-card/60 hover:border-ring before:absolute before:inset-x-2 before:top-full before:h-1.5 before:rounded-b-lg before:border before:border-t-0 before:border-dashed before:border-muted-foreground/30 after:absolute after:inset-x-4 after:top-[calc(100%+0.375rem)] after:h-1.5 after:rounded-b-lg after:border after:border-t-0 after:border-dashed after:border-muted-foreground/20"
 const ORDER: [Status, string][] = [["done", "bg-success"], ["in-progress", "bg-info"], ["missed", "bg-warning"], ["blocked", "bg-destructive"], ["deferred", "bg-muted-foreground/40"], ["n/a", "bg-muted-foreground/40"]]
 function Progress({ items, label }: { items: { status: Status }[]; label: string }) {
   const w = items.filter((i) => i.status !== "unwritten")
