@@ -4,11 +4,10 @@ import { StartPill, tell } from "@/run"
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
-import { Plus, Star, Undo2 } from "lucide-react"
+import { ChevronDown, Plus, Star, Undo2 } from "lucide-react"
 import { DATA, OPEN, idle, type Phase, type Step, P, STATUS, addStep, canWrite, derive, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
 import { TONES, setPref, usePrefs } from "@/prefs"
 import { flushSync } from "react-dom"
-import { PreviewCard, PreviewCardContent, PreviewCardTrigger } from "@/components/ui/preview-card"
 import { leave, placesIn, settle, type Places } from "@/motion"
 
 export type Tool = "move" | "hand"
@@ -294,12 +293,11 @@ function phaseWires(): Wire[] {
   return out
 }
 
-export const World = memo(function World({ selected, filter, onStep, onPhase, onWaiting, fits, version, turn }: {
+export const World = memo(function World({ selected, filter, onStep, onPhase, fits, version, turn }: {
   selected: string | null
   filter: Filter
   onStep: (id: string) => void
   onPhase: (id: string) => void
-  onWaiting: (id: string) => void
   /** Only these are drawn, while the person finds out which steps fit. */
   fits: Set<string> | null
   version?: string | null
@@ -345,7 +343,8 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
   }
   const related = new Set(sel ? links(sel).flatMap(([, ids]) => ids) : [])
 
-  const now = `${turn} ${prefs.idle} ${fits && [...fits]}`, before = useRef(now), places = useRef<Places>(new Map())
+  const [unfolded, setUnfolded] = useState<string[]>([])
+  const now = `${turn} ${prefs.idle} ${fits && [...fits]} ${unfolded}`, before = useRef(now), places = useRef<Places>(new Map())
   useLayoutEffect(() => {
     viewport.world = ref.current
     const draw = () => { const wires = phaseWires(); setFlow(wires); places.current = placesIn(ref.current!); return wires }
@@ -409,7 +408,45 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
         if (!prefs.idle && !fits && idle.includes(phase)) return null
         const here = phase === stage, ph = fits ? { ...phase, items: phase.items.filter((s) => fits.has(s.id) || !s.version) } : phase
         const later = outOfScope(ph) ? [] : [...phase.items.filter((s) => !ph.items.includes(s)), ...ph.waiting ?? []]
-        const { written, settled: n } = settled(ph)
+        const { written, settled: n } = settled(ph), open = unfolded.includes(ph.id)
+        const card = (s: Step) => {
+          const waits = later.includes(s), faded = waits || ph.skipped != null || filter === "open" ? !OPEN.has(s.status) : filter === "key" ? !s.key : false
+          const unwritten = s.status === "unwritten"
+          // Looking at an older version: mark the steps whose status is not what it is now.
+          const now = version ? nowOf(s) : null
+          const differs = now != null && differsNow(s)
+          return (
+            <div key={s.id} className="group/step relative">
+            <button
+              id={"n:" + s.id}
+              type="button"
+              data-hit
+              data-selected={selected === s.id || undefined}
+              data-related={related.has(s.id) || undefined}
+              data-differs={differs || undefined}
+              aria-label={`${s.title}: ${STATUS[statusOf(s)]}${differs ? `, ${STATUS[now!]} now` : ""}${s.key ? ", key step" : ""}`}
+              onClick={() => !viewport.moved && onStep(s.id)}
+              className={cn(
+                "relative flex w-full items-start gap-2 rounded-lg border bg-card px-3 py-2 text-left text-sm text-card-foreground shadow-xs outline-none transition-[opacity,border-color,box-shadow] hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-hover:border-ring data-related:border-info/60 data-selected:border-ring data-selected:ring-3 data-selected:ring-ring/50 data-differs:border-info data-differs:ring-2 data-differs:ring-info/30",
+                unwritten && "border-dashed bg-card/50 text-muted-foreground shadow-none",
+                faded && "bg-transparent text-muted-foreground shadow-none",
+                turned.has(s.id) && "turned",
+              )}
+              style={turned.has(s.id) ? { "--turned": `var(--${TURNED[s.status] ?? "muted-foreground"})` } as React.CSSProperties : undefined}
+            >
+              <StatusIcon status={statusOf(s)} className="mt-0.5" />
+              <span className="min-w-0 flex-1 leading-5 wrap-anywhere">
+                {s.title}
+                {s.stack.length > 0 && <StackIcons names={s.stack} />}
+                {differs && <span className="mt-0.5 flex items-center gap-1 text-xs text-info"><StatusIcon status={now!} className="size-3" />{STATUS[now!]} now</span>}
+              </span>
+              {s.key && <Star aria-hidden className="mt-1 size-3 shrink-0 fill-current text-muted-foreground" />}
+            </button>
+            {canWrite && <StepAgents id={s.id} />}
+            {!version && !fits && !waits && <StartPill step={s} moved={() => viewport.moved} />}
+            </div>
+          )
+        }
         return (
           <section key={ph.id} id={"f:" + ph.id} aria-label={`${num(ph.num)} ${ph.title}`} style={{ left: layout[ph.id]?.x ?? 0, top: layout[ph.id]?.y ?? 0 }} className={cn("group/phase relative flex flex-col gap-2 rounded-xl data-dragging:z-10 data-dragging:outline-2 data-dragging:outline-offset-8 data-dragging:outline-ring", outOfScope(ph) && "hatched -m-3 p-3")}>
             <button
@@ -431,45 +468,13 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
                   : <Progress items={ph.items} label={P ? `${n}/${written}` : `${written}/${ph.items.length}`} />}
               </span>
             </button>
-            {ph.items.map((s) => {
-              const faded = ph.skipped != null || filter === "open" ? !OPEN.has(s.status) : filter === "key" ? !s.key : false
-              const unwritten = s.status === "unwritten"
-              // Looking at an older version: mark the steps whose status is not what it is now.
-              const now = version ? nowOf(s) : null
-              const differs = now != null && differsNow(s)
-              return (
-                <div key={s.id} className="group/step relative">
-                <button
-                  id={"n:" + s.id}
-                  type="button"
-                  data-hit
-                  data-selected={selected === s.id || undefined}
-                  data-related={related.has(s.id) || undefined}
-                  data-differs={differs || undefined}
-                  aria-label={`${s.title}: ${STATUS[statusOf(s)]}${differs ? `, ${STATUS[now!]} now` : ""}${s.key ? ", key step" : ""}`}
-                  onClick={() => !viewport.moved && onStep(s.id)}
-                  className={cn(
-                    "relative flex w-full items-start gap-2 rounded-lg border bg-card px-3 py-2 text-left text-sm text-card-foreground shadow-xs outline-none transition-[opacity,border-color,box-shadow] hover:border-ring focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 data-hover:border-ring data-related:border-info/60 data-selected:border-ring data-selected:ring-3 data-selected:ring-ring/50 data-differs:border-info data-differs:ring-2 data-differs:ring-info/30",
-                    unwritten && "border-dashed bg-card/50 text-muted-foreground shadow-none",
-                    faded && "bg-transparent text-muted-foreground shadow-none",
-                    turned.has(s.id) && "turned",
-                  )}
-                  style={turned.has(s.id) ? { "--turned": `var(--${TURNED[s.status] ?? "muted-foreground"})` } as React.CSSProperties : undefined}
-                >
-                  <StatusIcon status={statusOf(s)} className="mt-0.5" />
-                  <span className="min-w-0 flex-1 leading-5 wrap-anywhere">
-                    {s.title}
-                    {s.stack.length > 0 && <StackIcons names={s.stack} />}
-                    {differs && <span className="mt-0.5 flex items-center gap-1 text-xs text-info"><StatusIcon status={now!} className="size-3" />{STATUS[now!]} now</span>}
-                  </span>
-                  {s.key && <Star aria-hidden className="mt-1 size-3 shrink-0 fill-current text-muted-foreground" />}
-                </button>
-                {canWrite && <StepAgents id={s.id} />}
-                {!version && !fits && <StartPill step={s} moved={() => viewport.moved} />}
-                </div>
-              )
-            })}
-            {later.length > 0 && <Later steps={later} pile={!ph.items.length} onStep={onStep} onAll={() => !viewport.moved && onWaiting(ph.id)} />}
+            {ph.items.map(card)}
+            {later.length > 0 && (
+              <button type="button" data-hit aria-expanded={open} onClick={() => !viewport.moved && setUnfolded(open ? unfolded.filter((id) => id !== ph.id) : [...unfolded, ph.id])} className={cn("relative flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", !ph.items.length && !open && PILE)}>
+                <StatusIcon status="not-yet" />{later.length} not yet<ChevronDown aria-hidden className={cn("ms-auto size-4 transition-transform duration-200 motion-reduce:transition-none", open && "rotate-180")} />
+              </button>
+            )}
+            {open && later.map(card)}
             {!outOfScope(ph) && <AddInline label="Add step" onAdd={(t) => canWrite && !ph.id.startsWith("mine-") ? write("step", { phase: ph.id, title: t }) : addStep(ph.id, t)} className="transition-opacity opacity-0 pointer-coarse:opacity-100 group-hover/phase:opacity-100 focus-within:opacity-100 has-[input]:opacity-100" />}
             {outOfScope(ph) && canWrite && !ph.mine && !version && (
               <button type="button" data-hit onClick={() => !viewport.moved && write("skip", { phase: ph.id, reason: null }).catch((e: Error) => tell(e.message))} className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
@@ -482,31 +487,6 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, on
     </div>
   )
 })
-
-/** How many steps of a phase wait, and which under the pointer. A phase with nothing in it yet shows them as a pile, so its place does not look forgotten. */
-function Later({ steps, pile, onStep, onAll }: { steps: Step[]; pile: boolean; onStep: (id: string) => void; onAll: () => void }) {
-  const [open, setOpen] = useState(false)
-  // The list stays where it opened: it goes when the map moves under it.
-  useEffect(() => (open ? subscribe(() => setOpen(false)) : undefined), [open])
-  return (
-    <PreviewCard open={open} onOpenChange={(o) => setOpen(o && !viewport.moved)}>
-      <PreviewCardTrigger delay={120} closeDelay={120} render={<button type="button" data-hit />} onClick={onAll} className={cn("relative flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", pile && PILE)}>
-        <StatusIcon status="not-yet" />{steps.length} not yet
-      </PreviewCardTrigger>
-      <PreviewCardContent sideOffset={pile ? 16 : 4}>
-        <ul>
-          {steps.map((s, i) => (
-            <li key={s.id} className="from-pile" style={{ animationDelay: `${(i / steps.length) * 160}ms` }}>
-              <button type="button" onClick={() => { setOpen(false); onStep(s.id) }} className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left leading-5 outline-none hover:bg-muted focus-visible:bg-muted">
-                <StatusIcon status="not-yet" className="mt-0.5" /><span className="min-w-0 wrap-anywhere">{s.title}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </PreviewCardContent>
-    </PreviewCard>
-  )
-}
 
 export function AddInline({ label, onAdd, className }: { label: string; onAdd: (title: string) => unknown; className?: string }) {
   const [editing, setEditing] = useState(false)
@@ -534,7 +514,7 @@ export function AddInline({ label, onAdd, className }: { label: string; onAdd: (
 }
 
 const PILE = "mb-3 border border-dashed border-muted-foreground/35 bg-card/60 hover:border-ring before:absolute before:inset-x-2 before:top-full before:h-1.5 before:rounded-b-lg before:border before:border-t-0 before:border-dashed before:border-muted-foreground/30 after:absolute after:inset-x-4 after:top-[calc(100%+0.375rem)] after:h-1.5 after:rounded-b-lg after:border after:border-t-0 after:border-dashed after:border-muted-foreground/20"
-const ORDER: [Status, string][] = [["done", "bg-success"], ["in-progress", "bg-info"], ["missed", "bg-warning"], ["blocked", "bg-destructive"], ["deferred", "bg-muted-foreground/40"], ["n/a", "bg-muted-foreground/40"]]
+const ORDER: [Status, string][] = [["done", "bg-success"], ["in-progress", "bg-info"], ["missed", "bg-warning"], ["blocked", "bg-destructive"], ["broken", "bg-destructive"], ["deferred", "bg-muted-foreground/40"], ["n/a", "bg-muted-foreground/40"]]
 function Progress({ items, label }: { items: { status: Status }[]; label: string }) {
   const w = items.filter((i) => i.status !== "unwritten")
   return (

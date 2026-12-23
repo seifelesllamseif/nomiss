@@ -84,14 +84,17 @@ pub fn say(text: &str) -> i32 {
 /// commit. Always 0: a reminder, never a block (CI is where the check blocks).
 pub fn staged(dir: &Path) -> i32 {
     let files = in_commit(dir);
-    if files.iter().any(|file| file == "map/MAP.md") && let Some(lost) = lost::map(dir) {
+    if files.iter().any(|file| file == "map/MAP.md") && !crate::helpers::git::has(dir, ":./map/MAP.md") && let Some(lost) = lost::map(dir) {
         eprintln!("nomiss: this commit leaves the project without its map: {}. To put it back: {}", lost.why, lost.fix);
+        return 0;
+    }
+    if !Project::has_map(dir) {
         return 0;
     }
     let project = Project::load(dir);
     let lost = staged_lost(&Blueprint::installed(), &project, &files);
     if !lost.is_empty() {
-        eprintln!("nomiss: this commit deletes or empties what the map holds on these. To keep one, run its command:\n  {}", lost.join("\n  "));
+        eprintln!("nomiss: this commit deletes, empties or breaks what the map holds here. Each command has the old text:\n  {}", lost.join("\n  "));
     }
     let steps = crate::check::staged(&project, &files);
     if !steps.is_empty() {

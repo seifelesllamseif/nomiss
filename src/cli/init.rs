@@ -18,11 +18,14 @@ pub fn run(dir: &Path, agents: Option<&[String]>, anew: bool) -> i32 {
         return 2;
     }
     // An empty map over one that was deleted or moved would hide that it can come back.
-    if !anew && let Some(lost) = crate::check::lost::map(dir) {
+    let lost = crate::check::lost::map(dir);
+    if !anew && let Some(lost) = &lost {
         eprintln!("This project had a map: {}. To have it again: {}\nFor an empty one instead: nomiss init --new", lost.why, lost.fix);
         return 2;
     }
-    let new = match write_head(dir) {
+    // Which map was let go, so that `check` does not ask for its steps back.
+    let replaces = lost.and_then(|_| git::output(dir, &["rev-parse", "--short", "HEAD"]));
+    let new = match write_head(dir, replaces.as_deref()) {
         Ok(new) => new,
         Err(error) => {
             eprintln!("{error}");
@@ -105,14 +108,15 @@ fn hook(dir: &Path) -> io::Result<()> {
 }
 
 /// Whether it made a new map.
-fn write_head(dir: &Path) -> io::Result<bool> {
+fn write_head(dir: &Path, replaces: Option<&str>) -> io::Result<bool> {
     let head = dir.join("map").join("MAP.md");
     if head.exists() {
         return Ok(false);
     }
     let types = Blueprint::installed().known_types.unwrap_or_default().join(", ");
+    let replaces = replaces.map_or(String::new(), |rev| format!("replaces: [{}]   # the map git has up to this commit was let go on purpose\n", rev.trim()));
     let name = package_name(dir).unwrap_or_else(|| basename(dir));
-    write_in(dir, &head, &format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\nsteps: all   # every step counts; fit: only those that fit the lines below, and the others join as the project grows\ntypes: []   # what it ships, any of: {types}\nsituation: {ASK}   # who uses it and what hangs on it: nomiss scan reads the code and has the questions for the user\nreview: all   # every done step, and every key step left out, counts once someone who did not do the work checks it; key or none to relax\n---\n\n# {name}\n\n{DESCRIBE_ME}\n"))?;
+    write_in(dir, &head, &format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\nsteps: all   # every step counts; fit: only those that fit the lines below, and the others join as the project grows\ntypes: []   # what it ships, any of: {types}\nsituation: {ASK}   # who uses it and what hangs on it: nomiss scan reads the code and has the questions for the user\nreview: all   # every done step, and every key step left out, counts once someone who did not do the work checks it; key or none to relax\n{replaces}---\n\n# {name}\n\n{DESCRIBE_ME}\n"))?;
     println!("created {}", head.display());
     Ok(true)
 }

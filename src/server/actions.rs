@@ -1,9 +1,9 @@
-use super::watch::{mark_own_write, mark_tick};
+use super::watch::mark_own_write;
 use crate::check::fitting;
 use crate::helpers::fs::write_in;
 use crate::helpers::text::{collapse, slug, utf16_len};
 use crate::model::Document;
-use crate::model::document::{set_in_list, set_line};
+use crate::model::document::{set_in_list, set_line, title_line};
 use crate::model::step_file::{add_note, set_task};
 use crate::store::{ASK, Blueprint, Project};
 use serde_json::Value;
@@ -12,7 +12,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub enum Action {
-    Tick { id: String, index: i64, done: bool },
+    Tick { id: String, index: usize, task: String, done: bool },
     Note { id: String, note: String },
     Skip { phase: String, reason: String },
     Unskip { phase: String },
@@ -87,7 +87,8 @@ impl Action {
         match kind {
             "task" => Ok(Action::Tick {
                 id: step_id(text("id"))?,
-                index: body.get("index").and_then(Value::as_f64).filter(|n| n.fract() == 0.0).ok_or_else(bad_request)? as i64,
+                index: body.get("index").and_then(Value::as_u64).ok_or_else(bad_request)? as usize,
+                task: text("text").ok_or_else(bad_request)?.into(),
                 done: body.get("done").and_then(Value::as_bool).ok_or_else(bad_request)?,
             }),
             "note" => Ok(Action::Note { id: step_id(text("id"))?, note: line(body.get("note"), 4000)? }),
@@ -116,7 +117,7 @@ impl Action {
             }
             "step" => {
                 let title = line(body.get("title"), 80)?;
-                let phase = text("phase").filter(|p| re!(r"^[a-z0-9][a-z0-9-]*$").is_match(p)).ok_or_else(bad_request)?;
+                let phase = text("phase").filter(|p| is_name(p)).ok_or_else(bad_request)?;
                 if !(target.is_blueprint_phase(Some(phase)) || target.map.join(phase).join("_phase.md").exists()) {
                     return Err(bad_request());
                 }
@@ -163,10 +164,9 @@ impl Action {
         let file = self.file(map);
         mark_own_write();
         match self {
-            Action::Tick { index, done, .. } => {
+            Action::Tick { index, task, done, .. } => {
                 let text = fs::read_to_string(&file).map_err(io_error)?;
-                mark_tick();
-                write_in(map, &file, &set_task(&text, index, done)?).map_err(io_error)
+                write_in(map, &file, &set_task(&text, index, &task, done)?).map_err(io_error)
             }
             Action::Note { note, .. } => {
                 let text = fs::read_to_string(&file).map_err(io_error)?;
@@ -190,10 +190,10 @@ impl Action {
                 if file.exists() { fs::remove_file(file).map_err(io_error) } else { Ok(()) }
             }
             Action::Phase { title, after, about } => {
-                create_new(map, &file, &format!("---\ntitle: {title}\nafter: {after}\n---\n\n{about}"))
+                create_new(map, &file, &format!("---\n{}\nafter: {after}\n---\n\n{about}", title_line(&title)))
             }
             Action::Step { title, .. } => {
-                create_new(map, &file, &format!("---\ntitle: {title}\nstatus: not-started\n---\n\n## Decision\n\n"))
+                create_new(map, &file, &format!("---\n{}\nstatus: not-started\n---\n\n## Decision\n\n", title_line(&title)))
             }
         }
     }
@@ -204,7 +204,12 @@ fn is_phase_name(name: &str) -> bool {
 }
 
 fn step_id(id: Option<&str>) -> Result<String, String> {
-    id.filter(|id| re!(r"^[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9-]*$").is_match(id)).map(String::from).ok_or_else(bad_request)
+    id.filter(|id| id.split_once('/').is_some_and(|(phase, step)| is_name(phase) && is_name(step))).map(String::from).ok_or_else(bad_request)
+}
+
+/// A folder or file a person may have named, that stays inside the map.
+fn is_name(name: &str) -> bool {
+    re!(r"^[A-Za-z0-9][A-Za-z0-9._-]*$").is_match(name)
 }
 
 fn line(value: Option<&Value>, max: usize) -> Result<String, String> {

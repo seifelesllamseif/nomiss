@@ -40,3 +40,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - What the page and the agents did is a file of lines in the clone's git folder (src/log.rs), shown with the commits as the project's history (ui/src/past.tsx); an agent that may not write there reports to the temp folder as before, and the server takes it over.
 - Still holds: what git has of a lost map is read in one more file of the check area, src/check/lost.rs.
 - Still holds: the README gives the size and the tokens a section of their own, and the size limit in CONTRIBUTING.md is 2.1 MB now.
+- Still holds: a step that cannot be read has a status of its own on the page, worked out from what `check` found (src/page/step.rs).

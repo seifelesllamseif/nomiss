@@ -28,7 +28,7 @@ const named = (word: string) => LABEL[word] ?? word
 const listed = (words: string[]) => new Intl.ListFormat("en").format(words.map((w) => named(w).replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase())))
 const LATER = "nomiss-fit-later"
 
-/** How many of all the steps are on this map. */
+/** How many of the blueprint's steps are on this map. */
 export const fitNow = () => scope?.all ? scope.total : scope?.fit ?? steps.length
 export const fitCount = () => scope.all ? `All ${scope.total}` : `${fitNow()} of ${scope.total}`
 

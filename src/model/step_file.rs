@@ -9,12 +9,17 @@ pub struct Task {
 }
 
 pub fn tasks(section: &str) -> Vec<Task> {
-    let mut out: Vec<Task> = vec![];
-    for line in section.split('\n') {
+    listed(section.split('\n')).into_iter().map(|(_, task)| task).collect()
+}
+
+/// Each task and the line it starts on.
+fn listed<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<(usize, Task)> {
+    let mut out: Vec<(usize, Task)> = vec![];
+    for (at, line) in lines.enumerate() {
         if let Some(found) = re!(CHECKBOX).captures(line) {
             let done = found.get(2).is_some_and(|mark| mark.as_str().eq_ignore_ascii_case("x"));
-            out.push(Task { text: line[found[0].len()..].trim().to_string(), done });
-        } else if let Some(last) = out.last_mut().filter(|_| re!(r"^\s+\S").is_match(line)) {
+            out.push((at, Task { text: line[found[0].len()..].trim().to_string(), done }));
+        } else if let Some((_, last)) = out.last_mut().filter(|_| re!(r"^\s+\S").is_match(line)) {
             last.text.push(' ');
             last.text.push_str(line.trim());
         }
@@ -22,25 +27,17 @@ pub fn tasks(section: &str) -> Vec<Task> {
     out
 }
 
-pub fn set_task(text: &str, index: i64, done: bool) -> Result<String, String> {
-    let mut lines: Vec<String> = text.split('\n').map(String::from).collect();
-    let mut in_tasks = false;
-    let mut seen = -1;
-    for line in lines.iter_mut() {
-        if line.starts_with("## ") {
-            in_tasks = re!(r"^## Tasks\s*$").is_match(line);
-            continue;
-        }
-        if in_tasks && re!(CHECKBOX).is_match(line) {
-            seen += 1;
-            if seen == index {
-                let mark = if done { "x" } else { " " };
-                *line = re!(CHECKBOX).replace(line, format!("${{1}} [{mark}] ")).into_owned();
-                return Ok(lines.join("\n"));
-            }
-        }
-    }
-    Err(format!("no task {index}"))
+/// Ticks the task that says `task`, wherever the list has it by now; of two that say the same, the one nearest `index`.
+pub fn set_task(text: &str, index: usize, task: &str, done: bool) -> Result<String, String> {
+    let mut lines: Vec<&str> = text.split('\n').collect();
+    let start = lines.iter().rposition(|line| re!(r"^## Tasks\s*$").is_match(line)).map_or(lines.len(), |at| at + 1);
+    let section = lines[start..].iter().copied().take_while(|line| !line.starts_with("## "));
+    let same = listed(section).into_iter().enumerate().filter(|(_, (_, have))| have.text == task);
+    let at = start + same.min_by_key(|(i, _)| i.abs_diff(index)).ok_or("this task is not in the map any more")?.1.0;
+    let mark = if done { "x" } else { " " };
+    let ticked = re!(CHECKBOX).replace(lines[at], format!("${{1}} [{mark}] "));
+    lines[at] = &ticked;
+    Ok(lines.join("\n"))
 }
 
 pub fn add_note(text: &str, note: &str) -> String {

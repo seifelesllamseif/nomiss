@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { annotate } from "rough-notation"
 import { ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleEllipsis, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Star, Trash2, Undo2, Users } from "lucide-react"
 import { diffWords } from "diff"
@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Stack } from "@/stack"
+import { Stack, Tools } from "@/stack"
 import { Tip } from "@/tip"
 import { useDark } from "@/theme"
 import LiquidVoice from "@/components/pinui/LiquidVoice"
@@ -18,7 +18,7 @@ import { Switch } from "@/settings"
 import { Past } from "@/past"
 import { StartHere } from "@/run"
 import { StatusIcon } from "@/status"
-import { grows, swaps } from "@/motion"
+import { grows, still, swaps } from "@/motion"
 import { DATA, LOOK_BACK, OPEN, P, STATUS, canWrite, write, linkTo, links, isLocal, removeLocal, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Phase, type Status, type Step, type Version } from "@/data"
 
 export type Tab = "decision" | "guidance" | "connections" | "history" | "details"
@@ -29,7 +29,7 @@ export type Open =
   | null
 
 const prose =
-  "text-[15px] leading-7 text-foreground/90 *:[unicode-bidi:plaintext] [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:ps-6 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:ps-6 [&_li]:my-1 [&_li]:ps-1 [&_b]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:font-semibold [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-sm [&_code]:break-words [&_pre]:mb-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:font-mono [&_pre]:text-sm [&_a]:font-medium [&_a]:break-words [&_a]:text-foreground [&_a]:underline [&_a]:decoration-foreground/40 [&_a:hover]:decoration-foreground [&_a]:underline-offset-4 [&_a:hover]:underline"
+  "wrap-anywhere text-[15px] leading-7 text-foreground/90 *:[unicode-bidi:plaintext] [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:ps-6 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:ps-6 [&_li]:my-1 [&_li]:ps-1 [&_b]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:font-semibold [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-sm [&_pre]:mb-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:font-mono [&_pre]:text-sm [&_a]:font-medium [&_a]:text-foreground [&_a]:underline [&_a]:decoration-foreground/40 [&_a:hover]:decoration-foreground [&_a]:underline-offset-4 [&_a:hover]:underline"
 
 function Html({ html, className }: { html: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -225,13 +225,13 @@ function Tasks({ step }: { step: Step }) {
   }
   const toggle = async (i: number, d: boolean) => {
     set(i, d)
-    if (!(await save("task", { id: step.id, index: i, done: d }))) set(i, !d)
+    if (!(await save("task", { id: step.id, index: i, text: step.tasks![i].text, done: d }))) set(i, !d)
   }
   return (
     <div className="grid gap-2">
       <p className="text-sm text-muted-foreground tabular-nums">{done.filter(Boolean).length} of {done.length} done</p>
       {failed}
-      <ul className="-mx-2 grid">
+      <ul className="-mx-2 grid grid-cols-1">
         {step.tasks!.map((t, i) => (
           <li key={i}>
             <label className={cn("flex items-start gap-3 rounded-lg px-2 py-2 text-[15px] leading-6 transition-colors", !readOnly && "cursor-pointer hover:bg-muted/60")}>
@@ -241,7 +241,7 @@ function Tasks({ step }: { step: Step }) {
                 <svg viewBox="0 0 16 16" fill="none" className="size-3"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" pathLength={1} stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" className="transition-[stroke-dashoffset] delay-75 duration-200 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] motion-reduce:transition-none" /></svg>
               </span>
               {/* The strike is a 1px gradient that grows across each line; clone repeats it on every wrapped line. */}
-              <span className="min-w-0"><span className={cn("bg-linear-to-r from-current to-current bg-no-repeat transition-[background-size,color] duration-300 ease-out [background-position:0_55%] [box-decoration-break:clone] motion-reduce:transition-none", done[i] ? "bg-size-[100%_1px] text-muted-foreground" : "bg-size-[0%_1px]")}>{t.text.replace(/\*\*|`/g, "")}</span></span>
+              <span className="min-w-0 wrap-anywhere"><span className={cn("bg-linear-to-r from-current to-current bg-no-repeat transition-[background-size,color] duration-300 ease-out [background-position:0_55%] [box-decoration-break:clone] motion-reduce:transition-none", done[i] ? "bg-size-[100%_1px] text-muted-foreground" : "bg-size-[0%_1px]")}>{t.text.replace(/\*\*|`/g, "")}</span></span>
             </label>
           </li>
         ))}
@@ -301,7 +301,7 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
     <Row key={l.name} title={l.name} hint={<span className="inline-flex items-center gap-2"><StatusIcon status={l.status} />{STATUS[l.status]}</span>} stack><Html html={l.decision} /></Row>
   ))
   const conns = links(step).filter(([, ids]) => ids.length)
-  const tools = step.tools ? <Row title="Tools to consider" stack><Html html={step.tools} /></Row> : null
+  const tools = step.tools ? <Row title="Tools to consider" stack><Tools html={step.tools} className={prose} /></Row> : null
   const readGuide = <Button variant="outline" onClick={() => onTab("guidance")}>Read the guidance</Button>
   const counts: Partial<Record<Tab, number>> = { connections: conns.reduce((n, [, ids]) => n + ids.length, 0), history: step.history.length > 1 ? step.history.length : 0 }
   const facts = [
@@ -318,6 +318,7 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
     foot: <><CopyLink id={step.id} />{step.local && <button type="button" onClick={() => removeLocal(step.id)} className={navItem}><Trash2 />Delete step</button>}</>,
     panes: {
       decision: ["Decision", <>
+            {step.broken && <Row title="Cannot be read" hint={`map/${step.id}.md: ${step.broken}`}><span /></Row>}
             {p?.sections.length ? <>
               {p.sections.filter(([k]) => k === "Decision").map(([k, v]) => (
                 <Row key={k} title="" stack><Html html={v} className="text-lg leading-8 text-foreground [&_p:first-child]:text-xl [&_p:first-child]:leading-9 [&_p:first-child]:font-medium" /></Row>
@@ -341,7 +342,7 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
             </> : (
               step.local ? (
                 <Row title="Added by you, in this browser"><span /></Row>
-              ) : step.waits ? <Row title="Not yet" hint={waitsFor(step)}>{readGuide}</Row> : <Row
+              ) : step.waits ? <Row title="Not yet" hint={waitsFor(step)}>{readGuide}</Row> : !step.broken && <Row
                 title={P ? "Not decided yet" : "No project here"}
               >
                 {readGuide}
@@ -401,8 +402,8 @@ function phasePage(ph: Phase, onOpen: (id: string) => void): Page {
       {mine && <button type="button" onClick={() => removeLocal(ph.id)} className={navItem}><Trash2 />Delete phase</button>}
     </>,
     panes: {
-      ...(now && { steps: ["Steps", <Row title="" stack>{ph.items.length ? <div className="-mx-2 grid">{ph.items.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || new DOMParser().parseFromString(s.purpose, "text/html").body.textContent} />)}</div> : <Empty>Nothing here counts for this project yet.</Empty>}</Row>, ph.skipped == null && <StartHere id={ph.id} />] }),
-      ...(later.length && { waiting: ["Not yet", <Row title="" stack><div className="-mx-2 grid">{later.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={waitsFor(s)} />)}</div></Row>] }),
+      ...(now && { steps: ["Steps", <Row title="" stack>{ph.items.length ? <div className="-mx-2 grid grid-cols-1">{ph.items.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || new DOMParser().parseFromString(s.purpose, "text/html").body.textContent} />)}</div> : <Empty>Nothing here counts for this project yet.</Empty>}</Row>, ph.skipped == null && <StartHere id={ph.id} />] }),
+      ...(later.length && { waiting: ["Not yet", <Row title="" stack><div className="-mx-2 grid grid-cols-1">{later.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={waitsFor(s)} />)}</div></Row>] }),
       about: ["About this phase", <Row title="" stack>{ph.body ? <Html html={ph.body} /> : <Empty>Not written yet.</Empty>}</Row>],
     },
   }
@@ -418,10 +419,29 @@ const PARTS: [string, Status, Status[], string][] = [
   ["In progress", "in-progress", ["in-progress"], "bg-info"],
   ["Missed", "missed", ["missed"], "bg-warning"],
   ["Blocked", "blocked", ["blocked"], "bg-destructive"],
+  ["Cannot be read", "broken", ["broken"], "bg-destructive"],
   ["Deferred or n/a", "deferred", ["deferred", "n/a"], "bg-muted-foreground/50"],
   ["Not started", "not-started", ["not-started", "unwritten"], "bg-foreground/15"],
   ["Not yet", "not-yet", ["not-yet"], "border border-dashed border-muted-foreground/40"],
 ]
+
+/** A number that counts up to where it stands, and on from there when it changes. */
+function Count({ to }: { to: number }) {
+  const ref = useRef<HTMLSpanElement>(null), shown = useRef(0)
+  useLayoutEffect(() => {
+    const from = shown.current, began = performance.now(), show = (n: number) => { ref.current!.textContent = String(shown.current = n) }
+    if (still() || from === to) return show(to)
+    let frame = 0
+    const tick = () => {
+      const t = Math.min((performance.now() - began) / 700, 1)
+      show(Math.round(from + (to - from) * (1 - (1 - t) ** 3)))
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => cancelAnimationFrame(frame)
+  }, [to])
+  return <span ref={ref} className="inline-block" style={{ minWidth: `${String(to).length}ch` }}>{to}</span>
+}
 
 /** The project as a city: a tower for each phase, a block for each step, in the colour of how it stands. */
 function Skyline({ onOpen }: { onOpen: (id: string) => void }) {
@@ -430,7 +450,7 @@ function Skyline({ onOpen }: { onOpen: (id: string) => void }) {
   const all = [...steps, ...waiting], open = written.filter((s) => OPEN.has(s.status)).length
   return (
     <section className="grid gap-6 py-6">
-      <p className="flex items-baseline gap-2"><span className="text-5xl font-semibold tracking-tight tabular-nums">{written.length - open}</span><span className="text-[15px] text-muted-foreground">of {written.length} settled</span></p>
+      <p className="flex items-baseline gap-2"><span className="text-5xl font-semibold tracking-tight tabular-nums"><Count to={written.length - open} /></span><span className="text-[15px] text-muted-foreground">of {written.length} settled</span></p>
       <div className="grid grid-cols-7 items-end gap-x-1 gap-y-3 sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
         {DATA.phases.map((ph) => {
           const blocks = [...ph.items, ...(ph.skipped == null ? ph.waiting ?? [] : [])].sort((a, b) => partOf(a) - partOf(b))
@@ -477,6 +497,7 @@ const OVERVIEW = "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left 
 
 function overviewPage(onOpen: (id: string) => void): Page {
   const missed = steps.filter((s) => s.status === "missed")
+  const broken = steps.filter((s) => s.broken)
   const stale = steps.filter((s) => s.stale)
   const gaps = steps.filter((s) => s.gaps.length)
   const changed = steps.filter((s) => s.changed)
@@ -485,13 +506,14 @@ function overviewPage(onOpen: (id: string) => void): Page {
   const stackAll = [...new Map(steps.flatMap((s) => s.stack).map((n) => [n.toLowerCase(), n])).values()]
   const people = authors(face)
   const attention: [string, Step[], (s: Step) => string | undefined][] = [
+    ["Cannot be read", broken, (s) => s.broken ?? undefined],
     ["Missed or behind", missed, () => undefined],
     ["Guidance changed", stale, (s) => s.stale?.replace(/[()]/g, "")],
     ["Code changed", changed, (s) => s.changed ?? undefined],
     ["Wait for a review", unreviewed, (s) => s.unreviewed ?? undefined],
     ["Gaps", gaps, (s) => s.gaps.join(" / ")],
   ]
-  const needs = missed.length + stale.length + changed.length + unreviewed.length + gaps.length
+  const needs = broken.length + missed.length + stale.length + changed.length + unreviewed.length + gaps.length
   const tabs = [
     ["summary", "Summary", Info, 0],
     P && ["attention", "Needs attention", CircleAlert, needs],
@@ -516,13 +538,13 @@ function overviewPage(onOpen: (id: string) => void): Page {
             {needs === 0 ? <Row title="" stack><Empty>Nothing missed, changed or missing.</Empty></Row>
               : attention.filter(([, list]) => list.length).map(([title, list, detail]) => (
                 <Row key={title} title={`${title} (${list.length})`} stack>
-                  <div className="-mx-2 grid">{list.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={detail(s)} />)}</div>
+                  <div className="-mx-2 grid grid-cols-1">{list.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={detail(s)} />)}</div>
                 </Row>
               ))}
       </>],
       phases: ["Phases", <>
             <Row title="" stack>
-              <div className="-mx-2 grid">
+              <div className="-mx-2 grid grid-cols-1">
                 {DATA.phases.map((ph) => {
                   const { written: w, settled: n } = settled(ph)
                   return (
@@ -538,13 +560,13 @@ function overviewPage(onOpen: (id: string) => void): Page {
             </Row>
       </>],
       key: ["Key steps", <>
-            <Row title="" stack><div className="-mx-2 grid">{keys.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || STATUS[s.status]} />)}</div></Row>
+            <Row title="" stack><div className="-mx-2 grid grid-cols-1">{keys.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || STATUS[s.status]} />)}</div></Row>
       </>],
       waiting: ["Not yet", <Waiting onOpen={onOpen} />],
       history: ["History", <Past onOpen={onOpen} />],
       people: ["People on this map", <>
             <Row title="" stack>
-              <div className="-mx-2 grid">
+              <div className="-mx-2 grid grid-cols-1">
                 {people.map((p) => (
                   <button key={p.id} type="button" onClick={() => onOpen(p.last)} className={OVERVIEW}>
                     <img src={p.src} alt="" className="size-8 shrink-0 rounded-full bg-muted" />

@@ -8,6 +8,7 @@ use crate::activity;
 use crate::assets;
 use crate::helpers::clock::now_ms;
 use crate::log;
+use crate::model::Document;
 use crate::page::markdown::escape;
 use crate::page::{build, render};
 use crate::scan::{Found, QUESTIONS, scan};
@@ -44,7 +45,7 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
     // The map as it is now, for a page that is open: it takes this in without loading anew.
     if request.url == "/data" {
         return match gone(project) {
-            Some(why) => respond(&mut stream, 404, Some("text/plain"), &why),
+            Some((code, why)) => respond(&mut stream, code, Some("text/plain"), &why),
             None => respond(&mut stream, 200, Some("application/json"), &data(project).to_string()),
         };
     }
@@ -117,7 +118,7 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
     if kind == "update" {
         return super::update::run(stream);
     }
-    if let Some(why) = gone(project) {
+    if let Some((_, why)) = gone(project) {
         return respond(&mut stream, 409, Some("text/plain"), &why);
     }
     let target = Target { map: project.join("map"), blueprint: assets::home().join("blueprint") };
@@ -173,14 +174,21 @@ fn stop(mut stream: TcpStream) -> io::Result<()> {
     std::process::exit(0)
 }
 
-/// Why there is no map to show or write to, and what brings it back: someone deleted or moved it while this ran.
-fn gone(project: &Path) -> Option<String> {
-    (!Project::has_map(project)).then(|| crate::check::lost::no_map(project).0)
+/// Why there is no map to show or write to, and what brings it back: someone deleted or moved it, or left MAP.md in a
+/// state nobody can read, while this ran.
+fn gone(project: &Path) -> Option<(u16, String)> {
+    if !Project::has_map(project) {
+        return Some((404, crate::check::lost::no_map(project).0));
+    }
+    let problem = Document::load(&project.join("map/MAP.md")).problem?;
+    let last = crate::check::lost::readable(project, "map/MAP.md").map(|show| format!(". The last version in git that reads: {show}"));
+    Some((409, format!("map/MAP.md has {problem}{}", last.unwrap_or_default())))
 }
 
 fn page(mut stream: TcpStream, project: &Path) -> io::Result<()> {
-    if let Some(why) = gone(project) {
-        return apology(&mut stream, 404, &escape(&why), "Open the map");
+    if let Some((code, why)) = gone(project) {
+        // Asks again until the map is back.
+        return apology(&mut stream, code, &format!(r#"<meta http-equiv="refresh" content="3">{}"#, escape(&why)), "Open the map");
     }
     match render(&data(project), LIVE) {
         Ok(html) => respond(&mut stream, 200, Some("text/html; charset=utf-8"), &html),
@@ -190,5 +198,5 @@ fn page(mut stream: TcpStream, project: &Path) -> io::Result<()> {
 
 /// A page of our own where there is no map to show, with a way back to it.
 fn apology(stream: &mut TcpStream, code: u16, why: &str, back: &str) -> io::Result<()> {
-    respond(stream, code, Some("text/html; charset=utf-8"), &format!(r#"<title>nomiss</title><meta name="color-scheme" content="light dark"><p>{why} <a href="/">{back}</a></p>"#))
+    respond(stream, code, Some("text/html; charset=utf-8"), &format!(r#"<title>nomiss</title><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light dark"><style>body{{font:16px/1.6 system-ui;max-width:40rem;margin:20vh auto;padding:0 1.25rem;overflow-wrap:anywhere}}</style><p>{why} <a href="/">{back}</a></p>"#))
 }

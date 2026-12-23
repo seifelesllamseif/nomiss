@@ -79,6 +79,7 @@ pub fn respond(stream: &mut TcpStream, code: u16, content_type: Option<&str>, bo
         400 => "Bad Request",
         403 => "Forbidden",
         404 => "Not Found",
+        409 => "Conflict",
         _ => "Internal Server Error",
     };
     let typed = content_type.map_or(String::new(), |t| format!("Content-Type: {t}\r\nCache-Control: no-store\r\nContent-Security-Policy: {FRAMED_BY}\r\n"));

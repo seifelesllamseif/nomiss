@@ -14,18 +14,12 @@ pub type Clients = Arc<Mutex<Vec<TcpStream>>>;
 const POLL: Duration = Duration::from_millis(300);
 const QUIET_AFTER_OWN_WRITE_MS: u64 = 1000;
 static LAST_OWN_WRITE: AtomicU64 = AtomicU64::new(0);
-static LAST_TICK: AtomicU64 = AtomicU64::new(0);
 /// Step id to when its map file last changed, by anyone but this page.
 pub static WRITTEN: Mutex<BTreeMap<String, u64>> = Mutex::new(BTreeMap::new());
 
 /// A change made in the page is not an agent's.
 pub fn mark_own_write() {
     LAST_OWN_WRITE.store(now_ms(), Ordering::SeqCst);
-}
-
-/// The page shows its own tick already, so it does not reload for one.
-pub fn mark_tick() {
-    LAST_TICK.store(now_ms(), Ordering::SeqCst);
 }
 
 pub struct Watched {
@@ -73,17 +67,13 @@ pub fn start(watched: Watched, clients: Clients) {
                 continue;
             }
             let changed: Vec<&PathBuf> = now.keys().chain(last.keys()).filter(|p| now.get(*p) != last.get(*p)).collect();
-            let just = |write: &AtomicU64| now_ms().saturating_sub(write.load(Ordering::SeqCst)) < QUIET_AFTER_OWN_WRITE_MS;
             let steps: Vec<String> = changed.iter().filter_map(|p| p.strip_prefix(&watched.map).ok()?.to_str()?.strip_suffix(".md").map(String::from)).collect();
-            if !just(&LAST_OWN_WRITE) {
+            if now_ms().saturating_sub(LAST_OWN_WRITE.load(Ordering::SeqCst)) >= QUIET_AFTER_OWN_WRITE_MS {
                 WRITTEN.lock().unwrap().extend(steps.into_iter().map(|id| (id, now_ms())));
             }
             let only_activity = !book_changed && changed.iter().all(|p| **p == watched.activity);
-            let message = if only_activity { "activity" } else if just(&LAST_TICK) { "" } else { "change" };
             last = now;
-            if !message.is_empty() {
-                notify(&clients, message);
-            }
+            notify(&clients, if only_activity { "activity" } else { "change" });
         }
     });
 }

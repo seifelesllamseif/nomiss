@@ -242,12 +242,17 @@ pub fn in_commit(dir: &Path) -> Vec<String> {
     git::output(dir, &["diff", "--cached", "--name-only", "--no-renames", "--relative"]).unwrap_or_default().lines().map(str::to_string).collect()
 }
 
-/// For the commit hook: what this commit deletes or empties in the map, each with the command that keeps it.
+/// For the commit hook: what this commit deletes, empties or breaks in the map, each with the command that has the old text.
 pub fn staged_lost(blueprint: &Blueprint, project: &Project, files: &[String]) -> Vec<String> {
     if !files.iter().any(|file| file.starts_with("map/")) {
         return vec![];
     }
-    lost::steps(&Scope::new(blueprint, project, &mut Report::default())).into_iter().filter(|entry| files.contains(&format!("map/{}.md", step_of(entry)))).collect()
+    let gone = git::output(&project.dir, &["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=D", "--relative", "--", "map"]).unwrap_or_default();
+    let kept = gone.lines().filter(|file| crate::helpers::path::inside(&project.dir, file).exists()).count();
+    let lost = lost::steps(&Scope::new(blueprint, project, &mut Report::default())).into_iter().filter(|(id, _)| files.contains(&format!("map/{id}.md"))).map(|(id, command)| format!("{id}: {command}"));
+    let broken = broken(project).into_iter().filter(|path| files.contains(path)).filter_map(|path| Some(format!("{path} does not read any more: {}", lost::readable(&project.dir, &path)?)));
+    let out = (kept > 0).then(|| format!("{kept} {} of the map stay on this computer and leave git, where everyone else has them: git reset -q -- map", if kept == 1 { "file" } else { "files" }));
+    lost.chain(broken).chain(out).collect()
 }
 
 /// For the commit hook: done steps whose files this commit changes while their step file is not in it, as
@@ -426,25 +431,26 @@ fn check_unopened(scope: &Scope, report: &mut Report) {
 
 /// What was deleted or emptied is brought back from git, not decided again. A file that does not read gets its last version that did.
 fn check_lost(scope: &Scope, report: &mut Report) {
-    report.lost = lost::steps(scope);
-    let lost = report.lost.clone();
-    let is_lost = |id: &str| lost.iter().any(|entry| step_of(entry) == id);
+    let lost = lost::steps(scope);
+    report.lost = lost.iter().map(|(id, command)| format!("{id}: {command}")).collect();
+    let is_lost = |id: &str| lost.iter().any(|(gone, _)| gone == id);
     for list in [&mut report.missed, &mut report.behind, &mut report.not_started] {
         list.retain(|id| !is_lost(id));
     }
-    if is_lost("MAP") {
-        report.gaps.retain(|gap| step_of(gap) != "MAP");
-    }
+    // A step with its Decision gone lacks nothing else.
+    report.gaps.retain(|gap| !is_lost(step_of(gap)));
+    let broken = broken(scope.project);
     for entry in &mut report.invalid {
-        let path = entry.split(": ").next().unwrap_or_default().to_string();
-        let unread = match path.trim_start_matches("map/").trim_end_matches(".md") {
-            "MAP" => scope.project.head.as_ref(),
-            id => scope.project.steps.get(id),
-        }.is_some_and(|file| file.problem.is_some());
-        if unread && let Some(show) = lost::readable(&scope.project.dir, &path) {
+        if let Some(show) = broken.iter().filter(|path| entry.starts_with(&format!("{path}: "))).find_map(|path| lost::readable(&scope.project.dir, path)) {
             *entry += &format!("; the last version in git that reads: {show}");
         }
     }
+}
+
+/// The files of the map that do not read.
+fn broken(project: &Project) -> Vec<String> {
+    let head = project.head.iter().map(|head| ("MAP", head));
+    head.chain(project.steps.iter().map(|(id, step)| (id.as_str(), step))).filter(|(_, file)| file.problem.is_some()).map(|(id, _)| format!("map/{id}.md")).collect()
 }
 
 fn check_step_files(scope: &Scope, report: &mut Report) {

@@ -157,7 +157,7 @@ export function StartPill({ step, moved }: { step: Step; moved: () => boolean })
   if (!canStart(step) || isBusy(run) || agents.some((a) => a.step === step.id)) return null
   return (
     <button ref={fades} type="button" data-hit data-next={step === next || undefined} tabIndex={step === next ? 0 : -1} aria-label={`Start an agent on ${step.title}`} onClick={() => !moved() && start(forStep(step))}
-      className={cn("absolute -top-2.5 right-2 flex items-center gap-1 rounded-full border bg-card py-0.5 ps-1.5 pe-2 text-[11px] leading-4 font-medium text-card-foreground opacity-0 shadow-xs outline-none transition-[opacity,color,background-color,border-color] group-hover/step:opacity-100 hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 data-next:opacity-100", step === next && "agent-pill")}>
+      className={cn("absolute -top-2.5 right-2 flex items-center gap-1 rounded-full border bg-card py-1 ps-1.5 pe-2 text-[11px] leading-4 font-medium text-card-foreground opacity-0 shadow-xs outline-none transition-[opacity,color,background-color,border-color] group-hover/step:opacity-100 hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 data-next:opacity-100", step === next && "agent-pill")}>
       <Play aria-hidden className="size-2.5 fill-current" />Start
     </button>
   )

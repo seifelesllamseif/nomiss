@@ -66,3 +66,14 @@ fn the_page_writes_nothing_through_a_link_that_leaves_the_map() {
     assert_eq!(fs::read_dir(&yours).unwrap().count(), 1);
     assert_eq!(fs::read_to_string(yours.join("notes.md")).unwrap(), "mine\n");
 }
+
+#[test]
+fn a_title_reads_back_as_it_was_given() {
+    let target = Target { map: tree(&[("map/MAP.md", "")]).join("map"), blueprint: std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("blueprint") };
+    for title in ["#1 priority", "Fix issue #12", "[Later] rework", "2026", "\"Quoted\" #2", "'tis: a \"test\"", "Plain"] {
+        let step = Action::parse("step", &serde_json::json!({ "phase": "01-idea", "title": title }), &target).unwrap();
+        let file = step.file(&target.map);
+        step.apply(&target.map).unwrap();
+        assert_eq!(nomiss::model::Document::load(&file).text("title").unwrap(), title.replace("'tis: a \"test\"", "'tis: a 'test'"));
+    }
+}

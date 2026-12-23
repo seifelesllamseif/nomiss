@@ -292,8 +292,6 @@
 .agent-strip-text { animation: pill-in 0.3s ease-out both; }
 .card-in { animation: card-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
 /* A step out of its phase's pile, one after the other. */
-@media (prefers-reduced-motion: no-preference) { .from-pile { animation: from-pile 0.22s cubic-bezier(0.22, 1, 0.36, 1) backwards; } }
-@keyframes from-pile { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes card-in { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
 /* A name that waits for its room is not shortened. */
 [data-growing] .truncate { text-overflow: clip; }

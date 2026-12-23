@@ -1,4 +1,4 @@
-import { Ban, Circle, CircleAlert, CircleCheck, CircleDashed, CircleEllipsis, CircleMinus, Contrast, type LucideIcon } from "lucide-react"
+import { Ban, Circle, CircleAlert, CircleCheck, CircleDashed, CircleEllipsis, CircleMinus, Contrast, FileWarning, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Status } from "@/data"
 
@@ -11,6 +11,7 @@ const ICON: Record<Status, [LucideIcon, string]> = {
   "n/a": [CircleMinus, "text-muted-foreground"],
   "not-started": [CircleDashed, "text-muted-foreground"],
   "not-yet": [CircleEllipsis, "text-muted-foreground"],
+  broken: [FileWarning, "text-destructive"],
   unwritten: [Circle, "text-muted-foreground/60"],
 }
 

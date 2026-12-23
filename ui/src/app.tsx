@@ -1,6 +1,7 @@
 import type { Tab } from "@/dialogs"
+import { createPortal } from "react-dom"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleAlert, CircleHelp, Copy, Download, Eye, EyeOff, FileCode, FileDown, FileText, FolderX, Frame, Hand, History, ImageDown, LayoutDashboard, LayoutGrid, Link, ListChecks, ListFilter, Maximize, Minimize2, Monitor, MousePointer2, PanelLeft, Play, Plus, Power, Redo2, RefreshCw, Route, Search, Settings, SlidersHorizontal, Star, SunMoon, Target, Undo2 } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleAlert, CircleHelp, Copy, Download, FileCode, FileDown, FileText, FoldHorizontal, FolderX, Frame, Hand, History, ImageDown, LayoutDashboard, LayoutGrid, Link, ListChecks, ListFilter, Maximize, Minimize2, Monitor, MousePointer2, PanelLeft, Play, Plus, Power, Redo2, RefreshCw, Route, Search, Settings, SlidersHorizontal, Star, SunMoon, Target, Undo2, UnfoldHorizontal } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Palette, type PaletteAction } from "@/palette"
@@ -74,11 +75,13 @@ async function takeBack(which: "undo" | "redo") {
   if (!DATA[which]) return
   try { await write(which, {}) } catch (error) { tell((error as Error).message); await load() }
 }
+/** The step or phase the link names. */
+const named = () => { try { return decodeURIComponent(location.hash.slice(1)) } catch { return "" } }
 const FILTERS = [["all", "All steps", LayoutGrid], ["open", "Still open", CircleAlert], ["key", "Key steps", Star]] as const
 
 export function App() {
   const turn = useMap()
-  const hash = decodeURIComponent(location.hash.slice(1))
+  const hash = named()
   const [picked, setSelected] = useState<string | null>(known(hash) ? hash : null)
   const [opened, setOpen] = useState<Open>(() => initialOpen(known(hash) && !reloaded ? hash : null))
   // A change can take away what is open or selected.
@@ -88,18 +91,19 @@ export function App() {
   const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN_KEY); return saved ? saved === "1" : matchMedia("(max-width: 767px)").matches })
   const [tool, setTool] = useState<Tool>("move")
   const [filter, setFilter] = useState<Filter>("all")
-  const shown = filter === "all" ? fitNow() : steps.filter((s) => filter === "key" ? s.key : OPEN.has(s.status)).length
+  const shown = filter === "all" ? fitNow() + steps.filter((s) => s.mine).length : steps.filter((s) => filter === "key" ? s.key : OPEN.has(s.status)).length
   const [copied, setCopied] = useState("")
   const [exporting, setExporting] = useState(false)
   const [settings, setSettings] = useState(false)
   const [adding, setAdding] = useState(false)
   const [fitting, setFitting] = useState(false)
+  const [filtering, setFiltering] = useState(false)
   /** The steps that fit, while the person finds out which do. */
   const [fits, setFits] = useState<Set<string> | null>(null)
   const [stopped, setStopped] = useState(false)
-  const [gone, setGone] = useState("")
+  const [gone, setGone] = useState<{ title: string; why: string } | null>(null)
   useEffect(() => {
-    const tell = (e: Event) => setGone((e as CustomEvent<string>).detail)
+    const tell = (e: Event) => setGone((e as CustomEvent<typeof gone>).detail)
     addEventListener("nomiss-gone", tell)
     return () => removeEventListener("nomiss-gone", tell)
   }, [])
@@ -157,7 +161,6 @@ export function App() {
   // The hand tool (or holding Space) only moves the canvas: a click picks the card and shows its connections, no dialog.
   const onStep = useCallback((id: string) => (viewport.hand ? select(id) : openStep(id, false)), [openStep, select])
   const onPhase = useCallback((id: string) => (viewport.hand ? select(id) : openStep(id)), [openStep, select])
-  const onWaiting = useCallback((id: string) => { select(id); setOpen({ kind: "phase", id, tab: "waiting" }) }, [select])
   const overview = () => setOpen({ kind: "overview" })
   const toggleMin = () => setMin((m) => !m)
   const flash = (t: string) => { setCopied(t); setTimeout(() => setCopied(""), 1200) }
@@ -195,7 +198,7 @@ export function App() {
       else if (e.key === "v") setTool("move")
       else if (e.key === "h") setTool("hand")
     }
-    const hashchange = () => { const id = decodeURIComponent(location.hash.slice(1)); if (known(id)) openStep(id) }
+    const hashchange = () => { const id = named(); if (known(id)) openStep(id) }
     // A step named in guidance or a decision opens that step's guidance.
     const stepLink = (e: MouseEvent) => {
       const id = (e.target as Element).closest<HTMLAnchorElement>("a[data-step]")?.dataset.step
@@ -210,9 +213,10 @@ export function App() {
     return () => { removeEventListener("keydown", key); removeEventListener("hashchange", hashchange); removeEventListener("click", stepLink) }
   }, [select, openStep])
 
+  const openHistory = () => setOpen({ kind: "overview", tab: "history" })
   const places: PaletteAction[] = [
     { id: "p:overview", label: "Overview", icon: FileText, keys: "project summary", run: overview },
-    ...(P ? [{ id: "p:history", label: "History", icon: History, keys: "log activity who did what changes past", run: () => setOpen({ kind: "overview", tab: "history" }) }] : []),
+    ...(P ? [{ id: "p:history", label: "History", icon: History, keys: "log activity who did what changes past", run: openHistory }] : []),
     { id: "p:here", label: stage ? `Phase ${stage.num}` : "Start", icon: Target, keys: "current here you are", run: () => goHere() },
     { id: "p:fit", label: "Whole map", icon: Maximize, keys: "zoom fit all", shortcut: `${SHIFT}1`, run: fitAll },
     { id: "p:open", label: "Still open", icon: CircleAlert, keys: "missed open filter", run: () => setFilter("open") },
@@ -223,7 +227,7 @@ export function App() {
   ]
   const idleText = `${prefs.idle ? "Hide" : "Show"} ${idle.length} not yet ${idle.length === 1 ? "phase" : "phases"}`
   const actions: PaletteAction[] = [
-    ...(idle.length ? [{ id: "a:idle", label: idleText, icon: prefs.idle ? EyeOff : Eye, keys: "toggle waiting later empty", run: () => showIdle(!prefs.idle) }] : []),
+    ...(idle.length ? [{ id: "a:idle", label: idleText, icon: prefs.idle ? FoldHorizontal : UnfoldHorizontal, keys: "toggle waiting later empty", run: () => showIdle(!prefs.idle) }] : []),
     ...offers.map((o) => ({ id: `a:start:${o.title}`, label: o.hint ? `Start an agent: ${o.title}, ${o.hint}` : o.title, icon: Play, keys: "run work agent claude codex opencode", run: () => start(o) })),
     ...(canFit ? [{ id: "a:fit", label: "Which steps fit", icon: ListFilter, keys: "scan all reduce fewer questions scope", run: () => setFitting(true) }] : []),
     ...(["undo", "redo"] as const).filter((which) => canWrite && DATA[which]).map((which) => ({ id: `a:${which}`, label: `${which === "undo" ? "Undo" : "Redo"}: ${said(DATA[which]!)}`, icon: which === "undo" ? Undo2 : Redo2, keys: "back mistake revert", run: () => void takeBack(which) })),
@@ -239,7 +243,7 @@ export function App() {
   return (
     <div className="relative h-dvh overflow-hidden bg-muted text-sm dark:bg-background">
       <Canvas tool={tool} onBackground={() => { select(null); closeStart() }}>
-        <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={onPhase} onWaiting={onWaiting} fits={fits} turn={turn} />
+        <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={onPhase} fits={fits} turn={turn} />
       </Canvas>
 
       <Sidebar min={min} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settings={settings} onSettings={() => setSettings((s) => !s)} onAddPhase={() => setAdding(true)} />
@@ -290,29 +294,19 @@ export function App() {
       <ExportDialog open={exporting} onClose={() => setExporting(false)} initial={scope} />
       <SettingsPanel open={settings} onClose={() => setSettings(false)} />
       {prefs.minimap && <Minimap />}
-      {(stopped || gone) && (
-        <div role="status" className="animate-in fade-in-0 fixed inset-0 z-60 grid place-items-center bg-background/90 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-2 text-center">
-            {stopped ? <Power className="size-5 text-muted-foreground" /> : <FolderX className="size-5 text-muted-foreground" />}
-            <p className="text-base font-medium">{stopped ? "The server is stopped" : "The map is gone"}</p>
-            {stopped
-              ? <p className="text-muted-foreground">Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> again, and this page goes on where it was.</p>
-              : <p className="max-w-xl px-4 break-words text-muted-foreground select-text">{gone}</p>}
-          </div>
-        </div>
-      )}
+      {stopped
+        ? <Cover icon={<Power />} title="The server is stopped">Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> again, and this page goes on where it was.</Cover>
+        : gone && <Cover icon={<FolderX />} title={gone.title}>{gone.why}</Cover>}
 
       {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap; what is above it has that room too. */}
       <section aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center gap-2 max-sm:w-full max-sm:gap-1 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md transition-[left] duration-220 ease-spring motion-reduce:transition-none [--room:calc(100vw-1.5rem)]", !min && "md:left-[calc(50%+9.75rem)] md:[--room:calc(100vw-21rem)]")}>
         {canWrite && (
-          <div id="above" className="pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center *:pointer-events-auto">
+          <div id="above" inert={filtering} className={cn("pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center transition-opacity duration-150 *:pointer-events-auto", filtering && "opacity-0")}>
             <Above fitting={fitting} onOpen={openStep} onFits={setFits} onFitted={() => setFitting(false)} />
             <AgentStrip onOpen={openStep} onFollow={follow} />
             {canFit && !fitting && <FitHint onOpen={() => setFitting(true)} />}
           </div>
         )}
-        <GoButton />
-        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
         <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1} className="relative isolate max-sm:hidden">
           <Pill className="inset-y-0 rounded-lg bg-primary" />
           <Tip label="Move" keys={["V"]}>
@@ -323,6 +317,7 @@ export function App() {
           </Tip>
         </ToggleGroup>
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
+        <GoButton />
         {canWrite && <StartButton quiet={fitting} />}
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
         {canWrite && ([["undo", "Undo", Undo2, [MOD, "Z"]], ["redo", "Redo", Redo2, [SHIFT, MOD, "Z"]]] as const).map(([which, word, Icon, keys]) => (
@@ -332,7 +327,8 @@ export function App() {
             </Tip>
           </Slide>
         ))}
-        <DropdownMenu>
+        {/* What stands above the toolbar makes room for the menu, and is there again after it. */}
+        <DropdownMenu open={filtering} onOpenChange={setFiltering}>
           <Tip label={filter === "all" ? "Filter" : `Filter: ${FILTERS.find(([v]) => v === filter)![1]}`}>
             <DropdownMenuTrigger render={<Button variant={filter === "all" ? "ghost" : "secondary"} aria-label={`Filter, ${plural(shown, "step")}`} className={cn("gap-1.5 px-2 tabular-nums", filter === "all" && "text-muted-foreground")} />}>
               <Swap on={filter !== "all"} from={<ListFilter />} to={filter === "open" ? <CircleAlert /> : <Star />} />
@@ -343,16 +339,17 @@ export function App() {
             <DropdownMenuRadioGroup value={filter} onValueChange={setFilter}>
               {FILTERS.map(([v, label, Icon]) => <DropdownMenuRadioItem key={v} value={v}><Icon />{label}</DropdownMenuRadioItem>)}
             </DropdownMenuRadioGroup>
-            {canFit && <>
-              <DropdownMenuSeparator />
+            {(canFit || P) && <DropdownMenuSeparator />}
+            {canFit && (
               <DropdownMenuItem onClick={() => setFitting(true)}><ListChecks />Which steps fit<span className="ms-auto text-xs text-muted-foreground tabular-nums">{fitCount()}</span></DropdownMenuItem>
-            </>}
+            )}
+            {P && <DropdownMenuItem onClick={openHistory}><History />History</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu>
         <Slide on={idle.length > 0} className={cn("max-lg:hidden", !idle.length && "-ms-2")}>
           <Tip label={idleText}>
             <Button variant="ghost" aria-label={idleText} onClick={() => showIdle(!prefs.idle)} className="gap-0 px-2 text-muted-foreground tabular-nums">
-              <Swap on={!prefs.idle} from={<Eye />} to={<EyeOff />} />
+              <Swap on={!prefs.idle} from={<FoldHorizontal />} to={<UnfoldHorizontal />} />
               <Slide on={!prefs.idle}><span className="ps-1.5 pe-0.5">{idle.length}</span></Slide>
             </Button>
           </Tip>
@@ -378,6 +375,31 @@ export function App() {
       <Palette open={cmd} onClose={() => setCmd(false)} places={places} actions={actions} onStep={openStep} onPhase={openStep} />
       <AddPhaseDialog open={adding} onClose={() => setAdding(false)} />
     </div>
+  )
+}
+
+const HEARD = ["keydown", "keyup", "pointerdown", "mousedown", "touchstart", "click", "focusin", "focusout"]
+/** Over everything while there is no map to write to. What is open or half written under it stays, and hears of nothing until it is back. */
+function Cover({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const dialog = ref.current!, hush = (e: Event) => e.stopImmediatePropagation()
+    HEARD.forEach((what) => addEventListener(what, hush, true))
+    dialog.showModal()
+    return () => { dialog.close(); HEARD.forEach((what) => removeEventListener(what, hush, true)) }
+  }, [])
+  // On its own, as an open dialog hides the page it was opened from.
+  return createPortal(
+    <dialog ref={ref} aria-labelledby="cover" onCancel={(e) => e.preventDefault()} onClose={(e) => e.currentTarget.showModal()} className="animate-in fade-in-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-background/90 text-foreground outline-none backdrop-blur-sm">
+      <div className="grid min-h-full place-items-center p-4">
+        <div className="flex max-w-xl min-w-0 flex-col items-center gap-2 text-center [&>svg]:size-5 [&>svg]:text-muted-foreground">
+          {icon}
+          <p id="cover" className="text-base font-medium">{title}</p>
+          <p className="wrap-anywhere text-muted-foreground select-text">{children}</p>
+        </div>
+      </div>
+    </dialog>,
+    document.body,
   )
 }
 

@@ -1,7 +1,7 @@
 use super::history::History;
 use super::labels::titleize;
 use super::markdown::to_html;
-use crate::check::{Report, is_key, step_of};
+use crate::check::{Report, STATUSES, is_key, step_of};
 use crate::helpers::git;
 use crate::helpers::text::first_sentence;
 use crate::model::Document;
@@ -26,6 +26,8 @@ pub struct Steps<'a> {
     gaps: BTreeMap<String, Vec<String>>,
     github: Option<String>,
     linked: Vec<(String, Project)>,
+    /// What is wrong with a file that does not read, or has a status nobody knows.
+    broken: BTreeMap<String, String>,
 }
 
 impl<'a> Steps<'a> {
@@ -47,14 +49,15 @@ impl<'a> Steps<'a> {
             let id = step_of(line);
             gaps.entry(id.to_string()).or_default().push(line.get(id.len() + 2..).unwrap_or("").to_string());
         }
+        let broken = report.iter().flat_map(|r| &r.invalid).filter_map(|line| line.strip_prefix("map/")?.split_once(".md: ")).map(|(id, why)| (id.to_string(), why.to_string())).collect();
         let github = project.and_then(|p| git::github(&p.dir));
-        Steps { blueprint, project, history, missed, stale, changed, unreviewed, waits, gaps, github, linked }
+        Steps { blueprint, project, history, missed, stale, changed, unreviewed, waits, gaps, github, linked, broken }
     }
 
     pub fn own(&self, phase: &str, listed: &[String]) -> Vec<String> {
         let prefix = format!("{phase}/");
         self.project.map(|p| &p.steps).into_iter().flatten()
-            .filter_map(|(id, step)| id.strip_prefix(&prefix).filter(|slug| step.has("title") && !listed.iter().any(|l| l == slug)))
+            .filter_map(|(id, step)| id.strip_prefix(&prefix).filter(|slug| is_own(step) && !listed.iter().any(|l| l == slug)))
             .map(String::from).collect()
     }
 
@@ -77,8 +80,9 @@ impl<'a> Steps<'a> {
             "id": id,
             "title": field("title").or_else(|| decided.and_then(|d| d.json("title"))).unwrap_or_else(|| titleize(slug).into()),
             "written": guide.is_some(),
-            "mine": guide.is_none() && decided.is_some_and(|d| d.has("title")),
+            "mine": guide.is_none() && decided.is_some_and(is_own),
             "status": self.status(&id, guide, decided),
+            "broken": self.broken.get(&id),
             "version": field("version"),
             "changeability": field("changeability"),
             "ongoing": guide.is_some_and(|g| g.is("ongoing", "true")),
@@ -105,7 +109,7 @@ impl<'a> Steps<'a> {
                 let decision = step.section("Decision");
                 (!decision.is_empty()).then(|| json!({
                     "name": name,
-                    "status": step.json("status").unwrap_or_else(|| "not-started".into()),
+                    "status": step.text("status").filter(|status| STATUSES.contains(&status.as_str())).unwrap_or_else(|| "not-started".into()),
                     "decision": to_html(decision),
                 }))
             }).collect::<Vec<_>>(),
@@ -113,6 +117,9 @@ impl<'a> Steps<'a> {
     }
 
     fn status(&self, id: &str, guide: Option<&Document>, decided: Option<&Document>) -> Value {
+        if self.broken.contains_key(id) {
+            return "broken".into();
+        }
         if self.missed.contains(id) {
             return "missed".into();
         }
@@ -122,6 +129,11 @@ impl<'a> Steps<'a> {
             (None, None) => "unwritten".into(),
         }
     }
+}
+
+/// A step the project added: it has a title, or it cannot be read and is not left out for that.
+fn is_own(step: &Document) -> bool {
+    step.has("title") || step.problem.is_some()
 }
 
 impl Steps<'_> {

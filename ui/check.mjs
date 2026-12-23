@@ -239,16 +239,60 @@ async function stopped() {
 
 /** Someone deletes the map while its page is open: the page says how to bring it back, keeps what is on it, and goes on. */
 async function gone() {
-  const { page, dir } = await open("gone"), git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args])
+  const { page, dir } = await open("gone", FOR_AXE), git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args])
   git("init", "-q"); git("add", "."); git("commit", "-qm", "map")
   await button(page, "Add phase").click()
   await page.getByLabel("Name").fill("Data migration")
   rmSync(join(dir, "map"), { recursive: true })
   const says = page.getByText(/checkout -- map$/)
   await says.waitFor()
+  // Nothing under it hears a key or a click, and it reads as the dialog it is.
+  await page.getByRole("dialog", { name: "The map is gone" }).waitFor()
+  for (const key of ["Escape", "Escape", "ControlOrMeta+k", "x"]) await page.keyboard.press(key)
+  await page.mouse.click(20, 20)
+  await violations(page, "the notice", "dialog")
   git("checkout", "--", "map")
   await says.waitFor({ state: "detached", timeout: 15000 })
   assert.equal(await page.getByLabel("Name").inputValue(), "Data migration")
+  assert.equal(await page.evaluate(() => document.activeElement === document.querySelector("form input")), true, "back to the field")
+  assert.equal(await page.getByPlaceholder(/^Search/).count(), 0, "no search opened behind it")
+  // A head with a conflict is no empty project.
+  const head = readFileSync(join(dir, "map/MAP.md"), "utf8")
+  writeFileSync(join(dir, "map/MAP.md"), `<<<<<<< HEAD\n${head}=======\n>>>>>>> other\n`)
+  await page.getByRole("dialog", { name: "The map cannot be read" }).waitFor()
+  writeFileSync(join(dir, "map/MAP.md"), head)
+  await page.getByRole("dialog", { name: "The map cannot be read" }).waitFor({ state: "detached" })
+}
+
+/** What people write by hand: a status nobody knows, a title that is a number, a link that is no link, words without an end. */
+async function handmade() {
+  const long = "x".repeat(400), { page, dir, step, url } = await open("handmade", { viewport: { width: 320, height: 700 }, ...FOR_AXE })
+  const said = (text) => writeFileSync(step, `---\nstatus: ${text}\n---\n\n## Decision\n\nIt is in \`${long}\` and https://example.com/${long}.\n\n## Tasks\n\n- [ ] Split ${long}\n`)
+  writeFileSync(join(dir, "map/08-implementation/Our_own.v2.md"), "---\ntitle: 2026\nstatus: done\n---\n\n## Decision\n\nx\n")
+  said("Done")
+  await page.goto(url.replace(/#.*/, "#%"))
+  await page.reload()
+  await page.locator("[id^='n:']").first().waitFor()
+  await page.goto(url.replace(/#.*/, "#08-implementation/frontend"))
+  const dialog = page.getByRole("dialog")
+  await dialog.getByText("Cannot be read").first().waitFor()
+  await dialog.getByText(/status "Done" is not one of/).first().waitFor()
+  const wide = () => page.evaluate(() => [...document.querySelectorAll("[role=dialog] *")].filter((e) => !e.closest("pre, svg, .sr-only, [role=tablist]") && !e.matches(".sr-only") && e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.outerHTML.slice(0, 120)))
+  assert.deepEqual(await wide(), [], "long words stay in the dialog")
+  await violations(page, "a file that cannot be read", "[role=dialog]")
+  // A tick goes to the task it says, also when someone put one above it meanwhile.
+  said("in-progress")
+  const box = page.getByRole("checkbox").first()
+  await page.route("**/data", (request) => request.abort())
+  writeFileSync(step, readFileSync(step, "utf8").replace("- [ ] Split", "- [ ] New\n- [ ] Split"))
+  await box.evaluate((e) => e.click())
+  await page.waitForResponse((r) => r.url().endsWith("/api/task"))
+  assert.match(readFileSync(step, "utf8"), /- \[ \] New\n- \[x\] Split/)
+  await page.unroute("**/data")
+  await page.getByRole("navigation", { name: "Where you are" }).getByRole("button", { name: "shop" }).click()
+  await page.getByRole("tab", { name: /^Phases/ }).click()
+  await sleep(300)
+  assert.deepEqual(await wide(), [], "the phases fit a small phone")
 }
 
 /** The button to the project's phase is only an icon there, and says where it goes from anywhere else. */
@@ -466,11 +510,11 @@ async function waiting() {
   const all = await phases.count(), many = Number(/\d+/.exec(await eye("Hide").getAttribute("aria-label"))[0])
   await button(page, /^Go to phase/).click()
   await still(page)
-  const pile = page.locator("[id='f:02-discovery']").getByRole("button", { name: /not yet$/ }), list = page.locator("li.from-pile")
-  await pile.hover()
+  const pile = page.locator("[id='f:02-discovery']").getByRole("button", { name: /not yet$/ }), list = page.locator("[id='f:02-discovery'] [id^='n:']")
+  await pile.click()
   await list.first().waitFor()
   assert.equal(`${await list.count()} not yet`, await pile.innerText())
-  await violations(page, "the steps that wait", "[data-side]")
+  await violations(page, "the steps that wait", "[id='f:02-discovery']")
   const name = await list.first().innerText()
   await list.first().click()
   await page.getByRole("dialog").getByRole("heading", { name }).first().waitFor()
@@ -593,6 +637,7 @@ async function fitting() {
   // All of them again, from the bar, and the answers are still there.
   const answered = head().match(/^(types|situation|stage):.*/gm)
   await button(page, /^Filter/).click()
+  await page.waitForFunction(() => getComputedStyle(document.getElementById("above")).opacity === "0") // the menu lies over nothing
   await page.getByRole("menuitem", { name: /^Which steps fit/ }).click()
   await press(page, /^Keep all/)
   await card.waitFor({ state: "detached" })
@@ -603,7 +648,7 @@ async function fitting() {
   await page.getByText("as it is now").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, handmade, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))

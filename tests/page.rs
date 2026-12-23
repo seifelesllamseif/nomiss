@@ -135,3 +135,23 @@ fn headings_without_end_and_indented_lines_make_a_page() {
     assert_eq!(html("## A\n  \n# B\n  - one\n    more\n- two"), "<h3>A</h3><h3>B</h3><ul><li>one more</li><li>two</li></ul>");
     assert_eq!(html("a\n\n  indented"), "<p>a</p><p>indented</p>");
 }
+
+/// One word nobody knows took the whole page with it, and a file with a merge conflict looked like work nobody did.
+#[test]
+fn what_cannot_be_read_says_so_and_takes_nothing_else_along() {
+    let project = Project::load(&tree(&[
+        ("map/MAP.md", &fm("stage: 3", "\n# shop\n")),
+        ("map/01-idea/problem.md", &fm("status: complete", "## Decision\nx\n")),
+        ("map/01-idea/2026-Plan.md", &fm("title: 2026\nstatus: done", "## Decision\nx\n")),
+        ("map/01-idea/ours.md", "<<<<<<< HEAD\n---\ntitle: Ours\n---\n=======\n>>>>>>> other\n"),
+        ("map/20-hardware/_phase.md", "title: Hardware\n"),
+    ]));
+    let page = build(&Blueprint::installed(), Some(&project));
+    let step = |id: &str| page["phases"].as_array().unwrap().iter().flat_map(|p| p["items"].as_array().unwrap()).find(|s| s["id"] == id).unwrap().clone();
+    let misspelled = step("01-idea/problem");
+    assert_eq!(misspelled["status"], "broken");
+    assert!(misspelled["broken"].as_str().unwrap().contains("complete"));
+    assert_eq!((&step("01-idea/2026-Plan")["title"], &step("01-idea/2026-Plan")["status"]), (&"2026".into(), &"done".into()));
+    assert!(step("01-idea/ours")["broken"].as_str().unwrap().contains("merge conflict"));
+    assert!(page["phases"].as_array().unwrap().iter().any(|p| p["id"] == "20-hardware" && p["body"].as_str().unwrap().contains("cannot be read")));
+}

@@ -79,6 +79,15 @@ fn put((before, old, after): (&str, &str, &str), value: &str) -> String {
     format!("{before}{}{value}{}{after}", gap(before.ends_with(':')), gap(after.starts_with('#')))
 }
 
+/// A title as frontmatter keeps it: in quotes where it would be read as less than it says.
+pub fn title_line(title: &str) -> String {
+    if !title.contains('#') && !title.starts_with(['"', '\'']) {
+        return format!("title: {title}");
+    }
+    let quote = if title.contains('"') && !title.contains('\'') { '\'' } else { '"' };
+    format!("title: {quote}{}{quote}", title.replace(quote, "'"))
+}
+
 /// Puts a word in a frontmatter list or takes it out, and leaves every other character as it was. None when the
 /// frontmatter has no such line.
 pub fn set_in_list(text: &str, key: &str, word: &str, on: bool) -> Option<String> {
@@ -135,7 +144,9 @@ fn parse_meta(block: &str) -> Meta {
     let mut meta = Meta::new();
     for line in block.split('\n') {
         let Some((key, value)) = line.split_once(':').filter(|(key, _)| !key.is_empty() && key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) else { continue };
-        meta.insert(key.to_string(), Value::parse(unquote(value_in(value))));
+        let value = unquote(value_in(value));
+        // A title is words, also one that reads as a number or a list.
+        meta.insert(key.to_string(), if key == "title" { Value::Text(value.to_string()) } else { Value::parse(value) });
     }
     meta
 }

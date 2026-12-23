@@ -406,13 +406,16 @@ what brings it back. It never restores anything by itself.
 
 | What happened | What nomiss does |
 | --- | --- |
-| `map/` is deleted, committed or not | `check`, `serve` and `working` name the commit that did it and the command that brings it back. `init` stops instead of making an empty map; `init --new` makes one |
+| `map/` is deleted, committed or not, by a merge too | `check`, `serve` and `working` name the commit that did it and the command that brings it back. `init` stops instead of making an empty map; `init --new` makes one and notes in it (`replaces:`) which map was let go, so its steps are not asked back |
 | `map/` was moved or renamed | They say where it is now. nomiss reads it only at `map/` |
-| A step's file is deleted, or its decision emptied | `check` lists it under **lost**, with its command, and fails, so CI stops on it. Taken out on purpose? Set it to `n/a` or `deferred` with the reason |
+| A step's file is deleted, or its decision emptied | `check` lists it under **lost**, with its command, and fails, so CI stops on it. Where the file has text nobody committed, the command only prints the old version. Taken out on purpose? Set it to `n/a` or `deferred` with the reason |
 | `map/MAP.md` is replaced by an unanswered one | The same, as `MAP` |
 | A file does not read, after a bad merge say | **invalid**, with what is wrong and the last version in git that reads |
-| A commit is about to do any of this | The commit hook says so before it lands. It never blocks |
+| A commit is about to do any of this, or to take the map out of git | The commit hook says so before it lands. It never blocks. Git does not run it for a clean merge: the next `check` says it |
 | The map goes while its page is open | The page says so, keeps what you were writing, and goes on once the map is back |
+
+A step of your own that a commit deleted or renamed is not listed: that is how you
+take one out.
 
 What git never had, nomiss cannot bring back: work on the map nobody committed,
 or history a shallow clone left out. A decision overwritten by another one is a

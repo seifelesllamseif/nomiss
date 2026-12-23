@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-export type Status = "done" | "in-progress" | "blocked" | "missed" | "deferred" | "n/a" | "not-started" | "not-yet" | "unwritten"
+export type Status = "done" | "in-progress" | "blocked" | "missed" | "deferred" | "n/a" | "not-started" | "not-yet" | "unwritten" | "broken"
 export type Section = [string, string]
 
 export interface Version { rev: string | null; date: string | null; subject: string; text: string; author?: string; login?: string | null }
@@ -9,7 +9,11 @@ export interface Step {
   id: string
   title: string
   written: boolean
+  /** Added by the project, not one of the blueprint. */
+  mine?: boolean
   status: Status
+  /** What is wrong with a file that cannot be read. */
+  broken?: string | null
   version: string | null
   changeability: string | null
   ongoing: boolean
@@ -101,9 +105,9 @@ export const isLocal = (id: string) => local.steps.some((s) => s.id === id) || l
 
 export const STATUS: Record<Status, string> = {
   done: "Done", "in-progress": "In progress", blocked: "Blocked", missed: "Missed", deferred: "Deferred",
-  "n/a": "Not applicable", "not-started": "Not started", "not-yet": "Not yet", unwritten: "Not written yet",
+  "n/a": "Not applicable", "not-started": "Not started", "not-yet": "Not yet", unwritten: "Not written yet", broken: "Cannot be read",
 }
-export const OPEN = new Set<Status>(["not-started", "in-progress", "missed", "blocked"])
+export const OPEN = new Set<Status>(["not-started", "in-progress", "missed", "blocked", "broken"])
 export const LOOK_BACK = "look back"
 export const waitsFor = (s: Step) => (s.waits?.includes(LOOK_BACK) ? "From a phase the project had passed when this map began" : `Once ${s.waits!.map((w) => DATA.situations.find(([word]) => word === w)?.[1] ?? w).join(", or ")}`)
 export const phaseOf = (id: string) => phaseById.get(id.split("/")[0])!
@@ -155,8 +159,8 @@ let asked = 0, shown = 0, last = ""
 /** Takes in the map as it is now. What someone is writing stays: nothing on the page is thrown away. */
 export async function load() {
   const mine = ++asked, r = await fetch("/data").catch(() => null), answer = await r?.text() ?? "", text = r?.ok ? answer : ""
-  // Someone deleted or moved the map: what is on the page stays, under what brings the map back.
-  if (r) dispatchEvent(new CustomEvent("nomiss-gone", { detail: r.status === 404 ? answer : "" }))
+  // Someone deleted, moved or broke the map: what is on the page stays, under what brings the map back.
+  if (r) dispatchEvent(new CustomEvent("nomiss-gone", { detail: r.ok ? null : { title: r.status === 404 ? "The map is gone" : "The map cannot be read", why: answer } }))
   if (!text || mine < shown) return
   shown = mine // the same map too: an older answer still on its way must not win over it
   if (text === last) return
@@ -246,8 +250,8 @@ export const at = (s: Step, v: Snap) =>
 export function statusAt(s: Step, v: Snap): Status {
   if (!P) return s.status === "unwritten" ? "unwritten" : "not-started"
   if (v.rev === null) return NOW.get(s.id) ?? s.status
-  const f = at(s, v)
-  return (f?.text.match(/^status:\s*(\S+)/m)?.[1] as Status) ?? "not-started"
+  const said = at(s, v)?.text.match(/^status:\s*["']?([\w/-]+)/m)?.[1] ?? ""
+  return Object.hasOwn(STATUS, said) ? said as Status : "not-started"
 }
 
 const viewers = new Set<() => void>()

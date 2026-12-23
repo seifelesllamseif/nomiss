@@ -41,3 +41,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - The history is a file of JSON lines, like the agents' reports: no library added.
 - The page's checks were made steadier on slow machines with the tools already here.
 - Still holds: a lost map is found with git, which nomiss runs already; nothing new is built in.
+- The notice over the page is the browser's own `<dialog>`, which keeps keys, clicks and screen readers out of what is under it; more brand icons come from the set already here. No library added.

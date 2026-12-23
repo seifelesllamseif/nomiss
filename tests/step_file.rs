@@ -15,11 +15,16 @@ fn reads_tasks_with_and_without_boxes() {
 
 #[test]
 fn ticks_and_unticks_in_place() {
-    let ticked = set_task(FILE, 0, true).unwrap();
+    let ticked = set_task(FILE, 0, "Add CI on every PR", true).unwrap();
     assert_eq!(ticked, FILE.replace("- Add CI", "- [x] Add CI"));
-    assert_eq!(set_task(&ticked, 1, false).unwrap(), ticked.replace("- [x] Pick", "- [ ] Pick"));
-    assert_eq!(set_task(FILE, 2, true).unwrap(), FILE.replace("* [ ] Rate", "* [x] Rate"));
-    assert!(set_task(FILE, 3, true).is_err());
+    assert_eq!(set_task(&ticked, 1, "Pick a host", false).unwrap(), ticked.replace("- [x] Pick", "- [ ] Pick"));
+    assert_eq!(set_task(FILE, 2, "Rate limits", true).unwrap(), FILE.replace("* [ ] Rate", "* [x] Rate"));
+    // Someone put a task above it, or took it away, since the page showed the list.
+    let grown = FILE.replace("- Add CI", "- New\r\n- Add CI");
+    assert_eq!(set_task(&grown, 2, "Rate limits", true).unwrap(), grown.replace("* [ ] Rate", "* [x] Rate"));
+    assert!(set_task(FILE, 0, "Gone", true).is_err());
+    let twice = "## Tasks\n\n- Test\n- Ship\n- Test\n";
+    assert_eq!(set_task(twice, 2, "Test", true).unwrap(), "## Tasks\n\n- Test\n- Ship\n- [x] Test\n");
 }
 
 #[test]
