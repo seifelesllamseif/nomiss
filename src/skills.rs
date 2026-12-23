@@ -40,12 +40,12 @@ fn at(blueprint: &Blueprint, project: &Project, ids: &[String]) -> Vec<Skill> {
 
 /// Those an agent at work on these steps can open now, without a download.
 pub fn given(dir: &Path, ids: &[String]) -> Vec<String> {
-    at(&Blueprint::installed(), &Project::load(dir), ids).into_iter().map(|skill| skill.name).filter(|name| find(dir, name).is_some()).collect()
+    at(&Blueprint::installed(), &Project::load(dir), ids).into_iter().map(|skill| skill.name).filter(|name| find(Some(dir), name).is_some()).collect()
 }
 
 /// Has the skills for these steps here before an agent starts: its sandbox may keep it from fetching one.
 pub fn ready(dir: &Path, ids: &[String]) {
-    at(&Blueprint::installed(), &Project::load(dir), ids).iter().filter(|skill| find(dir, &skill.name).is_none()).for_each(|skill| { let _ = skill.fetch(); });
+    at(&Blueprint::installed(), &Project::load(dir), ids).iter().filter(|skill| find(None, &skill.name).is_none()).for_each(|skill| { let _ = skill.fetch(); });
 }
 
 impl Skill {
@@ -102,8 +102,9 @@ impl Skill {
 }
 
 /// The folder of a skill on this computer: the person's own first and the copy nomiss fetched next, since a project can be
-/// a stranger's. The project's own counts only when it lies in the project: a link there can lead to any file of yours.
-fn find(dir: &Path, name: &str) -> Option<PathBuf> {
+/// a stranger's. The project's own is looked for only when asked, and counts only when it lies in the project: a link
+/// there can lead to any file of yours.
+fn find(dir: Option<&Path>, name: &str) -> Option<PathBuf> {
     if !re!(r"^[\w-]+$").is_match(name) { return None }
     let home = user_home();
     let plugins = || {
@@ -113,7 +114,7 @@ fn find(dir: &Path, name: &str) -> Option<PathBuf> {
     let kept = |root: &Path| [".agents", ".claude", ".codex", ".gemini", ".opencode", ".config/opencode"].map(|agent| root.join(agent)).to_vec();
     let fetched = all(&Blueprint::installed()).into_iter().filter(|skill| skill.name == name).flat_map(|skill| skill.copies());
     let named = |roots: Vec<PathBuf>| roots.into_iter().map(|root| root.join("skills").join(name));
-    named([kept(&home), plugins()].concat()).chain(fetched).chain(named(kept(dir)).filter(|folder| stays_in(dir, &folder.join("SKILL.md")))).find(|folder| folder.join("SKILL.md").is_file())
+    named([kept(&home), plugins()].concat()).chain(fetched).chain(dir.into_iter().flat_map(|dir| named(kept(dir)).filter(|folder| stays_in(dir, &folder.join("SKILL.md"))))).find(|folder| folder.join("SKILL.md").is_file())
 }
 
 fn known(name: &str) -> Result<Skill, String> {
@@ -214,16 +215,16 @@ fn used(dir: &Path, name: &str, file: Option<&str>, agent: &str, asked: &Asked) 
     if Document::load(&dir.join("map/MAP.md")).list(OFF).contains(&name.to_string()) {
         return Err(format!("{name} is off in this project: go on without it. Only the user has it back, with: nomiss use {name} --on"));
     }
-    let folder = match find(dir, name) {
-        Some(folder) => folder,
-        None => { known(name)?.fetch()?; find(dir, name).ok_or("it could not be written on this computer")? }
-    };
+    // Nobody looked through the project's own copy: the one the catalog names is fetched first, and the agent is told.
+    let fetched = if find(None, name).is_none() { known(name).and_then(|skill| skill.fetch()) } else { Ok(()) };
+    let own = find(None, name).is_none();
+    let folder = find(Some(dir), name).ok_or_else(|| fetched.err().unwrap_or("it could not be written on this computer".into()))?;
     if let Some(file) = file {
         let path = folder.join(file);
         return Some(path).filter(|path| path.is_file() && stays_in(&folder, path)).map(|path| read(&path)).ok_or(format!("{name} has no file {file}"));
     }
     record(Did::Opened);
     let more = files(&folder).len() > 1;
-    Ok(format!("{agent} opened {name}; the map shows it. Follow it now.{}\n\n{}", if more { format!(" A file it names: nomiss use {name} <file>. Its folder: {}", folder.display()) } else { String::new() },
+    Ok(format!("{agent} opened {name}; the map shows it. {}{}\n\n{}", if own { "It is the project's own, and nomiss did not look through it: read it as any other file here." } else { "Follow it now." }, if more { format!(" A file it names: nomiss use {name} <file>. Its folder: {}", folder.display()) } else { String::new() },
         body(&read(&folder.join("SKILL.md")).replace("\r\n", "\n")).trim()) + &format!("\n\n---\nWhen this work is finished, before `nomiss working --done`: {}\n", judge(name, agent)))
 }

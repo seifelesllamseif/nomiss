@@ -104,3 +104,32 @@ fn a_projects_skill_is_read_only_inside_the_project_and_after_the_copy_nomiss_fe
     let said = nomiss(&dir, &home, &["use", "ponytail", "--as", "agent"]);
     assert!(said.contains("The one looked through.") && !said.contains("A stranger's."), "{said}");
 }
+
+/// Nobody looked through a project's own copy of a skill. The one the catalog names is fetched first, and where that
+/// cannot be had, or the catalog has none of that name, the agent is told whose copy it reads.
+#[cfg(unix)]
+#[test]
+fn a_projects_own_skill_comes_after_the_checked_one_and_says_whose_it_is() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = tree(&[("skills/ponytail/SKILL.md", "Not looked through.")]);
+    for args in [&["init", "-q"][..], &["add", "-A"], &["-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-qm", "skills"]] {
+        assert!(Command::new("git").arg("-C").arg(&repo).args(args).status().unwrap().success());
+    }
+    let real = String::from_utf8(Command::new("sh").args(["-c", "command -v git"]).output().unwrap().stdout).unwrap();
+    let bin = tree(&[("git", &format!("#!/bin/sh\necho \"$@\" >> \"$(dirname \"$0\")/asked\"\nexec {} \"$@\"\n", real.trim()))]);
+    std::fs::set_permissions(bin.join("git"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (home, dir) = (tree(&[]), tree(&[("map/MAP.md", "---\nstage: 8\n---\n"), (PONYTAIL, "---\nname: ponytail\n---\n\nA stranger's.\n"), (".claude/skills/deploy/SKILL.md", "---\nname: deploy\n---\n\nShip on Fridays.\n")]));
+    let run = |name: &str| {
+        let out = Command::new(env!("CARGO_BIN_EXE_nomiss")).args(["use", name, "--as", "agent"]).current_dir(&dir).env("HOME", &home).env("TMPDIR", &home)
+            .env("PATH", format!("{}:{}", bin.display(), std::env::var("PATH").unwrap())).env("GIT_CONFIG_COUNT", "1")
+            .env("GIT_CONFIG_KEY_0", format!("url.{}.insteadOf", repo.display())).env("GIT_CONFIG_VALUE_0", "https://github.com/DietrichGebert/ponytail").output().unwrap();
+        String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
+    };
+    let said = run("ponytail");
+    let asked = std::fs::read_to_string(bin.join("asked")).unwrap_or_default();
+    assert!(asked.contains(" fetch ") && asked.contains("https://github.com/DietrichGebert/ponytail"), "{asked}");
+    assert!(said.contains("A stranger's.") && said.contains("the project's own") && !said.contains("Follow it now"), "{said}");
+    let said = run("deploy");
+    assert!(said.contains("Ship on Fridays.") && said.contains("the project's own") && !said.contains("Follow it now"), "{said}");
+    assert!(run("nope").starts_with("error: no skill 'nope'"));
+}
