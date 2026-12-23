@@ -80,6 +80,9 @@ map, keeping it current around every task, and what to check before a release.
 - The project may be a stranger's repository. Write its files with
   `helpers::fs::write_in`, which follows no link out of it, and run git through
   `helpers::git`, which switches off the settings that could mislead it.
+- A change to how the parts connect (a service, a program nomiss runs, a release job,
+  a place that keeps data) changes `docs/architecture.md` in the same commit, with
+  what happens when the new part is slow, down or stops halfway.
 - A change a user would notice gets a line in `CHANGELOG.md`, under the next
   version, in plain words with a bold lead. The GitHub release and the map's
   update list show it; `cargo test` fails if the version in `Cargo.toml` has no

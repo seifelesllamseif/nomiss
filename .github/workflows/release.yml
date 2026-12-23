@@ -77,6 +77,7 @@ jobs:
   homebrew:
     needs: release
     runs-on: ubuntu-latest
+    environment: release
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -98,7 +99,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add Formula/nomiss.rb
-          git commit -m "nomiss ${GITHUB_REF_NAME#v}"
+          # Run again after the push went through, there is nothing left to commit.
+          git diff --cached --quiet || git commit -m "nomiss ${GITHUB_REF_NAME#v}"
           git push
 
   bottle:
@@ -117,10 +119,11 @@ jobs:
           brew tap seifelesllamseif/tap
           brew install --build-bottle seifelesllamseif/tap/nomiss
           brew bottle --json --root-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" seifelesllamseif/tap/nomiss
+          # --clobber: a job run again after it stopped halfway finds its first bottle there, which is another build.
           for json in *.bottle.json; do
             remote=$(jq -r '.[].bottle.tags[].filename' "$json")
             mv "$(jq -r '.[].bottle.tags[].local_filename' "$json")" "$remote"
-            gh release upload "$GITHUB_REF_NAME" "$remote" --repo "$GITHUB_REPOSITORY"
+            gh release upload "$GITHUB_REF_NAME" "$remote" --clobber --repo "$GITHUB_REPOSITORY"
           done
       - uses: actions/upload-artifact@v7
         with:
@@ -130,6 +133,7 @@ jobs:
   bottle-formula:
     needs: bottle
     runs-on: macos-15
+    environment: release
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -150,7 +154,7 @@ jobs:
           git remote set-url origin git@github.com:seifelesllamseif/homebrew-tap.git
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "nomiss ${GITHUB_REF_NAME#v}: bottles"
+          git diff --quiet HEAD || git commit -am "nomiss ${GITHUB_REF_NAME#v}: bottles"
           git push origin HEAD:main
 
   verify:

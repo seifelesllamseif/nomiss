@@ -1,23 +1,48 @@
 ---
-status: in-progress
+status: done
+by: claude
 guidance: 1
 ---
 
 ## Decision
 
-Public: the commands and their options, the exit codes (`check` exits 1 on anything missed, 2 when it could not run), the names in the `--json` output, the map file format in FORMAT.md, the environment variables and the Action's inputs. Breaking is any of these going, or meaning something else. Everything else may change in any release: the text for people, the page, `nomiss data`, and the Rust code, which is not a library. CONTRIBUTING.md says so under What stays stable.
+A release that breaks something public raises the second number of the version while nomiss is at 0.x, the first one after that.
 
-## Tasks
+- Public: the commands and their options, the exit codes (`check` exits 1 on anything missed, 2 when it could not run), the names in the `--json` output, the map file format in FORMAT.md, the environment variables docs/usage.md lists and the Action's inputs.
+- Breaking: one of these goes, is renamed or means something else, a default changes, something optional becomes required, a map that read before no longer does, or a system is dropped. Adding is not breaking.
+- Such a release says so first in its changelog section, with what to do instead. Where both can work, the old way stays for at least one release and says what replaces it.
+- Fixes go into the latest release only, as SECURITY.md says.
+- Private, and free to change in any release: the text for people, the page, `nomiss data`, an environment variable docs/usage.md does not list, and the Rust code, which is not a library.
+- CONTRIBUTING.md publishes all of this under What stays stable, and docs/usage.md links to it beside `--json`.
 
-- [ ] Confirm with the user the rule for versions: a release that breaks one of these raises the second number while nomiss is at 0.x, the first one after that, and says so first in its changelog.
+## For now
+
+- A breaking release raises the second number while nomiss is at 0.x, the first one after that. Could be: go to 1.0 now, so that a break always raises the first number; no promise about versions before 1.0
+- A changed default or a dropped system counts as breaking too, not only something removed or renamed. Could be: only what is removed, renamed or means something else
+- The old way keeps working for at least one release before it goes, where both can work. Could be: remove at once in the breaking release; keep it until the next first number
+
+## Rationale
+
+Agents, scripts and CI run nomiss with nobody watching, so a break has to show in the number they pin. At 0.x the second number is where package managers expect it: npm's `^0.3.1` takes 0.3.2 and not 0.4.0.
+
+Turned down:
+
+- 1.0 now: it says the interface has settled, and options are still being added with each release.
+- No promise before 1.0: allowed by the usual rules, but docs/usage.md already has people run nomiss in their CI.
+- Making the page, its data and the Rust code public too: each redesign would then be a break, for users nobody has seen.
+- Removing the old way in the release that brings the new: a script nobody watches would fail with no warning.
+
+What would reopen this: a release after which nothing public had to change for a long while, which is when 1.0 is due.
 
 ## Evidence
 
 - FORMAT.md
 - CONTRIBUTING.md
+- docs/usage.md
 - tests/cli.rs
-- Holds: Every exported symbol, command and flag is documented as public or marked private. Checked: `nomiss --help` lists every command and option the parser takes (src/cli/args.rs against HELP in src/cli/mod.rs), docs/usage.md the environment variables and exit codes; CONTRIBUTING.md marks `nomiss data` and the whole Rust crate as private.
-- Holds: CI fails when a public signature or output format changes without a breaking version. Checked: `commands_options_and_inputs_keep_their_names` and `the_json_keeps_its_names` (tests/cli.rs) compare each name in the help, the Action's inputs and `check --json` with a written list, and the exit codes are asserted in tests/cli.rs; ci.yml runs them on every push. The JSON of `self check` and `name`, which need the network, is not compared.
+- Holds: Every exported symbol, command and flag is documented as public or marked private. Checked: `nomiss --help` lists every command and option the parser takes (src/cli/args.rs against HELP in src/cli/mod.rs); docs/usage.md lists the exit codes and the environment variables; CONTRIBUTING.md marks `nomiss data`, unlisted environment variables (`NOMISS_FROM_THE_MAP`, src/server/programs.rs) and the whole Rust crate as private.
+- Holds: The versioning rule and the definition of breaking are published with the project. Checked: read What stays stable in CONTRIBUTING.md: both are there, with which versions get fixes, and docs/usage.md links to it. The names tests of v0.3.0 and v0.3.1 against today's show names added and none gone, so 0.3.2 may keep its number.
+- Holds: CI fails when a public signature or output format changes without a breaking version. Checked: `cargo test --test cli names` compares the commands, options, Action inputs, environment variables and the names in every `--json` output with written lists; renaming one in `self check --json` and one in install.sh made it fail. ci.yml runs it on every push. It fails on any change to a name, whatever the version, so whoever changes the list picks the number; a changed default or meaning is left to review.
 
 ## Notes
 

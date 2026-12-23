@@ -15,3 +15,7 @@ Nothing of its own serves HTTPS: the code host, npm and the landing page's host 
 - Holds: Any certificate you renew yourself has been renewed for real once, and the server served the new one. Checked: vacuous: no certificate of its own; GitHub and npm serve HTTPS.
 - Holds: The database connection from production requires TLS. Checked: vacuous: no database (map/06-architecture/infrastructure.md: no servers of its own).
 - Holds: Any certificate not renewed by the host has an expiry alert, tested once. Checked: vacuous: no certificate of its own.
+
+## Notes
+
+- Still holds: the install script still downloads over HTTPS and checks the sha256; it now gives up on a connection that stalls.

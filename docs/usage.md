@@ -534,6 +534,7 @@ that prints them, so the agent offers you the ones that fit before doing the wor
 every list by name, `open` (each step under way, blocked or behind, with its open tasks), the project's `stage`, `key` (every key step that applies, the most damaging to skip first), `failing`,
 `next` as `{ "step", "action" }`, and `update`, which says when a newer nomiss is out (else `null`). Without a
 map it prints `{ "error", "fix", "recovery": "agent" }` and exits 2; `fix` is `nomiss init`, or what brings back a map git still has.
+What a script can count on from one release to the next: [What stays stable](../CONTRIBUTING.md#what-stays-stable).
 
 Exits 1 when anything is lost, missed, behind, stale, changed, unreviewed, invalid, unknown or has a gap,
 so an agent or CI can stop on it. Before a deploy or a launch, and before a merge to a branch

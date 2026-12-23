@@ -5,7 +5,7 @@ guidance: 2
 
 ## Decision
 
-README for the first minute, `docs/usage.md` and `docs/install.md` for the commands, FORMAT.md for the file format, CONTRIBUTING.md and AGENTS.md for changes, CHANGELOG.md per release, a catalog README. The blueprint `version` is bumped only when guidance changes a decision already recorded in a project.
+README for the first minute, `docs/usage.md` and `docs/install.md` for the commands, `docs/architecture.md` for how the parts connect, FORMAT.md for the file format, CONTRIBUTING.md and AGENTS.md for changes, CHANGELOG.md per release, a catalog README. The blueprint `version` is bumped only when guidance changes a decision already recorded in a project.
 
 ## Tasks
 
@@ -20,4 +20,4 @@ README for the first minute, `docs/usage.md` and `docs/install.md` for the comma
 - FORMAT.md
 - CONTRIBUTING.md
 - catalog/README.md
-- Holds: The README links the one place for each kind of document that is not code. Checked: README.md lines 86-99 link docs/usage.md (commands), docs/install.md (install), FORMAT.md (file format), catalog/README.md, docs/prior-art.md, CHANGELOG.md, CONTRIBUTING.md (which links AGENTS.md), CODE_OF_CONDUCT.md, SECURITY.md and LICENSE; every file in docs/ (install.md, prior-art.md, usage.md) is among them.
+- Holds: The README links the one place for each kind of document that is not code. Checked: README.md lines 86-99 link docs/usage.md (commands), docs/install.md (install), FORMAT.md (file format), catalog/README.md, docs/prior-art.md, docs/architecture.md, CHANGELOG.md, CONTRIBUTING.md (which links AGENTS.md), CODE_OF_CONDUCT.md, SECURITY.md and LICENSE; every page in docs/ (architecture.md, install.md, prior-art.md, usage.md) is among them.

@@ -7,6 +7,20 @@ guidance: 2
 
 One crate, a library and a thin binary, split by area (cli, model, store, scan, check, page, server, install, helpers). The blueprint, catalog and skill are files built into the binary and unpacked to `~/.nomiss`.
 
+## Rationale
+
+One thing to install, update and test, which works offline and whose guidance always fits its version.
+
+Turned down:
+
+- Node scripts with the files beside them, the first version (`cli.mjs`, `map.mjs`, `view.mjs`, 68299a7): they need Node on each computer. Replaced in 53635c8 and archived.
+- The blueprint in each project: improving it would then reach nobody. A map names steps, and the guidance stays with nomiss.
+- Fetching the guidance when it is needed: no network, no answer, and `check` could change its mind with no update (weighed later). The catalog is the exception: an agent may read the newest from GitHub when it picks a tool.
+- Several crates: nobody else uses the parts, and folders keep them apart well enough (weighed later).
+- A server of ours that holds the maps: they belong in the repository, beside the code they speak of.
+
+What would reopen this: a second program that needs some of the parts, or a feature that needs a server of ours.
+
 ## Evidence
 
 - CONTRIBUTING.md
@@ -64,4 +78,5 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.
 - Still holds: Auto is one line in map/MAP.md, so a terminal agent and the map follow the same one; the page packs only the last two releases of the changelog, for a small program (build.rs).
 - Still holds: only the size limit in README.md or CONTRIBUTING.md changed.
+- Still holds: a test in tests/hook.rs no longer depends on who runs it, and the view lands on the step it goes to; no file or part moved.
 - Still holds: the page shows a decision as a sentence and points, and takes more than one thing that is wrong with a step.

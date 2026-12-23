@@ -1,26 +1,40 @@
 ---
-status: in-progress
+status: done
 guidance: 2
+by: claude
 ---
 
 ## Decision
 
-The CLI reads the blueprint and the project's `map/` files and prints the check. `serve` adds a local HTTP server that watches both and writes only the edits the page offers. People the person invites reach a second listener of the same process through a tunnel program (src/server/share.rs), and ask it every few seconds for what changed. Agent activity lives in the temp folder, never in git. It goes online only for `name`, `update`, `self check`, the page's update check and pictures, an invitation, and once a day, in the background, to look for a newer release; if the code host is down, those fail and the rest keeps working.
+One program on the user's computer and no server of its own; docs/architecture.md draws it as text, with every part, every connection and what each does when the other end is slow, down or answers twice. The CLI reads the blueprint and the project's `map/` files and prints the check. `serve` adds a local HTTP server that watches both and writes the edits the page offers. People the person invites reach a second listener of the same process through a tunnel program (src/server/share.rs), and ask it every few seconds for what changed. Agents' reports live in the temp folder and the history in `.git/nomiss`, neither ever committed. An outside service that fails breaks what asked for it and nothing else.
 
-## Tasks
+What crosses systems has one driver and a way to finish: a release is driven by release.yml and finished with GitHub's Re-run failed jobs; an update by `nomiss update`, run again. The table for all of them is in docs/architecture.md, What finishes or undoes a run that stopped halfway.
 
-- Every deployable and third party in the code appears on the diagram: there is no diagram: the step and docs have only prose, and nothing draws the binary, the page, the Action, GitHub, npm, the tap, the RDAP registries and stores, or the avatar lookup in ui/src/avatar.tsx.
-- A change that alters how the parts connect updates the diagram in the same pull request: with no diagram there is nothing to update, and neither AGENTS.md nor CONTRIBUTING.md asks for it.
-- The main workflow can be traced through it, with a failure behaviour for each step: the main workflow (init, check, serve, a write from the page) is not traced step by step; the Decision gives one failure behaviour (the code host down).
-- Every workflow that crosses systems says what finishes or undoes a run that stopped halfway: release.yml crosses GitHub releases, npm and the tap, and the page's update (POST /api/update) replaces the running binary; nothing written says what finishes or undoes either when it stops halfway (for example npm published but the tap not updated).
+## For now
+
+- The drawing is a page of the public docs, linked from the README, kept as text beside the code. Could be: only in this map; a picture made in a drawing tool.
+- A release that stops halfway is finished by a person pressing Re-run failed jobs. Could be: the workflow tries again by itself; it takes back what it published.
+
+## Rationale
+
+Text in the repository changes in the same commit as the code, and GitHub draws it. A test holds it to the code, since a drawing nobody checks goes wrong without a sign.
 
 ## Evidence
 
+- docs/architecture.md
+- tests/architecture.rs
 - src/server/mod.rs
-- src/server/actions.rs
+- src/server/share.rs
 - src/activity.rs
-- SECURITY.md
+- src/assets.rs
+- packaging/install.sh
+- .github/workflows/release.yml
+- Holds: Every deployable and third party in the code appears on the diagram. Checked: `cargo test --test architecture` finds every host named in src/, ui/src, packaging/, the workflows, action.yml and flake.nix, and every job of release.yml, in docs/architecture.md; the deployables of 10-deployment/deployables were compared with it by hand. Both drawings were rendered with mermaid's own program and looked at.
+- Holds: A change that alters how the parts connect updates the diagram in the same pull request. Checked: AGENTS.md (part B) and CONTRIBUTING.md (Code) ask for it, and the same test failed while the hosts and jobs were not in the page yet. A new part with no host and no release job, such as another local program, is held by the rule alone.
+- Holds: The main workflow can be traced through it, with a failure behaviour for each step. Checked: docs/architecture.md, The main workflow, step by step: eight steps from install to the check in CI, each read in the code (packaging/install.sh, src/assets.rs, src/cli/init.rs, src/cli/working.rs, src/server/mod.rs, src/server/actions.rs, src/server/undo.rs, action.yml).
+- Holds: Every workflow that crosses systems says what finishes or undoes a run that stopped halfway. Checked: the table in docs/architecture.md, against release.yml, next.yml, packaging/npm/publish.sh, src/cli/update.rs, src/server/update.rs, src/server/run.rs and src/server/share.rs. `cargo test --test install` runs the install script with a move that stops halfway: the old nomiss stays, and with the script as it was before it did not. `cargo test --test unpack` ends an unpacking halfway: the kept edit stays, and without the fix it did not. The changes to release.yml were read and not run: only a release runs them.
 
 ## Notes
 
-- Still holds: one more lookup from the same server, src/server/faces.rs, as it starts.
+- What a stop halfway broke was fixed with this: the install script could leave no nomiss that runs; an update that ended while it replaced `~/.nomiss` wrote over the edits it had kept; a bottle job run again stopped at its own first file; and on Linux Update on the page failed without a word once the program had been replaced (read, not run on Linux).
+- Run on macOS and Linux: the tests, and the install script against the real release. The changes to release.yml are run by the next release.

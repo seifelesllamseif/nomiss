@@ -150,6 +150,9 @@ fn swap_in(dir: &Path, stamp: &str) -> io::Result<()> {
     // What was unpacked, so an edit someone makes to it is seen and kept.
     fs::write(fresh.join(".files"), files.iter().map(|(path, bytes)| format!("{:016x}\t{path}\n", hash_of(bytes))).collect::<String>())?;
     fs::write(fresh.join(".stamp"), stamp)?;
+    // The edits are kept by now. Ended from here on, the next run would take the new files for more of them, by the old
+    // record, and write those over the edits.
+    let _ = fs::remove_file(dir.join(".files"));
     for name in FOLDERS {
         match fs::rename(dir.join(name), old.join(name)) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),

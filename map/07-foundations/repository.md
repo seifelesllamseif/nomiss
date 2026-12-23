@@ -9,7 +9,7 @@ A repository on GitHub, MIT licensed, with issue forms, a security policy and a 
 
 ## Tasks
 
-- At least two people can administer the repository: one: `gh api repos/seifelesllamseif/nomiss/collaborators` lists only seifelesllamseif (admin), on a repository owned by that user.
+- At least two people can administer the repository: one: `gh api repos/seifelesllamseif/nomiss/collaborators` lists one administrator, seifelesllamseif, who owns it.
 - The host, the reason for it and the way off it are recorded: the Decision names GitHub but not why, nor how to leave it (the Actions workflows, the Marketplace listing, release downloads and the tap repository all depend on it).
 
 ## Evidence

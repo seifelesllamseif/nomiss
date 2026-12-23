@@ -7,6 +7,19 @@ guidance: 1
 
 CI publishes to npm with provenance from the tag, skipping versions already there; the package lists only `bin/`; the README's relative links are rewritten and the release stops if one is left; the `verify` job installs the published package fresh on a machine for each of the five builds.
 
+## Rationale
+
+What people install must be what the tagged code builds, with no key around that could publish anything else.
+
+Turned down:
+
+- A token kept in the repository (`NPM_TOKEN`, in a7357c7): whoever gets it can publish. Trusted publishing took its place in 1911688.
+- Publishing by hand, as the first versions were: nothing then ties a package to a commit.
+- A script that downloads the program while npm installs: many turn such scripts off, and it would fail behind a proxy. npm picks the package for the system by itself (weighed later).
+- All five programs in one package: everyone would download five to use one (weighed later).
+
+What would reopen this: npm changing how it picks a package for a system, or how it trusts a workflow.
+
 ## Evidence
 
 - Holds: A fresh install of the published version ran on each supported platform. Checked: in release run 51199540183 (v0.3.0) the `verify` jobs on Windows, Linux Intel, Linux ARM, macOS ARM and macOS Intel each installed 0.3.0 by the install script and by npx, and by brew from the bottle on both Macs; all passed.
@@ -24,3 +37,4 @@ CI publishes to npm with provenance from the tag, skipping versions already ther
 - Still holds: only the program's size in the README changed.
 - Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.
 - The size limit went from 2.3 to 2.35 MB: Auto, alerts and the choice of a model took the Windows program to 2.32.
+- Still holds: the README's new link to docs/architecture.md is a relative one like the others, rewritten when the package is made; the npm job is the same.

@@ -17,6 +17,9 @@ checks for updates, and each release on GitHub carries its section.
 - **Old docs are not proof.** An agent filling or working on the map takes the docs in your project as a hint of where to look and what to ask. What holds now comes from the code, the map and you, and it writes that in the map and leaves the old doc alone.
 - **A decision you can skim.** A step's Decision was one block of large text. Its first sentence stands out now and the rest is a list of points, and agents are told to write it that way.
 - **The map lands on the step.** Starting an agent moved the map to its step and then past it, to an empty place. It stops at the step now.
+- **An update cut short leaves the old nomiss.** The install script puts the new program beside the old one and swaps them at the end, and gives up on a connection that stalls. On Linux, Update on the map works too when nomiss was updated elsewhere while the map was open. And what you changed in nomiss's own files in `~/.nomiss` stays kept when an update ends halfway.
+- **What you can build on.** CONTRIBUTING.md says which parts of nomiss a script can count on, what counts as breaking one, and that a release that does raises the second number of the version and says so first.
+- **An app's title stays on its line.** `nomiss name` prints titles from the app stores, which anyone can write. A line break or a terminal code in one is taken out now.
 - **Glass blurs again.** Cards and menus over the map blur what is behind them, so their text can be read.
 
 ## 0.3.1 (2026-12-23)

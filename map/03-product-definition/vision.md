@@ -29,3 +29,4 @@ A record in your repo of everything a software project has decided, from idea to
 - Still holds: only the program's size in the README changed.
 - Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.
 - Still holds: only the size limit in README.md or CONTRIBUTING.md changed.
+- Still holds: the README gained a link to how the parts fit together; the promise is the same.

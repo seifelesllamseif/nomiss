@@ -7,6 +7,19 @@ guidance: 2
 
 nomiss belongs to one person, its maintainer, under the MIT licence. It holds only work whose licence allows giving it away inside a program (MIT, ISC, BSD, Apache 2.0, zlib, CC0 and the SIL Open Font License), each with its notice in THIRD-PARTY.md and `ui/dist/licenses.md`, which every install carries. The logos on the map name the tools a project uses and claim nothing.
 
+## Rationale
+
+The least that lets anyone use it, at work too, and lets one person give it away.
+
+Turned down, all weighed later:
+
+- A copyleft licence: companies often refuse one for a tool, and nomiss gains nothing from the code of others being opened.
+- A licence that forbids selling or competing: it would no longer be open source, and Homebrew's own list and many companies would leave it out.
+- A company to own it: costs and filings with no income to protect.
+- Parts under licences that ask more than a notice: each user would inherit what they ask.
+
+What would reopen this: income, a second owner, or a contributor whose employer holds the rights.
+
 ## Tasks
 
 - [ ] Show the owner what is taken: `nomiss` is another product's name in the App Store and Google Play, a handle on YouTube, TikTok, Instagram, Facebook and X, and nomiss.com. nomiss.dev, nomiss.sh and nomiss.build look free as domains; getnomiss, usenomiss and nomissmap look free everywhere.

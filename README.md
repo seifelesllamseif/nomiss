@@ -132,6 +132,7 @@ give them, from any browser. [How it works](docs/usage.md#sharing-it).
 → **[Install, update, uninstall](docs/install.md)**: every installer, and how to remove nomiss cleanly<br>
 → **[File format](FORMAT.md)**: the blueprint, the catalog, a project map, the phases<br>
 → **[The catalog](catalog/README.md)**: tools and services to consider for each step<br>
+→ **[How it fits together](docs/architecture.md)**: every part, what it talks to, and what happens when one fails<br>
 → **[How we compare](docs/prior-art.md#how-we-compare)**: Spec Kit, OpenSpec, BMAD, Superpowers, Keel and the rest<br>
 → **[Changelog](CHANGELOG.md)**: what changed in each release
 

@@ -29,3 +29,5 @@ One thing is done by hand: ticking the release for the GitHub Marketplace, since
 - Still holds: CONTRIBUTING.md gained how a push reaches main (07-foundations/branching).
 - Still holds after 0.3.1 (release run 51278449568): its first try stopped at a page test before anything was published, and running the failed job again published it. The test clicked in the moment the card takes no answer; ui/check.mjs waits for the button first now, and passed 48 of 48 runs on a busy computer, where it had failed 7.
 - The size limit went from 2.3 to 2.35 MB: Auto, alerts and the choice of a model took the Windows program to 2.32.
+- A release that stopped halfway is finished with Re-run failed jobs, never all jobs (CONTRIBUTING.md, Release; docs/architecture.md): `bottle` replaces the file it left, and the two jobs that write to the tap commit only what changed. Read, not run yet: only a release runs them.
+- Still holds: `homebrew` and `bottle-formula` name the environment `release`, which changes nothing until it is set up (06-architecture/threat-model). Read, not run.

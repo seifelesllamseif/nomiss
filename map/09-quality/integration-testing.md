@@ -67,3 +67,4 @@ Tests run the commands against map folders and small git repositories built on d
 - New: the page check named deciding (Auto from step to step, the model, a sound for each alert, looking over, closing and opening again), and server tests for the same; all were run on this change.
 - The size limit went from 2.3 to 2.35 MB: Auto, alerts and the choice of a model took the Windows program to 2.32.
 - Still holds: only where the map stops when an agent starts, and its page check, changed.
+- The install script is tested with a curl and an mv of the test's own that stops halfway (tests/install.rs), an unpacking that ends halfway keeps the edits (tests/unpack.rs), and tests/architecture.rs holds docs/architecture.md to the hosts and release jobs in the code.

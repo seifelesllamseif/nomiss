@@ -101,6 +101,30 @@ fn the_json_keeps_its_names() {
     let check: serde_json::Value = serde_json::from_slice(&out).unwrap();
     assert_eq!(names(&check), "project stage failing next update older invalid unfinished lost missed behind stale changed unreviewed review_later gaps for_now blocked for_blueprint unknown not_started set_aside open not_yet key theirs");
     assert_eq!(names(&check["next"]), "step action");
+    // The others ask the network: a proxy that is not there keeps them off it, and the names stay.
+    let json = |args: &[&str]| -> serde_json::Value {
+        let mut run = std::process::Command::new(env!("CARGO_BIN_EXE_nomiss"));
+        for proxy in ["HTTPS_PROXY", "https_proxy"] { run.env(proxy, "http://127.0.0.1:1"); }
+        serde_json::from_slice(&run.args(args).current_dir(tree(&[])).output().unwrap().stdout).unwrap()
+    };
+    assert_eq!(names(&json(&["check", "--json"])), "error fix recovery");
+    assert_eq!(names(&json(&["self", "check", "--json"])), "version exe installed_with ok fix");
+    let name = json(&["name", "demo", "--json"]);
+    assert_eq!((names(&name), names(&name["names"][0]), names(&name["names"][0]["places"][0])), ("names".into(), "name places".into(), "place what status close".into()));
+}
+
+/// People set these in a shell profile or a workflow: docs/usage.md lists each, and the file beside it reads it.
+#[test]
+fn environment_variables_keep_their_names() {
+    let read = [
+        ("NOMISS_PORT", include_str!("../src/cli/args.rs")), ("NO_COLOR", include_str!("../src/cli/mod.rs")), ("NO_UPDATE_NOTIFIER", include_str!("../src/cli/update.rs")),
+        ("HOME", include_str!("../src/helpers/path.rs")), ("NOMISS_INSTALL_DIR", include_str!("../packaging/install.sh")), ("NOMISS_INSTALL_DIR", include_str!("../packaging/install.ps1")),
+        ("NOMISS_VERSION", include_str!("../packaging/install.sh")),
+    ];
+    let usage = include_str!("../docs/usage.md");
+    for (name, source) in read {
+        assert!(source.contains(name) && usage.contains(&format!("| `{name}` |")), "{name}");
+    }
 }
 
 #[test]

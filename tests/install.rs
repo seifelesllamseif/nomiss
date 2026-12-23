@@ -83,3 +83,29 @@ fn a_newer_release_is_looked_up_once_a_day_and_said_by_the_next_command() {
     assert!(run(&["check"], Some("NO_UPDATE_NOTIFIER")).2.is_empty() && run(&["path"], None).2.is_empty());
     assert_eq!(std::fs::read_to_string(home.join("looks")).unwrap(), "x\n");
 }
+
+/// The install script with a curl of the test's own, and an mv that ends halfway where it would copy from another disk.
+#[cfg(unix)]
+#[test]
+fn an_install_that_ends_halfway_leaves_the_nomiss_that_was_there() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::{env, fs, process::Command};
+    let run = |mv: &str| {
+        let dir = tree(&[
+            ("bin/curl", "#!/bin/sh\nfor last; do :; done\ncase \"$last\" in\n  *checksums.txt) cp \"$SERVED/checksums.txt\" \"$last\" ;;\n  *) cp \"$SERVED/archive\" \"$last\"; name=${last##*/}; echo \"$( (sha256sum \"$last\" 2>/dev/null || shasum -a 256 \"$last\") | cut -d' ' -f1)  $name\" > \"$SERVED/checksums.txt\" ;;\nesac\n"),
+            ("bin/mv", mv),
+            ("served/nomiss", "#!/bin/sh\necho nomiss new\n"),
+            ("home/nomiss", "#!/bin/sh\necho nomiss old\n"),
+        ]);
+        for file in ["bin/curl", "bin/mv", "served/nomiss", "home/nomiss"] { fs::set_permissions(dir.join(file), fs::Permissions::from_mode(0o755)).unwrap() }
+        assert!(Command::new("tar").arg("-czf").arg(dir.join("served/archive")).arg("-C").arg(dir.join("served")).arg("nomiss").status().unwrap().success());
+        let path = format!("{}:{}", dir.join("bin").display(), env::var("PATH").unwrap());
+        let out = Command::new("sh").arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("packaging/install.sh"))
+            .env("PATH", path).env("SERVED", dir.join("served")).env("NOMISS_INSTALL_DIR", dir.join("home")).output().unwrap();
+        let there = String::from_utf8(Command::new(dir.join("home/nomiss")).output().unwrap().stdout).unwrap();
+        (out.status.success(), there, fs::read_dir(dir.join("home")).unwrap().count())
+    };
+    assert_eq!(run("#!/bin/sh\nexec /bin/mv \"$@\"\n"), (true, "nomiss new\n".into(), 1));
+    let halfway = "#!/bin/sh\n[ \"$1\" != -f ] || exec /bin/mv \"$@\"\nprintf '#!/bin/sh' > \"$2\"\nexit 1\n";
+    assert_eq!(run(halfway), (false, "nomiss old\n".into(), 1));
+}

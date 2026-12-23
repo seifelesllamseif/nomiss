@@ -36,7 +36,9 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
   your account can read.
 - An agent started from the page works as you: it can run commands without asking,
   as far as its own permission mode allows (docs/usage.md lists them), and it
-  follows what it reads in the project. Start one only in a project you trust.
+  follows what it reads in the project. It can read your files, and most can reach the
+  internet, so text in a project could have it send out what it read. nomiss cannot stop
+  that: start one only in a project you trust.
   With Auto on it goes on from step to step without you; it is told to leave to you what
   cannot be undone and what reaches other people.
 - Inviting someone opens a way in from the internet, for as long as `nomiss serve` runs or
@@ -54,7 +56,7 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
   for a new link. The company whose tunnel carries it (Cloudflare or Pinggy) can read what
   passes, and the address of a link can show your internet address to whoever has it.
 - `checksums.txt` is part of the release it describes. It catches a damaged
-  download, not a release someone replaced.
+  download, not a release someone replaced. The programs are not signed.
 - A folder copied together with its `.git` can name a program (a clean filter)
   that git runs on its files. nomiss runs git there, as your editor or shell may.
   Its `.git` can also hold links that lead elsewhere, and `nomiss init` writes its

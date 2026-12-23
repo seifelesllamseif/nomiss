@@ -7,6 +7,18 @@ guidance: 1
 
 The map page aims at WCAG 2.2 AA. It is built on accessible primitives; the canvas follows the keyboard's focus and keeps it clear of the panels, focus is always drawn, dialogs take it and give it back, and grey text and focus rings meet contrast in both themes.
 
+## Rationale
+
+AA is the level laws and buyers name, and it can be tested on each push (axe-core in ui/check.mjs). Building it in is cheap; adding it to a finished canvas is not.
+
+Turned down, all weighed later:
+
+- No written level, since no law asks for one here: then nothing says when a change made it worse.
+- AAA: its contrast would rule out most of the page's greys, and the standard itself does not advise it for whole sites.
+- Dialogs, menus and tooltips of our own: Base UI brings their keyboard and screen reader behaviour.
+
+What would reopen this: the owner naming another level, or a law that comes to apply (06-architecture/regulations).
+
 ## Tasks
 
 - Glass is on at first, at 30%, its clearest (ui/src/prefs.ts): the axe checks in ui/check.mjs run with it in both themes and pass, light glass taking a darker grey for text (ui/src/index.css), but only over what is behind the panels there; text over a busy part of the map is not measured.

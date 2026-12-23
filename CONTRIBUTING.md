@@ -11,6 +11,10 @@ experience is still empty.
 
 ## Code
 
+How the parts connect, and what happens when one is slow, down or stops halfway, is
+drawn in [docs/architecture.md](docs/architecture.md). A change to how they connect
+changes that drawing in the same pull request.
+
 ```
 src/
   cli/        the commands: init, scan, check, view, data, serve, working, review, skill, name, path, self check, update
@@ -36,20 +40,39 @@ so a new weight or number style needs it made again:
 `fonttools varLib.instancer <Inter's Latin woff2> wght=400:700 -o inter.ttf`, then
 `pyftsubset inter.ttf --unicodes='*' --layout-features=calt,ccmp,locl,kern,mark,mkmk,tnum --flavor=woff2`.
 
+## Why it is as it is
+
+`map/` is nomiss's own map and the one place its decisions are kept: each step says what
+was decided and, under **Rationale**, why and what was turned down. Read the step before
+you propose to change what it settles. A decision that is reversed is rewritten there in
+the same pull request, and the old one goes under what was turned down, with why; git and
+the map's **History** keep the words it had.
+
 ## What stays stable
 
 Agents, scripts and CI build on these: the commands and their options, the exit
 codes, the names in the `--json` output, the map's file format (`FORMAT.md`), the
-environment variables and the GitHub Action's inputs. Breaking means that one of
-them goes, or means something else. A release that breaks one says so first in
-its changelog section and raises the second number of the version while nomiss is
-at 0.x, the first one after that. `tests/cli.rs` holds the commands, options and
-inputs and the names in `nomiss check --json`, so losing one by accident fails the
-build.
+environment variables in [docs/usage.md](docs/usage.md#environment-variables) and the
+GitHub Action's inputs.
+
+Breaking is when one of them goes, gets another name or means something else, a
+default changes, something optional becomes required, a map that read before no longer
+does, or a system nomiss ran on is dropped. Adding is not breaking: a new command,
+option or name in the JSON, so a script skips the names it does not know.
+
+A release that breaks one raises the second number of the version while nomiss is at
+0.x (0.3.4 to 0.4.0), the first one after that, and says so first in its changelog
+section, with what to do instead. Where both can work, the old way keeps working for at
+least one release before it goes, and says what replaces it. Fixes go into the latest
+release only ([SECURITY.md](SECURITY.md#supported-versions)).
+
+`tests/cli.rs` holds the names of the commands, options, inputs and environment
+variables and those in the `--json` output, so losing one by accident fails the build. A
+default or a meaning that changes is for whoever reviews the change to see.
 
 Everything else may change in any release: the text commands print, the page,
-`nomiss data`, which is what the page reads, and the Rust code, which is not a
-library.
+`nomiss data`, which is what the page reads, an environment variable docs/usage.md does
+not list, and the Rust code, which is not a library.
 
 ## Pushing
 
@@ -73,6 +96,11 @@ git config remote.origin.push refs/heads/main:refs/heads/next
 3. By hand, since GitHub has no command for it: on the release's page, **Edit**,
    tick **Publish this Action to the GitHub Marketplace**, **Update release**, so
    the listing offers this version too.
+
+A release that stopped halfway: **Re-run failed jobs** on its run, never all jobs. When
+the code has to change first and the `release` job has not run, move the tag to the
+fixed commit; after it has, release the next version.
+[What each stop leaves behind](docs/architecture.md#what-finishes-or-undoes-a-run-that-stopped-halfway).
 
 ## A bad release
 

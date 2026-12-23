@@ -1,12 +1,46 @@
 ---
 status: done
+by: claude
 stack: [Rust, React, Tailwind CSS, Vite, TypeScript]
 guidance: 2
 ---
 
 ## Decision
 
-Rust (edition 2024) with three crates for the CLI, and a React page with Tailwind built by Vite into one HTML file that the binary embeds. No async runtime or web framework: the live page is a small HTTP server on 127.0.0.1. It is kept small on purpose: the pattern engine is `regex-lite`, which knows only ASCII letters and blanks, so what people write is read with plain string code (src/helpers/text.rs); the blueprint, catalog, skill and page are packed by build.rs with `lzma-rust2`; and the program people download is built for size together with Rust's own library (packaging/build.sh). In the page, Base UI gives the behaviour of dialogs, menus and tooltips and shadcn their look; the browser's own animation moves things, ui/src/components/pinui/animate.ts the dictation button (its springs were the only use of an 80 KB library), and `tw-animate-css` only names the classes with which the components open and close.
+Rust for the program and a React page built into it, shipped as one file with nothing to install beside it but git. Rust is edition 2024 with three crates; the page is React with TypeScript and Tailwind, built by Vite into one HTML file that the binary embeds. No async runtime or web framework: the live page is a small HTTP server on 127.0.0.1. What nomiss needs from the internet it asks of git, curl or gh, programs of the person's own, so no HTTP client is built in. No hosted service holds what a user has; those the project leans on are under Rationale, with what leaving each would take.
+
+## For now
+
+- The drawn highlighter stays on a library with no release since 2020, because it works and nothing else depends on it. Could be: draw the highlight with our own SVG; a plain CSS highlight
+- The project follows the newest stable Rust and lets Dependabot propose the rest every week, with no version held back. Could be: pin one Rust version and move it by hand; name the oldest Rust it builds with
+
+## Rationale
+
+One line for each part:
+
+- Rust: one static file per system that needs no runtime, small enough for the size limit. A script would need its language installed on each computer.
+- `regex-lite`, not `regex`: 780 KB less. It knows only ASCII letters and blanks, so what people write is read with plain string code (src/helpers/text.rs).
+- `lzma-rust2`, not deflate: 80 KB less for the blueprint, catalog, skill and page that build.rs packs. PPMd would save 50 KB more, but opens the page a tenth of a second later, by a crate of unsafe code.
+- `serde_json`: the page's data, the agents' settings and their events are JSON, and the order of a user's file is kept.
+- Built for size with Rust's own library (packaging/build.sh). `panic = "abort"` would save 200 KB more, but one panic would end the live page.
+- React, TypeScript, Tailwind and Vite: the page has many states to redraw, and Vite makes one file of it, which works offline.
+- Base UI gives dialogs, menus and tooltips their behaviour, keyboard and screen readers included; shadcn their look.
+- The browser's own animation moves things, and ui/src/components/pinui/animate.ts the dictation button, in place of `motion`, an 80 KB library. `tw-animate-css` only names the classes with which components open and close.
+
+What outside services lock us into, all free at this size:
+
+- GitHub holds the code, the CI, the releases and the Action, and its address is built into the program for updates (src/install/release.rs, src/install/channel.rs). Leaving means a last release there that points to the new address; copies older than that would not find it.
+- npm and the Homebrew tap only hand out the release: leaving is a last version that says where to go.
+- Cloudflare or Pinggy carries an invitation, with no account, only while someone shares. They are two entries in `ways` (src/server/share.rs), either can be replaced there, and nothing is stored with them. Everything else works without them.
+
+Support, looked up on 2026-12-23:
+
+- Rust supports only its newest stable, so CI builds with that. packaging/build.sh uses two flags Cargo calls unstable; CI builds with them on each push, so a Rust that drops them shows there before a release. The way back is a plain `cargo build --release`, a fifth larger, which would then break the size limit on Windows.
+- Node only builds and tests the page and publishes to npm; of the people who use nomiss, those who install it through npm have it already. Node 24, named in release.yml, ends on 2028-04-30: move to the next long-supported one before then.
+- React 19 has no end date. The other parts move by Dependabot (.github/dependabot.yml: cargo, actions and npm, weekly).
+- `rough-notation` had its last release in 2020 and is used in one file (ui/src/dialogs.tsx); if a browser breaks it, our own SVG takes its place.
+
+What would reopen this: the Windows program passing its size limit (2,328,576 of 2,350,000 bytes on 2026-12-23), or a feature that needs a server of ours.
 
 ## Evidence
 
@@ -14,8 +48,10 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - ui/package.json
 - ui/dist/view.html
 - packaging/build.sh
-- Holds: Every non-functional requirement has a named part of the stack that meets it. Checked: against map/03-product-definition/non-functional-requirements: one static binary per platform is Rust, built for the five targets in release.yml (musl on Linux); 127.0.0.1 only is the std-only HTTP server the Decision names (src/server/mod.rs:30-33); no telemetry holds with no HTTP client crate in Cargo.toml; preserving encoding, line endings and unread files is the Rust code in src/model, tested in tests/init.rs (pointer_line_keeps_the_file_line_endings, a_file_it_cannot_read_is_left_alone).
-- Holds: The dependency manifests match the written stack, with no second framework doing the same job. Checked: Cargo.toml has the three crates lzma-rust2, regex-lite and serde_json; ui/package.json has React, Tailwind, Vite and TypeScript, Base UI with shadcn on top, and small parts for one job each (rough-notation for the highlighter, diff for changes, simple-icons and lucide-react for pictures, svgpath to round their outlines while building, playwright-core and axe-core for ui/check.mjs). One UI framework, one bundler, one component library. The two that animate do different things: `motion` is imported in one file (ui/src/components/pinui/LiquidVoice.tsx), `tw-animate-css` holds only the open and close classes the components name.
+- .github/dependabot.yml
+- src/server/share.rs
+- Holds: Every non-functional requirement has a named part of the stack that meets it. Checked: each line of map/03-product-definition/non-functional-requirements.md. One static binary per platform: Rust, five targets in .github/workflows/release.yml (musl on Linux, the C runtime built in on Windows). Under 2.35 MB: packaging/build.sh with regex-lite and lzma-rust2; CI run 51420863843 measured 1,586,112 bytes on macOS, 2,085,640 on Linux, 2,328,576 on Windows. Needs only git: `cargo tree -e normal` shows three crates and what serde_json brings, no system library. 127.0.0.1 only: the standard library's listener, in src/server/mod.rs and for guests in src/server/share.rs, each bound to that address. No telemetry: every web address in src/ was read, and each is a release, name, picture or sharing lookup, none a report of use. Files kept as they were: Rust code tested by `cargo test --locked --test init`. What an agent reads stays small: `cargo test --locked --test skill`. English only: no translation library.
+- Holds: The dependency manifests match the written stack, with no second framework doing the same job. Checked: Cargo.toml has lzma-rust2, regex-lite and serde_json, nothing else. Every package in ui/package.json was looked for in ui/src, ui/vite.config.ts and ui/check.mjs: React, Tailwind, Vite, TypeScript, Base UI and shadcn (with its `cn` and class-variance-authority for class names), then small parts for one job each: rough-notation for the highlighter, diff for changes, simple-icons and lucide-react for pictures, svgpath to round their outlines, vite-plugin-singlefile for the one file, playwright-core and axe-core for ui/check.mjs. One UI framework, one bundler, one component library, and no animation library: `motion` is in neither ui/package.json nor ui/package-lock.json.
 
 ## Notes
 
@@ -63,4 +99,5 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - Still holds: a page test in ui/check.mjs waits better; nothing else changed.
 - Still holds: alerts are made with the browser's own sound and notifications, so no new package.
 - Still holds: the page check no longer needs a sound card, which CI does not have, and says at which of its lines it failed.
+- Until 2026-12-23 the proof here still said the page imports `motion`, which had left with the 80 KB; the hook's test now also passes for an agent the map started.
 - Still holds: only where the map stops when an agent starts, and its page check, changed.

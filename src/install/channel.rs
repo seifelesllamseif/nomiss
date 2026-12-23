@@ -85,7 +85,7 @@ impl Channel {
             Channel::Installer(dir) => Update::Run(vec![
                 "sh".into(),
                 "-c".into(),
-                format!("curl -fsSL {RAW}/v{latest}/packaging/install.sh | NOMISS_INSTALL_DIR=\"$0\" sh"),
+                format!("curl -fsSL --connect-timeout 15 --max-time 60 {RAW}/v{latest}/packaging/install.sh | NOMISS_INSTALL_DIR=\"$0\" sh"),
                 dir.display().to_string(),
             ]),
         }

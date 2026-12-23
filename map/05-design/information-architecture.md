@@ -7,6 +7,19 @@ guidance: 1
 
 The map page is a canvas of the 14 phases with a card per step, a sidebar, and dialogs with tabs for a step, a phase and the project.
 
+## Rationale
+
+The steps depend on each other across phases, and a canvas shows that together with how far the project is; what one step says needs room of its own.
+
+Turned down:
+
+- A fixed panel at the right for the step picked, as the first page had (`view.html`, 68299a7): it took width from the map at all times and gave long guidance a narrow column. Dialogs took its place.
+- Hiding a phase in one browser: each person then saw another map. A phase is skipped in the map itself, for everyone, or the ones that only wait are put away with the eye.
+- Menus and popups over a panel or dialog: they cover what is being decided. A choice opens inside, below its row.
+- A plain list or board as the main view: it loses the connections; the sidebar is that list, beside the map (weighed later).
+
+What would reopen this: maps so large, or phones so common, that people work from the sidebar alone.
+
 ## Tasks
 
 - Every route in the code appears in the map, and every map entry has a route or is marked planned: no route map is written. The Decision names the canvas, sidebar and dialogs only, and lists none of the routes in the code: the commands in src/cli/mod.rs:76-97 (init, hook, check, view, data, serve, working, name, self check, update, path, help; aliases i, c, s in src/cli/args.rs:48-50), the page's `#<step or phase id>` links (ui/src/app.tsx:67, 101, 140) and the HTTP routes in src/server/routes.rs (/, /events, /activity, /update, POST /api/task|note|skip|phase|step|stop|update).

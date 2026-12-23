@@ -1,6 +1,7 @@
 //! Checking for a new release and updating from the page, the way `nomiss update` does.
 
 use super::http::respond;
+use super::programs::find;
 use crate::assets;
 use crate::install::{Channel, Update, release};
 use crate::page::markdown::to_html;
@@ -8,6 +9,7 @@ use serde_json::{Value, json};
 use std::env;
 use std::io::{self, Write};
 use std::net::TcpStream;
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -54,13 +56,18 @@ fn releases(changelog: &str, latest: &str) -> Vec<Value> {
         .collect()
 }
 
+/// Linux names the file this one started from, which is gone once an update replaced it: then the new one is on PATH.
+fn program() -> PathBuf {
+    env::current_exe().ok().filter(|exe| exe.exists()).or_else(|| find("nomiss")).unwrap_or_else(|| "nomiss".into())
+}
+
 /// GET /update: this version, the latest release and how to update to it; /update?fresh looks again now.
 pub fn status(mut stream: TcpStream, fresh: bool) -> io::Result<()> {
     let (latest, changelog) = look_up(fresh);
     let body = match latest {
         Err(problem) => json!({ "version": VERSION, "problem": problem, "releases": releases(&changelog, VERSION) }),
         Ok(latest) => {
-            let exe = env::current_exe().and_then(|e| e.canonicalize()).unwrap_or_default();
+            let exe = program().canonicalize().unwrap_or_default();
             let (run, how) = match Channel::detect(&exe, assets::checkout()).update(&latest) {
                 Update::Run(words) => (!cfg!(windows), words.join(" ")),
                 Update::Tell(how) => (false, how),
@@ -76,8 +83,7 @@ pub fn run(mut stream: TcpStream) -> io::Result<()> {
     if super::run::is_working() {
         return respond(&mut stream, 500, Some("application/json"), &json!({ "output": "An agent is at work on the map. Update once it is done, or stop it first." }).to_string());
     }
-    let exe = env::current_exe()?;
-    let out = Command::new(&exe).arg("update").output()?;
+    let out = Command::new(program()).arg("update").output()?;
     let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
     if !out.status.success() {
         return respond(&mut stream, 500, Some("application/json"), &json!({ "output": text }).to_string());

@@ -9,6 +9,7 @@ use std::process::{Command, Stdio};
 
 fn nomiss(dir: &std::path::Path, home: &std::path::Path, args: &[&str], stdin: &str) -> String {
     let mut child = Command::new(env!("CARGO_BIN_EXE_nomiss")).args(args).current_dir(dir).env("HOME", home)
+        .env_remove("NOMISS_FROM_THE_MAP") // set for an agent the map started, which may run these tests: the hook is silent there
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
     let out = child.wait_with_output().unwrap();

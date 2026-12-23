@@ -24,18 +24,24 @@ archive="nomiss-$arch-$os.tar.gz"
 url="https://github.com/$repo/releases/latest/download"
 [ -z "${NOMISS_VERSION:-}" ] || url="https://github.com/$repo/releases/download/v${NOMISS_VERSION#v}"
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+new="$dir/.nomiss.$$"
+trap 'rm -rf "$tmp" "$new"' EXIT
+trap 'exit 1' INT TERM
 
-curl -fsSL "$url/$archive" -o "$tmp/$archive" || fail "could not download $url/$archive"
-curl -fsSL "$url/checksums.txt" -o "$tmp/checksums.txt" || fail "could not download the checksums"
+# A connection that stalls ends, or an update from the map page would wait for good.
+get() { curl -fsSL --connect-timeout 15 --speed-limit 1000 --speed-time 30 "$1" -o "$2"; }
+get "$url/$archive" "$tmp/$archive" || fail "could not download $url/$archive"
+get "$url/checksums.txt" "$tmp/checksums.txt" || fail "could not download the checksums"
 expected="$(grep " $archive\$" "$tmp/checksums.txt" | cut -d' ' -f1)"
 actual="$( (sha256sum "$tmp/$archive" 2>/dev/null || shasum -a 256 "$tmp/$archive") | cut -d' ' -f1)"
 [ -n "$expected" ] && [ "$expected" = "$actual" ] || fail "checksum mismatch for $archive"
 
 tar -xzf "$tmp/$archive" -C "$tmp"
 mkdir -p "$dir"
-mv "$tmp/nomiss" "$dir/nomiss"
-chmod +x "$dir/nomiss"
+# Beside the old one first: from another disk mv copies, and one ended halfway would leave no nomiss that runs.
+mv "$tmp/nomiss" "$new"
+chmod +x "$new"
+mv -f "$new" "$dir/nomiss"
 echo "installed $("$dir/nomiss" --version) to $dir/nomiss"
 
 case ":$PATH:" in

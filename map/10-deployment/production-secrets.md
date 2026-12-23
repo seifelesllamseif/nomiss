@@ -18,3 +18,5 @@ One secret: `HOMEBREW_TAP_KEY`, an SSH key for the tap repository. npm publishes
 
 - Still holds after 0.3.0: the job token now writes only in the jobs that publish (release.yml); the one secret is used in the same two jobs.
 - The `verify` job runs on two more machines and reads no secret; neither does the build, now packaging/build.sh.
+- Still holds: jobs of release.yml can be run again after a stop halfway; the one secret is used in the same two jobs.
+- Still holds: one secret, for the two jobs that write to the tap, which name the environment `release` now.
