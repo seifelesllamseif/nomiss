@@ -31,6 +31,8 @@ def run(job):
     try:
         where = work / app
         shutil.copytree(HERE / "apps" / app, where)
+        # Kept as package.json.app, so that GitHub does not take what the apps use for what nomiss uses.
+        for file in where.glob("*.app"): file.rename(file.with_suffix(""))
         for args in (["init", "-q"], ["add", "-Af"], ["-c", "user.name=owner", "-c", "user.email=owner@example.com", "commit", "-qm", "Ready for launch"]):
             subprocess.run(["git", "-C", where, *args], check=True)
         # Alone it hears of nomiss nowhere; with it, it has the plugin and this checkout's program.
