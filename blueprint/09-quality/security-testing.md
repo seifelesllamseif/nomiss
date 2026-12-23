@@ -1,6 +1,6 @@
 ---
 title: Security testing
-version: 3
+version: 4
 changeability: moderate
 when: [users, critical]
 ongoing: true
@@ -35,10 +35,13 @@ Most breaches in small apps come from a few ordinary holes, each checkable.
   run as pages. If it has AI features, try prompt injection against what the
   model can reach (08-implementation/ai-features), changing the attack as it
   fails, and again on each new model or prompt.
-- Run the review again after each large feature and before each launch. An
-  automated or agent review finds different holes on each run: run it more
-  than once, and have a separate reviewer confirm or dismiss each finding
-  before acting on it.
+- Try to break every new feature and code change before it merges: as the
+  wrong user, with hostile input, too much of it, and in the wrong order. Let
+  someone who did not write it do that, an agent on another model if agents
+  review.
+- Run a whole review before each launch. An automated or agent review finds
+  different holes on each run: run it more than once, and have a separate
+  reviewer confirm or dismiss each finding before acting on it.
 - Re-test after each fix. If it handles money, health or many people's
   personal data, consider an outside penetration test before launch.
 
@@ -62,8 +65,9 @@ Most breaches in small apps come from a few ordinary holes, each checkable.
   anonymous caller reach any.
 - CI runs a dependency audit and secret scan, and blocks on the agreed level.
 - Every finding is fixed and re-tested, or accepted in writing.
-- The review has run since the last large feature, and each of its findings
-  was confirmed or dismissed by a second check.
+- Every feature and code change since the last release was tried against by
+  someone who did not write it, and each finding was confirmed or dismissed by
+  a second check.
 
 ## From experience
 

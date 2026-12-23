@@ -20,6 +20,7 @@ nomiss is a command-line tool, a blueprint of lifecycle steps and an agent skill
 - A change a user would notice gets a line in CHANGELOG.md under the next version. (10-deployment/release-notes)
 - After changing the skill's wording, ==run `tests/agent/run.sh`==. (09-quality/e2e-testing)
 - On the map page, ==nothing opens over a panel or a dialog==: a choice opens inside it, below its row, and pushes the rest down; two choices are a switch. Menus are for the bars on the map. (05-design/information-architecture)
+- Every new feature and code change is ==tried to be broken== by someone who did not write it before it merges, an agent on another model if agents review. (09-quality/security-testing)
 
 ## Pitfalls
 
