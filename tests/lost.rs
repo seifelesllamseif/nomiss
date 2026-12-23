@@ -33,6 +33,7 @@ fn project() -> (PathBuf, String) {
     let own = fm("title: Ours\nstatus: done", "\n## Decision\n\nOurs.\n");
     let dir = tree(&[("map/MAP.md", HEAD), (STEP, &step), (OWN, &own), ("src/main.rs", "fn main() {}\n")]);
     git(&dir, &["init", "-q"]);
+    git(&dir, &["config", "core.autocrlf", "false"]); // Windows would give the restored files other line endings
     let rev = commit(&dir);
     (dir, rev)
 }
