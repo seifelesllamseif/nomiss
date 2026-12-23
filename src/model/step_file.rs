@@ -67,7 +67,9 @@ fn settled(text: &str, goes: impl Fn(&str) -> bool) -> Option<String> {
 
 /// Gives a step, a settled one too, something to do.
 pub fn reopen(text: &str, task: &str) -> Result<String, String> {
-    set_line(&add_line(text, "Tasks", &["Evidence", "Notes", "For the blueprint"], &format!("[ ] {task}")), "status", "in-progress").ok_or("this step has no head".into())
+    let line = format!("[ ] {task}");
+    if text.lines().any(|had| had.trim_start().strip_prefix("- ") == Some(&line)) { return Ok(text.into()) } // said twice
+    set_line(&add_line(text, "Tasks", &["Evidence", "Notes", "For the blueprint"], &line), "status", "in-progress").ok_or("this step has no head".into())
 }
 
 /// A step the person says is done: every task ticked and nothing for now any more. What proves it stays to be written,

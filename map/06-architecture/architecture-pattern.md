@@ -64,3 +64,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.
 - Still holds: Auto is one line in map/MAP.md, so a terminal agent and the map follow the same one; the page packs only the last two releases of the changelog, for a small program (build.rs).
 - Still holds: only the size limit in README.md or CONTRIBUTING.md changed.
+- Still holds: the page shows a decision as a sentence and points, and takes more than one thing that is wrong with a step.

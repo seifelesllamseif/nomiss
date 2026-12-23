@@ -63,3 +63,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - Still holds: a page test in ui/check.mjs waits better; nothing else changed.
 - Still holds: alerts are made with the browser's own sound and notifications, so no new package.
 - Still holds: the page check no longer needs a sound card, which CI does not have, and says at which of its lines it failed.
+- Still holds: only where the map stops when an agent starts, and its page check, changed.

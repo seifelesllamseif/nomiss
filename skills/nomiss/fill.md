@@ -35,7 +35,7 @@ You fill it, not the user: the code answers most of it. Ask them only what they 
 
    ## Decision
 
-   One sentence: what was decided. Then the details that matter. Leave this section out while the step only waits on the user's answer.
+   What was decided, in one short sentence anyone can follow. Then a `- ` line per detail that matters. Leave this section out while the step only waits on the user's answer.
 
    ## Tasks
 

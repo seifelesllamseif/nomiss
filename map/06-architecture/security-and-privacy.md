@@ -65,3 +65,4 @@ The live page binds 127.0.0.1 only; guests the person invites come through a tun
 - Still holds: a page test in ui/check.mjs waits better; nothing else changed.
 - Still holds: Auto is written, and a step is settled, closed or opened again from the page, only with the key of the link; a guest has none of them. An agent on Auto is told to leave what cannot be undone and what reaches other people to the person, and its own permission mode still holds (src/server/routes.rs, src/cli/working.rs). A model's name is checked before it goes on a command line.
 - Still holds: text of the map is escaped before anything else, and a link takes only an http or https address; tables, lists in lists and links of agents are laid out now (tests/page.rs).
+- Still holds: only where the map stops when an agent starts, and its page check, changed.

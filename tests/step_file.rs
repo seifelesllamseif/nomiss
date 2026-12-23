@@ -85,6 +85,8 @@ fn only_what_is_meant_goes_out_of_a_step_whatever_else_is_written_there() {
     assert_eq!(closed, step(&format!("## Tasks\n\n- [x] a\n\n{code}- [x] after\n\n## Notes\n\n- n\n")));
     let shown = "## Decision\n\n```md\n## Tasks\n\n- [ ] example\n```\n\n## Tasks\n\n- [ ] real\n";
     assert_eq!(reopen(&step(shown), "wrong").unwrap(), step(&format!("{shown}- [ ] wrong\n")).replace("done", "in-progress"));
+    let once = reopen(&step(shown), "wrong").unwrap();
+    assert_eq!(reopen(&once, "wrong").unwrap(), once);
     assert_eq!(tasks(nomiss::model::Document::parse(&step(shown)).section("Tasks")).len(), 1);
     assert_eq!(tasks("- [ ] a\n\n```\n- [ ] never closed").len(), 2);
     // An item goes with its second paragraph, and what the person wrote between them stays.

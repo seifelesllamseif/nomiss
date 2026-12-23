@@ -308,7 +308,7 @@ fn to_write(blueprint: &Blueprint, project: &Project, phase: &str, due: &[String
 }
 
 fn template(version: &str) -> String {
-    format!("---\nstatus: in-progress\nby: <your name>\nguidance: {version}\n---\n\n## Decision\n\n<what was decided, in one sentence, then the details that matter>\n\n## Tasks\n\n- <what is left, the worst first>")
+    format!("---\nstatus: in-progress\nby: <your name>\nguidance: {version}\n---\n\n## Decision\n\n<what was decided, in one short sentence anyone can follow>\n\n- <a detail that matters, one to a line>\n\n## Tasks\n\n- <what is left, the worst first>")
 }
 
 /// The phases this work touches that someone else works on.

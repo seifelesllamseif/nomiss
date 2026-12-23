@@ -53,3 +53,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.
 - The person may leave the deciding to the agent: Auto goes from step to step, lists what it decided under For now, and they go over it after. A done step can be opened again with what is wrong in it, and one can be closed on their word (docs/usage.md).
 - Still holds: docs/usage.md now says that docs in a project are only a hint for the agent.
+- Still holds: the page shows a decision as a sentence and points, and takes more than one thing that is wrong with a step.

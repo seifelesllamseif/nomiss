@@ -66,3 +66,4 @@ Tests run the commands against map folders and small git repositories built on d
 - Still holds after 0.3.1 (release run 51278449568): its first try stopped at a page test before anything was published, and running the failed job again published it. The test clicked in the moment the card takes no answer; ui/check.mjs waits for the button first now, and passed 48 of 48 runs on a busy computer, where it had failed 7.
 - New: the page check named deciding (Auto from step to step, the model, a sound for each alert, looking over, closing and opening again), and server tests for the same; all were run on this change.
 - The size limit went from 2.3 to 2.35 MB: Auto, alerts and the choice of a model took the Windows program to 2.32.
+- Still holds: only where the map stops when an agent starts, and its page check, changed.

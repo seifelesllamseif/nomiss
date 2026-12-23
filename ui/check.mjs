@@ -684,6 +684,24 @@ async function agents(colorScheme, viewport) {
 }
 
 /** On auto an agent decides and goes on from step to step; what it decided is looked over after, and a done step is not the end. */
+/** The map lands on the step its agent goes to, also from far away: following it began while the map was still on its way. */
+async function landing() {
+  const { page, dir } = await open("landing")
+  for (const [name, text] of [["hold", ""], ["args.txt", "\n".repeat(6)]]) writeFileSync(join(dir, name), text) // the agent stays at work
+  await page.locator("#start").click()
+  await press(page, /Next step/)
+  await press(page, /Claude Code/)
+  await page.locator(".agent-strip").waitFor()
+  await sleep(700)
+  await still(page)
+  const seen = await page.evaluate(async () => {
+    const { run } = await (await fetch("/activity")).json(), r = document.getElementById(`n:${run.step}`).getBoundingClientRect()
+    return r.left > 312 && r.right < innerWidth && r.top > 64 && r.bottom < innerHeight - 72
+  })
+  rmSync(join(dir, "hold"))
+  assert(seen, "the step is not where the map went")
+}
+
 async function deciding() {
   const { page, dir } = await open("deciding", FOR_AXE), read = (file) => readFileSync(join(dir, file), "utf8"), card = page.locator("#above > section")
   const problem = "map/01-idea/problem.md", started = () => read("args.txt").trim().split("\n")
@@ -716,7 +734,7 @@ async function deciding() {
   await press(page, "Auto")
   await until(async () => started().length > 5, "it goes on by itself")
   assert.match(read("map/MAP.md"), /^auto: true$/m)
-  await page.getByText("agents at work").waitFor() // as small as it was put
+  await page.getByText("agents at work").first().waitFor() // as small as it was put
   await button(page, "Show the agents bar").click()
   await page.getByText(/^Step \d+ of \d+$/).waitFor()
   await violations(page, "on auto", ABOVE)
@@ -755,6 +773,14 @@ async function deciding() {
   await violations(page, "what is wrong with a done step")
   await page.keyboard.press("Enter")
   await until(async () => /status: in-progress[^]*- \[ \] The user says this is wrong: It was yen/.test(read(problem)), "a done step is opened again")
+  // And one more, sent with two presses: once is enough.
+  await button(page, "Something is wrong").click()
+  await page.getByLabel("What is wrong").fill("No refunds")
+  await page.keyboard.press("Enter")
+  await page.keyboard.press("Enter")
+  await until(async () => read(problem).includes("wrong: No refunds"), "another thing is wrong")
+  await sleep(300)
+  assert.equal(read(problem).split("wrong: No refunds").length, 2)
 }
 
 /** A step shows which skill an agent opened for it and what it says that did; a switch has the last word. */
@@ -978,7 +1004,7 @@ async function inviting() {
 }
 
 const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
-  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, deciding, skills, inviting }
+  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, landing, deciding, skills, inviting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))
 let failed = 0

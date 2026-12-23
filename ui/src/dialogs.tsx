@@ -65,6 +65,20 @@ function Html({ html, className }: { html: string; className?: string }) {
   // relative: the highlighter positions its drawing against the nearest positioned box, which must scroll with the text
   return <div ref={ref} className={cn(prose, "relative [&_mark]:bg-transparent [&_mark]:text-inherit", className)} dangerouslySetInnerHTML={{ __html: html }} />
 }
+/** A decision to skim: its first sentence, then a point for each of the others where an agent wrote them all in one block. */
+function pointed(html: string) {
+  const [first] = /^<p>[^]*?<\/p>/.exec(html) ?? []
+  if (!first) return html
+  const said: string[] = []
+  for (const part of first.slice(3, -4).split(/(?<=[.!?\u061f]\)?)(?<!\b(?:e\.g|i\.e|vs)\.)\s+(?![a-z])/)) {
+    const last = said.at(-1)
+    // Not one that is only a few letters, nor in the middle of bold words or a link.
+    if (last !== undefined && (last.length < 20 || last.split(/<\w/).length !== last.split("</").length)) said[said.length - 1] = `${last} ${part}`
+    else said.push(part)
+  }
+  const [lead, ...rest] = said
+  return `<p>${lead}</p>${rest.length > 1 ? `<ul>${rest.map((s) => `<li>${s}</li>`).join("")}</ul>` : rest.map((s) => `<p>${s}</p>`).join("")}${html.slice(first.length)}`
+}
 const TONE: Record<string, string> = {
   Risks: "[&_li]:marker:text-warning",
   "Done when": "[&_li]:marker:text-success",
@@ -231,12 +245,14 @@ function MarkDone({ step }: { step: Step }) {
   return <span className="flex items-center gap-3">{failed}<Button ref={fades} variant="outline" size="sm" onClick={() => save("close", { id: step.id, note: stamped("The user says this is done.") })}><Check />Mark as done</Button></span>
 }
 
-/** The other way: what is wrong in a settled step becomes its task, and an agent can be started on it. */
+/** What is wrong in a step becomes its task, one after the other, and opens the step again. An agent can be started on it. */
 function SayWrong({ step }: { step: Step }) {
   const [text, setText] = useState(""), [open, setOpen] = useState(false), [save, failed] = useSave()
-  if (!canWrite || step.local || !step.project || OPEN.has(nowOf(step))) return null
+  if (!canWrite || step.local || !step.project || step.broken) return null
+  // Put away at once, so a second Enter does not send it twice.
+  const send = async () => { setOpen(false); if (await save("reopen", { id: step.id, wrong: text.trim() })) setText(""); else setOpen(true) }
   return open
-    ? <div className="-mx-1">{failed}<Field label="What is wrong" value={text} onChange={setText} onSend={() => save("reopen", { id: step.id, wrong: text.trim() })} onAway={() => setOpen(false)} /></div>
+    ? <div className="-mx-1">{failed}<Field label="What is wrong" value={text} onChange={setText} onSend={send} onAway={() => setOpen(false)} /></div>
     : <Button variant="outline" size="sm" onClick={() => setOpen(true)}><CircleAlert />Something is wrong</Button>
 }
 
@@ -360,10 +376,10 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
               {/* Only a note so far. */}
               {p.sections.every(([k]) => k === "Notes") && <Row title="Not decided yet">{readGuide}</Row>}
               {p.sections.filter(([k]) => k === "Decision").map(([k, v]) => (
-                <Row key={k} title="" stack><Html html={v} className="text-lg leading-8 text-foreground [&_p:first-child]:text-xl [&_p:first-child]:leading-9 [&_p:first-child]:font-medium" /></Row>
+                <Row key={k} title="" stack><Html html={pointed(v)} className="[&>p:first-child]:mb-4 [&>p:first-child]:text-xl [&>p:first-child]:leading-8 [&>p:first-child]:font-medium [&>p:first-child]:text-foreground" /></Row>
               ))}
               {!!step.forNow?.length && <Row title="Decided for you" stack><ForNow step={step} /></Row>}
-              {p.sections.some(([k]) => k === "Decision") && canWrite && !step.local && !OPEN.has(nowOf(step)) && <Row title="" stack><SayWrong key={step.id} step={step} /></Row>}
+              {p.sections.some(([k]) => k === "Decision") && canWrite && !step.local && !step.broken && <Row title="" stack><SayWrong key={step.id} step={step} /></Row>}
               {linked}
               {step.stack.length > 0 && <Row title="Stack" stack><Stack names={step.stack} /></Row>}
               {p.sections.filter(([k]) => k !== "Decision").map(([k, v]) => k === "Tasks" && step.tasks?.length

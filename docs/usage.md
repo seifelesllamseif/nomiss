@@ -317,8 +317,9 @@ keep it, or pick another answer and the step opens again. Auto is `auto: true` i
 map. Many steps are many agents, and each counts on your plan: the bar says how many
 tokens were used.
 
-**Something is wrong**, on a done step, opens it again with your words as its task, and
-**Mark as done** closes one on your word; `nomiss check` still asks your agent for the proof.
+**Something is wrong** makes your words a task of the step, as often as you like, and
+opens a done one again. **Mark as done** closes one on your word; `nomiss check` still
+asks your agent for the proof.
 
 **Alerts**, in Settings, tell you with a notification, a sound or both that an agent is
 done, asks you or stopped on an error. The map has to be open in a tab for it.

@@ -169,7 +169,7 @@ watch: [src/auth]       # optional: files or folders that reopen a done step whe
 by: worker              # who did the work; needed when MAP.md sets review
 ---
 
-## Decision       what this project decided            (required once in progress, unless Tasks says what it waits on)
+## Decision       what this project decided: a short sentence, then a line for each detail (required once in progress, unless Tasks says what it waits on)
 ## For now        what an agent decided without the person, a line each: `- <what>. Could be: <another>; <another>` (optional)
 ## Evidence       links: commits, PRs, dashboards, docs (required once done)
 ## Rationale      why                                  (optional)

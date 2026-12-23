@@ -9,12 +9,14 @@ checks for updates, and each release on GitHub carries its section.
 - **Done for now.** What an agent decided without you is listed in its step, with the other answers it could have been, and the step has a mark of its own. Look over goes through them one at a time: keep it, or pick another, and the step opens again with that as its task. `nomiss check` lists them too, and a release says which key ones nobody looked at.
 - **Which model.** The start menu says which model your agent works on, and Change picks another. Claude Code starts with Sonnet for the steps that are text and Opus for those that are code; the others start with the model set in them.
 - **Alerts.** Settings can tell you with a notification, a sound or both when an agent is done, asks you or stops on an error, each with its own sound, in four sets. It starts at none, and works while the map is open in a tab.
-- **A done step is not the end.** Something is wrong, on a done step, takes your words and opens it again with them as its task. Mark as done, beside the tasks, closes a step on your word.
+- **A done step is not the end.** Something is wrong, on any step with a decision, takes your words as its task, as often as you have something to say, and opens a done step again. Mark as done, beside the tasks, closes a step on your word.
 - **What it used.** The bar, the card at the end, each step of a longer run and the history show the tokens an agent started from the map used.
 - **The bar stays small.** The agents bar stays minimized when a question is answered or the page is reloaded, shows each task whole and scrolls to the last one, and no longer calls the agent you started someone.
 - **Nothing is missed on the page.** An agent's report that came together with a change to a step did not show until the next one. A heading or a task inside a code sample is no longer read as one of the step's own.
 - **What agents write is laid out.** A table in a step was shown as raw lines and a link as its address. Tables, links, lists inside lists and code samples now show as they were meant, a wide table scrolls by itself on a phone, and each **Done when** line that holds has a check, with its proof under it.
 - **Old docs are not proof.** An agent filling or working on the map takes the docs in your project as a hint of where to look and what to ask. What holds now comes from the code, the map and you, and it writes that in the map and leaves the old doc alone.
+- **A decision you can skim.** A step's Decision was one block of large text. Its first sentence stands out now and the rest is a list of points, and agents are told to write it that way.
+- **The map lands on the step.** Starting an agent moved the map to its step and then past it, to an empty place. It stops at the step now.
 - **Glass blurs again.** Cards and menus over the map blur what is behind them, so their text can be read.
 
 ## 0.3.1 (2026-12-23)

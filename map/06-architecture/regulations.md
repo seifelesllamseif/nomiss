@@ -61,3 +61,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 - Still holds: the page gained a refusal for a name already in the list and for a stop with an old link; nothing new is kept or sent.
 - Still holds: SECURITY.md has one more line, on Auto; nothing new about a person is kept or sent.
 - Still holds: only how a step's text is laid out on the page changed.
+- Still holds: the page shows a decision as a sentence and points, and takes more than one thing that is wrong with a step.

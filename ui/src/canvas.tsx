@@ -128,10 +128,17 @@ export function reveal(id: string) {
   if (el) show(el, true)
 }
 
+/** Where `el` is once the map is done moving: on its way, the page still shows it elsewhere. */
+function landed(el: Element) {
+  const world = viewport.world!, canvas = viewport.canvas!, w = world.getBoundingClientRect(), r = el.getBoundingClientRect(), k = (viewport.z * world.offsetWidth) / w.width
+  // What the browser scrolled to show it is still to be taken into the view.
+  return new DOMRect(viewport.x - canvas.scrollLeft + (r.left - w.left) * k, viewport.y - canvas.scrollTop + (r.top - w.top) * k, r.width * k, r.height * k)
+}
+
 /** Moves the view when `el` is not inside the part of it the panels and the minimap leave free. */
 function show(el: Element, anim = false) {
   if (!viewport.canvas) return
-  const r = el.getBoundingClientRect(), a = area(), m = 24
+  const a = area(), m = 24, r = landed(el)
   const inside = r.left > a.x + m && r.right < a.x + a.w - m && r.top > a.y + m && r.bottom < a.y + a.h - m
   const map = document.getElementById("minimap")?.getBoundingClientRect() // no width while it is hidden
   if (inside && !(map?.width && r.right > map.left && r.bottom > map.top)) return
