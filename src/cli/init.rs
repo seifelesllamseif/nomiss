@@ -1,5 +1,5 @@
 use crate::assets;
-use crate::helpers::fs::{link_dir, write_in};
+use crate::helpers::fs::{link_dir, whole, write_in};
 use crate::helpers::git;
 use crate::helpers::path::{basename, skills, user_home};
 use crate::helpers::text::{collapse, quoted};
@@ -67,8 +67,8 @@ pub fn run(dir: &Path, agents: Option<&[String]>, anew: bool) -> i32 {
 
 /// Whether this clone has the commit reminder, which git does not clone, and an agents file that says what this nomiss says.
 pub fn is_set_up(dir: &Path) -> bool {
-    let hooked = git::output(dir, &["rev-parse", "--git-path", "hooks"]).is_none_or(|hooks| fs::read_to_string(dir.join(hooks.trim()).join("pre-commit")).is_ok_and(|text| text.contains(REMINDER)));
-    hooked && ["AGENTS.md", "CLAUDE.md"].iter().filter_map(|file| fs::read_to_string(dir.join(file)).ok()).all(|text| pointer(&text).is_none_or(|line| line == POINTER))
+    let hooked = git::output(dir, &["rev-parse", "--git-path", "hooks"]).is_none_or(|hooks| whole(&dir.join(hooks.trim()).join("pre-commit")).is_ok_and(|text| text.contains(REMINDER)));
+    hooked && ["AGENTS.md", "CLAUDE.md"].iter().filter_map(|file| whole(&dir.join(file)).ok()).all(|text| pointer(&text).is_none_or(|line| line == POINTER))
 }
 
 /// A git pre-commit hook that names the done steps a commit touches. Git runs it whoever commits (any
@@ -81,7 +81,7 @@ fn hook(dir: &Path) -> io::Result<()> {
     let at = prefix.trim().trim_end_matches('/');
     let line = format!("command -v nomiss >/dev/null 2>&1 && {REMINDER}{}; true # nomiss: names the map steps a commit touches", if at.is_empty() { String::new() } else { format!(" {}", quoted(at)) });
     let file = dir.join(hooks.trim()).join("pre-commit");
-    let current = match fs::read_to_string(&file) {
+    let current = match whole(&file) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
         read => read?,
     };
@@ -122,7 +122,7 @@ fn write_head(dir: &Path, replaces: Option<&str>) -> io::Result<bool> {
 }
 
 fn package_name(dir: &Path) -> Option<String> {
-    let text = fs::read_to_string(dir.join("package.json")).ok()?;
+    let text = whole(&dir.join("package.json")).ok()?;
     let json: serde_json::Value = serde_json::from_str(&text).ok()?;
     json["name"].as_str().map(collapse).filter(|n| !n.is_empty())
 }
@@ -150,7 +150,7 @@ fn pointer(text: &str) -> Option<&str> {
 
 fn point_at_map(dir: &Path, file: &str) -> io::Result<()> {
     let target = dir.join(file);
-    let current = match fs::read_to_string(&target) {
+    let current = match whole(&target) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
         read => read?,
     };

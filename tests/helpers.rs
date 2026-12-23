@@ -33,3 +33,22 @@ fn a_junction_reads_like_the_folder_it_points_at() {
     assert_eq!(std::fs::read_to_string(root.join("linked skill/SKILL.md")).unwrap(), "x");
     assert!(nomiss::helpers::fs::junction(&root.join("the skill"), &root.join("linked skill")).is_err());
 }
+
+/// A link in a cloned repository can lead to a device that never ends, and a file can be larger than memory. The device
+/// here ends at once, so that a reader that opens it fails this and takes nothing down.
+#[cfg(unix)]
+#[test]
+fn only_a_file_of_a_size_is_read() {
+    use nomiss::helpers::fs::{read, whole};
+    let dir = std::env::temp_dir().join(format!("nomiss-read-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("plain"), "words").unwrap();
+    std::fs::File::create(dir.join("huge")).unwrap().set_len(17 << 20).unwrap();
+    std::os::unix::fs::symlink("/dev/null", dir.join("device")).unwrap();
+    assert_eq!((read(&dir.join("plain")), whole(&dir.join("plain")).unwrap()), ("words".into(), "words".into()));
+    for name in ["huge", "device"] {
+        assert!(read(&dir.join(name)).is_empty() && whole(&dir.join(name)).is_err(), "{name}");
+    }
+    assert_eq!(whole(&dir.join("none")).unwrap_err().kind(), std::io::ErrorKind::NotFound);
+}

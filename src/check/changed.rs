@@ -27,7 +27,7 @@ pub fn changed(dir: &Path, steps: &[(String, Vec<String>, bool)]) -> Vec<String>
     let decided = decisions(&history);
     // Formatting commits a project already lists for `git blame` to skip are not changes to a decision either.
     let ignored: BTreeSet<String> = log(&["rev-parse", "--show-toplevel"])
-        .and_then(|top| std::fs::read_to_string(Path::new(top.trim()).join(".git-blame-ignore-revs")).ok())
+        .map(|top| crate::helpers::fs::read(&Path::new(top.trim()).join(".git-blame-ignore-revs")))
         .map(|text| text.lines().map(|line| line.split('#').next().unwrap_or("").trim().to_string()).filter(|l| !l.is_empty()).collect())
         .unwrap_or_default();
     let dirty_args = [&["diff", "--no-renames", "--name-only", "--relative", "HEAD"][..], &only, if only.is_empty() { &[] } else { &["map"][..] }].concat();

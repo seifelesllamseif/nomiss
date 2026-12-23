@@ -1,6 +1,6 @@
 use super::watch::mark_own_write;
 use crate::check::fitting;
-use crate::helpers::fs::write_in;
+use crate::helpers::fs::{whole, write_in};
 use crate::helpers::text::{collapse, is_unseen, slug, utf16_len};
 use crate::model::Document;
 use crate::model::document::{set_in_list, set_line, title_line};
@@ -69,7 +69,7 @@ impl Answers {
 
     /// The steps that would count with these answers.
     pub fn fitting<'a>(&self, blueprint: &'a Blueprint, dir: &Path) -> Option<Vec<&'a String>> {
-        let head = self.written(&fs::read_to_string(dir.join("map/MAP.md")).ok()?, false)?;
+        let head = self.written(&whole(&dir.join("map/MAP.md")).ok()?, false)?;
         Some(fitting(blueprint, &Project { head: Some(Document::parse(&head)), ..Project::load(dir) }))
     }
 }
@@ -187,28 +187,28 @@ impl Action {
         mark_own_write();
         match self {
             Action::Tick { index, task, done, .. } => {
-                let text = fs::read_to_string(&file).map_err(io_error)?;
+                let text = whole(&file).map_err(io_error)?;
                 write_in(map, &file, &set_task(&text, index, &task, done)?).map_err(io_error)
             }
             Action::Note { note, .. } => {
                 // A step nobody opened yet gets its file with the note.
-                let text = if file.exists() { fs::read_to_string(&file).map_err(io_error)? } else { "---\nstatus: not-started\n---\n".into() };
+                let text = if file.exists() { whole(&file).map_err(io_error)? } else { "---\nstatus: not-started\n---\n".into() };
                 write_in(map, &file, add_note(&text, &note)).map_err(io_error)
             }
             Action::Situation { word, on } => {
-                let text = fs::read_to_string(&file).map_err(io_error)?;
+                let text = whole(&file).map_err(io_error)?;
                 write_in(map, &file, &set_in_list(&text, "situation", &word, on).ok_or("map/MAP.md has no situation line")?).map_err(io_error)
             }
             Action::Skill { name, on } => {
-                let text = skills::turned(&fs::read_to_string(&file).map_err(io_error)?, &name, on)?;
+                let text = skills::turned(&whole(&file).map_err(io_error)?, &name, on)?;
                 write_in(map, &file, &text).map_err(io_error)
             }
             Action::Scope { answers, all } => {
-                let text = fs::read_to_string(&file).map_err(io_error)?;
+                let text = whole(&file).map_err(io_error)?;
                 write_in(map, &file, &answers.written(&text, all).ok_or_else(bad_request)?).map_err(io_error)
             }
             Action::Who { who } => {
-                let text = fs::read_to_string(&file).map_err(io_error)?;
+                let text = whole(&file).map_err(io_error)?;
                 // An entry nobody can read stays: someone wrote it.
                 let mut list = Document::parse(&text).list("who");
                 list.retain(|entry| !who.iter().any(|(phase, _)| entry.split(' ').next() == Some(phase)));
@@ -259,10 +259,10 @@ fn line(value: Option<&Value>, max: usize) -> Result<String, String> {
 
 /// The viewer owns a phase file only when it holds nothing but a skip and its reason.
 fn only_a_skip(file: &Path) -> Result<(), String> {
-    match fs::read(file) {
+    match whole(file) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error.to_string()),
-        Ok(bytes) if std::str::from_utf8(&bytes).is_ok_and(|text| re!(r"^---\r?\nstatus: skipped\r?\n---\r?\n").is_match(text)) => Ok(()),
+        Ok(text) if re!(r"^---\r?\nstatus: skipped\r?\n---\r?\n").is_match(&text) => Ok(()),
         Ok(_) => Err("this phase file holds more than a skip: edit it by hand".into()),
     }
 }

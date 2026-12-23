@@ -208,3 +208,33 @@ fn the_page_view_writes_has_the_map_as_it_is_now_and_nothing_of_its_past() {
         assert!(!page.contains(past), "{past}");
     }
 }
+
+
+/// A cloned repository can hold, in place of a file nomiss reads, a link to something that never ends. A pipe nobody
+/// writes to stands in for it: a reader that opens it waits for ever, and takes no memory.
+#[cfg(unix)]
+#[test]
+fn a_link_to_what_never_ends_is_not_read() {
+    use std::time::{Duration, Instant};
+    let home = tree(&[]);
+    for linked in ["package.json", "AGENTS.md", "map/MAP.md", "map/01-idea/problem.md", ".git-blame-ignore-revs"] {
+        let dir = tree(&[("map/MAP.md", &fm("stage: 1\ntypes: [web]\nfeatures: []", "\n# demo\n")), ("map/01-idea/problem.md", &fm("status: done", "\n## Decision\n\nA short one.\n")), ("package.json", "{}"), ("AGENTS.md", "")]);
+        let git = |args: &[&str]| assert!(std::process::Command::new("git").arg("-C").arg(&dir).args(["-c", "user.name=a", "-c", "user.email=a@example.com"]).args(args).output().unwrap().status.success());
+        for args in [&["init", "-q"][..], &["add", "-A"], &["commit", "-qm", "x"]] { git(args) }
+        let _ = std::fs::remove_file(dir.join(linked));
+        assert!(std::process::Command::new("mkfifo").arg(dir.join("pipe")).status().unwrap().success());
+        std::os::unix::fs::symlink(dir.join("pipe"), dir.join(linked)).unwrap();
+        for command in ["scan", "forgot", "check", "data", "view", "init"] {
+            let mut run = std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).arg(command).arg(&dir).env("HOME", &home).env("TMPDIR", &home)
+                .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+            let since = Instant::now();
+            while run.try_wait().unwrap().is_none() {
+                if since.elapsed() > Duration::from_secs(5) {
+                    run.kill().unwrap();
+                    panic!("nomiss {command} read the link at {linked}");
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+    }
+}

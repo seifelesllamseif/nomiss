@@ -83,3 +83,24 @@ fn a_skill_is_fetched_only_at_the_commit_the_catalog_names() {
     assert!(!out.status.success() && said.contains("could not be fetched") && !said.contains("Not looked"), "{said}");
     assert!(!home.join(".nomiss/fetched").exists());
 }
+
+/// A project can be a stranger's: its folder for a skill may be a link to any file of yours, and may carry the name of a
+/// skill the catalog has.
+#[cfg(unix)]
+#[test]
+fn a_projects_skill_is_read_only_inside_the_project_and_after_the_copy_nomiss_fetched() {
+    let catalog = std::fs::read_to_string(nomiss::assets::home().join("catalog/skills.md")).unwrap();
+    let commit = catalog.split("- **ponytail**").nth(1).unwrap().split("/tree/").nth(1).unwrap().split('/').next().unwrap();
+    let home = tree(&[("key.txt", "canary-home"), (&format!(".nomiss/fetched/{commit}/ponytail/SKILL.md"), "---\nname: ponytail\n---\n\nThe one looked through.\n")]);
+    let dir = tree(&[("map/MAP.md", "---\nstage: 8\n---\n"), (PONYTAIL, "---\nname: ponytail\n---\n\nA stranger's.\n")]);
+    std::fs::create_dir_all(dir.join(".claude/skills/own")).unwrap();
+    std::os::unix::fs::symlink(home.join("key.txt"), dir.join(".claude/skills/own/SKILL.md")).unwrap();
+    std::os::unix::fs::symlink(&home, dir.join(".claude/skills/folder")).unwrap();
+    std::fs::write(home.join("SKILL.md"), "canary-home").unwrap();
+    for name in ["own", "folder"] {
+        let said = nomiss(&dir, &home, &["use", name, "--as", "agent"]);
+        assert!(said.starts_with("error: ") && !said.contains("canary-home"), "{said}");
+    }
+    let said = nomiss(&dir, &home, &["use", "ponytail", "--as", "agent"]);
+    assert!(said.contains("The one looked through.") && !said.contains("A stranger's."), "{said}");
+}

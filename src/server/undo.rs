@@ -3,7 +3,7 @@
 use super::actions::Action;
 use super::watch::mark_own_write;
 use crate::helpers::clock::now_ms;
-use crate::helpers::fs::write_in;
+use crate::helpers::fs::{whole, write_in};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -29,7 +29,7 @@ const KEPT: usize = 50;
 static EDITS: Mutex<Edits> = Mutex::new(Edits { done: vec![], undone: vec![] });
 
 fn held(file: &Path) -> io::Result<Option<String>> {
-    match fs::read_to_string(file) {
+    match whole(file) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         text => text.map(Some),
     }
