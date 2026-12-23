@@ -430,8 +430,9 @@ fn change(project: &Path, name: &str, works: bool, path: &str, body: &Value) -> 
     }
     if gone(project).is_some() { return Err(GONE.into()) }
     let mut body = body.clone();
-    // The commit is by whoever keeps the map: the note says whose words these are.
-    if let Some(note) = body["note"].as_str() { body["note"] = format!("{} ({name})", note.trim()).into() }
+    // The commit is by whoever keeps the map, and agents read the file: the note says first whose words these are, where
+    // nothing the guest writes can stand before it.
+    if let Some(note) = body["note"].as_str() { body["note"] = format!("{name}, a guest: {note}").into() }
     let target = target(project);
     undo::apply(Action::parse(kind, &body, &target)?, &target.map, Some(name))?;
     // Their page asks for the map at once, and is to find what they wrote in it.

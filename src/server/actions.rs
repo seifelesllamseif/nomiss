@@ -1,7 +1,7 @@
 use super::watch::mark_own_write;
 use crate::check::fitting;
 use crate::helpers::fs::write_in;
-use crate::helpers::text::{collapse, slug, utf16_len};
+use crate::helpers::text::{collapse, is_unseen, slug, utf16_len};
 use crate::model::Document;
 use crate::model::document::{set_in_list, set_line, title_line};
 use crate::model::step_file::{add_note, set_task};
@@ -250,6 +250,10 @@ fn is_name(name: &str) -> bool {
 
 fn line(value: Option<&Value>, max: usize) -> Result<String, String> {
     let text = value.and_then(Value::as_str).filter(|s| !s.trim().is_empty() && utf16_len(s) <= max).ok_or_else(bad_request)?;
+    // What opens a comment, or does not show: the page would leave it out, and an agent reads the file.
+    if text.contains("<!--") || text.contains(|c: char| !c.is_whitespace() && is_unseen(c)) {
+        return Err("Leave out <!-- and characters that do not show.".into());
+    }
     Ok(collapse(text))
 }
 

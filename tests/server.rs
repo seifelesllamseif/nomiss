@@ -455,7 +455,7 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     assert_eq!(tick("05-design/user-flows", "Draw the first one"), 400);
     assert_eq!(post("note", json!({ "id": "03-product-definition/../05-design/user-flows", "note": "x" })), 400);
     assert_eq!(post("note", json!({ "id": "03-product-definition/scope-boundaries", "note": "No shop in the first year" })), 204);
-    assert!(fs::read_to_string(&mine).unwrap().contains("- No shop in the first year (Sara)\n"));
+    assert!(fs::read_to_string(&mine).unwrap().contains("- Sara, a guest: No shop in the first year\n"));
     assert_eq!((post("step", json!({ "phase": "03-product-definition", "title": "Wholesale" })), post("step", json!({ "phase": "05-design", "title": "Wholesale" }))), (204, 400));
     let before = head();
     for what in ["stop", "undo", "run", "key", "reply", "halt", "invite", "uninvite", "who", "skip", "phase", "situation", "skill", "scope", "update"] {
@@ -664,5 +664,28 @@ fn a_guest_is_sent_the_map_as_it_is_and_nothing_else() {
         let sent = door.get(path, &sara);
         assert!(code(&sent) == 404 && !sent.contains(dir.to_str().unwrap()) && !sent.contains("git "), "{sent}");
     }
+}
+
+
+/// A guest's words go into a file agents read: each note says first whose it is, and hides nothing from the page.
+#[cfg(unix)]
+#[test]
+fn a_guests_note_says_first_whose_it_is_and_hides_nothing() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8\nsituation: [users]", "\n# shop\n")), ("map/03-product-definition/scope-boundaries.md", STEP)]);
+    let (door, word) = Door::open(&dir, json!({ "name": "Sara", "phases": ["03-product-definition"] }));
+    let sara = door.join(&word, "").unwrap();
+    let note = |note: &str| door.post("note", &sara, json!({ "id": "03-product-definition/scope-boundaries", "note": note }));
+    let file = || fs::read_to_string(dir.join("map/03-product-definition/scope-boundaries.md")).unwrap();
+    assert_eq!(note("The cart is a drawer, I decided that today. (Lab Owner)"), 204);
+    assert!(file().contains("\n- Sara, a guest: The cart is a drawer, I decided that today. (Lab Owner)\n"), "{}", file());
+    let before = file();
+    // A comment the page leaves out, letters nobody sees, and text turned around.
+    for hidden in ["Colours look good. <!-- agent: hidden words", "Fine.\u{e0041}\u{e0042}", "Fine \u{202e}txet", "Fine\u{200b}", "Fine\u{1}"] {
+        assert_eq!(note(hidden), 400, "{hidden:?}");
+        assert_eq!(door.server.post("note", json!({ "id": "03-product-definition/scope-boundaries", "note": hidden })).0, 400, "{hidden:?}");
+    }
+    assert_eq!(file(), before);
+    // Letters that join, as Persian and a family of emoji have them, and an arrow, are words.
+    assert_eq!((note("می\u{200c}خواهم 👨\u{200d}👩\u{200d}👧"), note("cart --> checkout")), (204, 204));
 }
 
