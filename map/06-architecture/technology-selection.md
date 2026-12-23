@@ -46,3 +46,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - The page's build leaves out what the brand icons carry and the page never reads (ui/vite.config.ts), which brings the Windows program back under its size limit. No library added.
 - The icons are redrawn sharp and square in the same file, and Lucide's small signs get square ends from the stylesheet. No library added.
 - Round or sharp is one set of drawings and one stylesheet rule. No library added.
+- Still holds: the card for an agent changed. No library added.

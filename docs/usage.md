@@ -199,8 +199,10 @@ open step of its phase one after another (each with a fresh agent), the whole
 map, or the questions that wait for you. On a new map the button is **Fill the
 map**. **Start** on a step's card, in an open step and in a phase starts it there.
 
-The first time, it asks which agent should do it and lists the ones it finds on
-this computer; one tap starts it. It remembers your choice, and
+The first time, it asks which agent should do it and suggests one: the agent that
+ran `nomiss serve`, else the last that worked on the map, else the only one the
+project has files for. The others on this computer are under **Another agent**, and
+one tap starts it. It remembers your choice, and
 **Change** in the same place picks another. The bar above the toolbar says what
 the agent is doing, and its model where the agent tells; the map follows it, and
 a step whose status changes lights up. **Stop** ends it at once; closing the page

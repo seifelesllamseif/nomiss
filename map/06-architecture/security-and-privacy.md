@@ -48,3 +48,4 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 - Still holds: the page was only made smaller; what it reads, sends and allows is the same.
 - Still holds: only the drawings of the icons changed.
 - Still holds: the corners of the page became a setting, kept in the browser with the others.
+- Still holds: starting an agent and answering it take the key as before; the page can now ask whether its key is good (`key` in src/server/routes.rs), which tells nothing else. The card no longer says that an agent works as the person; SECURITY.md and docs/usage.md do.

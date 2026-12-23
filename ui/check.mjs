@@ -24,7 +24,9 @@ const told = readFileSync(0, "utf8"), again = process.argv.includes("--resume")
 writeFileSync(again ? "answers.txt" : "told.txt", told)
 console.log(JSON.stringify({ type: "result", session_id: "s-1", is_error: false, result: again ? "People sign in by a link." : "ASK: How should people sign in?\\n- With a password\\n- With a link\\n\\nASK: How long may they stay?\\n- One day\\n- One week" }))
 `, { mode: 0o755 })
-const env = { ...process.env, HOME: temp, PATH: join(temp, "bin") + delimiter + process.env.PATH }
+writeFileSync(join(temp, "bin/codex"), "", { mode: 0o755 })
+// Claude Code runs `nomiss serve` here, so it is the one the page suggests.
+const env = { ...process.env, CLAUDECODE: "1", HOME: temp, PATH: join(temp, "bin") + delimiter + process.env.PATH }
 
 function start(dir, port = 0) {
   const run = spawn(nomiss, ["serve", dir, "--port", String(port)], { env })
@@ -599,6 +601,13 @@ const ABOVE = "#above" // the map behind it is looked at on its own, and is part
 async function agents(colorScheme, viewport) {
   const { page, dir } = await open(`agents-${colorScheme}`, { colorScheme, viewport, ...FOR_AXE })
   const card = page.locator("#above > section"), main = page.locator("#start")
+  // A page left from an earlier `nomiss serve` says so before it asks anything.
+  const link = await page.evaluate(() => { const k = localStorage.getItem("nomiss-key"); localStorage.setItem("nomiss-key", "0"); return k })
+  await main.click()
+  await page.getByText("This link is an old one").waitFor()
+  await violations(page, "an old link", ABOVE)
+  await page.evaluate((k) => localStorage.setItem("nomiss-key", k), link)
+  await press(page, "Close")
   await main.click()
   await card.getByRole("button", { name: /Next step/ }).waitFor()
   await violations(page, "what to start", ABOVE)
@@ -617,7 +626,11 @@ async function agents(colorScheme, viewport) {
   await page.getByText("Which agent should do it?").waitFor()
   await violations(page, "which agent", ABOVE)
   assert.throws(() => readFileSync(join(dir, "told.txt")), "no agent starts before one is named")
-  await press(page, /^Claude Code/)
+  assert.deepEqual(await card.locator("li").allInnerTexts().then((all) => all.map((t) => t.replace(/^\d\s*/, ""))), ["Claude Code recommended", "Another agent"])
+  await press(page, "Another agent")
+  await card.getByRole("button", { name: /Codex/ }).waitFor()
+  await violations(page, "the other agents", ABOVE)
+  await press(page, /Claude Code/)
   await page.getByText("How should people sign in?").waitFor()
   assert.equal(await page.locator("[role=dialog]").count(), 0)
   await violations(page, "a question", ABOVE)

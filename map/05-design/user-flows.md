@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-The CLI flow is init, fill, check, then agents keep it current: `nomiss working` before and after a piece of work, `nomiss review` for the second look; the page flow is open a card, read the guidance beside the project's decision, tick tasks, add a note. An agent is started from the page in one card above the toolbar: what to work on, which agent (asked once in a project, never assumed), its questions one at a time, what it did, the next step. A person never has to fill a step by hand: "You decide" answers any question, or all that are left.
+The CLI flow is init, fill, check, then agents keep it current: `nomiss working` before and after a piece of work, `nomiss review` for the second look; the page flow is open a card, read the guidance beside the project's decision, tick tasks, add a note. An agent is started from the page in one card above the toolbar: what to work on, which agent (asked once in a project, never assumed: the likely one is suggested and the others are a tap away; a page with an old link says so before it asks), its questions one at a time, what it did, the next step. A person never has to fill a step by hand: "You decide" answers any question, or all that are left.
 
 ## Tasks
 

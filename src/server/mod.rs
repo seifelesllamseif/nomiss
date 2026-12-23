@@ -7,7 +7,7 @@ mod undo;
 mod update;
 mod watch;
 
-pub use programs::FROM_THE_MAP;
+pub use programs::{FROM_THE_MAP, run_by_an_agent};
 
 use crate::assets;
 use crate::helpers::path::basename;

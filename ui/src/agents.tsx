@@ -17,7 +17,7 @@ export interface Run {
   agent: string; name: string; model: string; step: string | null; state: "working" | "asks" | "done" | "failed"; now: string; said: string
   asks: { ask: string; many: boolean; answers: string[] }[]; at: number; of: number; before: [string, string][]; talks: boolean
 }
-interface Started { run: Run | null; programs: { id: string; name: string }[] }
+interface Started { run: Run | null; programs: { id: string; name: string }[]; recommended: string | null }
 interface Snap extends Started { agents: Agent[]; written: Record<string, number>; now: number }
 
 const DONE_FOR = 8e3, WRITING_FOR = 8e3, UNREPORTED_FOR = 2 * 60e3, EDITED_FOR = 10 * 60e3, IDLE_AFTER = 15 * 60e3, GONE_AFTER = 2 * 3600e3
@@ -25,8 +25,8 @@ const DONE_FOR = 8e3, WRITING_FOR = 8e3, UNREPORTED_FOR = 2 * 60e3, EDITED_FOR =
 const SOMEONE = "someone"
 // What was so before the page reloaded, until the server answers: the map would look still for a moment.
 const RAW = "nomiss-activity"
-let raw: Started & { reports: Report[]; written: Record<string, number>; skew: number } = { reports: [], written: {}, skew: 0, run: null, programs: [], ...(canWrite && JSON.parse(sessionStorage.getItem(RAW) ?? "{}")) }
-let snap: Snap = { agents: [], written: {}, now: Date.now(), run: null, programs: [] }
+let raw: Started & { reports: Report[]; written: Record<string, number>; skew: number } = { reports: [], written: {}, skew: 0, run: null, programs: [], recommended: null, ...(canWrite && JSON.parse(sessionStorage.getItem(RAW) ?? "{}")) }
+let snap: Snap = { agents: [], written: {}, now: Date.now(), run: null, programs: [], recommended: null }
 const listeners = new Set<() => void>()
 
 function derive() {
@@ -54,14 +54,14 @@ function derive() {
     if (busy.length === 1 && busy[0].at <= loose[1]) agents[agents.indexOf(busy[0])] = { ...moved, name: busy[0].name }
     else agents.push(moved)
   }
-  snap = { agents, written: Object.fromEntries(Object.entries(raw.written).filter(([, at]) => now - at < EDITED_FOR)), now, run: raw.run, programs: raw.programs }
+  snap = { agents, written: Object.fromEntries(Object.entries(raw.written).filter(([, at]) => now - at < EDITED_FOR)), now, run: raw.run, programs: raw.programs, recommended: raw.recommended }
   listeners.forEach((l) => l())
 }
 
 async function load() {
   try {
     const j = await (await fetch("/activity")).json()
-    raw = { reports: j.agents, written: j.written, skew: j.now - Date.now(), run: j.run, programs: j.programs }
+    raw = { reports: j.agents, written: j.written, skew: j.now - Date.now(), run: j.run, programs: j.programs, recommended: j.recommended }
     sessionStorage.setItem(RAW, JSON.stringify(raw))
     derive()
   } catch { /* the server stopped; the page says so */ }

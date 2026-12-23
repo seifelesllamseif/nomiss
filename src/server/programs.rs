@@ -1,5 +1,6 @@
 //! The agent programs the map can start: how each is run without anyone at its prompt, and what it prints as it works.
 //! It is the program the person has, signed in as they are; nomiss reads none of its keys.
+use crate::activity;
 use crate::helpers::text::{collapse, cut};
 use serde_json::Value;
 use std::env;
@@ -18,6 +19,10 @@ pub struct Program {
     pub name: &'static str,
     pub start: &'static str,
     pub resume: &'static str,
+    /// What it sets for the commands it runs.
+    sign: &'static str,
+    /// What only it reads in a project. Several read AGENTS.md, so that one tells nothing.
+    own: &'static [&'static str],
 }
 
 const PROGRAMS: [Program; 4] = [
@@ -26,12 +31,16 @@ const PROGRAMS: [Program; 4] = [
         name: "Claude Code",
         start: "-p --output-format stream-json --verbose --permission-mode auto --permission-prompts none",
         resume: "-p --output-format stream-json --verbose --permission-mode auto --permission-prompts none --resume SESSION",
+        sign: "CLAUDECODE",
+        own: &["CLAUDE.md", ".claude"],
     },
     Program {
         command: "codex",
         name: "Codex",
         start: "exec --json --skip-git-repo-check --sandbox workspace-write -",
         resume: "exec --skip-git-repo-check --sandbox workspace-write resume --json SESSION -",
+        sign: "CODEX_THREAD_ID",
+        own: &[".codex"],
     },
     // Without yolo it runs no command at all here, and in its sandbox it cannot keep the session an answer goes back to.
     Program {
@@ -39,6 +48,8 @@ const PROGRAMS: [Program; 4] = [
         name: "Gemini CLI",
         start: "--output-format stream-json --skip-trust --approval-mode yolo",
         resume: "--output-format stream-json --skip-trust --approval-mode yolo --resume SESSION",
+        sign: "GEMINI_CLI",
+        own: &["GEMINI.md", ".gemini"],
     },
     // It tries again without a word when a limit is reached: only its log says so.
     Program {
@@ -46,12 +57,36 @@ const PROGRAMS: [Program; 4] = [
         name: "OpenCode",
         start: "run --format json --print-logs --log-level ERROR",
         resume: "run --format json --print-logs --log-level ERROR --session SESSION",
+        sign: "OPENCODE",
+        own: &["opencode.json", "opencode.jsonc", ".opencode"],
     },
 ];
 
 /// Those this computer has.
 pub fn found() -> impl Iterator<Item = &'static Program> {
     PROGRAMS.iter().filter(|program| find(program.command).is_some())
+}
+
+/// The one to offer first: the agent that ran `nomiss serve`, else the last at work on this map, else the only one the
+/// project has files for. A person still says yes to it.
+pub fn recommended(project: &Path) -> Option<&'static str> {
+    let here: Vec<&Program> = found().collect();
+    let ran = || here.iter().find(|p| env::var_os(p.sign).is_some());
+    let worked = || {
+        let reports = activity::current(project);
+        let known = reports.iter().filter_map(|r| Some((r["at"].as_u64()?, here.iter().find(|p| r["agent"].as_str().is_some_and(|name| name.to_lowercase().starts_with(p.command)))?)));
+        known.max_by_key(|(at, _)| *at).map(|(_, p)| p)
+    };
+    let at_home = || {
+        let mut those = here.iter().filter(|p| p.own.iter().any(|name| project.join(name).exists()));
+        those.next().filter(|_| those.next().is_none())
+    };
+    ran().or_else(worked).or_else(at_home).map(|p| p.command)
+}
+
+/// Whether an agent runs this command: some give it a terminal, and a question there would hang.
+pub fn run_by_an_agent() -> bool {
+    PROGRAMS.iter().map(|p| p.sign).chain(["CURSOR_AGENT"]).any(|sign| env::var_os(sign).is_some())
 }
 
 fn find(command: &str) -> Option<PathBuf> {

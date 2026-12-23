@@ -32,3 +32,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - The usage guide says setup asks about the stop hook; `init` reads whether an agent runs it from that agent's own variables, only to not ask at its terminal.
 - Still holds: recovery reads no variable and no key.
 - Still holds: the usage guide only says more about a lost map.
+- The variables an agent sets for its commands now also tell which agent the page suggests (`recommended` in src/server/programs.rs); only whether they are set is read.

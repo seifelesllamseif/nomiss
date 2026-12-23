@@ -209,10 +209,10 @@ const reload = () => {
   else location.reload()
 }
 
-export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "scope" | "undo" | "redo" | "run" | "reply" | "halt" | "stop" | "update", body: Record<string, unknown>) {
+export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "scope" | "undo" | "redo" | "key" | "run" | "reply" | "halt" | "stop" | "update", body: Record<string, unknown>) {
   const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   if (!r.ok) throw new Error(await r.text())
-  if (!["run", "reply", "halt", "stop", "update"].includes(what)) await load()
+  if (!["key", "run", "reply", "halt", "stop", "update"].includes(what)) await load()
 }
 
 export async function stopServer() {

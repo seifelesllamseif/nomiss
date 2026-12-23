@@ -5,7 +5,7 @@ use crate::activity;
 use crate::check::{MAY_BE_WRONG, behind_on, check, uncommitted};
 use crate::helpers::fs::write_in;
 use crate::helpers::path::user_home;
-use crate::server::FROM_THE_MAP;
+use crate::server::{FROM_THE_MAP, run_by_an_agent};
 use crate::store::{Blueprint, Project};
 use serde_json::{Value, json};
 use std::io::{self, IsTerminal, Read, Write};
@@ -15,8 +15,6 @@ use std::fs;
 pub const HOSTS: [&str; 4] = ["claude", "codex", "cursor", "gemini"];
 /// Those seen to do what the hook asks, on a real project. The rest are offered, not suggested.
 const TRIED: [&str; 2] = ["claude", "codex"];
-/// What each host sets for the commands it runs: some give them a terminal, and a question there would hang.
-const RUN_BY_AN_AGENT: [&str; 5] = ["CLAUDECODE", "CODEX_THREAD_ID", "CURSOR_AGENT", "GEMINI_CLI", "OPENCODE"];
 
 /// `nomiss hook stop <host>`: reads the host's stop event on stdin, prints its answer. Always exits 0.
 pub fn stop(host: &str) -> i32 {
@@ -63,7 +61,7 @@ pub fn ask(found: &[String]) -> Vec<String> {
     }
     let (list, untried) = (suggested.join(", "), found.iter().filter(|host| !suggested.contains(host)).cloned().collect::<Vec<_>>().join(", "));
     let also = if untried.is_empty() { String::new() } else { format!(" Also here, not tried yet: {untried}.") };
-    if !io::stdin().is_terminal() || !io::stdout().is_terminal() || RUN_BY_AN_AGENT.iter().any(|name| std::env::var_os(name).is_some()) {
+    if !io::stdin().is_terminal() || !io::stdout().is_terminal() || run_by_an_agent() {
         println!("ask the user once, with your other questions: should their agent be asked to update the map before it finishes? Suggest yes. It adds a small config file to the project for each agent they pick: {list}.{also} On a yes: nomiss init --agents={} (with the ones they pick). On a no, or with nobody to ask, leave it", suggested.join(","));
         return vec![];
     }

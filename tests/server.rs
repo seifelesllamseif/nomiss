@@ -27,7 +27,10 @@ impl Server {
     /// `nomiss serve` on this folder, with these programs first on its PATH.
     fn start(dir: &Path, programs: &Path) -> Server {
         let path = std::env::join_paths([programs.to_path_buf()].into_iter().chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
-        let mut program = Command::new(env!("CARGO_BIN_EXE_nomiss")).args(["serve", "--port", "0"]).arg(dir).env("PATH", path).stdout(Stdio::piped()).spawn().unwrap();
+        // Whichever agent runs these tests is not the one that serves the map.
+        let mut serve = Command::new(env!("CARGO_BIN_EXE_nomiss"));
+        ["CLAUDECODE", "CODEX_THREAD_ID", "GEMINI_CLI", "OPENCODE"].iter().for_each(|sign| { serve.env_remove(sign); });
+        let mut program = serve.args(["serve", "--port", "0"]).arg(dir).env("PATH", path).stdout(Stdio::piped()).spawn().unwrap();
         let mut line = String::new();
         BufReader::new(program.stdout.as_mut().unwrap()).read_line(&mut line).unwrap();
         let link = line.split("http://").nth(1).and_then(|rest| rest.split_whitespace().next()).unwrap_or_else(|| panic!("{line}"));
@@ -205,6 +208,8 @@ fn an_agent_started_on_the_map_asks_there_and_goes_on_to_the_next_step() {
 
     let steps = json!(["01-idea/target-audience", "01-idea/revenue-model", "01-idea/problem"]);
     let start = |key: &str| server.post("run", json!({ "key": key, "agent": "opencode", "steps": steps }));
+    // The page asks this before it asks the person which agent.
+    assert_eq!((server.post("key", json!({ "key": "0" })).0, server.post("key", json!({ "key": server.key })).0), (400, 204));
     // Another account of this computer reaches the server too, but not the link it printed.
     let refused = start("");
     assert!(refused.0 == 400 && refused.1.contains("nomiss serve"), "{refused:?}");
@@ -229,6 +234,24 @@ fn an_agent_started_on_the_map_asks_there_and_goes_on_to_the_next_step() {
     assert_eq!(heard().trim(), "It is slow");
     assert_eq!(server.post("halt", json!({})).0, 204);
     assert_eq!(server.get("/activity")["run"], Value::Null);
+}
+
+#[test]
+fn the_agent_a_project_is_likely_worked_on_with_is_offered_first() {
+    let program = agent(&says("Done."), "", "");
+    let named = |name: &str| program.join(if cfg!(windows) { format!("{name}.cmd") } else { name.into() });
+    fs::copy(named("opencode"), named("claude")).unwrap();
+    let dir = tree(&[("map/MAP.md", MAP), ("AGENTS.md", "")]);
+    let server = Server::start(&dir, &program);
+    let offered = || server.get("/activity")["recommended"].take();
+    assert_eq!(offered(), Value::Null, "several agents read AGENTS.md");
+    fs::write(dir.join("opencode.json"), "{}").unwrap();
+    assert_eq!(offered(), "opencode");
+    fs::write(dir.join("CLAUDE.md"), "").unwrap();
+    assert_eq!(offered(), Value::Null, "files for two agents name neither");
+    assert_eq!(server.post("run", json!({ "key": server.key, "agent": "opencode", "steps": ["01-idea/problem"] })).0, 204);
+    server.run_that("done");
+    assert_eq!(offered(), "opencode", "the last at work on the map");
 }
 
 #[test]

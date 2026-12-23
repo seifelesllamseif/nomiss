@@ -79,7 +79,7 @@ fn activity(mut stream: TcpStream, project: &Path) -> io::Result<()> {
     let now = now_ms();
     let written: serde_json::Map<String, Value> = super::watch::WRITTEN.lock().unwrap().iter().filter(|(_, at)| now.saturating_sub(**at) < RECENT_MS).map(|(id, at)| (id.clone(), (*at).into())).collect();
     let programs: Vec<Value> = programs::found().map(|p| json!({ "id": p.command, "name": p.name })).collect();
-    let body = json!({ "now": now, "agents": activity::current(project), "written": written, "run": run::current(), "programs": programs });
+    let body = json!({ "now": now, "agents": activity::current(project), "written": written, "run": run::current(), "programs": programs, "recommended": programs::recommended(project) });
     respond(&mut stream, 200, Some("application/json"), &body.to_string())
 }
 
@@ -104,7 +104,7 @@ fn api_kind(request: &Request) -> Option<String> {
     if request.method != "POST" {
         return None;
     }
-    re!(r"^/api/(task|note|skip|phase|step|situation|scope|fit|undo|redo|run|reply|halt|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
+    re!(r"^/api/(task|note|skip|phase|step|situation|scope|fit|undo|redo|key|run|reply|halt|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
 }
 
 fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, clients: &Clients) -> io::Result<()> {
@@ -129,7 +129,7 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
         return respond(&mut stream, if fit.is_some() { 200 } else { 400 }, Some("application/json"), &json!(fit).to_string());
     }
     let result = json.and_then(|json| match kind {
-        "run" | "reply" | "halt" => command(kind, &json, project, clients),
+        "key" | "run" | "reply" | "halt" => command(kind, &json, project, clients),
         "undo" | "redo" => undo::back(&target.map, kind == "redo"),
         _ => undo::apply(Action::parse(kind, &json, &target)?, &target.map),
     });
@@ -139,14 +139,18 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
     }
 }
 
-/// Starts an agent, answers it or stops it. The first two make a program act for the person, so they need the key.
+/// Starts an agent, answers it or stops it. The first two make a program act for the person, so they need the key, which
+/// the page asks about before it asks the person anything.
 fn command(kind: &str, body: &Value, project: &Path, clients: &Clients) -> Result<(), String> {
     if kind == "halt" {
         run::halt(project, clients);
         return Ok(());
     }
     if !run::has_key(body) {
-        return Err("Open the map with the whole link nomiss serve prints: only that one can start an agent.".into());
+        return Err("This link is an old one and cannot start an agent. Run nomiss serve in the project again and open the link it prints.".into());
+    }
+    if kind == "key" {
+        return Ok(());
     }
     if kind == "reply" {
         let words = body["text"].as_str().filter(|text| !text.trim().is_empty()).ok_or("bad request")?;

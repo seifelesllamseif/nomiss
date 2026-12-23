@@ -24,3 +24,4 @@ The code host's release tags and changelog, its author pictures on the map page 
 
 - The agent programs are found only in the full paths on `PATH`; which ones, and how each is run, is the same.
 - The look for a newer release tries the changelog with a time limit first and git only when that worked, so no connection ends in seconds (src/server/update.rs); no service was added.
+- How each agent program is run is the same; each now also has the variable and the files that tell it is the one in use, for the suggestion.

@@ -52,3 +52,4 @@ Tests run the commands against map folders and small git repositories built on d
 - `handmade` in ui/check.mjs opens a map with what people write by hand (an unknown status, a number for a title, a broken link, words without an end) on a small phone, and ticks a task after the list changed; `gone` presses keys and clicks over the notice.
 - `icons` in ui/check.mjs presses a button and looks that its icon moves, comes to rest, and stays still for who asked for less motion; `dragging` failed now and then because a phase let go jumped when the map was read again, which is fixed.
 - The page's checks cover the choice of corners, kept after a reload, and that what the browser scrolls to is not under the sidebar.
+- `the_agent_a_project_is_likely_worked_on_with_is_offered_first` in tests/server.rs covers the suggestion; `agents` in ui/check.mjs covers an old link and the folded list.

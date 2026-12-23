@@ -59,9 +59,9 @@ const prompt = ({ steps: ids = [], job }: Offer) => job === "questions" ? "Ask m
   : ids.length === 1 ? `Finish the step ${ids[0]} of this project's nomiss map: run \`nomiss working ${ids[0]} "finish this step" --as <your name>\` and do what is open in it, in the code as well as on the map.`
   : `Finish these steps of this project's nomiss map, one after another: ${ids.join(", ")}. Before each, run \`nomiss working <step> "finish this step" --as <your name>\`, then do what is open in it, in the code as well as on the map.`
 
-// Which agent the work goes to, as the person said: nothing here guesses. The card is what they are asked now,
+// Which agent the work goes to, as the person said: one is suggested, none is assumed. The card is what they are asked now,
 // and the offer what a start waits with until they have said which agent.
-const AGENT = "nomiss-agent", COPY = "copy"
+const AGENT = "nomiss-agent", COPY = "copy", MORE = "more"
 interface Starting { agent: string | null; card: "start" | "agent" | null; offer: Offer | null; note: string; wrong: boolean }
 let starting: Starting = { agent: localStorage.getItem(AGENT), card: null, offer: null, note: "", wrong: false }
 const watching = new Set<() => void>()
@@ -75,12 +75,21 @@ const another = () => activity().agents.find((a) => a.name !== activity().run?.a
 /** Tells the page to get out of the way, and which step is next. */
 const show = (step?: string) => dispatchEvent(new CustomEvent("nomiss-start", { detail: step }))
 
+/** Asks nothing on a page whose link cannot start an agent: it says so first. A prompt to copy needs no such link. */
+async function ask(now: Partial<Starting>) {
+  try {
+    if (starting.agent !== COPY) await write("key", { key: key() })
+    set({ ...now, note: "" })
+  } catch (error) {
+    set({ card: null, offer: null, note: (error as Error).message, wrong: true })
+  }
+  show()
+}
+
 /** Starts the agent at once, once the person has said which one works in this project. */
 export function start(offer: Offer) {
   const known = starting.agent === COPY || programOf(starting.agent) && !another()
-  if (known) return go(offer)
-  set({ card: "agent", offer, note: "" })
-  show()
+  return known ? go(offer) : ask({ card: "agent", offer })
 }
 
 async function go(offer: Offer) {
@@ -103,20 +112,24 @@ async function go(offer: Offer) {
 
 /** What to start an agent on, and which one: the second is asked once in a project, since one that starts works as the person. */
 export function StartCard() {
-  const { card, offer, agent } = useStarting(), { programs } = useActivity()
+  const { card, offer, agent } = useStarting(), { programs, recommended } = useActivity()
+  const [all, setAll] = useState(false)
   const other = another(), mine = programOf(agent)
   const pick = (id: string) => { localStorage.setItem(AGENT, id); set({ agent: id }); if (offer) go(offer); else set({ card: "start" }) }
-  if (card === "agent") return (
+  if (card === "agent") {
+    // The likely one alone, and the others when asked for. Who came to change it sees them all.
+    const first = offer && (mine ?? programOf(recommended)), rest = programs.filter((p) => p !== first), fold = !!first && rest.length > 0 && !all
+    const list = [...(first ? [first] : []), ...(fold ? [] : rest)].map((p) => ({ id: p.id, label: p.name, note: p.id === recommended ? "recommended" : undefined }))
+    return (
     <Card escape label="Which agent" icon={<Bot />} title={offer ? [offer.title, offer.hint].filter(Boolean).join(", ") : "Start an agent"} onClose={closeStart}>
       <Body>
         <Ask>Which agent should do it?</Ask>
-        <Choices focus list={[...programs.map((p) => ({ id: p.id, label: p.name })), { id: COPY, label: "Another one", note: "copies the prompt" }]} onPick={pick} />
-        <p className={cn("px-2 pt-1.5 pb-2 text-[13px] leading-5 text-pretty text-muted-foreground", other && "text-warning")}>
-          {other ? `${nameOf(other.name)} is at work on ${stepName(other.step)}. Two agents can write over each other.` : "It works as you and runs commands without asking. Start one only in a project you trust."}
-        </p>
+        <Choices key={String(fold)} focus list={[...list, fold ? { id: MORE, label: "Another agent" } : { id: COPY, label: "Another one", note: "copies the prompt" }]} onPick={(id) => (id === MORE ? setAll(true) : pick(id))} />
+        {other && <p className="px-2 pt-1.5 pb-2 text-[13px] leading-5 text-pretty text-warning">{nameOf(other.name)} is at work on {stepName(other.step)}. Two agents can write over each other.</p>}
       </Body>
     </Card>
-  )
+    )
+  }
   return (
     <Card escape label="Start an agent" icon={<Play />} title="Start an agent" onClose={closeStart}>
       <Body>
@@ -138,7 +151,7 @@ export function StartButton({ quiet }: { quiet: boolean }) {
   if (isBusy(run)) return <Button ref={smooth} variant="secondary" onClick={() => write("halt", {})} className={look}><Square className="fill-current" /><span>Stop<span className="max-lg:hidden"> {run!.name}</span></span></Button>
   if (!offers.length) return null
   return (
-    <Button ref={smooth} id="start" variant={quiet || card || run ? "secondary" : "default"} aria-expanded={isNew ? undefined : !!card} onClick={() => (card ? closeStart() : isNew ? start(offers[0]) : set({ card: "start", note: "" }))} className={look}>
+    <Button ref={smooth} id="start" variant={quiet || card || run ? "secondary" : "default"} aria-expanded={isNew ? undefined : !!card} onClick={() => (card ? closeStart() : isNew ? start(offers[0]) : ask({ card: "start" }))} className={look}>
       <Play />{isNew ? offers[0].title : "Start an agent"}
     </Button>
   )

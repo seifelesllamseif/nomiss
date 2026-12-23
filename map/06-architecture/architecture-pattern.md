@@ -45,3 +45,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds: the page was only made smaller.
 - Still holds: only the drawings of the icons changed.
 - Still holds: the corners of the page became a setting in ui/src/prefs.ts, beside the others.
+- Still holds: the server says which agent to suggest with the rest of `/activity`; the page only shows it.
