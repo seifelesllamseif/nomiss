@@ -40,7 +40,7 @@ Commands:
 
 Options:
   --json         JSON output, for agents and scripts (check, self check, name)
-  --agents       For init: also add the stop hook for the agent hosts in use
+  --agents       For init: also add the stop hook for the agent hosts in use, or for those named: --agents=claude,codex
   --staged       For check: only the done steps a commit changes the files of (the commit hook)
   --release      For check: also fail until every key step up to deployment is settled
   --port <n>     Port for serve [default: 6420, or NOMISS_PORT]
@@ -84,7 +84,7 @@ pub fn run(args: Vec<String>) -> i32 {
         return 2;
     }
     let code = match args.command.as_deref() {
-        Some("init") => init::run(&args.dir, args.agents),
+        Some("init") => init::run(&args.dir, args.agents.as_deref()),
         Some("hook") => match args.names.as_slice() {
             [event, host] if event == "stop" && hook::HOSTS.contains(&host.as_str()) => hook::stop(host),
             _ => {

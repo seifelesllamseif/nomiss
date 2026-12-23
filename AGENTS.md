@@ -58,7 +58,8 @@ map, keeping it current around every task, and what to check before a release.
 - Keep the skill a skill: no `context: fork` or other harness settings. The
   integration is the pointer line, the skill, the git pre-commit hook `init`
   adds (git runs it for every agent and person; it only reminds, never blocks)
-  and, opt-in with `init --agents`, one stop hook per host (Claude Code, Codex,
+  and, only on the person's yes (`init` asks once with a new map, or
+  `init --agents`), one stop hook per host (Claude Code, Codex,
   Cursor, Gemini CLI) running `nomiss hook stop <host>`. No other agent hooks:
   they break per host, platform and version, and each one is a config to keep
   current. Keep a host's stop hook to its documented event and answer shape.

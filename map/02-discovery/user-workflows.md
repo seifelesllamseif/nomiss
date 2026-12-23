@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-Install, `nomiss init`, then fill the map: press Fill the map on the live page and choose an agent, or ask one yourself. It runs `nomiss scan`, asks the owner its broad questions, all the steps or only those that fit first among them, and writes the steps; "You decide" is always an answer. Before work that decides something the agent runs `nomiss working "<the task>"`, which prints how to record it and the steps it touches; it writes the map with the code, and `nomiss working --done` says what the map still lacks. A typo or copy needs none of it. A fresh agent then reviews several steps in one go (`nomiss review`), and `nomiss check` runs before a merge or release. When the project grows, the owner or the agent says so in `map/MAP.md` and the steps that waited count.
+Install, `nomiss init`, which asks once whether the agent should be asked to update the map before it finishes (an agent that runs it asks its user), then fill the map: press Fill the map on the live page and choose an agent, or ask one yourself. It runs `nomiss scan`, asks the owner its broad questions, all the steps or only those that fit first among them, and writes the steps; "You decide" is always an answer. Before work that decides something the agent runs `nomiss working "<the task>"`, which prints how to record it and the steps it touches; it writes the map with the code, and `nomiss working --done` says what the map still lacks. A typo or copy needs none of it. A fresh agent then reviews several steps in one go (`nomiss review`), and `nomiss check` runs before a merge or release. When the project grows, the owner or the agent says so in `map/MAP.md` and the steps that waited count.
 
 ## Evidence
 

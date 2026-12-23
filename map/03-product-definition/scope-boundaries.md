@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-Out of scope: dates, schedules and durations (the blueprint gives none), named products inside a blueprint step (they live in the catalog), hooks or harness settings in the skill, a hosted service or accounts. ==No hooks== is a rule for whoever edits the skill, and `tests/skill.rs` holds the size of what agents read; the blueprint reads as ==reminders, not tutorials==.
+Out of scope: dates, schedules and durations (the blueprint gives none), named products inside a blueprint step (they live in the catalog), hooks or harness settings in the skill, a hosted service or accounts. ==No hooks== is a rule for whoever edits the skill; an agent's stop hook goes into a project only on the person's yes, and `tests/skill.rs` holds the size of what agents read; the blueprint reads as ==reminders, not tutorials==.
 
 In scope, and never cut to make maps smaller: every step of the lifecycle. A new map holds all of them. The smaller one, with only the steps that fit the project's types, features and situation, is a suggestion the person takes or refuses, and can undo; the rest then wait, listed, until the project grows into them. A fixed short list was turned down: it would fit no project for long.
 

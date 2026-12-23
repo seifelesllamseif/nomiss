@@ -40,9 +40,12 @@ The hook lives in `.git/hooks`, which is not committed: each clone runs
 update brings a new line for `AGENTS.md`, `nomiss working --done` tells the
 agent to run `init` again.
 
-`nomiss init --agents` also adds a stop hook for the agent hosts this project
-or this machine uses: Claude Code (`.claude/settings.json`), Codex
-(`.codex/hooks.json`), Cursor (`.cursor/hooks.json`) and Gemini CLI
+When `init` makes a new map it asks one thing: should your agent be asked to
+update the map before it finishes? On a yes it adds a stop hook to the project
+for the agents you pick. An agent that runs `init` is told to ask you. In a
+project that has a map already, `nomiss init --agents=claude,codex` adds it, and
+plain `--agents` does for every agent host this project or this machine uses:
+Claude Code (`.claude/settings.json`), Codex (`.codex/hooks.json`), Cursor (`.cursor/hooks.json`) and Gemini CLI
 (`.gemini/settings.json`). An existing config keeps everything in it; one that
 is not plain JSON (with comments, say) is left alone, with what to add. When an
 agent tries to end its turn, `nomiss hook stop <host>` looks at what this session
@@ -99,6 +102,10 @@ pointed AGENTS.md at the map
 the commit hook now runs nomiss: /Users/you/shop/.git/hooks/pre-commit
 linked the skill into /Users/you/.agents/skills
 linked the skill into /Users/you/.claude/skills
+
+Should your agent be asked to update the map before it finishes?
+This adds a small config file to the project for each agent you pick.
+Press Enter for claude and codex. Or type the ones you want, or no: no
 next: run nomiss serve to see the map and start an agent on it, or ask yours to fill it. It holds every step; nomiss scan suggests the ones that fit
 
 You:   Fill in the nomiss map for this project.

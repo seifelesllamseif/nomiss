@@ -29,3 +29,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - docs/usage.md names 0.3.0 in the workflow example; the variables are the same.
 - The usage guide only names the new number of steps; nomiss still reads no secret.
 - The usage guide says when the stop hook asks again; no variable or secret is involved.
+- The usage guide says setup asks about the stop hook; `init` reads whether an agent runs it from that agent's own variables, only to not ask at its terminal.

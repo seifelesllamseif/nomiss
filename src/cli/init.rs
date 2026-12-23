@@ -12,11 +12,18 @@ const POINTER: &str = "This project keeps a nomiss map in map/ at the repository
 
 const REMINDER: &str = "nomiss check --staged";
 
-pub fn run(dir: &Path, agents: bool) -> i32 {
-    if let Err(error) = write_head(dir) {
-        eprintln!("{error}");
-        return 1;
+pub fn run(dir: &Path, agents: Option<&[String]>) -> i32 {
+    if let Some(unknown) = agents.unwrap_or_default().iter().find(|host| !super::hook::HOSTS.contains(&host.as_str())) {
+        eprintln!("error: no agent '{unknown}' here. Known: {}", super::hook::HOSTS.join(", "));
+        return 2;
     }
+    let new = match write_head(dir) {
+        Ok(new) => new,
+        Err(error) => {
+            eprintln!("{error}");
+            return 1;
+        }
+    };
     let mut code = 0;
     for file in agent_files(dir) {
         if let Err(error) = point_at_map(dir, &file) {
@@ -30,11 +37,18 @@ pub fn run(dir: &Path, agents: bool) -> i32 {
         eprintln!("commit hook left as it was: {error}");
         code = 1;
     }
-    if agents && let Err(error) = super::hook::install(dir) {
-        eprintln!("agent stop hooks left as they were: {error}");
+    if !link_skill() {
         code = 1;
     }
-    if !link_skill() {
+    // Asked with a new map only: a project that has one gets no surprise, and a no needs no remembering.
+    let hosts = match agents {
+        Some([]) => super::hook::in_use(dir),
+        Some(named) => named.to_vec(),
+        None if new => super::hook::ask(&super::hook::in_use(dir)),
+        None => vec![],
+    };
+    if let Err(error) = super::hook::install(dir, &hosts) {
+        eprintln!("agent stop hooks left as they were: {error}");
         code = 1;
     }
     if Project::load(dir).is_unanswered() {
@@ -85,16 +99,17 @@ fn hook(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn write_head(dir: &Path) -> io::Result<()> {
+/// Whether it made a new map.
+fn write_head(dir: &Path) -> io::Result<bool> {
     let head = dir.join("map").join("MAP.md");
     if head.exists() {
-        return Ok(());
+        return Ok(false);
     }
     let types = Blueprint::installed().known_types.unwrap_or_default().join(", ");
     let name = package_name(dir).unwrap_or_else(|| basename(dir));
     write_in(dir, &head, &format!("---\nstage: 1   # the furthest phase reached; raise it as the project moves\nsteps: all   # every step counts; fit: only those that fit the lines below, and the others join as the project grows\ntypes: []   # what it ships, any of: {types}\nsituation: {ASK}   # who uses it and what hangs on it: nomiss scan reads the code and has the questions for the user\nreview: all   # every done step, and every key step left out, counts once someone who did not do the work checks it; key or none to relax\n---\n\n# {name}\n\n{DESCRIBE_ME}\n"))?;
     println!("created {}", head.display());
-    Ok(())
+    Ok(true)
 }
 
 fn package_name(dir: &Path) -> Option<String> {

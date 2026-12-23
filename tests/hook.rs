@@ -36,6 +36,23 @@ fn init_adds_the_stop_hook_for_the_hosts_in_use_and_keeps_their_config() {
     assert_eq!(fs::read_to_string(dir.join(".claude/settings.json")).unwrap(), claude, "twice changes nothing");
 }
 
+/// Output that is not a terminal is an agent's or a script's: it is told to ask, once, and nothing is added.
+#[test]
+fn a_new_map_has_the_agent_ask_about_the_hook_and_an_old_one_does_not() {
+    let home = tree(&[(".claude/x", ""), (".gemini/x", "")]);
+    let dir = tree(&[]);
+    let said = nomiss(&dir, &home, &["init"], "");
+    assert!(said.contains("ask the user once") && said.contains("nomiss init --agents=claude (with") && said.contains("not tried yet: gemini"), "{said}");
+    assert!(!dir.join(".claude").exists() && !dir.join(".gemini").exists());
+    assert!(!nomiss(&dir, &home, &["init"], "").contains("ask the user once"));
+    let said = nomiss(&dir, &home, &["init", "--agents=codex"], "");
+    assert!(dir.join(".codex/hooks.json").exists() && !dir.join(".claude").exists() && said.contains("once you trust this project"), "only the one named: {said}");
+    assert!(!nomiss(&tree(&[]), &tree(&[]), &["init"], "").contains("ask the user once"), "no agent here, nothing to ask");
+    let nowhere = tree(&[]);
+    let refused = Command::new(env!("CARGO_BIN_EXE_nomiss")).args(["init", "--agents=clippy"]).arg(&nowhere).env("HOME", &home).output().unwrap();
+    assert!(!refused.status.success() && !nowhere.join("map").exists(), "a name it does not know changes nothing");
+}
+
 #[test]
 fn the_stop_hook_asks_once_for_what_this_session_left_behind() {
     let home = tree(&[]);

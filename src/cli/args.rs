@@ -15,8 +15,8 @@ pub struct Args {
     pub staged: bool,
     /// For check: also fail until every key step up to deployment is settled.
     pub release: bool,
-    /// For init: also add the stop hook for the agent hosts in use.
-    pub agents: bool,
+    /// For init: also add the stop hook, for the agent hosts named (`--agents=claude,codex`) or, with none named, those in use.
+    pub agents: Option<Vec<String>>,
     pub help: bool,
     pub version: bool,
     /// For working and review: the steps or phases named, or the task in words. For working: the agent's name and whether it is done.
@@ -35,7 +35,9 @@ impl Args {
         let json = take_switch(&mut raw, "--json");
         let staged = take_switch(&mut raw, "--staged");
         let release = take_switch(&mut raw, "--release");
-        let agents = take_switch(&mut raw, "--agents");
+        let named = raw.iter().position(|a| a.starts_with("--agents=")).map(|at| raw.remove(at));
+        let named = named.map(|a| a["--agents=".len()..].split(',').map(|host| host.trim().to_lowercase()).filter(|host| !host.is_empty()).collect());
+        let agents = if take_switch(&mut raw, "--agents") { named.or(Some(vec![])) } else { named };
         let help = take_switch(&mut raw, "--help");
         let help = take_switch(&mut raw, "-h") || help;
         let version = take_switch(&mut raw, "--version");
