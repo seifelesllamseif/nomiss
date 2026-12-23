@@ -136,6 +136,18 @@ fn headings_without_end_and_indented_lines_make_a_page() {
     assert_eq!(html("a\n\n  indented"), "<p>a</p><p>indented</p>");
 }
 
+#[test]
+fn what_agents_write_is_laid_out_as_they_meant_it() {
+    let html = nomiss::page::markdown::to_html;
+    assert_eq!(html("| Way | Cost |\n|---|:-:|\n| [By hand](https://a.b/c) | a \\| b |\nAfter"), "<div class=\"wide\"><table><thead><tr><th>Way</th><th>Cost</th></tr></thead><tbody><tr><td><a href=\"https://a.b/c\" title=\"https://a.b/c\">By hand</a></td><td>a | b</td></tr></tbody></table></div><p>After</p>");
+    assert_eq!(html("Pages:\n- one\n  - deeper\n  - too\n\n- two\nEnd"), "<p>Pages:</p><ul><li>one<ul><li>deeper</li><li>too</li></ul></li><li>two</li></ul><p>End</p>");
+    assert_eq!(html("a\n```\nx\n\n- <y>\n```\nb"), "<p>a</p><pre>x\n\n- &lt;y&gt;</pre><p>b</p>");
+    assert_eq!(html("```\nopen"), "<pre>open</pre>");
+    assert_eq!(html("- Holds: It pays. Checked: `pay.ts`"), "<ul><li class=\"holds\">It pays.<small><code>pay.ts</code></small></li></ul>");
+    assert_eq!(html("See [the doc](docs/a.md), [x](javascript:alert) and | this |"), "<p>See the doc, [x](javascript:alert) and | this |</p>");
+    assert!(!html("[a](https://b.c/\"onclick=\"x)").contains("\"onclick"));
+}
+
 /// One word nobody knows took the whole page with it, and a file with a merge conflict looked like work nobody did.
 #[test]
 fn what_cannot_be_read_says_so_and_takes_nothing_else_along() {

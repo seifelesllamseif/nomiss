@@ -13,6 +13,8 @@ checks for updates, and each release on GitHub carries its section.
 - **What it used.** The bar, the card at the end, each step of a longer run and the history show the tokens an agent started from the map used.
 - **The bar stays small.** The agents bar stays minimized when a question is answered or the page is reloaded, shows each task whole and scrolls to the last one, and no longer calls the agent you started someone.
 - **Nothing is missed on the page.** An agent's report that came together with a change to a step did not show until the next one. A heading or a task inside a code sample is no longer read as one of the step's own.
+- **What agents write is laid out.** A table in a step was shown as raw lines and a link as its address. Tables, links, lists inside lists and code samples now show as they were meant, a wide table scrolls by itself on a phone, and each **Done when** line that holds has a check, with its proof under it.
+- **Old docs are not proof.** An agent filling or working on the map takes the docs in your project as a hint of where to look and what to ask. What holds now comes from the code, the map and you, and it writes that in the map and leaves the old doc alone.
 - **Glass blurs again.** Cards and menus over the map blur what is behind them, so their text can be read.
 
 ## 0.3.1 (2026-12-23)

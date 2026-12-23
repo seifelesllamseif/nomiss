@@ -146,7 +146,9 @@ likely answers to pick from. "You decide" is one of them: the agent then takes
 what it suggested and writes in the step that you left it to it, so you can
 change it later. A question you skip waits in its step. A step is done only where
 the code meets every one of its **Done when** lines; one the docs, a mockup or a
-plan describe stays in-progress, with a task to confirm it with you.
+plan describe stays in-progress, with a task to confirm it with you. Docs can be
+old, so they only tell the agent where to look and what to ask: what holds now
+comes from the code, the map and you.
 
 An idea with no code yet gets a draft: you say in a few sentences what it is and
 who it is for, the agent writes the first three phases from that, and you correct

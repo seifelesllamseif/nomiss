@@ -63,3 +63,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds: no new part. A file nomiss writes takes its place whole (`swap` in src/helpers/fs.rs), the two lists `scan` reads are packed with nomiss's other files, and PATH is cut to its absolute folders as nomiss starts.
 - Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.
 - Still holds: Auto is one line in map/MAP.md, so a terminal agent and the map follow the same one; the page packs only the last two releases of the changelog, for a small program (build.rs).
+- Still holds: only the size limit in README.md or CONTRIBUTING.md changed.

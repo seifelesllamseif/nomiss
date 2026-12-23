@@ -159,7 +159,7 @@ function Side({ kind, id, icon, title, sub, foot, tabs, panes, tab: asked, onTab
 }
 export function Row({ title, hint, children, stack }: { title: string; hint?: React.ReactNode; children: React.ReactNode; stack?: boolean }) {
   return (
-    <section className={cn("py-6", stack ? "grid gap-3" : "flex flex-wrap items-start justify-between gap-x-10 gap-y-3")}>
+    <section className={cn("py-6", stack ? "grid grid-cols-1 gap-3" : "flex flex-wrap items-start justify-between gap-x-10 gap-y-3")}>
       {(title || hint) && <div className={cn("grid gap-1", !stack && "max-w-sm")}>
         {title && <h3 className="text-[15px] font-semibold">{title}</h3>}
         {hint && <p className="text-sm leading-6 text-muted-foreground">{hint}</p>}

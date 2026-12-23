@@ -690,8 +690,8 @@ async function deciding() {
   writeFileSync(join(dir, problem), "---\nstatus: done\nguidance: 1\n---\n\n## Decision\n\nShops cannot take cards.\n\n## For now\n\n- Prices are in euros. Could be: dollars; pounds\n- Buyers pay the fee. Could be: the shop pays it\n")
   spawnSync(nomiss, ["working", "08-implementation/backend", "--as", "codex"], { env, cwd: dir })
 
-  // An alert is asked for, and then it is heard once for each thing.
-  await page.evaluate(() => { window.tones = 0; const make = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { window.tones++; return make.call(this) } })
+  // An alert is asked for, and then it is heard once for each thing. A computer with no sound card, as in CI, never starts the audio.
+  await page.evaluate(() => { window.tones = 0; AudioContext.prototype.resume = async () => {}; const make = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { window.tones++; return make.call(this) } })
   await button(page, "Settings").click()
   await page.getByRole("radio", { name: "Sound", exact: true }).click()
   await violations(page, "alerts")
@@ -981,7 +981,7 @@ let failed = 0
 await Promise.all(Array.from({ length: 6 }, async () => {
   for (let next; (next = left.shift());) {
     const [name, check] = next
-    try { await check(); console.log("ok  ", name) } catch (error) { failed++; console.log("FAIL", name, "\n", (error.message ?? String(error)).split("\n").slice(0, 12).join("\n")) }
+    try { await check(); console.log("ok  ", name) } catch (error) { failed++; console.log("FAIL", name, "\n", (error.message ?? String(error)).split("\n").slice(0, 12).join("\n"), /check\.mjs:\d+/.exec(error.stack)?.[0] ?? "") }
   }
 }))
 await browser.close()

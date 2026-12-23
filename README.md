@@ -69,7 +69,7 @@ blueprint says what and why, real project maps show what it looked like done.
 
 ## Light on your machine and your tokens
 
-- **One small program.** About 1 MB to download, 1.6 to 2.3 MB on disk with the
+- **One small program.** About 1 MB to download, 1.6 to 2.35 MB on disk with the
   map page in it, plus the 1 MB of guidance it unpacks the first time. It needs
   only git: no runtime, no packages, no account.
 - **About 300 tokens in a session** until a task needs more. A typo costs

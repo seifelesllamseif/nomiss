@@ -28,3 +28,4 @@ A record in your repo of everything a software project has decided, from idea to
 - Still holds: sharing goes from the user's own computer, with no account and no service of ours.
 - Still holds: only the program's size in the README changed.
 - Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.
+- Still holds: only the size limit in README.md or CONTRIBUTING.md changed.

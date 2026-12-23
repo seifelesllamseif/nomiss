@@ -22,7 +22,7 @@ const NEAR: usize = 5;
 
 /// What an agent is told in place of asking, where the person would rather not be asked: `auto: true` in MAP.md.
 pub const DECIDE: &str = "- The person wants you to decide: ask them nothing, whatever else says to ask or to confirm with them, and never stop to wait. Take the answer you would suggest first, and of two as good the one easiest to change later.
-- Close the step: a decision read in a doc, or a task that says `Confirm with the user`, is yours to confirm now, and leaves the tasks. Go over its Done when lines, do what is missing, and set it `done`, with the proof under Evidence, as soon as they hold.
+- Close the step: a task that says `Confirm with the user` is yours to confirm now, once you checked that it is still so, and leaves the tasks. Go over its Done when lines, do what is missing, and set it `done`, with the proof under Evidence, as soon as they hold.
 - Each thing you decided or confirmed for them gets a line under `## For now`, right after Decision: `- <what you decided, in one plain sentence>. Could be: <another real answer>; <another>`. They go over these later and keep or change each, so put nothing there that the code or an earlier answer settles, and never take one out yourself.
 - A fact only they know, what cannot be undone, and what reaches other people are not yours to decide: leave each as a task, `Ask the user: <what>`, and go on with the rest. Never say someone tested, used or approved what nobody did.
 - In your last message, name the one or two of your decisions that matter most.

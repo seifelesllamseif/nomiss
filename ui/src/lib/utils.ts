@@ -1,7 +1,7 @@
 export { cn } from "cn"
 
 /** A line of the map as plain words. */
-export const bare = (text: string) => text.replace(/\*\*|==|`/g, "")
+export const bare = (text: string) => text.replace(/\[([^[\]]+)\]\([^)\s]+\)/g, "$1").replace(/\*\*|==|`/g, "")
 /** A note begins with the day it was taken, as 2026-12-23. */
 export const stamped = (note: string) => `${new Date().toLocaleDateString("sv")}: ${note.trim()}`
 /** 940, 184k or 1.2M tokens. */

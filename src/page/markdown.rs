@@ -4,43 +4,77 @@ pub fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
 }
 
+/// What agents write, a block at a time: headings, lists with lists in them, tables, code and paragraphs.
 pub fn to_html(text: &str) -> String {
-    re!(r"\n{2,}").split(text.trim()).filter(|block| !block.is_empty()).map(block).collect()
+    let (all, mut html, mut at): (Vec<&str>, _, _) = (text.trim().split('\n').collect(), String::new(), 0);
+    while let Some(line) = all.get(at) {
+        let rest = &all[at..];
+        let mut take = 1;
+        if line.trim().is_empty() {
+        } else if let Some(mark) = fence(line) {
+            take = rest[1..].iter().position(|line| fence(line) == Some(mark)).map_or(rest.len(), |end| end + 2);
+            let end = if take > 1 && fence(rest[take - 1]) == Some(mark) { take - 1 } else { take };
+            html += &format!("<pre>{}</pre>", escape(&rest[1..end].join("\n")));
+        } else if let Some(title) = re!(r"^#{1,6} +(.+)").captures(line) {
+            html += &format!("<h3>{}</h3>", inline(&title[1]));
+        } else if is_table(rest) {
+            take = rest.iter().take_while(|line| line.trim_start().starts_with('|')).count();
+            html += &table(&rest[..take]);
+        } else if is_bullet(line) {
+            // An empty line between two of its lines does not end a list.
+            let of_it = |line: &str| is_bullet(line) || re!(r"^\s{2,}\S").is_match(line);
+            while rest.get(take).is_some_and(|line| of_it(line) || line.trim().is_empty() && rest.get(take + 1).is_some_and(|line| of_it(line))) { take += 1 }
+            html += &list(&rest[..take]);
+        } else {
+            while rest.get(take).is_some_and(|line| !line.trim().is_empty() && fence(line).is_none() && !re!(r"^(#{1,6}|[-*]|1\.) ").is_match(line) && !is_table(&rest[take..])) { take += 1 }
+            html += &format!("<p>{}</p>", inline(rest[..take].join(" ").trim()));
+        }
+        at += take;
+    }
+    html
 }
 
-fn block(text: &str) -> String {
-    let lines: Vec<&str> = text.split('\n').collect();
-    let (mut lines, mut html) = (&lines[..], String::new());
-    while let [line, rest @ ..] = lines && (line.trim().is_empty() || re!(r"^#{1,3} ").is_match(line)) {
-        if !line.trim().is_empty() { html += &format!("<h3>{}</h3>", inline(&re!(r"^#+ ").replace(line, ""))) }
-        lines = rest;
-    }
-    let Some(first) = lines.first() else { return html };
-    html + &if is_bullet(first) && lines.iter().all(|l| is_bullet(l) || re!(r"^\s{2,}\S").is_match(l)) {
-        list(lines)
-    } else if first.starts_with("```") {
-        format!("<pre>{}</pre>", escape(&lines[1..lines.len().saturating_sub(1).max(1)].join("\n")))
-    } else {
-        format!("<p>{}</p>", inline(lines.join(" ").trim()))
-    }
+fn fence(line: &str) -> Option<&'static str> {
+    ["```", "~~~"].into_iter().find(|mark| line.trim_start().starts_with(mark))
+}
+
+fn is_table(lines: &[&str]) -> bool {
+    matches!(lines, [head, under, ..] if head.trim_start().starts_with('|') && re!(r"^\s*\|[\s:|-]*-[\s:|-]*$").is_match(under))
+}
+
+fn table(lines: &[&str]) -> String {
+    let row = |line: &str, cell: &str| {
+        let cells = line.trim().trim_start_matches('|').replace(r"\|", "\0");
+        let cells: String = cells.strip_suffix('|').unwrap_or(&cells).split('|').map(|text| format!("<{cell}>{}</{cell}>", inline(text.replace('\0', "|").trim()))).collect();
+        format!("<tr>{cells}</tr>")
+    };
+    let rows: String = lines[2..].iter().map(|line| row(line, "td")).collect();
+    format!(r#"<div class="wide"><table><thead>{}</thead><tbody>{rows}</tbody></table></div>"#, row(lines[0], "th"))
 }
 
 fn is_bullet(line: &str) -> bool {
-    re!(r"^\s*(-|[0-9]+\.)\s").is_match(line)
+    re!(r"^\s*([-*]|[0-9]+\.)\s").is_match(line)
 }
 
 fn list(lines: &[&str]) -> String {
-    let mut items: Vec<String> = vec![];
-    for line in lines {
-        if is_bullet(line) {
-            items.push(re!(r"^\s*(-|[0-9]+\.)\s").replace(line, "").into_owned());
-        } else if let Some(last) = items.last_mut() {
-            last.push(' ');
-            last.push_str(line.trim());
+    let deep = |line: &str| line.len() - line.trim_start().len();
+    // Each item's words, and the lines of a list in it.
+    let mut items: Vec<(String, Vec<&str>)> = vec![];
+    for line in lines.iter().filter(|line| !line.trim().is_empty()) {
+        match items.last_mut() {
+            Some((_, within)) if is_bullet(line) && deep(line) > deep(lines[0]) + 1 || !within.is_empty() && !is_bullet(line) => within.push(line),
+            Some((words, _)) if !is_bullet(line) => { words.push(' '); words.push_str(line.trim()) }
+            _ => items.push((re!(r"^\s*([-*]|[0-9]+\.)\s+").replace(line, "").into_owned(), vec![])),
         }
     }
     let tag = if re!(r"^\s*[0-9]").is_match(lines[0]) { "ol" } else { "ul" };
-    let items: String = items.iter().map(|item| format!("<li>{}</li>", inline(item))).collect();
+    let items: String = items.iter().map(|(words, within)| {
+        let within = if within.is_empty() { String::new() } else { list(within) };
+        match re!(r"(?s)^Holds: (.+?)\s+Checked: (.+)$").captures(words) {
+            Some(proof) => format!(r#"<li class="holds">{}<small>{}</small>{within}</li>"#, inline(&proof[1]), inline(&proof[2])),
+            None => format!("<li>{}{within}</li>", inline(words)),
+        }
+    }).collect();
     format!("<{tag}>{items}</{tag}>")
 }
 
@@ -48,11 +82,16 @@ fn inline(text: &str) -> String {
     let html = swap(escape(text), "`", re!(r"`([^`]+)`"), "<code>${1}</code>");
     let html = swap(html, "**", re!(r"\*\*([^*]+)\*\*"), "<b>${1}</b>");
     let html = swap(html, "==", re!(r"==([^=]+)=="), "<mark>${1}</mark>");
-    let address = re!(concat!("https?://[^<", space!(), "]*[^<.,;:)", space!(), "]"));
-    let html = swap(html, "://", address, |c: &Captures| format!(r#"<a href="{0}" title="{0}">{1}</a>"#, &c[0], label(&c[0])));
+    // A link to a file leads nowhere from the page: its name says enough.
+    let html = swap(html, "](", re!(r"\[([^\[\]]+)\]\((?:/|\.|file:|[A-Za-z]:[/\\]|[\w-]+[/.])[^)\s]*\)"), "${1}");
+    let address = re!(concat!(r"\[([^\[\]]+)\]\((https?://[^<)", space!(), r"]+)\)|https?://[^<", space!(), "]*[^<.,;:)", space!(), "]"));
+    let html = swap(html, "://", address, |c: &Captures| match (c.get(1), c.get(2)) {
+        (Some(words), Some(to)) => format!(r#"<a href="{0}" title="{0}">{1}</a>"#, to.as_str(), words.as_str()),
+        _ => format!(r#"<a href="{0}" title="{0}">{1}</a>"#, &c[0], label(&c[0])),
+    });
     // A step id in the text (08-implementation/payments) links to that step; the page shows its title. Not inside a link or code.
     // A step id inside a path (map/10-deployment/dns.md) is part of the path: groups 1 and 3 catch the slash and the extension.
-    let step = re!(r"<a [^>]*>[^<]*</a>|<code>[^<]*</code>|(/)?\b(\d{2}-[a-z]+(?:-[a-z]+)*/[a-z\d]+(?:-[a-z\d]+)*)\b(\.\w)?");
+    let step = re!(r"<a [^>]*>.*?</a>|<code>[^<]*</code>|(/)?\b(\d{2}-[a-z]+(?:-[a-z]+)*/[a-z\d]+(?:-[a-z\d]+)*)\b(\.\w)?");
     swap(html, "/", step, |c: &Captures| match (c.get(1), c.get(2), c.get(3)) {
         (None, Some(id), None) => format!(r##"<a href="#{0}" data-step="{0}">{0}</a>"##, id.as_str()),
         _ => c[0].to_string(),
