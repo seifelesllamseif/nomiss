@@ -516,3 +516,93 @@ fn a_phase_of_someone_else_is_left_to_them() {
     let warned = |step: &str| run(&["working", step, "--as", "test"]).contains("works on");
     assert!(warned("03-product-definition/scope-boundaries") && !warned("02-discovery/risks"));
 }
+
+#[cfg(unix)]
+const AWAY: &str = "quiet-river.free.pinggy.net";
+
+/// A served map with a way in that never leaves this computer, and what a browser at the other end of it sends.
+#[cfg(unix)]
+struct Door {
+    server: Server,
+    guest: Server,
+}
+
+#[cfg(unix)]
+fn code(reply: &str) -> u16 {
+    reply.split(' ').nth(1).and_then(|code| code.parse().ok()).unwrap_or(0)
+}
+
+#[cfg(unix)]
+impl Door {
+    /// Opened by a first invitation: the word in the link it gave.
+    fn open(dir: &Path, first: Value) -> (Door, String) {
+        let bin = tunnel(&format!("https://{AWAY}"));
+        let server = Server::start(dir, &bin);
+        let mut door = Door { guest: Server { program: Command::new("true").spawn().unwrap(), address: String::new(), key: String::new() }, server };
+        let word = door.invite(first);
+        let asked = fs::read_to_string(bin.join("asked")).unwrap();
+        door.guest.address = asked.split(" 0:").nth(1).unwrap().split(' ').next().unwrap().into();
+        (door, word)
+    }
+
+    /// The word in the link the person's own page gets for someone.
+    fn invite(&self, mut body: Value) -> String {
+        body["key"] = self.server.key.as_str().into();
+        let (code, link) = self.server.post("invite", body);
+        assert_eq!(code, 200, "{link}");
+        link.split_once("/#i=").unwrap().1.into()
+    }
+
+    fn ask(&self, first: &str, cookie: &str, body: &str) -> String {
+        self.guest.reply(first, &[&format!("Host: {AWAY}"), &format!("Origin: https://{AWAY}"), "Content-Type: application/json", cookie], body)
+    }
+
+    /// The cookie a link gets its page, or how it was refused.
+    fn join(&self, word: &str, name: &str) -> Result<String, u16> {
+        let reply = self.ask("POST /join HTTP/1.1", "Accept: */*", &json!({ "token": word, "name": name }).to_string());
+        reply.split("Set-Cookie: ").nth(1).map(|cookie| format!("Cookie: {}", cookie.split(';').next().unwrap())).ok_or(code(&reply))
+    }
+
+    fn get(&self, path: &str, cookie: &str) -> String {
+        self.ask(&format!("GET {path} HTTP/1.1"), cookie, "")
+    }
+
+    fn post(&self, what: &str, cookie: &str, body: Value) -> u16 {
+        code(&self.ask(&format!("POST /api/{what} HTTP/1.1"), cookie, &body.to_string()))
+    }
+}
+
+#[cfg(unix)]
+fn git_in(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git").arg("-C").arg(dir).args(["-c", "user.name=Lab Owner", "-c", "user.email=lab@example.com"]).args(args).output().unwrap();
+    assert!(out.status.success(), "{args:?}");
+    String::from_utf8(out.stdout).unwrap().trim().into()
+}
+
+#[cfg(unix)]
+const STEP: &str = "---\nstatus: in-progress\nguidance: 1\n---\n\n## Decision\n\nA short one.\n\n## Tasks\n\n- [ ] Say what is out\n";
+
+/// Whoever comes by the link for anyone says any name: it is never proof of who they are.
+#[cfg(unix)]
+#[test]
+fn a_walk_in_cannot_pass_for_someone_who_was_asked_in() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8\nsituation: [users]\nwho: [05-design Lina]", "\n# shop\n")), ("map/03-product-definition/scope-boundaries.md", STEP)]);
+    git_in(&dir, &["init", "-q"]);
+    git_in(&dir, &["config", "user.name", "Lab Owner"]);
+    let (door, anyone) = Door::open(&dir, json!({ "anyone": true }));
+    // The name of someone a phase is given to, of the person who serves the map, or one that only looks like another.
+    for taken in ["Lina", "lina", "Lab Owner", "Lab", "Sara\u{200b}", "\u{202e}Sara", "Sara\u{a0}Adel"] {
+        assert_eq!(door.join(&anyone, taken), Err(400), "{taken:?}");
+    }
+    let walked_in = door.join(&anyone, "Mona").unwrap();
+    let note = || door.post("note", &walked_in, json!({ "id": "03-product-definition/scope-boundaries", "note": "x" }));
+    assert_eq!(note(), 400);
+    // The one asked in by that name gets a link of their own, and whoever walked in under it is out.
+    let word = door.invite(json!({ "name": "Mona", "phases": ["03-product-definition"] }));
+    assert!(!walked_in.contains(&word), "the walk-in's word went out as Mona's link");
+    assert_eq!((note(), code(&door.get("/data", &walked_in))), (403, 403));
+    let asked_in = door.join(&word, "").unwrap();
+    assert_eq!(door.post("note", &asked_in, json!({ "id": "03-product-definition/scope-boundaries", "note": "x" })), 204);
+    assert_eq!(door.server.post("uninvite", json!({ "key": door.server.key, "anyone": true })).0, 204);
+    assert_eq!(code(&door.get("/data", &asked_in)), 200);
+}

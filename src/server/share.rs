@@ -29,7 +29,7 @@ struct Guest {
     token: String,
     /// On the phases `who` in MAP.md gives this name. Otherwise they only look.
     works: bool,
-    /// Came by the link for anyone, and nobody asked them in by name since.
+    /// Came by the link for anyone.
     walked_in: bool,
     /// Their picture: an address `is_face` knows, or the picture itself.
     face: Option<String>,
@@ -78,11 +78,13 @@ pub fn invite(project: &Path, body: &Value) -> Result<String, String> {
     let url = tunnel(project)?;
     hand_over(project, name, phases.as_deref().unwrap_or_default())?;
     let mut guests = GUESTS.lock().unwrap();
+    // Whoever came by the link for anyone only said this name: the person asked in gets a link nobody else holds.
+    guests.retain(|guest| !guest.walked_in || guest.name != name);
     let at = guests.iter().position(|guest| guest.name == name).unwrap_or_else(|| {
         guests.push(Guest { name: name.into(), token: secret(), works: false, walked_in: false, face: None, seen: 0, at: None });
         guests.len() - 1
     });
-    (guests[at].works, guests[at].walked_in) = (phases.is_some(), false);
+    guests[at].works = phases.is_some();
     if let Some(face) = face(body) { guests[at].face = Some(face) }
     watch::changed();
     Ok(format!("{url}/#i={}", guests[at].token))
@@ -318,7 +320,7 @@ fn handle(mut stream: TcpStream, project: &Path) -> io::Result<()> {
         let Some(body) = request.body(&mut stream)? else { return Ok(()) };
         let body: Value = serde_json::from_slice(&body).unwrap_or_default();
         if path == "/join" {
-            let token = match join(&body) {
+            let token = match join(project, &body) {
                 Ok(token) => token,
                 Err((code, why)) => return respond(&mut stream, code, Some("text/plain"), why),
             };
@@ -355,8 +357,9 @@ fn handle(mut stream: TcpStream, project: &Path) -> io::Result<()> {
     }
 }
 
-/// The word their cookie gets. By the link for anyone, a name is asked first: one nobody else here has.
-fn join(body: &Value) -> Result<String, (u16, &'static str)> {
+/// The word their cookie gets. By the link for anyone, a name is asked first: one nobody else here has, nor anyone the
+/// map names. A name proves nothing, so it must not read as someone else's.
+fn join(project: &Path, body: &Value) -> Result<String, (u16, &'static str)> {
     let token = body["token"].as_str().ok_or((403, ""))?;
     let anyone = ANYONE.lock().unwrap();
     let mut guests = GUESTS.lock().unwrap();
@@ -364,7 +367,7 @@ fn join(body: &Value) -> Result<String, (u16, &'static str)> {
     if anyone.as_deref() != Some(token) { return Err((403, "")) }
     let Some(name) = body["name"].as_str().map(str::trim) else { return Err((400, "What is your name?")) };
     if !is_person(name) { return Err((400, "Use a name of up to 40 letters, without a comma or a bracket.")) }
-    if guests.iter().any(|guest| guest.name.to_lowercase() == name.to_lowercase()) { return Err((400, "Someone here has that name. Add a letter of your last name.")) }
+    if guests.iter().any(|guest| guest.name.to_lowercase() == name.to_lowercase()) || Project::load(project).knows(name) { return Err((400, "Someone here has that name. Add a letter of your last name.")) }
     if guests.len() >= MOST { return Err((400, "The map is full. Ask who sent you the link.")) }
     let token = secret();
     guests.push(Guest { name: name.into(), token: token.clone(), works: false, walked_in: true, face: face(body), seen: now_ms(), at: None });
