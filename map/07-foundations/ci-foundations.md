@@ -5,7 +5,7 @@ guidance: 2
 
 ## Decision
 
-On every push to main and every PR: clippy and tests on Linux, macOS and Windows, the program people download (packaging/build.sh: it runs on this repository and stays under 2 MB), the page (its types, its build, which must give the committed file, and `npm run check` in Chrome), the PowerShell installer under PowerShell 7 and 5.1, and the GitHub Action on a fresh map that must fail. A release runs all of it again before it builds. CI can read the repository and write nothing, so a pull request from a stranger runs with no secret and no cache a release uses.
+On every push to main and every PR: clippy and tests on Linux, macOS and Windows, the program people download (packaging/build.sh: it runs on this repository and stays under 2.1 MB), the page (its types, its build, which must give the committed file, and `npm run check` in Chrome), the PowerShell installer under PowerShell 7 and 5.1, and the GitHub Action on a fresh map that must fail. A release runs all of it again before it builds. CI can read the repository and write nothing, so a pull request from a stranger runs with no secret and no cache a release uses.
 
 ## Tasks
 

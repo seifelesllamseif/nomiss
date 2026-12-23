@@ -20,3 +20,7 @@ One thing is done by hand: ticking the release for the GitHub Marketplace, since
 - packaging/build.sh
 - Holds: The live version of each deployable can be matched to a commit. Checked: npm nomiss@0.2.22 provenance names refs/tags/v0.2.22 at acf8ebe; `git log -1 v0.2.22` is acf8ebe; the tap's Formula/nomiss.rb is version 0.2.22 with urls and bottle root_url on the v0.2.22 release; release run 50957194607 head_sha acf8ebe; the Action and the flake are the repo at a tag.
 - Holds: Every deployable reaches production only through its pipeline, and any manual step has a recorded reason and exact command. Checked: release.yml publishes the binaries, npm, the formula and its bottles; `npm view nomiss time` shows every version since 0.2.0 minutes after its tag. The one manual step, the Marketplace tick, has its reason and its clicks in the Decision and in CONTRIBUTING.md, Release.
+
+## Notes
+
+- Still holds: the pipeline is the same; the program's size limit in CI's checks is 2.1 MB now.

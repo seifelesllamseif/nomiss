@@ -37,6 +37,21 @@ blueprint says what and why, real project maps show what it looked like done.
 | engineering first, with the planning and business steps it needs | a business-plan template |
 | what is decided and what is not | a planner: no dates, timelines or reminders |
 
+## Light on your machine and your tokens
+
+- **One small program.** About 1 MB to download, 1.4 to 2 MB on disk with the
+  map page in it, plus the 1 MB of guidance it unpacks the first time. It needs
+  only git: no runtime, no packages, no account.
+- **About 300 tokens in a session** until a task needs more. A typo costs
+  nothing extra.
+- **One answer when it matters.** Before work that decides something, your agent
+  runs one command and gets what the map says about it, in 1,500 to 3,500 tokens,
+  instead of reading the whole map.
+
+In our tests a feature cost about 40% more than with no map, down from two to
+three times as much in 0.2.25. Part of that is work the map pointed at.
+[What it costs, measured](docs/usage.md#what-it-costs-your-agent).
+
 ## See it in action
 
 <p align="center">
@@ -56,11 +71,6 @@ curl -fsSL https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/packag
 ```
 
 Or `npm install -g nomiss`. Windows, Homebrew and the rest are in [docs/install.md](docs/install.md).
-It is one program, about 1 MB to download and under 2 MB on disk with the map
-page in it, plus the 1 MB of guidance it unpacks the first time. It needs only
-git. In every session your agent reads about 300 tokens of it; before work that
-decides something, one answer of two to three thousand
-([what it costs, measured](docs/usage.md#what-it-costs-your-agent)).
 
 2. **Set up the map** in your project:
 

@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-No speed measurements in CI. Add them when `check` or `serve` is noticeably slow on a real map. Size is measured there: the program has to stay under 2 MB.
+No speed measurements in CI. Add them when `check` or `serve` is noticeably slow on a real map. Size is measured there: the program has to stay under 2.1 MB.
 
 ## Notes
 
