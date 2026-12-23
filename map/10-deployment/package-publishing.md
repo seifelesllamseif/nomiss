@@ -21,3 +21,4 @@ CI publishes to npm with provenance from the tag, skipping versions already ther
 - Still holds: the README's new link is a relative one like the others, rewritten when the package is made.
 - Still holds: only the program's size in the README changed.
 - Still holds: the README has a section on working with someone; the package is the same.
+- Still holds: only the program's size in the README changed.
