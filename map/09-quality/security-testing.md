@@ -11,7 +11,7 @@ Before 0.3.0 two reviewers who had not written the code read it, apart from each
 
 ## Tasks
 
-- Every feature and code change since the last release was tried against, and each finding confirmed or dismissed: a review of sharing and what came with it is under way, and nothing from it is fixed yet.
+- Every feature and code change since the last release was tried against, and each finding confirmed or dismissed: sharing and what came with it was reviewed, and what the user approved of it is fixed, each with a test that failed first and its steps tried again on the built program (map/06-architecture/security-and-privacy.md names the tests). Ask the user about what is left of it.
 - CI runs a dependency audit and secret scan, and blocks on the agreed level: GitHub does both outside CI. A pushed secret is blocked; a vulnerable dependency raises an alert and blocks nothing. Decide whether that is enough, or add an audit to ci.yml.
 - No endpoint or table lets one test user reach another's data, or an anonymous caller reach any: a website or another computer gets nothing (tests/server.rs), but another account on the same computer reaches the whole page while it runs. Confirm with the user that the limit in SECURITY.md is acceptable; a one-time code in the link would close it.
 

@@ -51,3 +51,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.
 - The dictation button moves by ui/src/components/pinui/animate.ts, beside it, in place of a library.
 - Still holds: in Share the phases open inside the panel, below their row, and one switch lets in anyone with the link; what each may do is the same.
+- Still holds: no folder was added; build.rs packs CHANGELOG.md too.

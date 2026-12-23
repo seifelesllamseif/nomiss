@@ -54,3 +54,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 - Still holds: a skill the agent opens is fetched from its public repository with git, which learns nothing about the person or the project; SECURITY.md lists it.
 - Still holds: a guest's name and the last time their page asked are kept in memory until the map stops, on the user's own computer; nothing of it reaches the maintainer.
 - Still holds: in Share the phases open inside the panel, below their row, and one switch lets in anyone with the link; what each may do is the same.
+- Still holds: a guest is sent less than before, the map as it is now; nothing new leaves the computer.

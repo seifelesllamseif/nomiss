@@ -54,3 +54,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.
 - Still holds: the page lost a library and gained nothing that reads or sends.
 - Still holds: in Share the phases open inside the panel, below their row, and one switch lets in anyone with the link; what each may do is the same.
+- Still holds: the map for a guest or for a copy to send is the same build with less in it (`for_others` in src/page/data.rs), and the changelog is packed with nomiss's other files; no new part.

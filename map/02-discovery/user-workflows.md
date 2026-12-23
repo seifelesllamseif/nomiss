@@ -46,3 +46,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.
 - Still holds: the search `forgot` does reads its table with either line end.
 - Still holds: in Share the phases open inside the panel, below their row, and one switch lets in anyone with the link; what each may do is the same.
+- Still holds: the flow is the same. `nomiss view` writes a page to send, without the map's past, and in a repository someone else wrote the docs give `npx` with npm's own registry.

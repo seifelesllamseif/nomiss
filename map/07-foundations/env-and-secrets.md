@@ -39,3 +39,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - Still holds: a private repository's authors are looked up through the person's own `gh`; nomiss reads no token.
 - Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.
 - tests/holes/apps/notes/.env is made up, one of the planted holes: nothing in it opens anything.
+- Still holds: no new secret. More of the page's writes ask for the same key, and the changelog is read from nomiss's packed files.

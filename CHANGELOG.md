@@ -26,6 +26,13 @@ checks for updates, and each release on GitHub carries its section.
 - **Small things on the page.** The steps that wait unfold in place as ordinary cards, tools to consider show their icons, the filter menu has the history, the button to your phase is back at the bottom, the settled count climbs to where it stands, and a phase you are dragging no longer jumps when the map changes. You can dictate a note on a step nobody has decided yet. What your browser's search finds on the map is no longer left under the sidebar.
 - **The stop hook catches more.** An agent that is about to finish now sees more of each decision its change may have made wrong and is told to read all of it, and one that was already told and carried on is asked once more. Before, it could note that a decision still held when it did not.
 - **More to choose from in the catalog.** Guides and tools for system design, reliability, secrets, AI features and more.
+- **A copy to send holds only what the map says now.** The page `nomiss view` writes, and the HTML you save from the map, no longer carry what a step said before, your commits, the address of your code or what linked maps decided. Your own live page still shows all of it.
+- **What a guest gets, and what a guest writes.** Someone you share the map with is sent the map as it is now and which step an agent is on: not its past, not where your code is, not what you asked the agent. A note of theirs starts with their name, and your agent takes it as theirs, never as your answer. Whoever comes by the link for anyone cannot take the name of someone on the map; invite that name and the real person gets a link of their own.
+- **Only your own page decides who is in.** Sharing, removing someone, assigning a phase, taking a change back and updating nomiss from the page need the link `nomiss serve` printed. A page left open from an earlier run says that its link is old.
+- **Safer in a repository you did not write.** nomiss reads only real files, of up to 16 MB, and uses a skill that came with the repository only when it lies inside it and nomiss has no copy of its own. The plugin and the docs take nomiss from npm itself, whatever registry the repository names.
+- **Nothing hidden in a note.** Characters that do not show are left out of a note, a title or a reason written on the page, and one that opens a comment (`<!--`) is refused with a sentence that says so.
+- **Undo keeps the last fifty changes.** It kept every one before, for as long as the map was open.
+- **A little smaller.** The list of changes inside the program is packed with its other files.
 
 ## 0.3.0 (2026-12-23)
 

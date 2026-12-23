@@ -28,19 +28,25 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
 ## Known limits
 
 - The live page has no login. Another account on the same computer can open it
-  while it runs, and change the map from it. Starting an agent, or answering one,
-  takes the key at the end of the link `nomiss serve` prints, which is new each
-  time it runs and kept in a file only your account can read.
+  while it runs, and change the steps of the map from it. Starting an agent or
+  answering one, letting someone in or removing them, saying whose a phase is,
+  taking a change back and updating nomiss take the key at the end of the link
+  `nomiss serve` prints, which is new each time it runs and kept in a file only
+  your account can read.
 - An agent started from the page works as you: it can run commands without asking,
   as far as its own permission mode allows (docs/usage.md lists them), and it
   follows what it reads in the project. Start one only in a project you trust.
 - Inviting someone opens a way in from the internet, for as long as `nomiss serve` runs or
   until the last guest is removed. Guests come in by a listener of their own, which answers
   nothing without an invitation and has no way to an agent, a setting or a file outside the
-  map; their phases are checked at every write. Whoever has a link is that guest, so send
+  map; their phases are checked at every write. They are sent the map as it is now and which
+  step each agent is on: not what the map said before, where your code is, or what an agent
+  was asked to do. What a guest writes in a step starts with their name, and agents are told
+  to take it as theirs, never as yours; give phases only to people you would let write in
+  the repository. Whoever has a link is that guest, so send
   it only to them. The link for anyone, off until you switch it on, lets in whoever has it,
-  under any name they give, to view only. The company whose tunnel carries it (Cloudflare or Pinggy) can read what
-  passes.
+  to view only, under a name they give that nobody on the map has. The company whose tunnel
+  carries it (Cloudflare or Pinggy) can read what passes.
 - `checksums.txt` is part of the release it describes. It catches a damaged
   download, not a release someone replaced.
 - A folder copied together with its `.git` can name a program (a clean filter)

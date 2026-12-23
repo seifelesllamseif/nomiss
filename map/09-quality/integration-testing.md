@@ -58,3 +58,4 @@ Tests run the commands against map folders and small git repositories built on d
 - Sharing is tested through its own door with a stand-in for the tunnel program (tests/server.rs, `inviting` in ui/check.mjs); the real tunnels were tried by hand from the internet.
 - The lookup of authors is tested with a stand-in `curl` and `gh`, and pictures in `inviting` with GitHub's addresses answered by the check itself.
 - Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.
+- The door is also tested for what a guest is sent, whose name a walk-in may take, requests that never finish and what a guest can fill (tests/server.rs); a link to what never ends is tried with a pipe, so a failing test waits instead of taking memory (tests/cli.rs).
