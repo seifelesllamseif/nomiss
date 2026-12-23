@@ -252,6 +252,12 @@ function Tasks({ step }: { step: Step }) {
   )
 }
 
+// A note begins with the day it was taken, as 2026-12-23: the file says it plainly and the page shows 26 Dec 23.
+const stamped = (note: string) => `${new Date().toLocaleDateString("sv")}: ${note.trim()}`
+const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+const dated = (html: string) => html.replace(/(<li>(?:<p>)?)(\d\d(\d\d))-(\d\d)-(\d\d): /g, (all, li, yyyy, yy, m, d) =>
+  MONTH[+m - 1] ? `${li}<time datetime="${yyyy}-${m}-${d}" class="me-2 text-muted-foreground tabular-nums">${yy} ${MONTH[+m - 1]} ${d}</time>` : all)
+
 /** Takes a note, said or `written`. Words that could not be saved stay, to correct and save again. */
 function Dictate({ id, open, written, onClose }: { id: string; open: boolean; written: boolean; onClose: () => void }) {
   const dark = useDark()
@@ -261,18 +267,18 @@ function Dictate({ id, open, written, onClose }: { id: string; open: boolean; wr
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !kept?.note && done()} disablePointerDismissal>
       {/* No zoom: the glass measures itself as it opens. */}
-      <DialogContent showCloseButton={!kept} className="overflow-hidden p-0 data-open:zoom-in-100 sm:max-w-xl">
-        <DialogTitle className="sr-only">{written ? "Write a note" : "Dictate a note"}</DialogTitle>
+      <DialogContent showCloseButton={!kept} className="gap-4 overflow-hidden p-0 data-open:zoom-in-100 sm:max-w-md [&_[data-slot=dialog-close]]:opacity-40 [&_[data-slot=dialog-close]]:transition-opacity [&_[data-slot=dialog-close]:hover]:opacity-100 [&_[data-slot=dialog-close]:focus-visible]:opacity-100">
+        <DialogTitle className={kept ? "px-4 pt-4 text-base" : "sr-only"}>{written ? "Write a note" : "Dictate a note"}</DialogTitle>
         {kept ? (
-          <form className="grid gap-3 p-6" onSubmit={(e) => { e.preventDefault(); write("note", { id, note: kept.note }).then(done, (error: Error) => setKept({ ...kept, why: error.message })) }}>
+          <form className="-mt-1 grid gap-3 px-4 pb-4" onSubmit={(e) => { e.preventDefault(); write("note", { id, note: stamped(kept.note) }).then(done, (error: Error) => setKept({ ...kept, why: error.message })) }}>
             {kept.why && <p role="alert" className="text-sm text-destructive">Not saved: {kept.why}</p>}
-            <Textarea autoFocus aria-label="Your note" placeholder="Your note" value={kept.note} onChange={(e) => setKept({ ...kept, note: e.target.value })} rows={6} dir="auto" />
+            <Textarea autoFocus aria-label="Your note" placeholder="Your note" value={kept.note} onChange={(e) => setKept({ ...kept, note: e.target.value })} className="min-h-28" dir="auto" />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={done}>{failed?.note ? "Discard" : "Cancel"}</Button>
               <Button type="submit" disabled={!kept.note.trim()}>Save note</Button>
             </div>
           </form>
-        ) : <LiquidVoice theme={dark ? "dark" : "light"} onCancel={done} onSend={async (note) => void (await write("note", { id, note }))} onUnsaved={(note, why) => setKept({ note, why })} />}
+        ) : <LiquidVoice theme={dark ? "dark" : "light"} onCancel={done} onSend={async (note) => { await write("note", { id, note: stamped(note) }); setTimeout(done, 900) }} onUnsaved={(note, why) => setKept({ note, why })} />}
       </DialogContent>
     </Dialog>
   )
@@ -335,7 +341,7 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
               {step.stack.length > 0 && <Row title="Stack" stack><Stack names={step.stack} /></Row>}
               {p.sections.filter(([k]) => k !== "Decision").map(([k, v]) => k === "Tasks" && step.tasks?.length
                 ? <Row key={k} title="Tasks" stack><Tasks step={step} /></Row>
-                : <Row key={k} title={k} stack><Html html={v} /></Row>)}
+                : <Row key={k} title={k} stack><Html html={k === "Notes" ? dated(v) : v} /></Row>)}
               {step.gaps.map((g) => <Row key={g} title="Evidence missing" hint={g}><span /></Row>)}
               {step.unreviewed && <Row key="unreviewed" title="Waits for a review" hint={step.unreviewed}><span /></Row>}
               {step.changed && <Row key="changed" title="Code changed" hint={step.changed}><span /></Row>}

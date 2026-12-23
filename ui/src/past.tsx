@@ -43,7 +43,8 @@ function deeds(log: Entry[]): Deed[] {
     const about = e.step && (stepById.has(e.step) || phaseById.has(e.step)) ? [e.step] : []
     if (e.agent === undefined) {
       const words = said([e.what, e.step ?? ""], !e.taken)
-      return [{ at: e.at, who: e.by ?? "You", icon: e.by ? <Face name={e.by} /> : <UserRound />, words: e.taken ? `${e.taken === "back" ? "Undid" : "Did again"}: ${words}` : words, about, times: 1 }]
+      const face = e.by ?? DATA.me
+      return [{ at: e.at, who: e.by ?? "You", icon: face ? <Face name={face} /> : <UserRound />, words: e.taken ? `${e.taken === "back" ? "Undid" : "Did again"}: ${words}` : words, about, times: 1 }]
     }
     if (e.state !== "working") return []
     if (e.used) return [{ at: e.at, who: nameOf(e.agent), icon: <Zap />, words: e.helped === undefined ? `${e.said ? "Says it follows" : "Opened the skill"} ${e.used}` : `${e.off ? "Turned off" : e.helped ? "Was helped by" : "Got no help from"} ${e.used}: ${e.why}`, about, times: 1 }]

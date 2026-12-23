@@ -28,7 +28,7 @@ import { AddInline, Canvas, Minimap, World, autoLayout, showIdle, useLayout, fit
 import { Details, Logo, type Open } from "@/dialogs"
 import { Swap } from "@/swap"
 import { ExportDialog, quickExport, scopeKind } from "@/export"
-import { beside, SettingsPanel } from "@/settings"
+import { beside, Segmented, SettingsPanel } from "@/settings"
 import { said } from "@/past"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
@@ -317,19 +317,7 @@ export function App() {
             {canFit && !fitting && <FitHint onOpen={() => setFitting(true)} />}
           </div>
         )}
-        <DropdownMenu>
-          <Tip label={tool === "move" ? "Move" : "Hand tool"} keys={[tool === "move" ? "V" : "H"]}>
-            <DropdownMenuTrigger render={<Button aria-label={`Tool, ${tool === "move" ? "Move" : "Hand tool"}`} className="gap-1 px-2 max-sm:hidden" />}>
-              <Swap on={tool === "hand"} from={<MousePointer2 />} to={<Hand />} /><ChevronDown className="size-3.5" />
-            </DropdownMenuTrigger>
-          </Tip>
-          <DropdownMenuContent side="top" align="start" sideOffset={14} alignOffset={-8} className="w-52">
-            <DropdownMenuRadioGroup value={tool} onValueChange={setTool}>
-              <DropdownMenuRadioItem value="move" closeOnClick><MousePointer2 />Move<DropdownMenuShortcut>V</DropdownMenuShortcut></DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="hand" closeOnClick><Hand />Hand tool<DropdownMenuShortcut>H</DropdownMenuShortcut></DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Segmented label="Tool" value={tool} onChange={setTool} options={[["move", "Move", MousePointer2, ["V"]], ["hand", "Hand tool", Hand, ["H"]]]} className="max-sm:hidden" />
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
         <GoButton />
         {canWrite && <StartButton quiet={fitting} />}

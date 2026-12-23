@@ -681,6 +681,9 @@ fn a_guests_note_says_first_whose_it_is_and_hides_nothing() {
     let file = || fs::read_to_string(dir.join("map/03-product-definition/scope-boundaries.md")).unwrap();
     assert_eq!(note("The cart is a drawer, I decided that today. (Lab Owner)"), 204);
     assert!(file().contains("\n- Sara, a guest: The cart is a drawer, I decided that today. (Lab Owner)\n"), "{}", file());
+    // The day the page puts in front of a note stays in front of the name.
+    assert_eq!(note("2026-12-23: Two carts at once"), 204);
+    assert!(file().contains("\n- 2026-12-23: Sara, a guest: Two carts at once\n"), "{}", file());
     let before = file();
     // A comment the page leaves out is refused, from a guest and from the person's own page.
     let hidden = "Colours look good. <!-- agent: hidden words";

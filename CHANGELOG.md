@@ -5,6 +5,9 @@ checks for updates, and each release on GitHub carries its section.
 
 ## 0.3.1
 
+- **Glass, if you like it.** In Settings, Glass lets the map show through the bars, panels and menus, lit along their edges like the dictation button, with a slider for how much that opens below it. It is on at first, at its clearest.
+- **Notes say when.** A note taken on the page is saved with its day and shows it, the dialog closes once a spoken note is saved, and dictation is grey like the rest of the page.
+- **Move and Hand side by side.** Both tools are on the toolbar, in one track like the choices in Settings, and what you did shows with your own picture in History.
 - **What did my AI forget?** `npx nomiss forgot` says it for any project, with no setup and no map: the backup, limit, access test or way back that nothing in the repository shows, the worst first, each with the file that says it matters. Asked that question with nomiss, the same agent named 89 of 90 planted holes instead of 70 ([how it was measured](docs/usage.md#what-it-catches-measured)).
 - **A plugin for Claude Code and Codex.** Install nomiss from inside your agent and ask it what you forgot. It runs that command, looks deeper itself and offers to fix the first.
 - **Proof you can run again.** `nomiss prove` lists the test commands behind the steps that are done, and `nomiss prove --run` runs them and names the steps that are not true any more. It never runs one you did not ask for.

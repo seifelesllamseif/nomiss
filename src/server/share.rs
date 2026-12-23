@@ -432,6 +432,7 @@ fn data(project: &Path, name: &str, works: bool) -> Value {
     let mut data = built.2.clone();
     drop(built);
     let face = GUESTS.lock().unwrap().iter().find(|guest| guest.name == name).and_then(|guest| guest.face.clone());
+    data["me"] = Value::Null;
     data["guest"] = json!({ "name": name, "phases": phases(&map, name, works), "face": face });
     data
 }
@@ -447,7 +448,11 @@ fn change(project: &Path, name: &str, works: bool, path: &str, body: &Value) -> 
     let mut body = body.clone();
     // The commit is by whoever keeps the map, and agents read the file: the note says first whose words these are, where
     // nothing the guest writes can stand before it.
-    if let Some(note) = body["note"].as_str() { body["note"] = format!("{name}, a guest: {note}").into() }
+    // The day the page puts in front stays in front, where the page reads it.
+    if let Some(note) = body["note"].as_str() {
+        let day = re!(r"^\d{4}-\d\d-\d\d: ").find(note).map_or("", |day| day.as_str());
+        body["note"] = format!("{day}{name}, a guest: {}", &note[day.len()..]).into()
+    }
     let target = target(project);
     let action = Action::parse(kind, &body, &target)?;
     // Every page is sent the step whole, and what can be taken back holds it twice.

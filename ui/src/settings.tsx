@@ -34,16 +34,20 @@ function Tiles<T extends string>({ label, value, onChange, options }: { label: s
   )
 }
 
-export function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: [T, string][] }) {
+/** One choice of a few, on a pill that slides; a choice with an icon shows only it, and says its name and keys on hover. */
+export function Segmented<T extends string>({ label, value, onChange, options, className }: { label: string; value: T; onChange: (v: T) => void; options: [T, string, React.ComponentType?, string[]?][]; className?: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="relative isolate inline-flex rounded-full bg-muted p-0.5">
+    <div role="radiogroup" aria-label={label} className={cn("relative isolate inline-flex rounded-full bg-muted p-0.5", className)}>
       <Pill className="rounded-full bg-background shadow-sm dark:bg-input" />
-      {options.map(([v, name]) => (
-        <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-          className={cn("relative rounded-full px-3 py-1 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", value === v && "text-foreground")}>
-          {name}
-        </button>
-      ))}
+      {options.map(([v, name, Icon, keys]) => {
+        const button = (
+          <button key={v} type="button" role="radio" aria-checked={value === v} aria-label={Icon && name} onClick={() => onChange(v)}
+            className={cn("relative rounded-full text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", Icon ? "grid size-8 place-items-center [&_svg]:size-4" : "px-3 py-1", value === v && "text-foreground")}>
+            {Icon ? <Icon /> : name}
+          </button>
+        )
+        return Icon ? <Tip key={v} label={name} keys={keys}>{button}</Tip> : button
+      })}
     </div>
   )
 }
@@ -102,6 +106,11 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           <Line name="Moving arrows"><Segmented label="Moving arrows" value={prefs.animate} onChange={pref("animate")} options={[["off", "Off"], ["here", "Near you"], ["all", "All"]]} /></Line>
           <Line name="Phase arrows"><Swatches label="Phase arrow colour" value={prefs.flow} onChange={pref("flow")} /></Line>
           <Line name="Step connections"><Swatches label="Connection colour" value={prefs.links} onChange={pref("links")} /></Line>
+          <Line name="Glass"><Switch label="Glass" on={prefs.glass} onChange={pref("glass")} /></Line>
+          {/* Opens below Glass, pushing the rest down, and closes the same way. */}
+          <div inert={!prefs.glass} className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-spring motion-reduce:transition-none", prefs.glass ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0")}>
+            <div className="min-h-0 overflow-hidden"><Line name="Opacity"><input type="range" aria-label="Opacity" min={30} max={90} step={5} value={prefs.solid} onChange={(e) => setPref("solid", +e.target.value)} style={{ "--p": (prefs.solid - 30) / 60 } as React.CSSProperties} className="range w-40" /></Line></div>
+          </div>
           <Line name="Minimap"><Switch label="Minimap" on={prefs.minimap} onChange={pref("minimap")} /></Line>
         </div>
       </PopoverContent>

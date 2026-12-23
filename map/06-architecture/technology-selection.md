@@ -55,3 +55,5 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.
 - Still holds: in Share the phases open inside the panel, below their row, and one switch lets in anyone with the link; what each may do is the same.
 - Still holds: no crate or library was added; the changelog joined what build.rs packs.
+- Still holds: dictation draws in greys now and Glass is plain CSS; no library was added.
+- Still holds: Move and Hand became the Settings choice with icons; nothing else changed.

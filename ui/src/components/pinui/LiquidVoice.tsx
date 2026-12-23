@@ -93,20 +93,21 @@ uniform vec2 uSize;
 uniform float uTime, uFrom, uTo, uReveal, uFeather, uScale;
 uniform vec2 uOrigin;
 out vec4 o;
+// Greys only, as the rest of the page: soft light for the glass to bend, no colour.
 vec3 day(vec2 uv, float t){
-  vec3 c = mix(vec3(0.080, 0.430, 0.800), vec3(0.020, 0.290, 0.690), smoothstep(0.85, 0.05, uv.y + 0.18 * sin(uv.x * 2.4 + t) - 0.1 * uv.x));
-  c = mix(c, vec3(0.250, 0.700, 0.900), smoothstep(0.38, 1.05, uv.x + 0.22 * uv.y + 0.04 * sin(t * 1.7 + uv.y * 3.0)));
-  c = mix(c, vec3(0.800, 0.890, 0.950), 0.95 * smoothstep(0.62, 0.0, length((uv - vec2(-0.06, 1.08)) * vec2(1.0, 1.25))));
-  c = mix(c, vec3(0.62, 0.88, 0.98), 0.55 * smoothstep(0.55, 0.0, length(uv - vec2(1.06, -0.02))));
-  c = mix(c, vec3(0.55, 0.85, 0.96), 0.35 * smoothstep(0.5, 0.0, length(uv - vec2(1.0, 1.05))));
+  vec3 c = mix(vec3(0.965), vec3(0.900), smoothstep(0.85, 0.05, uv.y + 0.18 * sin(uv.x * 2.4 + t) - 0.1 * uv.x));
+  c = mix(c, vec3(0.985), smoothstep(0.38, 1.05, uv.x + 0.22 * uv.y + 0.04 * sin(t * 1.7 + uv.y * 3.0)));
+  c = mix(c, vec3(1.0), 0.95 * smoothstep(0.62, 0.0, length((uv - vec2(-0.06, 1.08)) * vec2(1.0, 1.25))));
+  c = mix(c, vec3(0.99), 0.55 * smoothstep(0.55, 0.0, length(uv - vec2(1.06, -0.02))));
+  c = mix(c, vec3(0.97), 0.35 * smoothstep(0.5, 0.0, length(uv - vec2(1.0, 1.05))));
   return c;
 }
 vec3 night(vec2 uv, float t){
-  vec3 c = mix(vec3(0.035, 0.075, 0.190), vec3(0.012, 0.030, 0.095), smoothstep(0.85, 0.05, uv.y + 0.18 * sin(uv.x * 2.4 + t) - 0.1 * uv.x));
-  c = mix(c, vec3(0.030, 0.230, 0.380), smoothstep(0.42, 1.08, uv.x + 0.22 * uv.y + 0.04 * sin(t * 1.7 + uv.y * 3.0)));
-  c = mix(c, vec3(0.140, 0.230, 0.420), 0.80 * smoothstep(0.60, 0.0, length((uv - vec2(-0.06, 1.08)) * vec2(1.0, 1.25))));
-  c = mix(c, vec3(0.100, 0.420, 0.620), 0.45 * smoothstep(0.55, 0.0, length(uv - vec2(1.06, -0.02))));
-  c = mix(c, vec3(0.360, 0.220, 0.620), 0.18 * smoothstep(0.5, 0.0, length(uv - vec2(0.5, -0.1))));
+  vec3 c = mix(vec3(0.105), vec3(0.060), smoothstep(0.85, 0.05, uv.y + 0.18 * sin(uv.x * 2.4 + t) - 0.1 * uv.x));
+  c = mix(c, vec3(0.145), smoothstep(0.42, 1.08, uv.x + 0.22 * uv.y + 0.04 * sin(t * 1.7 + uv.y * 3.0)));
+  c = mix(c, vec3(0.240), 0.80 * smoothstep(0.60, 0.0, length((uv - vec2(-0.06, 1.08)) * vec2(1.0, 1.25))));
+  c = mix(c, vec3(0.200), 0.45 * smoothstep(0.55, 0.0, length(uv - vec2(1.06, -0.02))));
+  c = mix(c, vec3(0.170), 0.18 * smoothstep(0.5, 0.0, length(uv - vec2(0.5, -0.1))));
   return c;
 }
 void main(){
@@ -173,7 +174,7 @@ void main(){
                   blurred(base + off * (1.0 + disp), rad).b);
 
     g = mix(g, uTint.rgb, uTint.a);
-    g = mix(g, mix(vec3(0.70, 0.88, 1.0), vec3(0.42, 0.58, 0.85), uDark), mix(0.30, 0.16, uDark)) * 1.02;
+    g = mix(g, mix(vec3(1.0), vec3(0.55), uDark), mix(0.30, 0.16, uDark)) * 1.02;
 
     float fe = pow(clamp(1.0 + d / uFresRange, 0.0, 1.0), 1.0 + uFresHard * 0.12);
     g += fe * uFresFactor * 0.01 * mix(0.85, 0.6, uDark);

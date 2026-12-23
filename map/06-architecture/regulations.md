@@ -55,3 +55,5 @@ The licences of what it is built from do ask for something, their notices, and 0
 - Still holds: a guest's name and the last time their page asked are kept in memory until the map stops, on the user's own computer; nothing of it reaches the maintainer.
 - Still holds: in Share the phases open inside the panel, below their row, and one switch lets in anyone with the link; what each may do is the same.
 - Still holds: a guest is sent less than before, the map as it is now; nothing new leaves the computer.
+- Still holds: notes keep the day they were taken in the step file, glass and the slider are a setting in the browser, and the picture for what you did comes from the authors the page already has; nothing new leaves the computer.
+- Still holds: Move and Hand became the Settings choice with icons; nothing else changed.

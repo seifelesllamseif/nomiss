@@ -9,6 +9,7 @@ The map page aims at WCAG 2.2 AA. It is built on accessible primitives; the canv
 
 ## Tasks
 
+- Glass is on at first, at 30%, its clearest (ui/src/prefs.ts): the axe checks in ui/check.mjs run with it in both themes and pass, light glass taking a darker grey for text (ui/src/index.css), but only over what is behind the panels there; text over a busy part of the map is not measured.
 - Confirm with the user that WCAG 2.2 AA is the target.
 - A screen reader pass through the main flow announces every control with a sensible name and role: not done.
 
