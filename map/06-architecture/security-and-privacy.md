@@ -56,3 +56,4 @@ The live page binds 127.0.0.1 only; guests the person invites come through a tun
 - Still holds: the page lost a library and gained nothing that reads or sends.
 - Still holds: in Share the phases open inside the panel, below their row, and one switch lets in anyone with the link; what each may do is the same.
 - Still holds: the page now gets `me`, the name in git's settings of whoever serves the map, so their own changes show with their picture; a guest gets null there (src/server/share.rs), as with the GitHub repository.
+- Still holds: Move and Hand became the Settings choice with icons; nothing else changed.

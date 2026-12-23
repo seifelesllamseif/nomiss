@@ -52,3 +52,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - The dictation button moves by ui/src/components/pinui/animate.ts, beside it, in place of a library.
 - Still holds: in Share the phases open inside the panel, below their row, and one switch lets in anyone with the link; what each may do is the same.
 - Still holds: notes, Glass and dictation changed inside the files they had; no file was added.
+- Still holds: Move and Hand became the Settings choice with icons; nothing else changed.
