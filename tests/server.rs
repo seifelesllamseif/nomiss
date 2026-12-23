@@ -112,7 +112,7 @@ fn what_the_page_changed_can_be_taken_back_until_someone_else_changes_it() {
     let server = Server::start(&dir, &dir);
     let (skip, map) = (dir.join("map/03-product-definition/_phase.md"), dir.join("map/MAP.md"));
     let next = || { let data = server.get("/data"); [data["undo"].clone(), data["redo"].clone()] };
-    let ask = |what: &str| server.post(what, json!({}));
+    let ask = |what: &str| server.post(what, json!({ "key": server.key }));
     assert_eq!(next(), [Value::Null, Value::Null]);
     assert_eq!(ask("undo").0, 400);
 
@@ -321,7 +321,7 @@ fn the_history_has_what_the_page_and_the_agents_did_and_outlives_the_temp_folder
     works("take a refund back");
     let server = Server::start(&dir, &dir);
     for what in ["skip", "undo"] {
-        assert_eq!(server.post(what, json!({ "phase": "03-product-definition" })).0, 204);
+        assert_eq!(server.post(what, json!({ "key": server.key, "phase": "03-product-definition" })).0, 204);
     }
     let history = || server.get("/history").as_array().unwrap().iter().map(|r| ["agent", "task", "what", "taken"].map(|key| r[key].as_str().unwrap_or("").to_string()).join("|")).collect::<Vec<_>>();
     let all = ["||skip|back", "||skip|", "main|take a refund back||", "main|||"];
@@ -475,7 +475,7 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     assert_eq!(invite(json!({ "name": "Sara", "phases": null })).0, 200);
     assert!(head().contains("who: []\n") && post("note", json!({ "id": "05-design/user-flows", "note": "x" })) == 400 && code(&get("/data")) == 200);
 
-    assert_eq!(server.post("uninvite", json!({ "name": "Sara" })).0, 204);
+    assert_eq!(server.post("uninvite", json!({ "key": server.key, "name": "Sara" })).0, 204);
     assert_eq!((code(&get("/data")), code(&join(token)), code(&get("/"))), (403, 403, 200));
     assert!(!get("/").contains("shop"));
 
@@ -497,7 +497,7 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     let live = server.get("/activity");
     assert!(live["people"][0]["name"] == "Omar" && live["anyone"] == json!({ "open": true }) && !live.to_string().contains(anyone), "{live}");
     assert_eq!(invite(json!({ "name": "Sara", "phases": null })).0, 200);
-    assert_eq!(server.post("uninvite", json!({ "anyone": true })).0, 204);
+    assert_eq!(server.post("uninvite", json!({ "key": server.key, "anyone": true })).0, 204);
     assert_eq!((code(&look("/data")), code(&come(json!("Lina")))), (403, 403));
     let live = server.get("/activity");
     assert!(live["anyone"].is_null() && live["people"].as_array().unwrap().len() == 1, "{live}");
@@ -760,3 +760,28 @@ fn whoever_only_holds_the_door_keeps_no_guest_out() {
     assert!(closed && since.elapsed() > Duration::from_secs(8), "{:?}", since.elapsed());
 }
 
+
+/// Any program on this computer reaches the page's address. What decides who may write, or takes a change back, needs
+/// the key in the link `serve` printed.
+#[test]
+fn who_works_on_what_changes_only_with_the_key() {
+    let head = fm("stage: 8\nsituation: [users]", "\n# shop\n");
+    let dir = tree(&[("map/MAP.md", &head)]);
+    // An update that got through would find no network here.
+    let bin = tree(&[("git", "#!/bin/sh\nexit 1\n"), ("curl", "#!/bin/sh\nexit 1\n")]);
+    #[cfg(unix)]
+    for program in ["git", "curl"] { fs::set_permissions(bin.join(program), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap() }
+    let server = Server::start(&dir, &bin);
+    let map = || fs::read_to_string(dir.join("map/MAP.md")).unwrap();
+    let who = |key: &str| server.post("who", json!({ "key": key, "who": { "06-architecture": "Sara" } }));
+    let refused = who("");
+    assert!(refused.0 == 400 && refused.1.contains("nomiss serve") && map() == head, "{refused:?}");
+    assert_eq!(who(&server.key).0, 204);
+    let given = map();
+    assert!(given.contains("who: [06-architecture Sara]"));
+    for what in if cfg!(unix) { &["undo", "redo", "uninvite", "update"][..] } else { &["undo", "redo", "uninvite"] } {
+        assert_eq!(server.post(what, json!({ "name": "Sara" })).0, 400, "{what}");
+    }
+    assert_eq!(map(), given);
+    assert_eq!((server.post("undo", json!({ "key": server.key })).0, map()), (204, head));
+}

@@ -797,7 +797,7 @@ async function inviting() {
   await violations(theirs, "a guest writes a note")
   await button(theirs, "Save note").click()
   await theirs.getByLabel("Your note").waitFor({ state: "detached" })
-  assert.match(readFileSync(step, "utf8"), /- Two carts at once \(Sara\)/)
+  assert.match(readFileSync(step, "utf8"), /- Sara, a guest: Two carts at once/)
   // What changes here is there a moment later.
   appendFileSync(step, "- [ ] Written meanwhile.\n")
   await theirs.getByText("Written meanwhile.").first().waitFor()
