@@ -33,7 +33,7 @@ pub struct Steps<'a> {
 }
 
 impl<'a> Steps<'a> {
-    pub fn new(blueprint: &'a Blueprint, project: Option<&'a Project>, report: Option<&Report>, history: History, linked: Vec<(String, Project)>) -> Self {
+    pub fn new(blueprint: &'a Blueprint, project: Option<&'a Project>, report: Option<&Report>, history: History, linked: Vec<(String, Project)>, github: Option<String>) -> Self {
         let missed = report.iter().flat_map(|r| r.missed.iter().chain(&r.behind).cloned().chain(r.lost.iter().map(|entry| step_of(entry).to_string()))).collect();
         let stale = report.iter().flat_map(|r| &r.stale).map(|line| {
             let id = step_of(line);
@@ -52,7 +52,6 @@ impl<'a> Steps<'a> {
             gaps.entry(id.to_string()).or_default().push(line.get(id.len() + 2..).unwrap_or("").to_string());
         }
         let broken = report.iter().flat_map(|r| &r.invalid).filter_map(|line| line.strip_prefix("map/")?.split_once(".md: ")).map(|(id, why)| (id.to_string(), why.to_string())).collect();
-        let github = project.and_then(|p| git::github(&p.dir));
         let skills = project.map(|_| skills::all(blueprint)).unwrap_or_default();
         Steps { blueprint, project, history, missed, stale, changed, unreviewed, waits, gaps, github, linked, broken, skills }
     }

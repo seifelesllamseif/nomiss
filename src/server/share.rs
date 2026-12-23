@@ -9,16 +9,16 @@ use super::{undo, watch};
 use crate::assets;
 use crate::helpers::clock::now_ms;
 use crate::helpers::fs::own_temp;
-use crate::page::{build, render};
+use crate::page::{for_others, render};
 use crate::store::{Blueprint, Project, phase_of, project::is_person};
 use serde_json::{Value, json};
 use std::fs;
 use std::hash::{BuildHasher, RandomState};
 use std::io::{self, BufRead, BufReader, Write};
-use std::net::{TcpListener, TcpStream, UdpSocket};
+use std::net::{Shutdown, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::channel;
 use std::sync::{Mutex, OnceLock};
 use std::thread;
@@ -29,7 +29,7 @@ struct Guest {
     token: String,
     /// On the phases `who` in MAP.md gives this name. Otherwise they only look.
     works: bool,
-    /// Came by the link for anyone, and nobody asked them in by name since.
+    /// Came by the link for anyone.
     walked_in: bool,
     /// Their picture: an address `is_face` knows, or the picture itself.
     face: Option<String>,
@@ -50,12 +50,15 @@ static GUESTS: Mutex<Vec<Guest>> = Mutex::new(vec![]);
 static ANYONE: Mutex<Option<String>> = Mutex::new(None);
 static TUNNEL: Mutex<Option<Tunnel>> = Mutex::new(None);
 static DOOR: OnceLock<u16> = OnceLock::new();
-static INSIDE: AtomicUsize = AtomicUsize::new(0);
+/// Who is at the door: the how-manieth they are, their connection, and whether they showed a cookie that works.
+static INSIDE: Mutex<Vec<(usize, TcpStream, bool)>> = Mutex::new(vec![]);
 
 /// A page asks every few seconds: with this many at once someone is only holding the door.
 const AT_ONCE: usize = 64;
 /// By the link for anyone: more than this is not a team.
 const MOST: usize = 50;
+/// A step file a guest still adds to.
+const FULL: u64 = 256 << 10;
 const PATIENCE: Duration = Duration::from_secs(20);
 /// Where that server cannot be asked, this long is enough.
 const NAMED_BY: Duration = Duration::from_secs(40);
@@ -78,11 +81,13 @@ pub fn invite(project: &Path, body: &Value) -> Result<String, String> {
     let url = tunnel(project)?;
     hand_over(project, name, phases.as_deref().unwrap_or_default())?;
     let mut guests = GUESTS.lock().unwrap();
+    // Whoever came by the link for anyone only said this name: the person asked in gets a link nobody else holds.
+    guests.retain(|guest| !guest.walked_in || guest.name != name);
     let at = guests.iter().position(|guest| guest.name == name).unwrap_or_else(|| {
         guests.push(Guest { name: name.into(), token: secret(), works: false, walked_in: false, face: None, seen: 0, at: None });
         guests.len() - 1
     });
-    (guests[at].works, guests[at].walked_in) = (phases.is_some(), false);
+    guests[at].works = phases.is_some();
     if let Some(face) = face(body) { guests[at].face = Some(face) }
     watch::changed();
     Ok(format!("{url}/#i={}", guests[at].token))
@@ -274,15 +279,21 @@ fn door(project: &Path) -> io::Result<u16> {
     let port = listener.local_addr()?.port();
     let project: PathBuf = project.into();
     thread::spawn(move || {
-        for stream in listener.incoming().flatten() {
-            if INSIDE.fetch_add(1, Ordering::SeqCst) >= AT_ONCE {
-                INSIDE.fetch_sub(1, Ordering::SeqCst);
-                continue;
+        for (from, stream) in listener.incoming().flatten().enumerate() {
+            let Ok(held) = stream.try_clone() else { continue };
+            let mut inside = INSIDE.lock().unwrap();
+            if inside.len() >= AT_ONCE {
+                // A page sends its request at once, with its cookie. Whoever showed none yet only holds the door: the one
+                // who has done so longest gives way. With none of those, the guests' own pages have every place.
+                let Some(at) = inside.iter().position(|(_, _, known)| !known) else { continue };
+                let _ = inside.remove(at).1.shutdown(Shutdown::Both);
             }
+            inside.push((from, held, false));
+            drop(inside);
             let project = project.clone();
             thread::spawn(move || {
-                let _ = std::panic::catch_unwind(|| handle(stream, &project));
-                INSIDE.fetch_sub(1, Ordering::SeqCst);
+                let _ = std::panic::catch_unwind(|| handle(stream, &project, from));
+                INSIDE.lock().unwrap().retain(|(other, ..)| *other != from);
             });
         }
     });
@@ -290,6 +301,8 @@ fn door(project: &Path) -> io::Result<u16> {
 }
 
 const COOKIE: &str = "nomiss-guest";
+/// Why it cannot names a folder of this computer, and a command for the person there.
+const GONE: &str = "The map cannot be shown right now.";
 /// All anyone sees without a link that works. It says nothing of the map.
 const JOIN: &str = r#"<!doctype html><html lang="en"><title>nomiss</title><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><meta name="color-scheme" content="light dark"><style>body{font:16px/1.6 system-ui;max-width:40rem;margin:20vh auto;padding:0 1.25rem}h1{font:inherit}form{display:flex;gap:.5rem}form[hidden]{display:none}input,button{font:inherit;min-width:0;padding:.4rem .75rem;border:1px solid #8888;border-radius:.6rem}input{flex:1}button{cursor:pointer}</style><main><h1 id="p" aria-live="polite">Opening the map…</h1><form id="f" hidden><input id="n" aria-label="Your name" placeholder="Name or @github" maxlength="40" dir="auto" autocomplete="name" required><button>Open the map</button></form></main><script>
 const token = location.hash.match(/^#i=([0-9a-f]+)$/)?.[1]
@@ -310,22 +323,25 @@ token ? join() : p.textContent = no
 
 /// Everything a guest can ask for. What is not here does not exist for them: no agents, no settings, no undo, no other
 /// project, no path on this computer.
-fn handle(mut stream: TcpStream, project: &Path) -> io::Result<()> {
+fn handle(mut stream: TcpStream, project: &Path, from: usize) -> io::Result<()> {
     let Some(request) = Request::read(&mut stream)? else { return Ok(()) };
     let (path, query) = request.url.split_once('?').unwrap_or((&request.url, ""));
     if request.method == "POST" {
         if !request.is_from_this_page() { return respond(&mut stream, 403, None, "") }
+        // Who sends it comes first: nobody waits for what a stranger has to say, but for the word of a link.
+        let known = guest(&request, None, from);
+        if known.is_none() && path != "/join" { return respond(&mut stream, 403, Some("text/plain"), "This invitation does not work any more.") }
         let Some(body) = request.body(&mut stream)? else { return Ok(()) };
         let body: Value = serde_json::from_slice(&body).unwrap_or_default();
         if path == "/join" {
-            let token = match join(&body) {
+            let token = match join(project, &body) {
                 Ok(token) => token,
                 Err((code, why)) => return respond(&mut stream, code, Some("text/plain"), why),
             };
             // Lax: a link in a chat is another site's, and has to open the map the second time too.
             return write!(stream, "HTTP/1.1 204 No Content\r\nSet-Cookie: {COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Lax\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         }
-        let Some((name, works)) = guest(&request, None) else { return respond(&mut stream, 403, Some("text/plain"), "This invitation does not work any more.") };
+        let Some((name, works)) = known else { return Ok(()) };
         if path == "/api/face" {
             let Some(face) = face(&body) else { return respond(&mut stream, 400, Some("text/plain"), "Choose a picture.") };
             GUESTS.lock().unwrap().iter_mut().filter(|guest| guest.name == name).for_each(|guest| guest.face = Some(face.clone()));
@@ -338,11 +354,11 @@ fn handle(mut stream: TcpStream, project: &Path) -> io::Result<()> {
         };
     }
     let at = query.strip_prefix("at=").filter(|at| re!(r"^[A-Za-z0-9._/-]{1,120}$").is_match(at));
-    let Some((name, works)) = guest(&request, (path == "/activity").then_some(at)) else {
+    let Some((name, works)) = guest(&request, (path == "/activity").then_some(at), from) else {
         return if path == "/" { respond(&mut stream, 200, Some("text/html; charset=utf-8"), JOIN) } else { respond(&mut stream, 403, None, "") };
     };
-    if let Some((_, why)) = gone(project).filter(|_| ["/", "/data"].contains(&path)) {
-        return respond(&mut stream, 404, Some("text/plain"), &why);
+    if gone(project).is_some() && ["/", "/data"].contains(&path) {
+        return respond(&mut stream, 404, Some("text/plain"), GONE);
     }
     match path {
         "/" => match render(&data(project, &name, works), "") {
@@ -350,21 +366,30 @@ fn handle(mut stream: TcpStream, project: &Path) -> io::Result<()> {
             Err(_) => respond(&mut stream, 500, Some("text/plain"), "The map could not be shown."),
         },
         "/data" => respond(&mut stream, 200, Some("application/json"), &data(project, &name, works).to_string()),
-        "/activity" => respond(&mut stream, 200, Some("application/json"), &live(project, json!({ "map": watch::CHANGES.load(Ordering::SeqCst) })).to_string()),
+        "/activity" => {
+            let mut live = live(project, json!({ "map": watch::CHANGES.load(Ordering::SeqCst) }));
+            // Where each agent is, as the page draws it. What it was asked to do is the person's own.
+            for agent in live["agents"].as_array_mut().into_iter().flatten().filter_map(Value::as_object_mut) {
+                agent.retain(|key, _| ["agent", "step", "state", "at"].contains(&key.as_str()));
+            }
+            respond(&mut stream, 200, Some("application/json"), &live.to_string())
+        }
         _ => respond(&mut stream, 404, None, ""),
     }
 }
 
-/// The word their cookie gets. By the link for anyone, a name is asked first: one nobody else here has.
-fn join(body: &Value) -> Result<String, (u16, &'static str)> {
+/// The word their cookie gets. By the link for anyone, a name is asked first: one nobody else here has, nor anyone the
+/// map names. A name proves nothing, so it must not read as someone else's.
+fn join(project: &Path, body: &Value) -> Result<String, (u16, &'static str)> {
     let token = body["token"].as_str().ok_or((403, ""))?;
     let anyone = ANYONE.lock().unwrap();
     let mut guests = GUESTS.lock().unwrap();
     if guests.iter().any(|guest| guest.token == token) { return Ok(token.into()) }
     if anyone.as_deref() != Some(token) { return Err((403, "")) }
     let Some(name) = body["name"].as_str().map(str::trim) else { return Err((400, "What is your name?")) };
-    if !is_person(name) { return Err((400, "Use a name of up to 40 letters, without a comma or a bracket.")) }
-    if guests.iter().any(|guest| guest.name.to_lowercase() == name.to_lowercase()) { return Err((400, "Someone here has that name. Add a letter of your last name.")) }
+    // The two that join letters show nothing either: in a name a stranger gives, they make it look like someone else's.
+    if !is_person(name) || name.contains(['\u{200c}', '\u{200d}']) { return Err((400, "Use a name of up to 40 letters, without a comma or a bracket.")) }
+    if guests.iter().any(|guest| guest.name.to_lowercase() == name.to_lowercase()) || Project::load(project).knows(name) { return Err((400, "Someone here has that name. Add a letter of your last name.")) }
     if guests.len() >= MOST { return Err((400, "The map is full. Ask who sent you the link.")) }
     let token = secret();
     guests.push(Guest { name: name.into(), token: token.clone(), works: false, walked_in: true, face: face(body), seen: now_ms(), at: None });
@@ -373,11 +398,13 @@ fn join(body: &Value) -> Result<String, (u16, &'static str)> {
     Ok(token)
 }
 
-/// Who sent this, by the cookie their link got them, and whether they may work. A page that says what it shows marks them as here.
-fn guest(request: &Request, at: Option<Option<&str>>) -> Option<(String, bool)> {
+/// Who sent this, by the cookie their link got them, and whether they may work. A page that says what it shows marks them as
+/// here. Their connection keeps its place at the door from now on.
+fn guest(request: &Request, at: Option<Option<&str>>, from: usize) -> Option<(String, bool)> {
     let token = request.header("cookie")?.split(';').find_map(|pair| pair.trim().strip_prefix(COOKIE)?.strip_prefix('='))?;
     let mut guests = GUESTS.lock().unwrap();
     let guest = guests.iter_mut().find(|guest| guest.token == token)?;
+    INSIDE.lock().unwrap().iter_mut().filter(|(other, ..)| *other == from).for_each(|place| place.2 = true);
     if let Some(at) = at {
         guest.seen = now_ms();
         guest.at = at.map(String::from);
@@ -390,22 +417,23 @@ fn phases(project: &Project, name: &str, works: bool) -> Vec<String> {
     project.who().into_iter().filter(|(_, who)| works && who == name).map(|(phase, _)| phase).collect()
 }
 
+/// The map as guests get it, built once for each change: every page of theirs asks again and again.
+static BUILT: Mutex<(u64, u64, Value)> = Mutex::new((0, 0, Value::Null));
+
 /// The map as a guest gets it: as it is now, without its past, the code's address or what other maps decided.
 fn data(project: &Path, name: &str, works: bool) -> Value {
     let map = Project::load(project);
-    let mut data = build(&Blueprint::installed(), Some(&map));
+    let mut built = BUILT.lock().unwrap();
+    // A second or two at most, since nothing counts the changes while nobody has the map open.
+    let (now, changes) = (now_ms(), watch::CHANGES.load(Ordering::SeqCst) + 1);
+    if built.0 != changes || now.saturating_sub(built.1) > 2000 {
+        *built = (changes, now, for_others(&Blueprint::installed(), Some(&map)));
+    }
+    let mut data = built.2.clone();
+    drop(built);
     let face = GUESTS.lock().unwrap().iter().find(|guest| guest.name == name).and_then(|guest| guest.face.clone());
     data["me"] = Value::Null;
     data["guest"] = json!({ "name": name, "phases": phases(&map, name, works), "face": face });
-    if !data["project"].is_null() { data["project"]["github"] = Value::Null }
-    for phase in data["phases"].as_array_mut().into_iter().flatten() {
-        for list in ["items", "waiting"] {
-            for step in phase.get_mut(list).and_then(Value::as_array_mut).into_iter().flatten() {
-                step["history"] = json!([]);
-                step["linked"] = Value::Null;
-            }
-        }
-    }
     data
 }
 
@@ -416,10 +444,23 @@ fn change(project: &Path, name: &str, works: bool, path: &str, body: &Value) -> 
     if !phases(&Project::load(project), name, works).iter().any(|own| own == phase) {
         return Err("This phase is not yours to change.".into());
     }
-    if let Some((_, why)) = gone(project) { return Err(why) }
+    if gone(project).is_some() { return Err(GONE.into()) }
     let mut body = body.clone();
-    // The commit is by whoever keeps the map: the note says whose words these are.
-    if let Some(note) = body["note"].as_str() { body["note"] = format!("{} ({name})", note.trim()).into() }
+    // The commit is by whoever keeps the map, and agents read the file: the note says first whose words these are, where
+    // nothing the guest writes can stand before it.
+    // The day the page puts in front stays in front, where the page reads it.
+    if let Some(note) = body["note"].as_str() {
+        let day = re!(r"^\d{4}-\d\d-\d\d: ").find(note).map_or("", |day| day.as_str());
+        body["note"] = format!("{day}{name}, a guest: {}", &note[day.len()..]).into()
+    }
     let target = target(project);
-    undo::apply(Action::parse(kind, &body, &target)?, &target.map, Some(name))
+    let action = Action::parse(kind, &body, &target)?;
+    // Every page is sent the step whole, and what can be taken back holds it twice.
+    if fs::metadata(action.file(&target.map)).is_ok_and(|file| file.len() > FULL) {
+        return Err("This step is full. Ask whoever sent you the link to make room in it.".into());
+    }
+    undo::apply(action, &target.map, Some(name))?;
+    // Their page asks for the map at once, and is to find what they wrote in it.
+    watch::changed();
+    Ok(())
 }

@@ -597,6 +597,9 @@ async function scripts() {
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Download the page as HTML" }).click()])
   const file = join(temp, "copy.html")
   await download.saveAs(file)
+  // A copy is for someone else: the map as it is, and nothing of what it said before.
+  assert((await page.evaluate(() => fetch("/data").then((r) => r.text()))).includes('"subject":"Not committed yet"'), "the page itself has the map's past")
+  assert(!readFileSync(file, "utf8").includes('"subject":'), "a downloaded copy has the map's past")
   const copy = await browser.newPage()
   await copy.goto(pathToFileURL(file).href)
   await copy.locator("[data-hit]").first().waitFor({ timeout: 15000 })
@@ -797,7 +800,7 @@ async function inviting() {
   await violations(theirs, "a guest writes a note")
   await button(theirs, "Save note").click()
   await theirs.getByLabel("Your note").waitFor({ state: "detached" })
-  assert.match(readFileSync(step, "utf8"), /- \d{4}-\d\d-\d\d: Two carts at once \(Sara\)/)
+  assert.match(readFileSync(step, "utf8"), /- \d{4}-\d\d-\d\d: Sara, a guest: Two carts at once/)
   // What changes here is there a moment later.
   appendFileSync(step, "- [ ] Written meanwhile.\n")
   await theirs.getByText("Written meanwhile.").first().waitFor()

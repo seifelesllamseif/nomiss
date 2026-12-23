@@ -64,7 +64,7 @@ function queue() { if (!waiting) { waiting = true; setTimeout(pass, 150) } }
 function pass() {
   waiting = false
   const now = new Set(matchMedia("(prefers-reduced-transparency: reduce)").matches ? [] : document.querySelectorAll<HTMLElement>(PANELS))
-  for (const el of styled) if (!now.has(el)) { el.style.backdropFilter = ""; sizes.unobserve(el) }
+  for (const el of styled) if (!now.has(el)) { el.style.backdropFilter = ""; sizes.unobserve(el); document.getElementById(ids.get(el)!.id)?.remove(); ids.delete(el) }
   for (const el of now) {
     if (!el.offsetWidth || !el.offsetHeight) continue
     if (!styled.has(el)) sizes.observe(el)

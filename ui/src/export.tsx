@@ -13,7 +13,7 @@ import { swaps } from "@/motion"
 import { Swap } from "@/swap"
 import { Switch } from "@/settings"
 import { readPrefs, setPref, usePrefs } from "@/prefs"
-import { CURRENT, DATA, OPEN, P, STATUS, at, fedBy, neededBy, num, phaseById, phaseOf, statusAt, stepById, steps, versionsOf, sentMap, type Phase, type Snap, type Status, type Step } from "@/data"
+import { CURRENT, DATA, OPEN, P, STATUS, at, fedBy, neededBy, num, phaseById, phaseOf, statusAt, stepById, steps, versionsOf, sentMap, server, type Phase, type Snap, type Status, type Step } from "@/data"
 
 const scopeSteps = (scope: string) => (!scope ? steps : stepById.has(scope) ? [stepById.get(scope)!] : phaseById.get(scope)!.items)
 const scopeName = (scope: string) => {
@@ -313,11 +313,12 @@ function Doc({ scope, v, base, first }: { scope: string; v: Snap; base: Snap | n
   )
 }
 
-function downloadHtml(name: string) {
+async function downloadHtml(name: string) {
+  // The map as it is now, as the server gives it for someone else: without its past, the code's address or other maps.
+  const map = { ...(server ? await (await fetch("/data?others")).json() : sentMap()), guest: undefined }
   const page = document.documentElement.cloneNode(true) as HTMLElement
-  // The map as it is now, not as it was when the page opened.
   const data = [...page.querySelectorAll("script")].find((s) => s.textContent!.startsWith("window.DATA = "))!
-  data.textContent = `window.DATA = ${JSON.stringify({ ...sentMap(), guest: undefined }).replace(/</g, "\\u003c")}`
+  data.textContent = `window.DATA = ${JSON.stringify(map).replace(/</g, "\\u003c")}`
   page.classList.remove("dark")
   page.querySelector("link[rel=manifest]")?.remove()
   for (const script of page.querySelectorAll("script")) script.setAttribute("nonce", script.nonce ?? "") // the browser hides it

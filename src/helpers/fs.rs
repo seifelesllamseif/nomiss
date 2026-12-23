@@ -2,8 +2,24 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
+/// Larger than any file nomiss has a use for.
+const MOST: u64 = 16 << 20;
+
+/// What a file holds, when it is one, and of a size. A cloned repository can have, under any name nomiss reads, a link
+/// to a device that never ends, or a file larger than memory: neither is opened.
+fn bytes(path: &Path) -> io::Result<Vec<u8>> {
+    let about = fs::metadata(path)?;
+    if about.is_file() && about.len() <= MOST { fs::read(path) } else { Err(io::Error::other("not a file nomiss reads: no file at all, or over 16 MB")) }
+}
+
+/// For showing: what cannot be read is empty.
 pub fn read(path: &Path) -> String {
-    fs::read(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).unwrap_or_default()
+    bytes(path).map(|bytes| String::from_utf8_lossy(&bytes).into_owned()).unwrap_or_default()
+}
+
+/// For changing: what cannot be read whole and as text is an error, so that nothing is written over it.
+pub fn whole(path: &Path) -> io::Result<String> {
+    String::from_utf8(bytes(path)?).map_err(io::Error::other)
 }
 
 pub fn names(dir: &Path) -> Vec<String> {

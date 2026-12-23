@@ -223,7 +223,8 @@ const reload = () => {
 }
 
 export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "skill" | "scope" | "who" | "undo" | "redo" | "key" | "run" | "reply" | "halt" | "invite" | "uninvite" | "face" | "stop" | "update", body: Record<string, unknown>) {
-  const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+  // The key says this is the person's own page: who may write, and taking a change back, need it too.
+  const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: key(), ...body }) })
   const said = await r.text()
   if (!r.ok) throw new Error(said)
   if (!["key", "run", "reply", "halt", "stop", "update"].includes(what)) await load()

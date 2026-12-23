@@ -1,6 +1,7 @@
 use super::{Blueprint, Steps, load_phases, load_steps};
 use crate::helpers::fs::stays_in;
 use crate::helpers::git;
+use crate::helpers::text::is_unseen;
 use crate::model::Document;
 use crate::model::value::leading_int;
 use std::collections::BTreeMap;
@@ -87,9 +88,18 @@ impl Project {
     pub fn theirs(&self) -> BTreeMap<String, String> {
         let who = self.who();
         if who.is_empty() { return BTreeMap::new() }
-        let me = git::output(&self.dir, &["config", "user.name"]).unwrap_or_default().trim().to_lowercase();
-        let is_me = |name: &str| { let name = name.to_lowercase(); name == me || !name.contains(' ') && me.split(' ').next() == Some(&name) || !me.contains(' ') && name.split(' ').next() == Some(&me) };
+        let is_me = self.is_me();
         who.into_iter().filter(|(_, name)| !is_me(name)).collect()
+    }
+
+    fn is_me(&self) -> impl Fn(&str) -> bool {
+        let me = git::output(&self.dir, &["config", "user.name"]).unwrap_or_default().trim().to_lowercase();
+        move |name| { let name = name.to_lowercase(); name == me || !name.contains(' ') && me.split(' ').next() == Some(&name) || !me.contains(' ') && name.split(' ').next() == Some(&me) }
+    }
+
+    /// Whether this name is someone's already: a phase is theirs, or it reads as the person at this clone.
+    pub fn knows(&self, name: &str) -> bool {
+        self.is_me()(name) || self.who().iter().any(|(_, who)| who.to_lowercase() == name.to_lowercase())
     }
 
     pub fn is_skipped(&self, phase: &str) -> bool {
@@ -97,9 +107,9 @@ impl Project {
     }
 }
 
-/// A name that reads back from a list in MAP.md as it was written.
+/// A name that reads back from a list in MAP.md as it was written, and that nothing unseen makes look like another.
 pub fn is_person(name: &str) -> bool {
-    !name.is_empty() && name.chars().count() <= 40 && !name.starts_with('\'') && !name.contains(|c: char| c.is_control() || "[]{}\",#<>\\".contains(c))
+    !name.is_empty() && name.chars().count() <= 40 && !name.starts_with('\'') && !name.contains(|c: char| is_unseen(c) || c != ' ' && c.is_whitespace() || "[]{}\",#<>\\".contains(c))
 }
 
 /// Strangers, a client and a crowd are users too; a step names only `users`.

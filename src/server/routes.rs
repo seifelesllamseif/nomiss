@@ -49,6 +49,10 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
             None => respond(&mut stream, 200, Some("application/json"), &data(project).to_string()),
         };
     }
+    // And as the page puts it into a copy to send to someone.
+    if request.url == "/data?others" {
+        return respond(&mut stream, 200, Some("application/json"), &crate::page::for_others(&Blueprint::installed(), Some(&Project::load(project))).to_string());
+    }
     if request.url == "/history" {
         return respond(&mut stream, 200, Some("application/json"), &json!(log::all(project)).to_string());
     }
@@ -125,6 +129,12 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
     if kind == "stop" {
         return stop(stream);
     }
+    let json = serde_json::from_slice::<Value>(&body).map_err(|e| e.to_string());
+    // Who is let in and what they may write, taking a change back, and a new nomiss: any program on this computer can ask,
+    // and only the person's own page has the key.
+    if ["invite", "uninvite", "who", "undo", "redo", "update"].contains(&kind) && !json.as_ref().is_ok_and(run::has_key) {
+        return respond(&mut stream, 400, Some("text/plain"), OLD_LINK);
+    }
     if kind == "update" {
         return super::update::run(stream);
     }
@@ -132,14 +142,13 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
         return respond(&mut stream, 409, Some("text/plain"), &why);
     }
     let target = Target { map: project.join("map"), blueprint: assets::home().join("blueprint") };
-    let json = serde_json::from_slice::<Value>(&body).map_err(|e| e.to_string());
     if kind == "fit" {
         let blueprint = Blueprint::installed();
         let fit = json.and_then(|json| Answers::parse(&json, &blueprint, &target.map)).ok().and_then(|answers| answers.fitting(&blueprint, project));
         return respond(&mut stream, if fit.is_some() { 200 } else { 400 }, Some("application/json"), &json!(fit).to_string());
     }
     if kind == "invite" {
-        return match json.and_then(|json| if run::has_key(&json) { share::invite(project, &json) } else { Err(OLD_LINK.into()) }) {
+        return match json.and_then(|json| share::invite(project, &json)) {
             Ok(link) => respond(&mut stream, 200, Some("text/plain"), &link),
             Err(why) => respond(&mut stream, 400, Some("text/plain"), &why),
         };

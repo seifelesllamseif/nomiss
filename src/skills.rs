@@ -2,7 +2,7 @@
 //! what says that an agent opened one and what it did for the work.
 use crate::activity::{self, Did, State};
 use crate::helpers::clock::now_ms;
-use crate::helpers::fs::{files, own_temp, read, stays_in, write_in};
+use crate::helpers::fs::{files, own_temp, read, stays_in, whole, write_in};
 use crate::helpers::git;
 use crate::helpers::path::user_home;
 use crate::log;
@@ -101,7 +101,8 @@ impl Skill {
     }
 }
 
-/// The folder of a skill on this computer: the person's own first, since a project can be a stranger's.
+/// The folder of a skill on this computer: the person's own first and the copy nomiss fetched next, since a project can be
+/// a stranger's. The project's own counts only when it lies in the project: a link there can lead to any file of yours.
 fn find(dir: &Path, name: &str) -> Option<PathBuf> {
     if !re!(r"^[\w-]+$").is_match(name) { return None }
     let home = user_home();
@@ -111,7 +112,8 @@ fn find(dir: &Path, name: &str) -> Option<PathBuf> {
     };
     let kept = |root: &Path| [".agents", ".claude", ".codex", ".gemini", ".opencode", ".config/opencode"].map(|agent| root.join(agent)).to_vec();
     let fetched = all(&Blueprint::installed()).into_iter().filter(|skill| skill.name == name).flat_map(|skill| skill.copies());
-    [kept(&home), plugins(), kept(dir)].concat().into_iter().map(|root| root.join("skills").join(name)).chain(fetched).find(|folder| folder.join("SKILL.md").is_file())
+    let named = |roots: Vec<PathBuf>| roots.into_iter().map(|root| root.join("skills").join(name));
+    named([kept(&home), plugins()].concat()).chain(fetched).chain(named(kept(dir)).filter(|folder| stays_in(dir, &folder.join("SKILL.md")))).find(|folder| folder.join("SKILL.md").is_file())
 }
 
 fn known(name: &str) -> Result<Skill, String> {
@@ -200,7 +202,7 @@ fn used(dir: &Path, name: &str, file: Option<&str>, agent: &str, asked: &Asked) 
     }
     if let Some(on) = asked.turn {
         let map = dir.join("map/MAP.md");
-        let text = fs::read_to_string(&map).map_err(|error| format!("map/MAP.md: {error}"))?;
+        let text = whole(&map).map_err(|error| format!("map/MAP.md: {error}"))?;
         write_in(dir, &map, turned(&text, name, on)?).map_err(|error| error.to_string())?;
         out += &format!("{name} is {} for every agent in this project; map/MAP.md has it\n", if on { "on" } else { "off" });
     }

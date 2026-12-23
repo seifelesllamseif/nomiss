@@ -4,6 +4,12 @@ pub fn collapse(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// A character the page shows nothing of, or that turns the text around it, while an agent reads it all the same. The
+/// two that join letters stay: Persian and a family of emoji are written with them.
+pub fn is_unseen(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{ad}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{180e}' | '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{3164}' | '\u{feff}' | '\u{ffa0}' | '\u{e0000}'..='\u{e0fff}')
+}
+
 /// The runs of letters, digits and marks of any script in a text, with `_` and the characters in `also`: its words, or
 /// its file names.
 pub fn runs<'a>(text: &'a str, also: &'a str) -> impl Iterator<Item = &'a str> {

@@ -19,6 +19,9 @@ It only knows that nothing in the repository shows a thing: a backup your host m
 not in there. A trace is not proof either, so what is missing from the list may still be
 broken. An agent looks deeper: with the plugin, ask it "what did we forget?".
 
+In a repository someone else wrote, `npx --registry=https://registry.npmjs.org nomiss forgot`
+takes nomiss from npm itself, whatever that repository's own settings name.
+
 In Claude Code:
 
 ```text
@@ -71,7 +74,7 @@ nomiss scan       # what the code shows, and which steps fit the project
 nomiss check      # what is missed, stale or missing evidence
 nomiss prove      # the test commands behind the done steps; --run runs them again
 nomiss check --release   # before a release: fails while a step that hurts when skipped is open
-nomiss view       # the map once, as a static page in the temp folder; prints its path
+nomiss view       # the map as it is now, as one page in the temp folder to send to someone; prints its path
 nomiss working "let buyers cancel an order" --as main   # what the map says about a task; --done when finished
 nomiss review     # the steps that wait for a second look, for an agent that did not do the work
 nomiss skill      # what your agent follows, for one that has not loaded the skill
@@ -232,7 +235,8 @@ second `serve` for a map already open gives that link and exits. Choose another 
 button at the top right of the page, or Ctrl-C; the page says so, and goes on once
 you run it there again. The page answers only on your
 computer, unless you share it, and has no login, so on one with several accounts the others can open it
-while it runs. Starting an agent and answering it takes the whole link `serve`
+while it runs. Starting an agent and answering it, sharing the map, assigning a phase, taking a
+change back and updating nomiss take the whole link `serve`
 prints, which ends in a key only your account can read, a new one each time it runs.
 
 The page also shows who is working. Each agent runs `nomiss working "<its
@@ -324,13 +328,15 @@ computer and install nothing.
 - **Phases**: on those you tick they can also tick tasks, write notes and add steps.
 
 For more people at once, switch on **Anyone with the link** and
-press **Copy link**. Whoever opens it says a name and can view; give them phases from the
+press **Copy link**. Whoever opens it says a name, one nobody on the map has, and can view; give them phases from the
 list. Switch it off, and those who came that way are out. Guests press their own picture
 to choose another.
 
 You see who is here and what they have open. Take a phase back, or **Remove** someone,
 and it works at once. Guests never reach your agents, settings, files, older versions or
-linked maps. Every link ends when you stop `nomiss serve`.
+linked maps: they are sent the map as it is now, and which step an agent is on, not what you
+asked it. A note of theirs starts with their name and `, a guest:`, and your agent takes it as
+theirs, never as your answer. Every link ends when you stop `nomiss serve`.
 
 The link goes through a free tunnel to your computer, opened only when you invite. With
 `cloudflared` installed it is Cloudflare's: about twenty seconds for the first link, and it
@@ -361,7 +367,7 @@ such as "More than one person builds it", with the steps that wait for it.
 Turning one on writes the word into `map/MAP.md`, and its steps join the map.
 
 `⌘Z` takes back what you last did on the page, such as skipping a phase, and `⇧⌘Z`
-does it again, for as long as this `nomiss serve` runs. A file changed since by
+does it again, for the last fifty changes and as long as this `nomiss serve` runs. A file changed since by
 you or an agent stays as it is.
 
 The version at the bottom of the sidebar checks for a new release and says so

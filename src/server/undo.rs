@@ -3,7 +3,7 @@
 use super::actions::Action;
 use super::watch::mark_own_write;
 use crate::helpers::clock::now_ms;
-use crate::helpers::fs::write_in;
+use crate::helpers::fs::{whole, write_in};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -23,10 +23,13 @@ struct Edits {
     undone: Vec<Edit>,
 }
 
+/// As many changes as can be taken back.
+const KEPT: usize = 50;
+
 static EDITS: Mutex<Edits> = Mutex::new(Edits { done: vec![], undone: vec![] });
 
 fn held(file: &Path) -> io::Result<Option<String>> {
-    match fs::read_to_string(file) {
+    match whole(file) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         text => text.map(Some),
     }
@@ -42,6 +45,8 @@ pub fn apply(action: Action, map: &Path, by: Option<&str>) -> Result<(), String>
         log(map, json!({ "what": what, "step": at, "at": now_ms(), "by": by }));
         edits.done.push(Edit { what, at, file, before, after });
         edits.undone.clear();
+        // Each holds its file twice, and a guest can change one as often as they like.
+        if edits.done.len() > KEPT { edits.done.remove(0); }
     }
     Ok(())
 }

@@ -180,3 +180,61 @@ fn a_proof_runs_again_only_when_asked_and_says_which_step_it_no_longer_holds_for
     let (code, said) = nomiss(&["prove", "--run"]);
     assert!(code == Some(1) && dir.join("ran").exists() && said.contains("two tests failed") && said.ends_with("  sh ill.sh: 08-implementation/auth\n"), "{said}");
 }
+
+
+/// `nomiss view` writes a file to send to someone: the map as it is, not what it said before, where the code is or
+/// what other maps decided.
+#[test]
+fn the_page_view_writes_has_the_map_as_it_is_now_and_nothing_of_its_past() {
+    let step = |more: &str| fm("status: in-progress", &format!("\n## Decision\n\nA short one.\n\n## Notes\n\n- canary-kept\n{more}"));
+    let root = tree(&[("shop/map/MAP.md", &fm("stage: 3\nproduct: ../product", "\n# shop\n")), ("shop/map/03-product-definition/scope-boundaries.md", &step("- canary-removed\n")),
+        ("product/map/MAP.md", &fm("stage: 3", "\n# product\n")), ("product/map/03-product-definition/scope-boundaries.md", &fm("status: done", "\n## Decision\n\ncanary-linked.\n"))]);
+    let dir = root.join("shop");
+    let git = |args: &[&str]| assert!(std::process::Command::new("git").arg("-C").arg(&dir).args(["-c", "user.name=Lab Owner", "-c", "user.email=a@example.com"]).args(args).output().unwrap().status.success());
+    for args in [&["init", "-q"][..], &["remote", "add", "origin", "git@github.com:secretcorp/stealth-shop.git"], &["add", "-A"], &["commit", "-qm", "first"]] { git(args) }
+    let made = String::from_utf8(std::process::Command::new("git").arg("-C").arg(&dir).args(["rev-parse", "--short", "HEAD"]).output().unwrap().stdout).unwrap();
+    std::fs::write(dir.join("map/03-product-definition/scope-boundaries.md"), step(&format!("\n## Evidence\n\n- {made}"))).unwrap();
+    git(&["commit", "-qam", "canary-subject"]);
+    let temp = tree(&[]);
+    let nomiss = |command: &str| String::from_utf8(std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).arg(command).arg(&dir).env("TMPDIR", &temp).env("TMP", &temp).env("TEMP", &temp).output().unwrap().stdout).unwrap();
+    // What the live page reads has all of it.
+    let data = nomiss("data");
+    for whole in ["canary-kept", "canary-removed", "canary-subject", "canary-linked", "secretcorp/stealth-shop/commit/", "../product"] {
+        assert!(data.contains(whole), "{whole}");
+    }
+    let page = std::fs::read_to_string(nomiss("view").trim()).unwrap();
+    assert!(page.contains("canary-kept"));
+    for past in ["canary-removed", "canary-subject", "canary-linked", "secretcorp", "Lab Owner", "../product"] {
+        assert!(!page.contains(past), "{past}");
+    }
+}
+
+
+/// A cloned repository can hold, in place of a file nomiss reads, a link to something that never ends. A pipe nobody
+/// writes to stands in for it: a reader that opens it waits for ever, and takes no memory.
+#[cfg(unix)]
+#[test]
+fn a_link_to_what_never_ends_is_not_read() {
+    use std::time::{Duration, Instant};
+    let home = tree(&[]);
+    for linked in ["package.json", "AGENTS.md", "map/MAP.md", "map/01-idea/problem.md", ".git-blame-ignore-revs"] {
+        let dir = tree(&[("map/MAP.md", &fm("stage: 1\ntypes: [web]\nfeatures: []", "\n# demo\n")), ("map/01-idea/problem.md", &fm("status: done", "\n## Decision\n\nA short one.\n")), ("package.json", "{}"), ("AGENTS.md", "")]);
+        let git = |args: &[&str]| assert!(std::process::Command::new("git").arg("-C").arg(&dir).args(["-c", "user.name=a", "-c", "user.email=a@example.com"]).args(args).output().unwrap().status.success());
+        for args in [&["init", "-q"][..], &["add", "-A"], &["commit", "-qm", "x"]] { git(args) }
+        let _ = std::fs::remove_file(dir.join(linked));
+        assert!(std::process::Command::new("mkfifo").arg(dir.join("pipe")).status().unwrap().success());
+        std::os::unix::fs::symlink(dir.join("pipe"), dir.join(linked)).unwrap();
+        for command in ["scan", "forgot", "check", "data", "view", "init"] {
+            let mut run = std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).arg(command).arg(&dir).env("HOME", &home).env("TMPDIR", &home)
+                .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
+            let since = Instant::now();
+            while run.try_wait().unwrap().is_none() {
+                if since.elapsed() > Duration::from_secs(60) { // for ever, on a slow computer too
+                    run.kill().unwrap();
+                    panic!("nomiss {command} read the link at {linked}");
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+    }
+}
