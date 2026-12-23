@@ -196,7 +196,7 @@ pub fn forgotten(dir: &Path) -> Option<Vec<Forgotten>> {
     let at_path = |pattern: &str, files: &str| Regex::new(pattern).ok().and_then(|r| files.lines().find(|file| r.is_match(&file.to_ascii_lowercase())).map(String::from));
     // What is asked of this project and no path answers, each with the words that would.
     let mut open: Vec<(Forgotten, Vec<&str>)> = Vec::new();
-    'block: for block in include_str!("forgotten.txt").split("\n\n") {
+    'block: for block in re!(r"\r?\n\r?\n").split(include_str!("forgotten.txt")) {
         let mut lines = block.lines();
         let Some(mut head) = lines.next().and_then(|line| line.strip_prefix('[')?.strip_suffix(']')).map(|head| head.split(' ')) else { continue };
         let step = head.next().unwrap_or_default();
