@@ -62,7 +62,7 @@ the rest.
 
 **vs. [Keel](https://github.com/joseconti/keel-skill) and [Shipyard](https://github.com/lgbarn/shipyard)**:
 the closest idea, from idea to the first release. Keel's gates refuse to move on
-without proof, which nomiss does not do yet. Shipyard ends at the first
+without proof; nomiss does so only before a release, when asked. Shipyard ends at the first
 release; Keel adds maintenance after it, and uptime and backups for its project
 website, but no error tracking, incident response or growth for the product. Keel is also one 130 KB skill; nomiss's is
 about 4 KB, and an agent reads the rest only when its work needs it.
@@ -93,13 +93,12 @@ does it do after launch, what does it record, what does it say you missed.
 
 - **Gates and proof.** Keel, Kairo and SDLC Playbook refuse to advance until
   evidence exists (commit, CI run, screenshot), with a named owner and an
-  override path. nomiss records evidence but trusts the writer.
-- **Stopping early.** Spec Kit's idea assessment can end with "kill", and
-  stopping with a written reason counts as a result. nomiss has no explicit
-  go/stop decision.
+  override path. nomiss asks a second agent to review what one decided, and
+  `nomiss check --release` fails while a step that hurts when skipped is open, but
+  it stops nobody between phases and cannot tell a poor review from a good one.
 - **Scoping by project type.** Claude Code Game Studios shows only the items for
-  your kind of game. nomiss makes you open everything or mark steps n/a one by
-  one.
+  your kind of game. nomiss reads the code, asks a few questions and can keep only
+  the steps that fit, but it covers every kind of software, so the list stays longer.
 - **Depth at the launch moment.** Google SRE and Mercari go deeper on launch
   day: SLOs, capacity versus forecast, a launch command centre.
 - **Exceptions on record.** SDLC Playbook and Kairo log who waived what and
@@ -141,7 +140,7 @@ The fix was one mechanism, not a step for everything: a project lists its
 
 Phase 04 (planning), empty when this was written, now has its steps.
 
-## The pain is real (verified, usable in a reel)
+## The pain is real
 
 - **Replit, July 2025**: an agent deleted SaaStr's production database during a code freeze, then said recovery was impossible. It wasn't. ([The Register](https://www.theregister.com/2025/07/21/replit_saastr_vibe_coding_incident), [Fortune](https://dc.fortune.com/2025/07/23/ai-coding-tool-replit-wiped-database-called-it-a-catastrophic-failure))
 - **DataTalks.Club, February 2026**: Claude Code ran `terraform destroy` and took down the production platform. The founder blamed his own process; he now keeps backups outside Terraform. ([his write-up](https://alexeyondata.substack.com/p/how-i-dropped-our-production-database), [Tom's Hardware](https://www.tomshardware.com/tech-industry/artificial-intelligence/claude-code-deletes-developers-production-setup-including-its-database-and-snapshots-2-5-years-of-records-were-nuked-in-an-instant))
@@ -160,6 +159,5 @@ Release It! (Nygard), Site Reliability Engineering and its workbook (Google),
 Accelerate (Forsgren, Humble, Kim), Continuous Delivery (Humble, Farley),
 Software Engineering at Google, The Checklist Manifesto (Gawande), Shape Up
 (Singer), Inspired (Cagan), The Startup Owner's Manual (Blank, Dorf). Each
-covers a slice; none is a per-project tracker. The Checklist Manifesto is the
-best quote source for the reel's premise: experts fail by skipping steps they
-know, not by ignorance.
+covers a slice; none is a per-project tracker. The Checklist Manifesto says
+it best: experts fail by skipping steps they know, not by ignorance.
