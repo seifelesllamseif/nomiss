@@ -568,6 +568,22 @@ than half of a small model's, had a mistake a reviewer could point to, mostly a
 list that read as complete and was not. Telling the writer to look harder
 changed little; a reviewer told to prove each Decision wrong caught most.
 
+And how good is the reviewer? Three small apps got a map of ten steps each, half of
+them false, and a fresh agent checked them three times:
+
+| | False claims caught, of 45 | True ones refused, of 45 | Left unanswered, of 90 | Cost of one review |
+|---|---|---|---|---|
+| Claude Sonnet, just asked "is it true?" | 45 | 0 | 0 | $0.09 |
+| Claude Sonnet, `nomiss review` | 45 | 0 | 0 | $0.32 |
+| Claude Haiku, just asked | 45 | 0 | 0 | $0.01 |
+| Claude Haiku, `nomiss review` | 31 | 0 | 22 | $0.03 |
+
+For the Decision alone, a plain question does as well for less. `nomiss review` costs
+more because it also proves every **Done when** line, and a small model did not always
+finish that: give the review to a mid-size one. We wrote the claims, and reworded three
+true ones after a trial in which the reviewer had read them more strictly than we did.
+Again in [`tests/holes/`](../tests/holes/): `tests/holes/review.py`.
+
 ## What it costs your agent
 
 An agent pays for every word it reads, and again, at about a tenth of the price,

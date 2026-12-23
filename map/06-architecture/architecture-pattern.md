@@ -59,3 +59,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds: Move and Hand became the Settings choice with icons; nothing else changed.
 - Still holds: the bend at the glass rim is drawn in the browser from the panel's own size; nothing is read or sent for it.
 - Still holds: a guest's note is marked with their name after its day; the parts are the same.
+- Still holds: CONTRIBUTING.md gained how a push reaches main (07-foundations/branching).

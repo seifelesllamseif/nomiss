@@ -26,3 +26,4 @@ One thing is done by hand: ticking the release for the GitHub Marketplace, since
 - Still holds: the pipeline is the same; the program's size limit in CI's checks is 2.1 MB now.
 - The size limit went from 2.1 to 2.3 MB: the skills an agent picks and judges by itself took the Windows program to 2.16, and inviting people comes next.
 - Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.
+- Still holds: CONTRIBUTING.md gained how a push reaches main (07-foundations/branching).

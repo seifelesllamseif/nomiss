@@ -24,7 +24,7 @@ src/
   helpers/    files, git, paths, text
   activity.rs what agents say they are on, kept in the temp folder, never in git
   assets.rs   the files built into the binary, unpacked to ~/.nomiss with a record
-tests/        one file per area; tests/agent/ runs a real agent on the skill, tests/holes/ counts what one finds with and without nomiss
+tests/        one file per area; tests/agent/ runs a real agent on the skill, tests/holes/ counts what one finds with and without nomiss, and what a reviewer catches
 catalog/      tools and services to consider, one file per step
 packaging/    what a release uses: build.sh for the program people download, the installers, npm launcher and Homebrew formula
 ui/           the page (React), built into ui/dist/view.html
@@ -60,10 +60,7 @@ moves to it by itself once every check is green. Once in each clone:
 git config remote.origin.push refs/heads/main:refs/heads/next
 ```
 
-`git push` then does it. When CI fails, push the fix the same way. GitHub does
-not let a
-workflow move `main` to a commit that changes a workflow: once CI is green, do
-that one by hand with `git push origin HEAD:refs/heads/main`.
+`git push` then does it. When CI fails, push the fix the same way.
 
 ## Release
 

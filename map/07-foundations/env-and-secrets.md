@@ -41,3 +41,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - tests/holes/apps/notes/.env is made up, one of the planted holes: nothing in it opens anything.
 - Still holds: no new secret. More of the page's writes ask for the same key, and the changelog is read from nomiss's packed files.
 - `me` on the page is the name in git's own settings, no variable; the variables are the same.
+- Still holds: the docs gained what a reviewer catches, measured.

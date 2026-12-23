@@ -55,3 +55,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds: notes, Glass and dictation changed inside the files they had; no file was added.
 - Still holds: the bend at the glass rim is one new file, ui/src/glass.ts, beside the others in ui/src.
 - Still holds: Move and Hand became the Settings choice with icons; nothing else changed.
+- Still holds: CONTRIBUTING.md gained how a push reaches main (07-foundations/branching).
