@@ -26,10 +26,15 @@ impl Drop for Server {
 impl Server {
     /// `nomiss serve` on this folder, with these programs first on its PATH.
     fn start(dir: &Path, programs: &Path) -> Server {
+        Server::start_with(dir, programs, |_| {})
+    }
+
+    fn start_with(dir: &Path, programs: &Path, more: impl FnOnce(&mut Command)) -> Server {
         let path = std::env::join_paths([programs.to_path_buf()].into_iter().chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
         // Whichever agent runs these tests is not the one that serves the map.
         let mut serve = Command::new(env!("CARGO_BIN_EXE_nomiss"));
         ["CLAUDECODE", "CODEX_THREAD_ID", "GEMINI_CLI", "OPENCODE"].iter().for_each(|sign| { serve.env_remove(sign); });
+        more(&mut serve);
         let mut program = serve.args(["serve", "--port", "0"]).arg(dir).env("PATH", path).stdout(Stdio::piped()).spawn().unwrap();
         let mut line = String::new();
         BufReader::new(program.stdout.as_mut().unwrap()).read_line(&mut line).unwrap();
@@ -232,7 +237,7 @@ fn an_agent_started_on_the_map_asks_there_and_goes_on_to_the_next_step() {
     assert_eq!(server.post("reply", json!({ "key": server.key, "text": "It is slow" })).0, 204);
     assert_eq!(server.run_that("done")["said"], "<p>The audience is written down.</p>");
     assert_eq!(heard().trim(), "It is slow");
-    assert_eq!(server.post("halt", json!({})).0, 204);
+    assert_eq!(server.post("halt", json!({ "key": server.key })).0, 204);
     assert_eq!(server.get("/activity")["run"], Value::Null);
 }
 
@@ -282,7 +287,7 @@ fn at_work() -> (std::path::PathBuf, Server) {
 #[test]
 fn a_stopped_agent_does_not_go_on() {
     let (went_on, server) = at_work();
-    assert_eq!(server.post("halt", json!({})).0, 204);
+    assert_eq!(server.post("halt", json!({ "key": server.key })).0, 204);
     assert_eq!(server.get("/activity")["agents"][0]["state"], "stopped");
     sleep(Duration::from_millis(5500));
     assert!(!went_on.exists());
@@ -375,6 +380,8 @@ fn a_commit_by_any_address_gets_its_github_picture_and_no_address_leaves() {
     }
     let asked = fs::read_to_string(bin.join("asked")).unwrap();
     assert!(asked.contains("api repos/acme/shop/commits?per_page=100&path=map") && !asked.to_lowercase().contains("example.com"), "{asked}");
+    // A folder's name is no pattern for curl to ask several addresses with.
+    assert!(asked.contains("-gfsSL "), "{asked}");
 }
 
 #[cfg(unix)]
@@ -526,7 +533,11 @@ const AWAY: &str = "quiet-river.free.pinggy.net";
 struct Door {
     server: Server,
     guest: Server,
+    bin: std::path::PathBuf,
 }
+
+#[cfg(unix)]
+fn tunnel_bin(door: &Door) -> &Path { &door.bin }
 
 #[cfg(unix)]
 fn code(reply: &str) -> u16 {
@@ -539,7 +550,7 @@ impl Door {
     fn open(dir: &Path, first: Value) -> (Door, String) {
         let bin = tunnel(&format!("https://{AWAY}"));
         let server = Server::start(dir, &bin);
-        let mut door = Door { guest: Server { program: Command::new("true").spawn().unwrap(), address: String::new(), key: String::new() }, server };
+        let mut door = Door { guest: Server { program: Command::new("true").spawn().unwrap(), address: String::new(), key: String::new() }, server, bin: bin.clone() };
         let word = door.invite(first);
         let asked = fs::read_to_string(bin.join("asked")).unwrap();
         door.guest.address = asked.split(" 0:").nth(1).unwrap().split(' ').next().unwrap().into();
@@ -628,7 +639,7 @@ fn a_guest_is_sent_the_map_as_it_is_and_nothing_else() {
     for program in ["curl", "gh"] { fs::write(bin.join(program), "#!/bin/sh\nexit 22\n").unwrap() }
     for program in ["git", "curl", "gh"] { fs::set_permissions(bin.join(program), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap() }
     let server = Server::start(&dir, &bin);
-    let mut door = Door { guest: Server { program: Command::new("true").spawn().unwrap(), address: String::new(), key: String::new() }, server };
+    let mut door = Door { guest: Server { program: Command::new("true").spawn().unwrap(), address: String::new(), key: String::new() }, server, bin: bin.clone() };
     let word = door.invite(json!({ "name": "Sara", "phases": null }));
     door.guest.address = fs::read_to_string(bin.join("asked")).unwrap().split(" 0:").nth(1).unwrap().split(' ').next().unwrap().into();
     let sara = door.join(&word, "").unwrap();
@@ -786,9 +797,124 @@ fn who_works_on_what_changes_only_with_the_key() {
     assert_eq!(who(&server.key).0, 204);
     let given = map();
     assert!(given.contains("who: [06-architecture Sara]"));
-    for what in if cfg!(unix) { &["undo", "redo", "uninvite", "update"][..] } else { &["undo", "redo", "uninvite"] } {
+    for what in if cfg!(unix) { &["undo", "redo", "uninvite", "halt", "stop", "update"][..] } else { &["undo", "redo", "uninvite", "halt", "stop"] } {
         assert_eq!(server.post(what, json!({ "name": "Sara" })).0, 400, "{what}");
     }
     assert_eq!(map(), given);
     assert_eq!((server.post("undo", json!({ "key": server.key })).0, map()), (204, head));
+}
+
+/// Guests who are in cannot keep each other out: whoever holds the most places gives one up to the next who comes.
+#[cfg(unix)]
+#[test]
+fn a_guest_who_holds_the_door_keeps_no_other_guest_out() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8\nsituation: [users]", "\n# shop\n"))]);
+    let (door, word) = Door::open(&dir, json!({ "name": "Sara", "phases": null }));
+    let (sara, omar) = (door.join(&word, "").unwrap(), door.join(&door.invite(json!({ "name": "Omar", "phases": null })), "").unwrap());
+    // Sara's own cookie on every one of them, and a body that never comes.
+    let slow = format!("POST /api/note HTTP/1.1\r\nHost: {AWAY}\r\nOrigin: https://{AWAY}\r\nContent-Type: application/json\r\n{sara}\r\nContent-Length: 60000\r\n\r\n{{");
+    let held: Vec<TcpStream> = (0..64).map(|_| { let mut stream = TcpStream::connect(&door.guest.address).unwrap(); stream.write_all(slow.as_bytes()).unwrap(); stream }).collect();
+    sleep(Duration::from_millis(400));
+    for _ in 0..3 {
+        let mut stream = TcpStream::connect(&door.guest.address).unwrap();
+        stream.write_all(format!("GET /data HTTP/1.1\r\nHost: {AWAY}\r\n{omar}\r\n\r\n").as_bytes()).unwrap();
+        let mut reply = String::new();
+        let _ = stream.read_to_string(&mut reply);
+        assert_eq!(code(&reply), 200, "{reply:.80}");
+    }
+    drop(held);
+}
+
+/// Someone can be put out while the map cannot be read, a way in says how it was come by, and none is opened from a
+/// folder others can write in.
+#[cfg(unix)]
+#[test]
+fn the_way_in_closes_and_opens_only_as_it_should() {
+    use std::os::unix::fs::MetadataExt;
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8\nsituation: [users]", "\n# shop\n")), ("map/03-product-definition/scope-boundaries.md", STEP)]);
+    let (door, word) = Door::open(&dir, json!({ "name": "Sara", "phases": ["03-product-definition"] }));
+    let sara = door.join(&word, "").unwrap();
+    // ssh is told a name that is nobody's, not the account's.
+    let asked = fs::read_to_string(tunnel_bin(&door).join("asked")).unwrap();
+    assert!(asked.contains("-l nomiss "), "{asked}");
+    // A request that came to the tunnel in the clear is sent to the safe address, and nothing of it is read.
+    let clear = door.guest.reply("POST /join HTTP/1.1", &[&format!("Host: {AWAY}"), &format!("Origin: http://{AWAY}"), "X-Forwarded-Proto: http", "Content-Type: application/json"], &json!({ "token": word }).to_string());
+    assert!(code(&clear) == 301 && clear.contains(&format!("Location: https://{AWAY}/join")) && !clear.contains("Set-Cookie"), "{clear}");
+    // Every answer says what it is and that no other site may load it.
+    for answer in [door.get("/data", &sara), door.server.reply("GET /data HTTP/1.1", &[&format!("Host: {}", door.server.address)], "")] {
+        assert!(answer.contains("X-Content-Type-Options: nosniff\r\n") && answer.contains("Cross-Origin-Resource-Policy: same-origin\r\n"), "{answer:.400}");
+    }
+    // A picture is a small JPEG: the page makes no other, and one of another kind can be small as a file and huge as a picture.
+    let face = |face: String| door.post("face", &sara, json!({ "face": face }));
+    assert_eq!((face(format!("data:image/jpeg;base64,{}", "A".repeat(9000))), face(format!("data:image/png;base64,{}", "A".repeat(900))), face(format!("data:image/jpeg;base64,{}", "A".repeat(30000)))), (204, 400, 400));
+
+    // Two invitations at once for one name: one of the two lists of phases, not both.
+    for round in 0..12 {
+        let lists = [vec!["05-design"], vec!["06-architecture"]];
+        std::thread::scope(|scope| for phases in &lists { let door = &door; scope.spawn(move || door.invite(json!({ "name": "Omar", "phases": phases }))); });
+        let head = fs::read_to_string(dir.join("map/MAP.md")).unwrap();
+        assert!(head.contains("05-design Omar") != head.contains("06-architecture Omar"), "round {round}: {head}");
+    }
+
+    // With the map away nobody new is asked in, but someone can be put out.
+    fs::rename(dir.join("map/MAP.md"), dir.join("MAP.away")).unwrap();
+    assert_eq!(code(&door.get("/activity", &sara)), 200);
+    assert_eq!(door.server.post("uninvite", json!({ "key": door.server.key, "name": "Sara" })).0, 204);
+    assert_eq!(code(&door.get("/activity", &sara)), 403);
+
+    // The tunnel's files go in a folder of the person's own: where that cannot be had, nothing is opened or written.
+    let (temp, cwd) = (tree(&[]), tree(&[]));
+    let uid = fs::metadata("/proc/self").map(|about| format!("-{}", about.uid())).unwrap_or_default();
+    fs::write(temp.join(format!("nomiss-share{uid}")), "").unwrap();
+    let bin = tunnel(&format!("https://{AWAY}"));
+    fs::rename(dir.join("MAP.away"), dir.join("map/MAP.md")).unwrap();
+    let server = Server::start_with(&dir, &bin, |serve| { serve.env("TMPDIR", &temp).current_dir(&cwd); });
+    let refused = server.post("invite", json!({ "key": server.key, "name": "Lina", "phases": null }));
+    assert!(refused.0 == 400 && !cwd.join("none.yml").exists() && !bin.join("asked").exists(), "{refused:?}");
+}
+
+/// A guest who works cannot add steps without end, and nothing they write lands once they are put out.
+#[cfg(unix)]
+#[test]
+fn a_guest_adds_steps_only_up_to_a_number_and_nothing_once_they_are_out() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8\nsituation: [users]", "\n# shop\n")), ("map/03-product-definition/scope-boundaries.md", STEP)]);
+    let (door, word) = Door::open(&dir, json!({ "name": "Sara", "phases": ["03-product-definition"] }));
+    let sara = door.join(&word, "").unwrap();
+    let answers: Vec<u16> = (0..130).map(|n| door.post("step", &sara, json!({ "phase": "03-product-definition", "title": format!("Step number {n}") }))).collect();
+    let made = fs::read_dir(dir.join("map/03-product-definition")).unwrap().count();
+    assert!(answers[0] == 204 && answers[129] == 400 && made <= 100, "{made} files, {answers:?}");
+
+    // A note whose words come after Remove has answered: its cookie was good when it began, and it lands nowhere.
+    let step = dir.join("map/03-product-definition/scope-boundaries.md");
+    let body = json!({ "id": "03-product-definition/scope-boundaries", "note": "late words" }).to_string();
+    let mut slow = TcpStream::connect(&door.guest.address).unwrap();
+    slow.write_all(format!("POST /api/note HTTP/1.1\r\nHost: {AWAY}\r\nOrigin: https://{AWAY}\r\nContent-Type: application/json\r\n{sara}\r\nContent-Length: {}\r\n\r\n", body.len()).as_bytes()).unwrap();
+    sleep(Duration::from_millis(300));
+    assert_eq!(door.server.post("uninvite", json!({ "key": door.server.key, "name": "Sara" })).0, 204);
+    slow.write_all(body.as_bytes()).unwrap();
+    let mut reply = String::new();
+    let _ = slow.read_to_string(&mut reply);
+    assert!(code(&reply) == 400 && !fs::read_to_string(&step).unwrap().contains("late words"), "{reply}");
+
+}
+
+/// Looking for a new release is asked of GitHub once in a while, however often a page asks, and not from inside the
+/// project, whose own git settings would count there.
+#[cfg(unix)]
+#[test]
+fn a_look_for_a_new_release_is_not_repeated_and_not_run_in_the_project() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8", "\n# shop\n"))]);
+    let real = String::from_utf8(Command::new("sh").args(["-c", "command -v git"]).output().unwrap().stdout).unwrap();
+    let bin = tree(&[
+        ("curl", "#!/bin/sh\necho \"$@\" >> \"$(dirname \"$0\")/curl-asked\"\nprintf '# Changelog\\n'\n"),
+        ("git", &format!("#!/bin/sh\ncase \" $* \" in *\" ls-remote \"*) pwd -P >> \"$(dirname \"$0\")/git-at\"; echo 'abc\trefs/tags/v9.9.9'; exit 0;; esac\nexec {} \"$@\"\n", real.trim())),
+    ]);
+    for program in ["curl", "git"] { fs::set_permissions(bin.join(program), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap() }
+    let server = Server::start_with(&dir, &bin, |serve| { serve.current_dir(&dir); });
+    for _ in 0..3 {
+        assert_eq!(server.get("/update?fresh")["latest"], "9.9.9");
+    }
+    assert_eq!(fs::read_to_string(bin.join("curl-asked")).unwrap().lines().count(), 1);
+    let at = fs::read_to_string(bin.join("git-at")).unwrap();
+    assert!(at.lines().count() == 1 && Path::new(at.trim()) != dir.canonicalize().unwrap(), "{at}");
 }

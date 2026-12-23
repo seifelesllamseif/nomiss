@@ -27,7 +27,8 @@ fn changelog() -> String {
 /// The latest release, and the changelog from GitHub so it lists releases newer than this one (the built-in copy offline).
 fn look_up(fresh: bool) -> Found {
     let mut kept = LOOKED_UP.lock().unwrap();
-    if let Some((_, found)) = kept.as_ref().filter(|(at, _)| !fresh && at.elapsed() < KEEP) {
+    // A page that asks to look again now gets that once a minute: any website can have a browser ask, as often as it likes.
+    if let Some((_, found)) = kept.as_ref().filter(|(at, _)| at.elapsed() < if fresh { Duration::from_secs(60) } else { KEEP }) {
         return found.clone();
     }
     // Git waits a minute or more for a network that is not there, so curl finds out first.

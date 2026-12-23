@@ -126,19 +126,22 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
         return respond(&mut stream, 403, None, "");
     }
     let Some(body) = request.body(&mut stream)? else { return Ok(()) };
+    let json = serde_json::from_slice::<Value>(&body).map_err(|e| e.to_string());
+    // Any program on this computer can ask, and only the person's own page has the key. Without it: what changes a step
+    // of the map, which a page left open from an earlier `serve` still does and Undo or git takes back, and what only
+    // works out which steps would fit. All else needs it: agents, who is let in and what they may write, taking a
+    // change back, stopping, a new nomiss.
+    if !["task", "note", "skip", "phase", "step", "situation", "skill", "scope", "fit"].contains(&kind) && !json.as_ref().is_ok_and(run::has_key) {
+        return respond(&mut stream, 400, Some("text/plain"), OLD_LINK);
+    }
     if kind == "stop" {
         return stop(stream);
-    }
-    let json = serde_json::from_slice::<Value>(&body).map_err(|e| e.to_string());
-    // Who is let in and what they may write, taking a change back, and a new nomiss: any program on this computer can ask,
-    // and only the person's own page has the key.
-    if ["invite", "uninvite", "who", "undo", "redo", "update"].contains(&kind) && !json.as_ref().is_ok_and(run::has_key) {
-        return respond(&mut stream, 400, Some("text/plain"), OLD_LINK);
     }
     if kind == "update" {
         return super::update::run(stream);
     }
-    if let Some((_, why)) = gone(project) {
+    // Someone can be put out whatever state the map is in.
+    if kind != "uninvite" && let Some((_, why)) = gone(project) {
         return respond(&mut stream, 409, Some("text/plain"), &why);
     }
     let target = Target { map: project.join("map"), blueprint: assets::home().join("blueprint") };
@@ -167,15 +170,12 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
 
 const OLD_LINK: &str = "This link is an old one and cannot do that. Run nomiss serve in the project again and open the link it prints.";
 
-/// Starts an agent, answers it or stops it. The first two make a program act for the person, so they need the key, which
-/// the page asks about before it asks the person anything.
+/// Starts an agent, answers it or stops it: a program that acts for the person. The page asks whether its key is good
+/// before it asks the person anything.
 fn command(kind: &str, body: &Value, project: &Path, clients: &Clients) -> Result<(), String> {
     if kind == "halt" {
         run::halt(project, clients);
         return Ok(());
-    }
-    if !run::has_key(body) {
-        return Err(OLD_LINK.into());
     }
     if kind == "key" {
         return Ok(());

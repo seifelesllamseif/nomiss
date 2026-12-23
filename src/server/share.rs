@@ -8,7 +8,7 @@ use super::routes::{gone, live};
 use super::{undo, watch};
 use crate::assets;
 use crate::helpers::clock::now_ms;
-use crate::helpers::fs::own_temp;
+use crate::helpers::fs::{names, own_temp};
 use crate::page::{for_others, render};
 use crate::store::{Blueprint, Project, phase_of, project::is_person};
 use serde_json::{Value, json};
@@ -50,15 +50,18 @@ static GUESTS: Mutex<Vec<Guest>> = Mutex::new(vec![]);
 static ANYONE: Mutex<Option<String>> = Mutex::new(None);
 static TUNNEL: Mutex<Option<Tunnel>> = Mutex::new(None);
 static DOOR: OnceLock<u16> = OnceLock::new();
-/// Who is at the door: the how-manieth they are, their connection, and whether they showed a cookie that works.
-static INSIDE: Mutex<Vec<(usize, TcpStream, bool)>> = Mutex::new(vec![]);
+/// Who is at the door: the how-manieth they are, their connection, and whose cookie they showed, if one that works.
+static INSIDE: Mutex<Vec<(usize, TcpStream, Option<String>)>> = Mutex::new(vec![]);
+/// One at a time: who is let in or put out, whose phases are whose, and what a guest writes.
+static ONE: Mutex<()> = Mutex::new(());
 
 /// A page asks every few seconds: with this many at once someone is only holding the door.
 const AT_ONCE: usize = 64;
 /// By the link for anyone: more than this is not a team.
 const MOST: usize = 50;
-/// A step file a guest still adds to.
+/// A step file a guest still adds to, and the files of a phase a guest still adds a step to.
 const FULL: u64 = 256 << 10;
+const STEPS: usize = 100;
 const PATIENCE: Duration = Duration::from_secs(20);
 /// Where that server cannot be asked, this long is enough.
 const NAMED_BY: Duration = Duration::from_secs(40);
@@ -79,7 +82,8 @@ pub fn invite(project: &Path, body: &Value) -> Result<String, String> {
         return Err("Pick at least one phase for them to work on.".into());
     }
     let url = tunnel(project)?;
-    hand_over(project, name, phases.as_deref().unwrap_or_default())?;
+    let _one = ONE.lock().unwrap();
+    hand_over(project, name, phases.as_deref().unwrap_or_default()).inspect_err(|_| shut_if_empty())?;
     let mut guests = GUESTS.lock().unwrap();
     // Whoever came by the link for anyone only said this name: the person asked in gets a link nobody else holds.
     guests.retain(|guest| !guest.walked_in || guest.name != name);
@@ -93,9 +97,10 @@ pub fn invite(project: &Path, body: &Value) -> Result<String, String> {
     Ok(format!("{url}/#i={}", guests[at].token))
 }
 
-/// A picture from GitHub or Gravatar, or a small one somebody chose: every page of this map loads it.
+/// A picture from GitHub or Gravatar, or a small one somebody chose, as the page makes it: every page of this map loads
+/// it, and a file of another kind can be small and still a picture of a size no page can hold.
 fn face(body: &Value) -> Option<String> {
-    let known = re!(r"^(https://avatars\.githubusercontent\.com/[A-Za-z0-9-]{1,39}\?s=64|https://gravatar\.com/avatar/[0-9a-f]{64}\?s=64&d=404|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]{1,60000})$");
+    let known = re!(r"^(https://avatars\.githubusercontent\.com/[A-Za-z0-9-]{1,39}\?s=64|https://gravatar\.com/avatar/[0-9a-f]{64}\?s=64&d=404|data:image/jpeg;base64,[A-Za-z0-9+/=]{1,16000})$");
     body["face"].as_str().filter(|face| known.is_match(face)).map(String::from)
 }
 
@@ -106,22 +111,31 @@ fn secret() -> String {
 /// Their link stops working at once, and their phases are nobody's. The way in closes behind the last one. The link for
 /// anyone takes along those who came by it.
 pub fn remove(project: &Path, body: &Value) -> Result<(), String> {
-    let mut anyone = ANYONE.lock().unwrap();
-    let mut guests = GUESTS.lock().unwrap();
-    if body["anyone"] == true {
-        *anyone = None;
-        guests.retain(|guest| !guest.walked_in);
-        let last = guests.is_empty();
-        drop((guests, anyone));
-        if last { TUNNEL.lock().unwrap().take(); }
-        return Ok(());
+    let _one = ONE.lock().unwrap();
+    let name = {
+        let mut anyone = ANYONE.lock().unwrap();
+        let mut guests = GUESTS.lock().unwrap();
+        if body["anyone"] == true {
+            *anyone = None;
+            guests.retain(|guest| !guest.walked_in);
+            None
+        } else {
+            let at = guests.iter().position(|guest| body["name"] == guest.name.as_str()).ok_or("bad request")?;
+            Some(guests.remove(at).name)
+        }
+    };
+    shut_if_empty();
+    // They are out. A map that cannot be read now keeps their phases until someone gives them away.
+    match name {
+        Some(name) if gone(project).is_none() => hand_over(project, &name, &[]),
+        _ => Ok(()),
     }
-    let at = guests.iter().position(|guest| body["name"] == guest.name.as_str()).ok_or("bad request")?;
-    let name = guests.remove(at).name;
-    let last = guests.is_empty() && anyone.is_none();
-    drop((guests, anyone));
-    if last { TUNNEL.lock().unwrap().take(); }
-    hand_over(project, &name, &[])
+}
+
+/// The way in closes behind the last one.
+fn shut_if_empty() {
+    let empty = ANYONE.lock().unwrap().is_none() && GUESTS.lock().unwrap().is_empty();
+    if empty { TUNNEL.lock().unwrap().take(); }
 }
 
 /// Writes in MAP.md that these phases, and no others, are this person's.
@@ -171,7 +185,7 @@ fn tunnel(project: &Path) -> Result<String, String> {
     if let Some(open) = &*tunnel { return Ok(open.url.clone()) }
     let port = door(project).map_err(|error| format!("Could not open a way in: {error}."))?;
     let mut said = String::new();
-    for (program, args) in ways(port) {
+    for (program, args) in ways(port).map_err(|error| error.to_string())? {
         let Some(file) = find(program) else { continue };
         match dig(&file, &args) {
             Ok(dug) => {
@@ -187,10 +201,11 @@ fn tunnel(project: &Path) -> Result<String, String> {
 
 /// The programs that open one, the best first. Neither needs an account, and neither is given anything of the person's:
 /// no settings, no keys. ssh is on nearly every computer, but its way in closes after an hour.
-fn ways(port: u16) -> [(&'static str, Vec<String>); 2] {
-    let ours = own_temp("nomiss-share").unwrap_or_default();
+fn ways(port: u16) -> io::Result<[(&'static str, Vec<String>); 2]> {
+    // Their files go in a folder of the person's own, or nothing is opened.
+    let ours = own_temp("nomiss-share")?;
     let none = ours.join("none.yml");
-    let _ = fs::write(&none, "");
+    fs::write(&none, "")?;
     let words = |line: &str| line.split(' ').map(String::from).collect::<Vec<_>>();
     let mut cloudflared = words("tunnel --no-autoupdate --config");
     cloudflared.extend([none.display().to_string(), "--url".into(), format!("http://127.0.0.1:{port}")]);
@@ -198,8 +213,9 @@ fn ways(port: u16) -> [(&'static str, Vec<String>); 2] {
     let mut ssh = words(&format!("-T -F {nothing} -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityFile={nothing} -o StrictHostKeyChecking=accept-new -o ExitOnForwardFailure=yes -o ConnectTimeout=15 -o ServerAliveInterval=30"));
     // One argument, with the quotes ssh asks for around a path with a space in it.
     ssh.extend(["-o".into(), format!("UserKnownHostsFile=\"{}\"", ours.join("known_hosts").display())]);
-    ssh.extend(words(&format!("-p 443 -R 0:127.0.0.1:{port} a.pinggy.io")));
-    [("cloudflared", cloudflared), ("ssh", ssh)]
+    // A name that is nobody's: ssh would send the account's.
+    ssh.extend(words(&format!("-p 443 -l nomiss -R 0:127.0.0.1:{port} a.pinggy.io")));
+    Ok([("cloudflared", cloudflared), ("ssh", ssh)])
 }
 
 /// Starts one, and waits until it says its address.
@@ -284,11 +300,12 @@ fn door(project: &Path) -> io::Result<u16> {
             let mut inside = INSIDE.lock().unwrap();
             if inside.len() >= AT_ONCE {
                 // A page sends its request at once, with its cookie. Whoever showed none yet only holds the door: the one
-                // who has done so longest gives way. With none of those, the guests' own pages have every place.
-                let Some(at) = inside.iter().position(|(_, _, known)| !known) else { continue };
+                // who has done so longest gives way. With none of those, the guest with the most places gives up one.
+                let most = |at: &usize| inside.iter().filter(|other| other.2 == inside[*at].2).count();
+                let at = inside.iter().position(|place| place.2.is_none()).or((0..inside.len()).rev().max_by_key(most)).unwrap_or(0);
                 let _ = inside.remove(at).1.shutdown(Shutdown::Both);
             }
-            inside.push((from, held, false));
+            inside.push((from, held, None));
             drop(inside);
             let project = project.clone();
             thread::spawn(move || {
@@ -325,6 +342,10 @@ token ? join() : p.textContent = no
 /// project, no path on this computer.
 fn handle(mut stream: TcpStream, project: &Path, from: usize) -> io::Result<()> {
     let Some(request) = Request::read(&mut stream)? else { return Ok(()) };
+    // The tunnel says how a request came to it. One in the clear is sent to the safe address, and nothing of it is read.
+    if request.header("x-forwarded-proto") == Some("http") {
+        return write!(stream, "HTTP/1.1 301 Moved\r\nLocation: https://{}{}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", request.header("host").unwrap_or(""), request.url);
+    }
     let (path, query) = request.url.split_once('?').unwrap_or((&request.url, ""));
     if request.method == "POST" {
         if !request.is_from_this_page() { return respond(&mut stream, 403, None, "") }
@@ -404,7 +425,7 @@ fn guest(request: &Request, at: Option<Option<&str>>, from: usize) -> Option<(St
     let token = request.header("cookie")?.split(';').find_map(|pair| pair.trim().strip_prefix(COOKIE)?.strip_prefix('='))?;
     let mut guests = GUESTS.lock().unwrap();
     let guest = guests.iter_mut().find(|guest| guest.token == token)?;
-    INSIDE.lock().unwrap().iter_mut().filter(|(other, ..)| *other == from).for_each(|place| place.2 = true);
+    INSIDE.lock().unwrap().iter_mut().filter(|(other, ..)| *other == from).for_each(|place| place.2 = Some(guest.name.clone()));
     if let Some(at) = at {
         guest.seen = now_ms();
         guest.at = at.map(String::from);
@@ -441,7 +462,9 @@ fn data(project: &Path, name: &str, works: bool) -> Value {
 fn change(project: &Path, name: &str, works: bool, path: &str, body: &Value) -> Result<(), String> {
     let kind = path.strip_prefix("/api/").filter(|kind| ["task", "note", "step"].contains(kind)).ok_or("bad request")?;
     let phase = body[if kind == "step" { "phase" } else { "id" }].as_str().map(phase_of).ok_or("bad request")?;
-    if !phases(&Project::load(project), name, works).iter().any(|own| own == phase) {
+    // Whoever was put out while this waited writes nothing more.
+    let _one = ONE.lock().unwrap();
+    if !GUESTS.lock().unwrap().iter().any(|guest| guest.name == name) || !phases(&Project::load(project), name, works).iter().any(|own| own == phase) {
         return Err("This phase is not yours to change.".into());
     }
     if gone(project).is_some() { return Err(GONE.into()) }
@@ -455,9 +478,9 @@ fn change(project: &Path, name: &str, works: bool, path: &str, body: &Value) -> 
     }
     let target = target(project);
     let action = Action::parse(kind, &body, &target)?;
-    // Every page is sent the step whole, and what can be taken back holds it twice.
-    if fs::metadata(action.file(&target.map)).is_ok_and(|file| file.len() > FULL) {
-        return Err("This step is full. Ask whoever sent you the link to make room in it.".into());
+    // Every page is sent every step whole, and what can be taken back holds it twice.
+    if fs::metadata(action.file(&target.map)).is_ok_and(|file| file.len() > FULL) || kind == "step" && names(&target.map.join(phase)).len() >= STEPS {
+        return Err("There is no more room here. Ask whoever sent you the link to make some.".into());
     }
     undo::apply(action, &target.map, Some(name))?;
     // Their page asks for the map at once, and is to find what they wrote in it.

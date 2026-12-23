@@ -95,7 +95,8 @@ pub fn respond(stream: &mut TcpStream, code: u16, content_type: Option<&str>, bo
         409 => "Conflict",
         _ => "Internal Server Error",
     };
-    let typed = content_type.map_or(String::new(), |t| format!("Content-Type: {t}\r\nCache-Control: no-store\r\nContent-Security-Policy: {FRAMED_BY}\r\n"));
+    // It is what it says it is, and no other site loads it as a picture or a script of its own.
+    let typed = content_type.map_or(String::new(), |t| format!("Content-Type: {t}\r\nX-Content-Type-Options: nosniff\r\nCross-Origin-Resource-Policy: same-origin\r\nCache-Control: no-store\r\nContent-Security-Policy: {FRAMED_BY}\r\n"));
     write!(stream, "HTTP/1.1 {code} {reason}\r\n{typed}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
 }
 

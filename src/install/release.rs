@@ -3,11 +3,13 @@ use std::process::{Command, Stdio};
 const TAGS: &str = "https://github.com/seifelesllamseif/nomiss.git";
 
 /// Lists the release tags. People have git turn GitHub's addresses into SSH ones, which would ask for a key to read
-/// public tags: git takes the longest match, so this one keeps the address as it is.
+/// public tags: git takes the longest match, so this one keeps the address as it is. Not run in the project, whose own
+/// git settings would count for it.
 pub fn look_up() -> Command {
     let mut git = Command::new("git");
     git.args(["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=10", "-c", &format!("url.{TAGS}.insteadOf={TAGS}"), "ls-remote", "--tags", "--refs", TAGS])
         .env("GIT_TERMINAL_PROMPT", "0")
+        .current_dir(std::env::temp_dir())
         .stdin(Stdio::null())
         .stderr(Stdio::null());
     git

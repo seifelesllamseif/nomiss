@@ -15,7 +15,8 @@ pub fn look_up(project: &Path) -> bool {
     let path = format!("repos/{repo}/commits?per_page=100&path={}map", folder.trim());
     let url = format!("https://api.github.com/{path}");
     // Without an account first; a private repository answers only to the person's own `gh`.
-    let commits = ask("curl", &["-fsSL", "--compressed", "--connect-timeout", "4", "--max-time", "10", &url]).or_else(|| ask("gh", &["api", &path]));
+    // -g: a folder's name is no pattern for several addresses.
+    let commits = ask("curl", &["-gfsSL", "--compressed", "--connect-timeout", "4", "--max-time", "10", &url]).or_else(|| ask("gh", &["api", &path]));
     let mut logins = LOGINS.lock().unwrap();
     let before = logins.len();
     for commit in commits.iter().filter_map(Value::as_array).flatten() {
