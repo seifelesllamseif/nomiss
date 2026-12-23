@@ -310,4 +310,4 @@
 .drawn [data-m] { transform-box: fill-box; transform-origin: center }
 .drawn :is([data-m="turn"], [data-m="half"], [data-m="back"]) { transform-box: view-box }
 .drawn:not([class*="size-"]) { width: 1.125rem; height: 1.125rem }
-.lucide { stroke-width: 1.75 }
+.lucide { stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter }

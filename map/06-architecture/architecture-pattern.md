@@ -43,3 +43,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds: a step that cannot be read has a status of its own on the page, worked out from what `check` found (src/page/step.rs).
 - Still holds: the page has icons of its own in ui/src/icons.tsx; nothing else moved.
 - Still holds: the page was only made smaller.
+- Still holds: only the drawings of the icons changed.

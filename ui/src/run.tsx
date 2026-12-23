@@ -139,7 +139,7 @@ export function StartButton({ quiet }: { quiet: boolean }) {
   if (!offers.length) return null
   return (
     <Button ref={smooth} id="start" variant={quiet || card || run ? "secondary" : "default"} aria-expanded={isNew ? undefined : !!card} onClick={() => (card ? closeStart() : isNew ? start(offers[0]) : set({ card: "start", note: "" }))} className={look}>
-      <Play className="fill-current" />{isNew ? offers[0].title : "Start an agent"}
+      <Play />{isNew ? offers[0].title : "Start an agent"}
     </Button>
   )
 }
@@ -149,7 +149,7 @@ export function StartHere({ id }: { id: string }) {
   const { run } = useActivity()
   const step = stepById.get(id), offer = step ? forStep(step) : forPhase(id), n = offer.steps!.length
   if (isBusy(run) || (step ? !canStart(step) : !n)) return null
-  return <Button key={n} ref={swaps} onClick={() => start(offer)}><Play className="fill-current" />{n > 1 ? `Start on all ${n} open steps` : "Start an agent"}</Button>
+  return <Button key={n} ref={swaps} onClick={() => start(offer)}><Play />{n > 1 ? `Start on all ${n} open steps` : "Start an agent"}</Button>
 }
 
 /** On a step's card: always on the step that comes next, on the others while the pointer is there. */
@@ -159,7 +159,7 @@ export function StartPill({ step, moved }: { step: Step; moved: () => boolean })
   return (
     <button ref={fades} type="button" data-hit data-next={step === next || undefined} tabIndex={step === next ? 0 : -1} aria-label={`Start an agent on ${step.title}`} onClick={() => !moved() && start(forStep(step))}
       className={cn("absolute -top-2.5 right-2 flex items-center gap-1 rounded-full border bg-card py-1 ps-1.5 pe-2 text-[11px] leading-4 font-medium text-card-foreground opacity-0 shadow-xs outline-none transition-[opacity,color,background-color,border-color] group-hover/step:opacity-100 hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/50 data-next:opacity-100", step === next && "agent-pill")}>
-      <Play aria-hidden className="size-2.5 fill-current" />Start
+      <Play aria-hidden className="size-2.5" />Start
     </button>
   )
 }
@@ -216,7 +216,7 @@ function Finished({ run, at }: { run: Run; at: React.ReactNode }) {
       {writing ? <Field label="Your reply" value={text} onChange={setText} onSend={() => say(text.trim()).catch((e: Error) => setWhy(e.message))} onAway={() => setWriting(false)} /> : (run.talks || then) && (
         <Foot>
           {run.talks && <Button variant="ghost" size="lg" onClick={() => setWriting(true)} className="-ms-1.5 text-muted-foreground">Reply</Button>}
-          {then && <Button size="lg" onClick={() => start(forStep(then))} className="ms-auto h-auto min-h-9 min-w-0 shrink px-3.5 py-1.5 text-start whitespace-normal"><Play className="fill-current" />{failed ? "Try again" : `Next: ${label(then)}`}</Button>}
+          {then && <Button size="lg" onClick={() => start(forStep(then))} className="ms-auto h-auto min-h-9 min-w-0 shrink px-3.5 py-1.5 text-start whitespace-normal"><Play />{failed ? "Try again" : `Next: ${label(then)}`}</Button>}
         </Foot>
       )}
     </Card>
