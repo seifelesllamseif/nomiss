@@ -5,7 +5,8 @@ import { canWrite, num, phaseById, stepById } from "@/data"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tip } from "@/tip"
-import { BrushCleaning, ChevronDown, ChevronUp, CircleCheck, CircleDashed, ListChecks, LoaderCircle, LocateFixed } from "lucide-react"
+import { BrushCleaning, ChevronDown, ChevronUp, CircleCheck, CircleDashed, LoaderCircle } from "lucide-react"
+import { ListChecks, LocateFixed } from "@/icons"
 
 // What agents report with `nomiss working`, and the step files that changed lately, from the live server.
 export type AgentState = "thinking" | "writing" | "asks" | "done" | "idle"

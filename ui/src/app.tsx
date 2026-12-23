@@ -1,7 +1,8 @@
 import type { Tab } from "@/dialogs"
 import { createPortal } from "react-dom"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleAlert, CircleHelp, Copy, Download, FileCode, FileDown, FileText, FoldHorizontal, FolderX, Frame, Hand, History, ImageDown, LayoutDashboard, LayoutGrid, Link, ListChecks, ListFilter, Maximize, Minimize2, Monitor, MousePointer2, PanelLeft, Play, Plus, Power, Redo2, RefreshCw, Route, Search, Settings, SlidersHorizontal, Star, SunMoon, Target, Undo2, UnfoldHorizontal } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderX } from "lucide-react"
+import { CircleAlert, CircleHelp, Copy, Download, FileCode, FileDown, FileText, FoldHorizontal, Frame, Hand, History, ImageDown, LayoutDashboard, LayoutGrid, Link, ListChecks, ListFilter, Maximize, Minimize2, Monitor, MousePointer2, PanelLeft, Play, Plus, Power, Redo2, RefreshCw, Route, Search, Settings, SlidersHorizontal, Star, SunMoon, Target, Undo2, UnfoldHorizontal } from "@/icons"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Palette, type PaletteAction } from "@/palette"
@@ -383,14 +384,17 @@ const HEARD = ["keydown", "keyup", "pointerdown", "mousedown", "touchstart", "cl
 function Cover({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
-    const dialog = ref.current!, hush = (e: Event) => e.stopImmediatePropagation()
+    const dialog = ref.current!, hush = (e: Event) => {
+      e.stopImmediatePropagation()
+      if ((e as KeyboardEvent).key === "Escape") e.preventDefault() // the browser would close it
+    }
     HEARD.forEach((what) => addEventListener(what, hush, true))
     dialog.showModal()
     return () => { dialog.close(); HEARD.forEach((what) => removeEventListener(what, hush, true)) }
   }, [])
   // On its own, as an open dialog hides the page it was opened from.
   return createPortal(
-    <dialog ref={ref} aria-labelledby="cover" onCancel={(e) => e.preventDefault()} onClose={(e) => e.currentTarget.showModal()} className="animate-in fade-in-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-background/90 text-foreground outline-none backdrop-blur-sm">
+    <dialog ref={ref} aria-labelledby="cover" onClose={(e) => e.currentTarget.showModal()} className="animate-in fade-in-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto bg-background/90 text-foreground outline-none backdrop-blur-sm">
       <div className="grid min-h-full place-items-center p-4">
         <div className="flex max-w-xl min-w-0 flex-col items-center gap-2 text-center [&>svg]:size-5 [&>svg]:text-muted-foreground">
           {icon}

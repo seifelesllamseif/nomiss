@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { Bot, Check, CircleAlert, PencilLine, Play, Square } from "lucide-react"
+import { Check, Square } from "lucide-react"
+import { Bot, CircleAlert, PencilLine, Play } from "@/icons"
 import { Button } from "@/components/ui/button"
 import { AgentStar, activity, followAgents, isBusy, nameOf, stepName, useActivity, type Run } from "@/agents"
 import { Ask, Body, Card, Choices, Field, Foot, ROW, Wrong } from "@/ask"

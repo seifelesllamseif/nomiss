@@ -155,7 +155,7 @@ function take(next: Data) {
   readers.forEach((l) => l())
 }
 
-let asked = 0, shown = 0, last = ""
+let asked = 0, shown = 0, last = JSON.stringify(sent)
 /** Takes in the map as it is now. What someone is writing stays: nothing on the page is thrown away. */
 export async function load() {
   const mine = ++asked, r = await fetch("/data").catch(() => null), answer = await r?.text() ?? "", text = r?.ok ? answer : ""

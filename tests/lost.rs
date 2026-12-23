@@ -123,6 +123,7 @@ fn a_deleted_or_emptied_step_is_lost_not_missed() {
     assert!(nomiss(&dir, &["check"]).0.contains(&format!("MAP: git checkout {rev} -- map/MAP.md")));
 }
 
+#[cfg(unix)] // Windows allows no such name
 #[test]
 fn a_name_the_shell_would_run_is_quoted() {
     let (dir, _) = project();

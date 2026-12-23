@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Frame } from "lucide-react"
+import { Frame } from "@/icons"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"

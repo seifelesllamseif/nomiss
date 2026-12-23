@@ -1,4 +1,4 @@
-import { Star } from "lucide-react"
+import { Star } from "@/icons"
 import { StatusIcon } from "@/status"
 import { STATUS, type Status } from "@/data"
 

@@ -305,3 +305,9 @@
 .shimmer { background: linear-gradient(90deg, var(--muted-foreground) 35%, var(--foreground) 50%, var(--muted-foreground) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.2s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .agent-strip, .agent-strip-text, .card-in, .shimmer { animation: none; } .shimmer { color: var(--muted-foreground); background: none; } }
+
+/* Each part of an icon moves about its own middle; what turns, about the icon's. */
+.drawn [data-m] { transform-box: fill-box; transform-origin: center }
+.drawn :is([data-m="turn"], [data-m="half"], [data-m="back"]) { transform-box: view-box }
+.drawn:not([class*="size-"]) { width: 1.125rem; height: 1.125rem }
+.lucide { stroke-width: 1.75 }

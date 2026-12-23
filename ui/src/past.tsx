@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
-import { ChevronDown, GitCommitVertical, UserRound } from "lucide-react"
+import { ChevronDown } from "lucide-react"
+import { GitCommitVertical, UserRound } from "@/icons"
 import { AgentStar, nameOf, useActivity } from "@/agents"
 import { face } from "@/avatar"
 import { Button } from "@/components/ui/button"

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict"
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
-import { existsSync, appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, join, resolve } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -191,14 +191,27 @@ async function writing() {
   await button(page, "Discard").click()
 
   await dictate()
-  renameSync(step, step + ".away")
+  await page.route("**/api/note", (request) => request.fulfill({ status: 500, body: "the disk is full" }))
   await button(page, "Add note").click()
-  await page.getByText("Not saved: not in the map").waitFor()
+  await page.getByText("Not saved: the disk is full").waitFor()
   await page.getByLabel("Your note").fill("Ask about refunds and returns")
-  renameSync(step + ".away", step)
+  await page.unroute("**/api/note")
   await button(page, "Save note").click()
   await page.getByRole("dialog").getByText("Ask about refunds and returns").first().waitFor()
   assert.match(readFileSync(step, "utf8"), /Ask about refunds and returns/)
+  // A step nobody opened yet takes one too, and is still to decide.
+  await page.keyboard.press("Escape")
+  await page.locator("[id='n:08-implementation/error-handling']").focus()
+  await page.keyboard.press("Enter")
+  await dictate()
+  await button(page, "Add note").click()
+  await page.getByText("Note added").waitFor()
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click()
+  await page.getByRole("dialog").getByText("Not decided yet").waitFor()
+  assert.equal(readFileSync(join(dir, "map/08-implementation/error-handling.md"), "utf8"), "---\nstatus: not-started\n---\n\n## Notes\n\n- Ask about refunds\n")
+  await page.keyboard.press("Escape")
+  await page.locator(CARD).focus()
+  await page.keyboard.press("Enter")
 
   await page.route("**/api/task", (request) => request.fulfill({ status: 500, body: "the disk is full" }))
   await page.getByRole("dialog").getByText("Split the cart.").click()
@@ -249,6 +262,7 @@ async function gone() {
   // Nothing under it hears a key or a click, and it reads as the dialog it is.
   await page.getByRole("dialog", { name: "The map is gone" }).waitFor()
   for (const key of ["Escape", "Escape", "ControlOrMeta+k", "x"]) await page.keyboard.press(key)
+  assert.ok(await page.evaluate(() => document.querySelector("dialog").open))
   await page.mouse.click(20, 20)
   await violations(page, "the notice", "dialog")
   git("checkout", "--", "map")
@@ -262,6 +276,19 @@ async function gone() {
   await page.getByRole("dialog", { name: "The map cannot be read" }).waitFor()
   writeFileSync(join(dir, "map/MAP.md"), head)
   await page.getByRole("dialog", { name: "The map cannot be read" }).waitFor({ state: "detached" })
+}
+
+/** An icon moves when its button is pressed, and stands as it did after; not for who asked for less motion. */
+async function icons() {
+  const { page } = await open("icons"), gear = page.locator("button:has-text('Settings') [data-m=turn]").first()
+  const moves = () => gear.evaluate((e) => e.getAnimations().length)
+  await button(page, "Settings").click()
+  assert.equal(await moves(), 1)
+  await still(page)
+  assert.equal(await gear.evaluate((e) => getComputedStyle(e).rotate), "none")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await button(page, "Settings").click()
+  assert.equal(await moves(), 0)
 }
 
 /** What people write by hand: a status nobody knows, a title that is a number, a link that is no link, words without an end. */
@@ -648,7 +675,7 @@ async function fitting() {
   await page.getByText("as it is now").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, handmade, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))

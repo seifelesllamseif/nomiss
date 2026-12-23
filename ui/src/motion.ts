@@ -84,6 +84,6 @@ export function settle(was: Places, now: Places) {
     const before = was.get(el), phase = !now.has(parent)
     if (!before) { if (phase || was.has(parent)) el.animate({ opacity: [0, 1], ...(phase && !still() && { transform: ["translateY(10px) scale(0.98)", "none"] }) }, { duration: phase ? 280 : 200, delay: 80, easing: phase ? EASE : "ease-out", fill: "backwards" }) }
     // Added to a glide under way, so that a quick second answer does not make it jump.
-    else if ((before.top !== top || before.left !== left) && !still()) el.animate({ transform: [`translate(${before.left - left}px, ${before.top - top}px)`, "none"] }, { duration: 280, easing: EASE, composite: "add" })
+    else if ((before.top !== top || before.left !== left) && !("dragging" in el.dataset) && !still()) el.animate({ transform: [`translate(${before.left - left}px, ${before.top - top}px)`, "none"] }, { duration: 280, easing: EASE, composite: "add" })
   }
 }

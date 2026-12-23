@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
-import { CornerDownLeft, Layers2, Search, type LucideIcon } from "lucide-react"
+import { CornerDownLeft } from "lucide-react"
+import { Layers2, Search, type Icon } from "@/icons"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
 import { face } from "@/avatar"
 import { StatusIcon } from "@/status"
 import { DATA, P, STATUS, num, phaseOf, settled, stepById, steps, statusOf, type Status, type Step, waiting } from "@/data"
 
-export type PaletteAction = { id: string; label: string; icon: LucideIcon; keys?: string; shortcut?: string; hint?: string; run: () => void }
+export type PaletteAction = { id: string; label: string; icon: Icon; keys?: string; shortcut?: string; hint?: string; run: () => void }
 
 type Scope = "all" | "steps" | "phases" | "go" | "do" | "people"
 type Group = "Recent" | "Places" | "Steps" | "Go to" | "Phases" | "Actions" | "People"
 type Bars = { word: string; n: number; tone: string }
 type Row = {
-  id: string; label: string; hint?: string; icon?: LucideIcon; lead?: ReactNode; group: Group; scope: Scope; keys?: string
+  id: string; label: string; hint?: string; icon?: Icon; lead?: ReactNode; group: Group; scope: Scope; keys?: string
   shortcut?: string; bars?: Bars; when?: string; score?: number; more?: Scope; step?: string; run: () => void
 }
 

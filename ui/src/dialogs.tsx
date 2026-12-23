@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { annotate } from "rough-notation"
-import { ArrowRight, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, CircleEllipsis, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Star, Trash2, Undo2, Users } from "lucide-react"
+import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleEllipsis } from "lucide-react"
+import { BookOpen, CircleAlert, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Star, Trash2, Undo2, Users } from "@/icons"
 import { diffWords } from "diff"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -320,6 +321,8 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
       decision: ["Decision", <>
             {step.broken && <Row title="Cannot be read" hint={`map/${step.id}.md: ${step.broken}`}><span /></Row>}
             {p?.sections.length ? <>
+              {/* Only a note so far. */}
+              {p.sections.every(([k]) => k === "Notes") && <Row title="Not decided yet">{readGuide}</Row>}
               {p.sections.filter(([k]) => k === "Decision").map(([k, v]) => (
                 <Row key={k} title="" stack><Html html={v} className="text-lg leading-8 text-foreground [&_p:first-child]:text-xl [&_p:first-child]:leading-9 [&_p:first-child]:font-medium" /></Row>
               ))}
@@ -350,7 +353,7 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
             )}
             {!p?.sections.length && tools}
             {!p?.sections.length && linked}
-      </>, <><Dictation key={step.id} id={step.id} can={canWrite && !!p && !step.local} /><StartHere id={step.id} /></>],
+      </>, <><Dictation key={step.id} id={step.id} can={canWrite && !step.local && !step.waits} /><StartHere id={step.id} /></>],
       guidance: ["Guidance", <>
             {!step.written ? <Row title="Not written yet"><span /></Row> : <>
               {step.story && <Row title="What breaks" stack><Html html={step.story} /></Row>}

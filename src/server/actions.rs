@@ -91,7 +91,11 @@ impl Action {
                 task: text("text").ok_or_else(bad_request)?.into(),
                 done: body.get("done").and_then(Value::as_bool).ok_or_else(bad_request)?,
             }),
-            "note" => Ok(Action::Note { id: step_id(text("id"))?, note: line(body.get("note"), 4000)? }),
+            "note" => {
+                let id = step_id(text("id"))?;
+                let known = [&target.map, &target.blueprint].iter().any(|dir| dir.join(format!("{id}.md")).exists());
+                if known { Ok(Action::Note { id, note: line(body.get("note"), 4000)? }) } else { Err("not in the map".into()) }
+            }
             "skip" => {
                 if !target.is_blueprint_phase(text("phase")) {
                     return Err(bad_request());
@@ -169,7 +173,8 @@ impl Action {
                 write_in(map, &file, &set_task(&text, index, &task, done)?).map_err(io_error)
             }
             Action::Note { note, .. } => {
-                let text = fs::read_to_string(&file).map_err(io_error)?;
+                // A step nobody opened yet gets its file with the note.
+                let text = if file.exists() { fs::read_to_string(&file).map_err(io_error)? } else { "---\nstatus: not-started\n---\n".into() };
                 write_in(map, &file, &add_note(&text, &note)).map_err(io_error)
             }
             Action::Situation { word, on } => {
