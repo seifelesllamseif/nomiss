@@ -19,3 +19,4 @@ CI publishes to npm with provenance from the tag, skipping versions already ther
 
 - The README names 200 steps instead of 195; its links did not change.
 - Still holds: the README's new link is a relative one like the others, rewritten when the package is made.
+- Still holds: only the program's size in the README changed.

@@ -24,3 +24,4 @@ A record in your repo of everything a software project has decided, from idea to
 - Starting an agent from the page makes the record cheaper to keep; it is still the agent that keeps it, and nothing is a service or an account.
 - Five more steps, 200 in all, each on something the blueprint barely covered; a small project gets one of them.
 - Still holds: the README says beside it how small the program is and what it costs an agent.
+- Still holds: only the program's size in the README changed.
