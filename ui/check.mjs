@@ -737,7 +737,8 @@ async function fitting() {
     if (await done.count()) break
     if (!await next.count() || await next.isDisabled()) await card.locator("li button").first().click()
     await sleep(100)
-    if (await next.count() && await next.isEnabled()) await next.click()
+    // A question with one answer moves on by itself: the next one may be here before the click is.
+    if (await next.count() && await next.isEnabled()) await next.click({ timeout: 1000 }).catch(() => {})
   }
   assert.match(head(), /^steps: all\b/m, "nothing is written before the person says so")
   await page.waitForFunction(() => !document.querySelector(".leaving")) // what fades out is taken away

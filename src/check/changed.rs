@@ -107,11 +107,12 @@ pub fn decisions(log: &str) -> BTreeMap<String, (String, String)> {
     decided
 }
 
-/// `./src/` and `src` are the same path; `.` is the whole project.
+/// A path with `..` in it can lead out of the project.
 pub fn leaves(path: &str) -> bool {
     path.split('/').any(|part| part == "..")
 }
 
+/// `./src/` and `src` are the same path; `.` is the whole project.
 pub fn normal(path: &str) -> &str {
     let path = path.trim_start_matches("./").trim_matches('/');
     if path == "." { "" } else { path }
