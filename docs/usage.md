@@ -49,7 +49,8 @@ agent tries to end its turn, `nomiss hook stop <host>` looks at what this sessio
 changed: uncommitted work, and commits since the session began. If that left a
 done step behind its code, or a step it changed waits for a review, the agent is
 asked to go on, once, with the steps named. One that ended its work with
-`nomiss working --done` was told then, and is not asked again before it commits. Older backlog never holds up a stop;
+`nomiss working --done` was told then: before it commits it is asked again only
+about a decision its change may have made wrong. Older backlog never holds up a stop;
 `check` and CI report it. These configs are committed, so teammates get them;
 Codex and Gemini CLI ask each person to trust a project's hooks first. A file it cannot read as
 UTF-8 text is left as it was, and `init` then exits 1, as it does when a link

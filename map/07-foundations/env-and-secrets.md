@@ -28,3 +28,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - docs/usage.md gained lines on the history; the variables are the same.
 - docs/usage.md names 0.3.0 in the workflow example; the variables are the same.
 - The usage guide only names the new number of steps; nomiss still reads no secret.
+- The usage guide says when the stop hook asks again; no variable or secret is involved.

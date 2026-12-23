@@ -7,6 +7,7 @@ checks for updates, and each release on GitHub carries its section.
 
 - **Five new steps, 200 in all.** Working with coding agents: what they can reach, what waits for a person and what proof they bring. Files and uploads. Checking AI answers. Running in containers. Overload. A small project gets only the first; the others show up when the product has what they are about, or has grown enough to need them.
 - **Sharper steps.** Lessons from real outages, breaches and slow databases are now in the steps they belong to, each a line or two: retries that make an overload worse, pull requests that reach your secrets, backups nobody restored, a health check that restarts everything at once. Some of these steps ask for something new, so a map that decided one of them before is asked to look again.
+- **The stop hook catches more.** With `nomiss init --agents`, an agent that is about to finish now sees more of each decision its change may have made wrong and is told to read all of it, and one that was already told and carried on is asked once more. Before, it could note that a decision still held when it did not.
 - **More to choose from in the catalog.** Guides and tools for system design, reliability, secrets, AI features and more.
 
 ## 0.3.0 (2026-12-23)

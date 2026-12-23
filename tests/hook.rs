@@ -58,6 +58,12 @@ fn the_stop_hook_asks_once_for_what_this_session_left_behind() {
 
     assert_eq!(stop("claude", ""), serde_json::json!({}), "nothing done this session, the old backlog is check's");
     fs::write(dir.join("package.json"), "{\"scripts\":{}}").unwrap();
+    // Told by `working --done`, the agent is asked again only about a decision its change may have made wrong.
+    fs::write(dir.join("map/07-foundations/branching.md"), "---\nstatus: done\nkey: true\nby: a\n---\n## Decision\nz\n").unwrap();
+    nomiss(&dir, &home, &["working", "--done", "--as", "a"], "");
+    let reason = stop("codex", "")["reason"].as_str().unwrap().to_string();
+    assert!(reason.contains("07-foundations/tooling: x") && !reason.contains("second look") && !reason.contains("branching"), "{reason}");
+    fs::remove_file(dir.join("map/07-foundations/branching.md")).unwrap();
     git(&["commit", "-q", "-am", "a script"]);
     let claude = stop("claude", "");
     assert_eq!(claude["decision"], "block");

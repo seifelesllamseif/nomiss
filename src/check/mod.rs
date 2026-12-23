@@ -255,6 +255,9 @@ pub fn uncommitted(dir: &Path) -> BTreeSet<String> {
 /// How many lines of one kind an agent is told in full when it finishes.
 const LISTED: usize = 8;
 
+/// How the line about decisions a change may have made wrong starts.
+pub const MAY_BE_WRONG: &str = "- Done steps whose files it changed";
+
 /// What one piece of work left the map behind on, as `- ` lines: the steps it wrote, and the done steps whose files it
 /// changed. `since` is when the work began (commits after it are its own); without it only uncommitted work counts.
 /// Older backlog is left to `check`, so nobody is held up by work this piece did not touch.
@@ -275,12 +278,13 @@ pub fn behind_on(project: &Project, report: &Report, since: Option<std::time::Sy
     out.truncate(LISTED);
     if more > 0 { out.push(format!("- and {more} more like these; nomiss check lists them all")) }
     // A done step whose files changed and whose own file did not: it may now say something false.
-    let said = |id: &str| first_sentence(project.steps.get(id).map(|step| step.section("Decision")).unwrap_or_default());
+    // More than its first sentence: what the change made wrong is often further down.
+    let said = |id: &str| project.steps.get(id).map(|step| step.section("Decision").split_whitespace().collect::<Vec<_>>().join(" ")).unwrap_or_default();
     let untold: Vec<&str> = followed.iter().map(|(id, _, _)| id.as_str()).filter(|id| !wrote(id) && moved(id, &files)).collect();
     if !untold.is_empty() {
         let own = report.changed.iter().any(|entry| untold.contains(&step_of(entry)));
-        out.push(format!("- Done steps whose files it changed. Update the Decision of any it makes wrong{}\n{}", if own { ", and add a line under Notes of the others that they still hold:" } else { "; leave the others alone:" },
-            untold.iter().enumerate().map(|(at, id)| if at < LISTED { format!("  - {id}: {}", cut(&said(id), 200)) } else { format!("  - {id}") }).collect::<Vec<_>>().join("\n")));
+        out.push(format!("{MAY_BE_WRONG}, each with the start of its Decision. Read the whole of it in map/<step>.md first. Update the Decision of any it makes wrong{}\n{}", if own { ", and add a line under Notes of the others that they still hold:" } else { "; leave the others alone:" },
+            untold.iter().enumerate().map(|(at, id)| if at < LISTED { format!("  - {id}: {}", cut(&said(id), 300)) } else { format!("  - {id}") }).collect::<Vec<_>>().join("\n")));
     }
     if report.unreviewed.iter().any(|entry| wrote(step_of(entry)) || moved(step_of(entry), &files)) {
         let (when, uncommitted) = if open.is_empty() { ("Before this is pushed or merged", "") } else { ("Once this is committed, and before it is pushed or merged", " Nobody asked for a commit? Say in your report that the review waits.") };

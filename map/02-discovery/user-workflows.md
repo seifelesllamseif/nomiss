@@ -34,3 +34,4 @@ Install, `nomiss init`, then fill the map: press Fill the map on the live page a
 - A change made on the page can be taken back and done again; the workflow is the same.
 - The overview lists everything done on the map; the workflow is the same.
 - The README and the usage guide name 200 steps instead of 195; the workflows did not change.
+- The stop hook asks once more about a decision a change may have made wrong; the workflows are the same.

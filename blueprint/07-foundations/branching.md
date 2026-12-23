@@ -29,6 +29,8 @@ rule should be simple, written down and enforced by the host.
 - Write down what deploys from which branch. A branch's name alone must never
   start a production deploy: whoever can create a branch can name it.
 - Keep branches short; put unfinished work behind a flag instead.
+- Name branches one way: the kind of change, then the task in a few words, all in
+  small letters with hyphens, and the task's number if it has one.
 - Pick one merge style, and delete branches after merge.
 - Never rebase or force-push a branch someone else has pulled.
 - Plan how a hotfix reaches production while main holds unshipped work. If

@@ -2,7 +2,7 @@
 //! go on, once. One command serves every host's stop event; only where it is configured and the shape of the
 //! answer differ. Opt-in (`nomiss init --agents`): the git pre-commit hook and CI cover every agent without it.
 use crate::activity;
-use crate::check::{behind_on, check, uncommitted};
+use crate::check::{MAY_BE_WRONG, behind_on, check, uncommitted};
 use crate::helpers::fs::write_in;
 use crate::helpers::path::user_home;
 use crate::server::FROM_THE_MAP;
@@ -37,11 +37,12 @@ fn reason(event: &Value) -> Option<String> {
     let dir = cwd.ancestors().find(|dir| Project::has_map(dir))?.to_path_buf();
     // The transcript is made when the session starts: commits after it are this session's work.
     let since = event["transcript_path"].as_str().and_then(|path| fs::metadata(path).ok()?.created().ok());
-    // An agent that ended its work with `nomiss working --done` has been told; what is left waits for its commit.
+    // An agent that ended its work with `nomiss working --done` has been told; what is left waits for its commit, except a
+    // decision its change made wrong: Codex was seen to read that and stop.
     let told = activity::current(&dir).iter().any(|r| r["state"] == "done" && since.is_none_or(|start| activity::at(r) >= start));
-    if told && !uncommitted(&dir).is_empty() { return None }
     let (blueprint, project) = (Blueprint::installed(), Project::load(&dir));
-    let lines = behind_on(&project, &check(&blueprint, &project), since);
+    let mut lines = behind_on(&project, &check(&blueprint, &project), since);
+    if told && !uncommitted(&dir).is_empty() { lines.retain(|line| line.starts_with(MAY_BE_WRONG)) }
     (!lines.is_empty()).then(|| format!("nomiss: before you finish, the map has not caught up with this session's work:\n{}", lines.join("\n")))
 }
 
