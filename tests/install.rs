@@ -54,7 +54,7 @@ fn a_newer_release_is_looked_up_once_a_day_and_said_by_the_next_command() {
     use std::os::unix::fs::PermissionsExt;
     let fake = tree(&[("git", "#!/bin/sh\ncase \"$*\" in\n  *ls-remote*) echo x >> \"$HOME/looks\"; for _ in $(seq 200); do [ -e \"$HOME/answer\" ] && break; sleep 0.05; done; printf 'a1\\trefs/tags/v99.0.0\\n' ;;\n  *) PATH=\"$REAL\" exec git \"$@\" ;;\nesac\n")]);
     std::fs::set_permissions(fake.join("git"), std::fs::Permissions::from_mode(0o755)).unwrap();
-    std::fs::copy(env!("CARGO_BIN_EXE_nomiss"), fake.join("nomiss")).unwrap();
+    common::copy_program(&fake.join("nomiss"));
     let (home, project) = (tree(&[]), tree(&[("map/MAP.md", "---\nstage: 1\ntypes: [web]\nfeatures: []\nsituation: []\n---\n\n# demo\n\nA demo.\n")]));
     let real = std::env::var("PATH").unwrap();
     let run = |args: &[&str], switch: Option<&str>| {

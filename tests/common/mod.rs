@@ -43,3 +43,10 @@ pub fn sorted(mut list: Vec<String>) -> Vec<String> {
     list.sort();
     list
 }
+
+/// A copy of the program to run from elsewhere. Another program makes it: were it this one, a test that starts something
+/// at that moment would hold the copy open for writing, and Linux refuses to run it ("Text file busy").
+pub fn copy_program(to: &std::path::Path) {
+    let from = env!("CARGO_BIN_EXE_nomiss");
+    if cfg!(unix) { assert!(std::process::Command::new("cp").arg(from).arg(to).status().unwrap().success()) } else { std::fs::copy(from, to).unwrap(); }
+}

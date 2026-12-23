@@ -13,7 +13,7 @@ fn path_cmd(bin: &Path, home: &Path) -> Child {
 fn an_update_replaces_the_installed_copy_whole_even_when_runs_overlap() {
     let outside = tree(&[]);
     let bin = outside.join(Path::new(env!("CARGO_BIN_EXE_nomiss")).file_name().unwrap());
-    fs::copy(env!("CARGO_BIN_EXE_nomiss"), &bin).unwrap();
+    common::copy_program(&bin);
     let home = tree(&[]);
     let installed = home.join(".nomiss");
 

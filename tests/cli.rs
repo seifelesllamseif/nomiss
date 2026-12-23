@@ -293,7 +293,7 @@ fn nomiss_among_a_projects_packages_does_not_take_the_project_for_its_source() {
     let (repo, home) = (tree(&[("Cargo.toml", ""), ("blueprint/_types.md", "")]), tree(&[]));
     let copy = repo.join("node_modules/nomiss/bin/nomiss");
     std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
-    std::fs::copy(env!("CARGO_BIN_EXE_nomiss"), &copy).unwrap();
+    common::copy_program(&copy);
     let out = std::process::Command::new(&copy).arg("path").env("HOME", &home).env("TMPDIR", &home).output().unwrap();
     let said = String::from_utf8(out.stdout).unwrap();
     assert!(std::path::Path::new(said.trim()).starts_with(home.canonicalize().unwrap()) || std::path::Path::new(said.trim()).starts_with(&home), "{said}");
