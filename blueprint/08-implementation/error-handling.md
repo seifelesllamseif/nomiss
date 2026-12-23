@@ -35,7 +35,8 @@ recorded, and that nothing is left half done.
   submit fails.
 - Return one error shape with a stable code and no internals. Log details with
   a request id the user can quote. Do not reveal which accounts exist.
-- Retry automatically only where it is safe, bounded and backed off. If it
+- Retry automatically only where it is safe, bounded and backed off with some
+  randomness, at one place in the chain of calls and not at every layer. If it
   runs on phones, treat offline as a normal state.
 
 ## Risks

@@ -102,7 +102,7 @@ next: run nomiss serve to see the map and start an agent on it, or ask yours to 
 
 You:   Fill in the nomiss map for this project.
 Agent: The code shows a website with a database, sign-in, payments and email.
-       Keep all 195 steps, or only those that fit this project?
+       Keep all 200 steps, or only those that fit this project?
 You:   Only those that fit.
        (four more like it: how far along it is, who uses it, what it is for, what a day down costs)
 Agent: Read the code and history, and wrote a step file for each step the

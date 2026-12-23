@@ -34,3 +34,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Which phases only wait is `idle` in ui/src/data.ts, hiding them `showIdle` in ui/src/canvas.tsx, the hover card ui/src/components/ui/preview-card.tsx.
 - The highlight of a row of choices is ui/src/pill.tsx, for the toolbar and the settings.
 - Words that take the place of others are `swaps` in ui/src/motion.ts, the frame of the step, phase and project dialogs `Side` in ui/src/dialogs.tsx; the look of the document in ui/src/index.css now serves print and the export window; two icons that swap are ui/src/swap.tsx. What the page can take back is src/server/undo.rs, what was done src/log.rs and ui/src/past.tsx.
+- The README names 200 steps instead of 195; the layout did not change.

@@ -31,6 +31,9 @@ limit rather than rebuilding for scale you may never reach.
 - Plan for spikes as well as growth, with an upper bound and a cost alert on
   anything that autoscales.
 - Load test with realistic data volume (see 09-quality/performance-testing).
+- If it scales by itself: let the scaler own the count and not the deploy,
+  measure the app's own load once it has started, scale down slower than up,
+  and check that refusing requests does not hide the load it watches.
 
 ## Risks
 

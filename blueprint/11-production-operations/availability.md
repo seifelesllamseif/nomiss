@@ -1,6 +1,6 @@
 ---
 title: Availability and uptime
-version: 1
+version: 2
 required_from: 10
 changeability: easy
 when: [users, critical]
@@ -24,8 +24,8 @@ Know the product is down before a user tells you.
 - ==Check from outside your infrastructure==, from more than one place.
 - Check what users do: the main page, one authenticated route, and a health
   endpoint.
-- Make the health endpoint touch the database and any hard dependency, skip
-  business logic, and never cache it.
+- Have the health endpoint for outside checks touch the database and any hard
+  dependency, skip business logic, and never be cached.
 - Follow the status of the providers you depend on.
 - Keep the uptime history.
 - When users report it down and your checks say up, check from their region
@@ -33,6 +33,11 @@ Know the product is down before a user tells you.
 - Once users or clients report outages you cannot see, or ask whether it is
   down, publish a status page hosted apart from the product, fed by the
   outside checks: it lets them tell their connection from an outage.
+- Keep the check that restarts or removes an instance apart from that one, and
+  let it look only at the process itself: one that waits on the database takes
+  every instance out at once.
+- Restart each large part on purpose now and then, so you know how long it
+  takes from cold.
 
 ## Risks
 

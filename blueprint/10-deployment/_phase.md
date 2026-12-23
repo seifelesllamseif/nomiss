@@ -1,6 +1,6 @@
 ---
 title: Deployment and release
-nodes: [deployables, production-infrastructure, dns, accounts-and-access, tls, environment-config, release-pipeline, release-integrity, migrations, production-secrets, backups, staged-rollout, rollback, release-notes, release-checklist, package-publishing, app-versioning, signing-keys, app-store, ota-updates, auto-update, firmware-updates, platform-certification, hardware-certification, legal-pages, vulnerability-reports, early-access, launch-approval, release-retrospective]
+nodes: [deployables, production-infrastructure, dns, accounts-and-access, tls, environment-config, release-pipeline, containers, release-integrity, migrations, production-secrets, backups, staged-rollout, rollback, release-notes, release-checklist, package-publishing, app-versioning, signing-keys, app-store, ota-updates, auto-update, firmware-updates, platform-certification, hardware-certification, legal-pages, vulnerability-reports, early-access, launch-approval, release-retrospective]
 ---
 
 ## Purpose
@@ -22,8 +22,8 @@ once.
   domain and DNS, accounts and access, TLS and HTTPS.
 - **Set up for production**: environment configuration, production secrets,
   backups.
-- **How a release goes out**: release pipeline, release integrity, production
-  migrations, staged rollout, rollback, release notes, release checklist.
+- **How a release goes out**: release pipeline, containers, release integrity,
+  production migrations, staged rollout, rollback, release notes, release checklist.
 - **Published packages**: package publishing, for a library or command-line
   tool.
 - **Installed apps**: app versioning, signing keys and store credentials, app

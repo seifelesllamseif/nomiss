@@ -30,6 +30,9 @@ configured, and keep it in the repo.
 - Prefer managed services for stateful parts.
 - Note single points of failure, including people, and accept or remove each.
 - Retire old hosts and the docs that describe them, including their addresses.
+- If infrastructure is kept as code, treat its state file as a secret, since it
+  holds values the output hides, and lock it so two runs cannot write it at
+  once.
 
 ## Risks
 

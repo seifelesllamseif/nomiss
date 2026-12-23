@@ -1,12 +1,5 @@
 # Prior art: who else maps a project from idea to after launch
 
-Research from 2026-12-20. Eight researchers, one angle each: books, AI agent
-workflows, public checklists, engineering software, blogs and handbooks, other
-project types, formal standards, GitHub. Star counts come from the GitHub API.
-The incidents and studies were checked against press coverage and primary
-sources (links at the end). The raw reports have more detail; this is the
-verified summary.
-
 ## The answer in one paragraph
 
 The idea exists, but only in pieces. Spec tools for agents (Spec Kit, OpenSpec,
@@ -80,7 +73,7 @@ asks every time, for any stack.
 
 ## Try them yourself
 
-Each one's own install steps, from its README on 2026-12-20.
+Each one's own install steps, from its README.
 
 | Tool | Install | Then |
 |---|---|---|

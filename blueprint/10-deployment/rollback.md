@@ -33,6 +33,8 @@ it.
   10-deployment/ota-updates).
 - Ship risky changes behind a flag that can turn them off without a deploy.
 - Decide how to find and repair data written by a bad version.
+- Time a real rollback; one that rebuilds everything can take longer than the
+  harm it stops.
 
 ## Risks
 

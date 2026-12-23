@@ -34,10 +34,17 @@ the queries that use it.
 - Use parameterized queries only.
 - Decide what each delete does to related rows.
 - Where two requests can change the same row (a count, a balance, a shared
-  record), decide how they resolve: one transaction, a row lock or a version
-  check. Retry what the database rolls back for a deadlock.
+  record), decide how they resolve: one transaction, a version check, or a row
+  lock that every path to that row takes. Change a count or balance in one
+  statement that works out the new value in the database. Retry what the
+  database rolls back for a deadlock.
 - Seed development with invented or scrubbed data. On serverless hosting,
-  connect through a pooler.
+  connect through a pooler, and keep nothing in the session: the next request
+  may get another connection.
+- Count the connections of all instances together against the database's limit;
+  more than it can work on slows every query.
+- If reads go to a replica, read from the primary right after the user's own
+  write.
 
 ## Risks
 

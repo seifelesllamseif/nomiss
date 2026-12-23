@@ -26,7 +26,8 @@ rule should be simple, written down and enforced by the host.
 - ==Protect main on the host==: no force pushes, no deletion, required checks, a
   pull request for every change. Keep admin bypass rare.
 - Use pull requests even when working alone, so checks run before the merge.
-- Write down what deploys from which branch.
+- Write down what deploys from which branch. A branch's name alone must never
+  start a production deploy: whoever can create a branch can name it.
 - Keep branches short; put unfinished work behind a flag instead.
 - Pick one merge style, and delete branches after merge.
 - Never rebase or force-push a branch someone else has pulled.

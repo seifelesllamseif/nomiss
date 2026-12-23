@@ -29,7 +29,7 @@ reason about. Experiments built on flags are in 13-growth/experimentation.
 - Give every flag an owner, a purpose and the condition for removing it, kept
   where the team will see it.
 - Keep a kill switch, off-able without a deploy, for each risky path and each
-  outside dependency that can fail.
+  outside dependency that can fail, and try it before you need it.
 - Hide unreleased code and data from clients while its flag is off, not only
   its button.
 - Test both sides of every live flag, and the combinations that touch the same

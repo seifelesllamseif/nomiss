@@ -33,6 +33,8 @@ Logs are how you trace one request or user when something goes wrong.
 - Log security events: failed sign-ins, denied requests, rate limits hit,
   admin actions and role changes, with who tried and no secret. Alert on a
   sudden rise (see 11-production-operations/alerting).
+- Keep a copy of security and admin logs where the production account cannot
+  delete it.
 
 ## Risks
 

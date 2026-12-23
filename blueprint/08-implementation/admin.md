@@ -35,6 +35,8 @@ those tools as safe as the rest of the app.
   and password changes during it.
 - Show staff only the personal data each task needs. Keep any fix that still
   needs a raw query in a runbook, tried read-only first.
+- Have the server refuse a single action that touches far more than usual, or
+  takes a running service below what it needs.
 
 ## Risks
 

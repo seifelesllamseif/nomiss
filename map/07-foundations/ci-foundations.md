@@ -1,14 +1,15 @@
 ---
 status: in-progress
-guidance: 1
+guidance: 2
 ---
 
 ## Decision
 
-On every push to main and every PR: clippy and tests on Linux, macOS and Windows, the program people download (packaging/build.sh: it runs on this repository and stays under 2 MB), the page (its types, its build, which must give the committed file, and `npm run check` in Chrome), the PowerShell installer under PowerShell 7 and 5.1, and the GitHub Action on a fresh map that must fail. A release runs all of it again before it builds. CI can read the repository and write nothing.
+On every push to main and every PR: clippy and tests on Linux, macOS and Windows, the program people download (packaging/build.sh: it runs on this repository and stays under 2 MB), the page (its types, its build, which must give the committed file, and `npm run check` in Chrome), the PowerShell installer under PowerShell 7 and 5.1, and the GitHub Action on a fresh map that must fail. A release runs all of it again before it builds. CI can read the repository and write nothing, so a pull request from a stranger runs with no secret and no cache a release uses.
 
 ## Tasks
 
+- [ ] Pin the workflows' steps to exact commits: they name tags (`actions/checkout@v7` and three more, all GitHub's own), and a tag can move; release.yml runs them beside the right to publish. Dependabot can keep commit pins current.
 - A pull request with a deliberate lint error, type error and failing test shows three failed checks and cannot be merged: a PR can merge with failing checks: main has no branch protection (`gh api .../branches/main/protection`: 404) and its only ruleset (30028656) has deletion and non_fast_forward rules, no required status checks. Lint and tests are two steps of one `test` job per OS, not separate checks; a type error in the page fails the `page` job.
 
 ## Evidence

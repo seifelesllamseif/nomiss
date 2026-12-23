@@ -31,9 +31,10 @@ Wire every auth flow end to end, not just the sign-in form.
   comes back.
 - Make reset and magic links single use, expiring and tied to one account.
   Build every emailed link from the configured public address, never from the
-  request's host.
-  Word responses so they do not reveal who has an account.
-- Rate limit sign-in, sign-up, reset and resends. Changing email or password
+  request's host. Word responses, and time them, so they do not reveal who has
+  an account.
+- Rate limit sign-in, sign-up, reset and resends, but never lock an account
+  because of reset requests: anyone can send them. Changing email or password
   needs the current password or a fresh sign-in, and notifies the old address.
 - Redirect after sign-in only to your own paths. Keep each environment's
   allowed redirect list free of development URLs.
@@ -41,6 +42,8 @@ Wire every auth flow end to end, not just the sign-in form.
   that changes state is checked to come from your own site.
 - Store sessions securely on every platform. If it ships to the app stores
   with social sign-in, check the stores' sign-in rules.
+- Give a new session id at sign-in and at every change of rights, and end the
+  old one.
 
 ## Risks
 

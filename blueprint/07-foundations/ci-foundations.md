@@ -1,6 +1,6 @@
 ---
 title: CI foundations
-version: 1
+version: 2
 changeability: easy
 key: true
 when: [users, team, critical]
@@ -36,6 +36,13 @@ reaches main. Its value is that it can say no.
 - Give CI only the secrets it needs, never production database credentials,
   and none to pull requests from forks.
 - Keep it fast enough that people wait for it.
+- If outsiders can open pull requests, never run their code in a job that holds
+  secrets or write access, or that shares a cache with releases.
+- Give the pipeline's own token read access by default, and add writing per
+  job. Pin steps made by others to an exact commit, not to a tag that can move.
+- Test a change against main as it is now, just before it merges.
+- Run slow or unstable checks later, outside the required ones; people learn to
+  ignore a red that means nothing.
 
 ## Risks
 

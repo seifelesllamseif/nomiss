@@ -36,6 +36,8 @@ dependencies, and checking that before it runs.
   review those changes like code.
 - Check new dependencies and build steps for where they come from before
   trusting them (see 14-maintenance/dependency-updates).
+- Publish through a trust tied to the release workflow where the registry
+  offers it, so there is no long-lived token to steal.
 
 ## Risks
 

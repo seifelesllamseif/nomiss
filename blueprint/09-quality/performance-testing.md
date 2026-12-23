@@ -34,6 +34,9 @@ under load.
 - Load test the endpoints a launch will spike, outside production with
   providers stubbed, and find what fails first. If serverless, include cold
   starts and connection limits.
+- Send the load on a fixed schedule that does not wait for answers; a tool that
+  waits leaves out the slowest ones. Never average percentiles: work them out
+  from all the measurements.
 
 ## Risks
 

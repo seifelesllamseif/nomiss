@@ -1,6 +1,6 @@
 ---
 title: Staged rollout
-version: 1
+version: 2
 changeability: easy
 when: [critical, scale]
 ongoing: true
@@ -35,6 +35,9 @@ what counts as healthy and acts on it.
   08-implementation/feature-flags); keep a share stable per user.
 - Keep releases that change data or shared state compatible with the version
   still serving the rest.
+- Send configuration, rules and data files through the same stages as code; a
+  bad one reaches everyone at once.
+- Have whatever reads a generated file check it and keep the last good one.
 
 ## Risks
 

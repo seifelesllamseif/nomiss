@@ -33,6 +33,10 @@ coverage.
   the script really fails (07-foundations/ci-foundations).
 - Break the code briefly to see each new test fail.
 - Use coverage to find untested risky code, not as a target.
+- Take each expected value from outside the code: the spec, or an example
+  worked out by hand.
+- When a test fails only sometimes, look for a real bug in the code before
+  calling the test flaky.
 
 ## Risks
 

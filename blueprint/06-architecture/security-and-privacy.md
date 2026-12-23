@@ -1,6 +1,6 @@
 ---
 title: Security and privacy
-version: 2
+version: 3
 changeability: moderate
 key: first
 ongoing: true
@@ -27,9 +27,12 @@ they are built in. Personal data has its own step:
 - Rate-limit every public write, and add bot protection to forms that send
   messages or create accounts.
 - Validate input on the server (see api-contracts), and treat uploads as
-  hostile: check type and size, and never serve them as runnable content.
+  hostile: check type and size, and never serve them as runnable content (see
+  08-implementation/uploads).
 - Escape output; never render user content as raw markup.
-- If the server fetches URLs users give, block internal addresses.
+- If the server fetches URLs users give, block internal addresses, the host's
+  own credentials address included. Check the address the name resolves to,
+  connect to that one, and check every redirect again.
 - Keep secrets server-only, and search the built client for keys. Fail at
   start when a secret is missing, never fall back to a default in code.
 - Mark every response that depends on who asks as private and uncacheable,

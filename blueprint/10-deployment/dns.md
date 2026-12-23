@@ -44,6 +44,9 @@ receive hangs off it.
   policy on domains that send none (see 08-implementation/email-delivery).
 - Pick one canonical host and redirect the others.
 - Lower record lifetimes before a move and raise them after.
+- Before deleting a record, check which certificate, renewal or verification
+  depends on it. If records change automatically, refuse an empty or much
+  smaller set.
 
 ## Risks
 

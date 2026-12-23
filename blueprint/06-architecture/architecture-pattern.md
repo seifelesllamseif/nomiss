@@ -23,7 +23,8 @@ choosing the simplest pattern on purpose avoids accidental complexity.
 - ==Default to one deployable== with code grouped by feature and clear module
   boundaries.
 - Split a piece out only for a concrete reason: a different runtime, very
-  different scaling, security isolation, or another team owning it.
+  different scaling, security isolation, or another team owning it, and only
+  once its boundary has held in running code.
 - Count the deployables the pattern creates; each is one more thing to build,
   deploy, monitor and roll back.
 - Decide where business logic lives (app server, database, edge) and keep it
@@ -38,6 +39,10 @@ choosing the simplest pattern on purpose avoids accidental complexity.
   are one service.
 - Name the pattern in one line and draw the deployables (see
   10-deployment/deployables).
+- Enforce which layer may use which with an import rule, so a wrong import
+  fails a check instead of waiting for a reviewer.
+- Give each module a small way in that hides its workings, and have callers and
+  tests use only that.
 
 ## Risks
 

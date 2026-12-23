@@ -31,6 +31,9 @@ the code lives.
 - The map's Decision and Rationale sections can serve as these records; say so
   and keep only one copy.
 - Link the record from code that would otherwise look wrong.
+- Sort decisions by how hard they are to undo: review the hard ones slowly and
+  in writing, and let whoever owns the easy ones decide fast.
+- Read the records before proposing to change what they settle.
 
 ## Risks
 

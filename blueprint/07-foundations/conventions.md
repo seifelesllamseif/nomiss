@@ -32,6 +32,12 @@ before review. They only work when a tool enforces them.
   imperative summary is enough.
 - Require a reason next to every disabled rule.
 - ==Encode conventions as config or checks==. Agents follow config, not prose.
+- When a mistake or a review comment comes back, turn it into a rule a tool
+  checks, not another line of instructions.
+- Never leave a comment that excuses a shortcut; agents read it as permission
+  to repeat it.
+- Keep a short glossary of the product's own words, and use them in code, data,
+  screens and docs.
 
 ## Risks
 

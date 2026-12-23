@@ -35,6 +35,7 @@ written down.
 - Send billing warnings to whoever pays, before a service is suspended.
 - Keep an offboarding list: accounts, roles, tokens, devices, then rotate what
   the person could see (see 11-production-operations/secret-rotation).
+- Limit who can create production tokens, and watch their use.
 
 ## Risks
 

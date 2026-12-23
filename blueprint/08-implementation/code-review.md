@@ -33,6 +33,11 @@ projects need it too.
 - Give sensitive paths a code owner. Do not approve what you do not
   understand.
 - Turn shortcuts accepted in review into Tasks or debt notes.
+- Ask for proof with the change: the feature running, as a recording, a
+  screenshot or a trace.
+- Ask two questions apart: does it meet the standards, and is it what was asked
+  for.
+- Read closest what is hard to undo or reaches many users.
 
 ## Risks
 

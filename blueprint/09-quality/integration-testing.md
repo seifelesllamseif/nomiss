@@ -33,6 +33,8 @@ against the real things it talks to.
 - Give each test its own data and reset between runs. Never point at
   production or anything it shares (07-foundations/environments).
 - Run them in CI on every pull request, after unit tests.
+- Build a stand-in for an outside service from its docs or its real answers,
+  never from what your code expects.
 
 ## Risks
 

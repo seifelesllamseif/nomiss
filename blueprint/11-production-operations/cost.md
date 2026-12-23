@@ -27,6 +27,9 @@ something is wrong.
 - Check the lines priced on data sent out and on request counts, not only on
   storage; they rise unnoticed.
 - Watch cost per active user once there are users.
+- A budget alert comes after the money is spent: set a hard cap where one is
+  offered, or decide in advance what turns the costly part off.
+- Guard anything whose output can start itself again.
 
 ## Risks
 

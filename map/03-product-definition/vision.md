@@ -22,3 +22,4 @@ A record in your repo of everything a software project has decided, from idea to
 - Smaller libraries (Cargo.toml) change the size of the program, not the promise.
 - The quick start now says how little of nomiss an agent reads and what it takes on disk; the promise is the same.
 - Starting an agent from the page makes the record cheaper to keep; it is still the agent that keeps it, and nothing is a service or an account.
+- Five more steps, 200 in all, each on something the blueprint barely covered; a small project gets one of them.

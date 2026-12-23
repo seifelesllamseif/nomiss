@@ -26,7 +26,8 @@ release a commit you can name.
   drifts from main.
 - Run gates (build, checks, tests, migration check) before the deploy, and stop
   the release when one fails.
-- Build once and promote the artifact that passed checks.
+- Build once and promote the artifact that passed checks, named by its checksum
+  and not by a tag or branch that can move.
 - Where a deployable ships as a container image, pin its base image, keep
   secrets out of the image, and run it as a non-root user.
 - Give each change a preview where the host supports it, with preview config
@@ -38,6 +39,8 @@ release a commit you can name.
 - Order database changes around code (see 10-deployment/migrations), prevent
   concurrent deploys, and send failures to a person.
 - Write down why auto-deploy is off wherever it is, and the manual trigger.
+- Have each running process finish the requests it holds when told to stop, so
+  a deploy drops none.
 
 ## Risks
 

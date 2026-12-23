@@ -32,6 +32,8 @@ without it, so its failures are decided in advance.
 - Note which receive personal data (see 06-architecture/personal-data) and
   which call you back (see 08-implementation/webhooks).
 - Record who owns each account and what leaving would take.
+- Test each fallback under the failure it is for, and check it does not push
+  more traffic onto the service that is struggling.
 
 ## Risks
 

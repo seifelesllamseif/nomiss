@@ -27,13 +27,16 @@ production. The schema outlives every refactor.
 - Choose primary keys on purpose; avoid guessable ids in public addresses.
 - Enforce validity in the database with ==constraints, not only in app code==.
 - Store money as integer minor units or a decimal type, and timestamps with a
-  time zone.
+  time zone. A timestamp keeps only the instant: store the user's own zone too
+  where it matters.
 - Plan for later: timestamps, an owner or tenant column, one status instead of
   conflicting flags.
 - Mark personal data columns as you go (see 06-architecture/personal-data) and
   index the queries you know you will run.
 - Bring anything created by hand in production into a migration (see
   07-foundations/migrations).
+- Taking more than one currency: keep each one's number of decimals in one
+  place; they are not all the same.
 
 ## Risks
 

@@ -30,6 +30,9 @@ monitoring and monitoring that works.
 - Keep two levels: now, and today.
 - Alert on absence too: expected activity missing, a scheduled job that did not
   run.
+- With a reliability target, alert on how fast the failures it allows are used
+  up, not on single errors.
+- Check that an alert stops soon after the fault is fixed.
 
 ## Risks
 

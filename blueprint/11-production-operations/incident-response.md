@@ -38,6 +38,13 @@ incident is a procedure instead of a panic.
   how you found out, what you did, the cause, what changes.
 - End every review in follow-up work, tracked to done: a test, an alert, a
   fix, or a change to another node in the map.
+- Declare early: closing a small incident costs less than starting late. Keep
+  whoever leads off the repairs when there are people for both.
+- Look at what changed recently before any theory.
+- Save logs and state before a restart or rollback removes them, and write down
+  times and actions as they happen.
+- Make at least one follow-up stop a repeat, by changing the system and not by
+  asking people to be careful.
 
 ## Risks
 

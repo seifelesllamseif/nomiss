@@ -46,6 +46,8 @@ work is the edges it does not cover.
 - Encrypt internal hops too: database, cache, internal services.
 - Avoid certificate pinning in installed apps unless there is a rotation plan.
 - Remove mixed content.
+- After any DNS change, check that renewal still works for every name the
+  certificate covers.
 
 ## Risks
 

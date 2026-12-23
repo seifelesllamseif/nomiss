@@ -34,6 +34,8 @@ several places, and fails where nobody looks. This step builds jobs;
 - Retry with backoff, and leave a visible failed state after the last attempt.
 - Prevent overlapping runs, and chunk work to fit the platform's time limit.
 - Make each job runnable by hand.
+- When several jobs change the same record, keep their order, or make sure a
+  late one cannot overwrite a newer change.
 
 ## Risks
 

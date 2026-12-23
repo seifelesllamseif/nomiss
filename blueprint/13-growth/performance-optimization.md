@@ -33,6 +33,9 @@ finding where real users' time goes and fixing that.
 - If it runs on phones, measure start time, scrolling on low-end devices and
   app size.
 - Add a performance budget to CI where the stack supports it.
+- Before adding a cache, check how often the same request really comes back.
+  When data changes, write the source first and then delete the copy. Spread
+  expiry times, so entries do not all expire together.
 
 ## Risks
 

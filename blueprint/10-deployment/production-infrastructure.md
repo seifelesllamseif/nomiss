@@ -33,8 +33,10 @@ account the team owns. These are the hardest choices in the phase to undo.
   commercial use or lack backups.
 - Keep the setup reproducible: infrastructure as code, or a list of non-default
   settings. With code, review the planned change before it is applied, and let
-  one change run against production at a time.
+  one change run against production at a time, from the current main only. Look
+  first for changes made by hand, or the run undoes them.
 - Set budget alerts on usage-priced services (see 11-production-operations/cost).
+- Limit how much a single automated action can touch.
 
 ## Risks
 

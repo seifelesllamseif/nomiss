@@ -1,6 +1,6 @@
 ---
 title: Payments
-version: 4
+version: 5
 changeability: hard
 key: first
 ongoing: true
@@ -42,6 +42,8 @@ work is everything after it.
   payments wait on them.
 - Keep test and live keys, endpoints and secrets apart in every environment.
 - Report payment failures to error tracking, not only to logs.
+- Send an idempotency key with every charge and refund, so a retry after a
+  timeout never takes the money twice.
 
 ## Risks
 

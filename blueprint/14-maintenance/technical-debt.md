@@ -30,6 +30,8 @@ wise; the problem is debt nobody can see.
 - Pay debt where you are already working; count leftover flags, dead code and
   unused endpoints as debt.
 - Give debt a place on the roadmap (see 13-growth/roadmap).
+- Remove a workaround where you meet it; agents copy what the code already
+  does.
 
 ## Risks
 

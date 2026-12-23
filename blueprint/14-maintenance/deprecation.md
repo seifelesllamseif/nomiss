@@ -34,6 +34,10 @@ non-event.
 - Remove as announced, as a breaking change in the versioning scheme
   (see 06-architecture/public-interface).
 - Keep a list of everything deprecated, with its replacement and when it goes.
+- Move users yourself or help them move; a warning alone moves few. Keep few
+  deprecations going at once, and finish them.
+- People rely on what it does, not only on what the docs promise: check real
+  use before a change.
 
 ## Risks
 

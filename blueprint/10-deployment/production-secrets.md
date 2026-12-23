@@ -32,6 +32,9 @@ Know every production secret, where it is set, and that none has leaked (see
 - Ask for the least access each use needs.
 - Use different secrets in production than in any other environment.
 - Mark secrets sensitive in the host, and never log configuration.
+- Let only the deploy job read production secrets, behind an approval where the
+  host offers one. If the pipeline signs in to a cloud account, tie that trust
+  to this repository and this branch or environment.
 
 ## Risks
 

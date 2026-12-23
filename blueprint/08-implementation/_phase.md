@@ -1,6 +1,6 @@
 ---
 title: Implementation
-nodes: [frontend, localization, deep-links, installable-web-app, backend, database, api, auth, integrations, payments, webhooks, ai-features, background-jobs, notifications, email-delivery, admin, abuse-prevention, feature-flags, error-handling, documentation, code-review]
+nodes: [frontend, localization, deep-links, installable-web-app, backend, database, api, auth, uploads, integrations, payments, webhooks, ai-features, background-jobs, notifications, email-delivery, admin, abuse-prevention, feature-flags, error-handling, documentation, code-review]
 ---
 
 ## Purpose
@@ -20,7 +20,8 @@ These nodes exist so each part is built for how it fails, not only for the demo.
 
 - **What users see**: frontend, localization, deep links, an installable web
   app.
-- **The core**: backend, database, API, authentication flows.
+- **The core**: backend, database, API, authentication flows, files and
+  uploads.
 - **Talking to the outside**: integrations, payments, incoming webhooks, AI
   features.
 - **Work out of sight**: background jobs, notifications, email delivery.

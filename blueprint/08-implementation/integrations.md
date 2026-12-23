@@ -32,6 +32,10 @@ makes each call fail the way the architecture decided.
 - Add providers that receive personal data to the processor list
   (06-architecture/personal-data). Report failures with the provider's name.
 - Incoming calls from providers: see 08-implementation/webhooks.
+- Set each timeout from how long the service normally takes, and check what it
+  covers; some leave out finding the address and connecting.
+- A timeout does not mean nothing happened: check, or repeat with the same
+  idempotency key, before trying a change again.
 
 ## Risks
 

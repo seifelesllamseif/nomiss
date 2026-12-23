@@ -28,7 +28,8 @@ errors are seen before any single failure is dramatic.
 - Watch file storage size and growth.
 - Use what the platform already gives you before adding a tool.
 - Add distributed tracing only when requests cross enough services that logs
-  stop answering where the time went.
+  stop answering where the time went. If you keep only some traces, choose once
+  the request has ended, so failed and slow ones stay.
 - Keep high-cardinality values out of metric labels.
 
 ## Risks

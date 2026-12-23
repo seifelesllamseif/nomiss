@@ -1,6 +1,6 @@
 ---
 status: done
-guidance: 2
+guidance: 3
 ---
 
 ## Decision
@@ -41,3 +41,4 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 - Taking a change back goes through the same key and host checks as making it (both path lists in tests/server.rs), takes no text or path from the page, and writes only files the page itself changed since the server started.
 - The history holds the task in the agent's own words, step ids and times, on this computer only, in the clone's git folder; `/history` has the same check of the host (tests/server.rs), and a link in a copied .git leads no write elsewhere.
 - The page's checks wait for a slow machine and look for their exact sentence; the page and what it sends did not change.
+- Still holds on version 3 of the guidance: nomiss takes no uploads, and the addresses it fetches are its own releases, its catalog and the sites `nomiss name` asks, none given by a user.

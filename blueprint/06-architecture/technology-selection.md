@@ -30,6 +30,10 @@ each part was picked.
 - Pick tools only for the parts needed now (see blueprint/_system-parts.md).
 - Write the stack as one sentence, with one line of why per part, in a
   decision record.
+- Spend new or unproven tools only where the product is unlike others, and use
+  well-understood ones for the rest. Weigh years of running a tool above the
+  time it takes to learn.
+- Note when support ends for each part, and plan its replacement before then.
 
 ## Risks
 

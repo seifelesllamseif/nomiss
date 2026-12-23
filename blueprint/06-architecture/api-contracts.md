@@ -34,6 +34,8 @@ depend on it.
 - Accept an idempotency key on writes that may be retried.
 - If installed apps call the API, only add to published shapes; change them
   through a new version (see 10-deployment/migrations).
+- If outside callers build on the API, keep each on the version it started with
+  until it chooses to move.
 
 ## Risks
 

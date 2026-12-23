@@ -44,6 +44,9 @@ enforce it. Hidden buttons are not a check; the endpoint stays open.
   as to reads; each is another way out for the same data.
 - Prove the rules with cross-account tests in CI (see
   09-quality/access-control-testing).
+- A hard-to-guess id is not a check: ids leak through links and logs. Where
+  even a record's existence is private, answer the same for missing and
+  forbidden.
 
 ## Risks
 

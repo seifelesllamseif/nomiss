@@ -34,6 +34,8 @@ one risky switch into small steps you can undo.
 - Finish: remove old paths, cancel the old service, revoke its credentials,
   and update the processor list if personal data moved (see
   06-architecture/personal-data).
+- If several teams must move, settle the plan first with the one it is hardest
+  for, and get it among each team's priorities.
 
 ## Risks
 

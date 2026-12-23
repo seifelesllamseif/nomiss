@@ -29,6 +29,8 @@ Prove the data comes back, not just that something is copied.
   running on it, and record how long it took.
 - Keep one copy outside the primary provider's account.
 - Repeat the restore test after schema, storage or provider changes.
+- Test the restore of every kind of backup you hold; a job that reports success
+  proves nothing.
 
 ## Risks
 

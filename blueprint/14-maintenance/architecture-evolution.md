@@ -32,6 +32,8 @@ where it is worth it.
 - Change data models by expand and contract.
 - Draw boundaries inside one codebase before splitting into services, and
   choose for the team you have.
+- Let the first piece you move show what the old system really does, and
+  correct the plan from it.
 
 ## Risks
 

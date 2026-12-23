@@ -33,3 +33,4 @@ Install, `nomiss init`, then fill the map: press Fill the map on the live page a
 - Pointing at the steps a phase has waiting names them, and an eye hides the phases that only wait; the workflow is the same.
 - A change made on the page can be taken back and done again; the workflow is the same.
 - The overview lists everything done on the map; the workflow is the same.
+- The README and the usage guide name 200 steps instead of 195; the workflows did not change.

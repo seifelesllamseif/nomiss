@@ -43,6 +43,8 @@ can be reasoned about and the project can pass between people.
 - Give the notation meaning: each shape, line and colour stands for one kind
   of thing, with a legend, and the same levels across diagrams (the system in
   its context, its deployables, where they run).
+- Give each outside service its own limit on connections, so a slow one cannot
+  use up what the others need.
 
 ## Risks
 

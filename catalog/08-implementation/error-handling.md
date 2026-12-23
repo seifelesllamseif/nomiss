@@ -13,3 +13,7 @@ the app behind them is down. Check which plans include a feature.
 - **Render** (web, service): a maintenance page you host elsewhere, served while maintenance mode is on; a crashed or deploying service shows Render's own page. Fits when: the app runs on Render and you plan downtime. https://render.com/docs/maintenance-mode
 - **GitHub Pages** (web): a `404.html` or `404.md` at the publishing root; nothing for other errors, since there is no server of yours to fail. Fits when: the site is static on GitHub Pages. https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-custom-404-page-for-your-github-pages-site
 - **Firebase Hosting** (web): a `404.html` in the public folder. Fits when: the site is on Firebase Hosting. https://firebase.google.com/docs/hosting/full-config#404
+
+## Retries
+
+- **Timeouts, retries and backoff with jitter**: how Amazon keeps retries from making an overload worse. Fits when: adding retries to any call. https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/

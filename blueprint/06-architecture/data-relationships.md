@@ -25,8 +25,8 @@ decides who owns what, and so who may see it.
 - Choose a delete rule for each key on purpose (cascade, restrict or set null)
   and write down why.
 - ==Walk the cascade chains== so one delete cannot remove other people's data.
-- Choose hard or soft delete; soft delete must be filtered everywhere and still
-  honour account deletion.
+- Choose hard or soft delete; soft delete must be filtered everywhere, make
+  unique fields unique among live rows only, and still honour account deletion.
 - Remember data outside the database: files, indexes and third parties.
 - Make every record lead to its owner or tenant through a short path.
 - Model many-to-many with a join table that can carry its own data.

@@ -37,6 +37,9 @@ Once other clients depend on it, it cannot change freely.
   holder needs, show it once, store only a hash, and let the holder revoke it.
 - Keep changes backward compatible for installed clients and version when you
   must break. Restrict cross-origin access on cookie-based endpoints.
+- Refuse a page marker sent back with other filters or another order. Say how
+  long an idempotency key is kept, and never keep a passing failure as its
+  answer.
 
 ## Risks
 

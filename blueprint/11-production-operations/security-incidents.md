@@ -38,6 +38,8 @@ attacker is out, the hole is closed and the right people have been told.
   they should do.
 - Review afterwards: the cause, why it was not caught, and follow-up work
   tracked to done.
+- For a leaked secret, search its use from the day it first appeared, not from
+  the day it was found.
 
 ## Risks
 

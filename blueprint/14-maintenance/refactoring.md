@@ -30,6 +30,8 @@ what it does, so the next change there is ordinary.
 - Refactor where you are about to build.
 - Delete dead code once it is confirmed unused.
 - Judge the result by whether the next change there was faster and safer.
+- Before rewriting a whole system, list what the current one already handles,
+  odd cases included; a rewrite starts with none of it.
 
 ## Risks
 

@@ -31,9 +31,10 @@ Most breaches in small apps come from a few ordinary holes, each checkable.
 - Check what a scanner sees: HTTPS only, security headers, cookie flags,
   CORS, nothing debug or private served publicly: env files, the repository
   folder, backups, source maps.
-- If it accepts uploads, check them on the server and serve them so they
-  cannot run as pages. If it has AI features, try prompt injection against
-  what the model can reach (08-implementation/ai-features).
+- If it accepts uploads, check them on the server and serve them so they cannot
+  run as pages. If it has AI features, try prompt injection against what the
+  model can reach (08-implementation/ai-features), changing the attack as it
+  fails, and again on each new model or prompt.
 - Run the review again after each large feature and before each launch. An
   automated or agent review finds different holes on each run: run it more
   than once, and have a separate reviewer confirm or dismiss each finding

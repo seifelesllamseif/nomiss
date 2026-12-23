@@ -51,7 +51,7 @@ applies, and check asks for one.
 - **notifications**: it sends push, SMS or in-app notifications.
 - **llm**: it calls a hosted language model or other AI service.
 - **user-content**: users post things other people see: comments, profiles,
-  uploads, messages or listings.
+  messages or listings; or they upload files, even ones only they can open.
 - **webhooks**: it receives calls from another service, or sends them to its
   users.
 

@@ -1,6 +1,6 @@
 ---
 title: Dependency updates
-version: 1
+version: 2
 changeability: moderate
 ongoing: true
 depends_on: [07-foundations/repository, 07-foundations/ci-foundations]
@@ -30,7 +30,13 @@ cheap; a long freeze stacks breaking changes in front of every fix.
   record a plan to.
 - If it runs on phones, upgrade native dependencies with the platform SDK and
   test on real devices.
-- Remove unused dependencies, and check new ones are maintained and genuine.
+- Remove unused dependencies, and check who publishes a new one, its age and
+  its history before adding it, above all when an agent suggests it: models
+  invent names that others then register.
+- Wait a while before installing a version that just came out; an urgent
+  security fix skips the wait on purpose.
+- Turn off the scripts dependencies run on install, and allow them only for
+  packages you have checked.
 
 ## Risks
 

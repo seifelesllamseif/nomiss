@@ -1,6 +1,6 @@
 ---
 status: in-progress
-guidance: 1
+guidance: 2
 ---
 
 ## Decision
@@ -16,6 +16,7 @@ Worth attacking: the files of whoever runs nomiss, and their agent, which acts o
 
 ## Tasks
 
+- [ ] An agent started from the page can have all three of private files, a stranger's text in the project and a way out to the internet. nomiss cannot take one away, since the agent's own program sets that; decide with the user whether the first start should say it.
 - Confirm with the user the accepted risks above: no login on the live page, unsigned binaries, and a stranger's map read as instructions.
 - Every trust boundary in the system design appears in the model: map/06-architecture/system-design.md has no diagram to compare with yet.
 

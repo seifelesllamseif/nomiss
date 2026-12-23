@@ -3,6 +3,12 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
+## 0.3.1
+
+- **Five new steps, 200 in all.** Working with coding agents: what they can reach, what waits for a person and what proof they bring. Files and uploads. Checking AI answers. Running in containers. Overload. A small project gets only the first; the others show up when the product has what they are about, or has grown enough to need them.
+- **Sharper steps.** Lessons from real outages, breaches and slow databases are now in the steps they belong to, each a line or two: retries that make an overload worse, pull requests that reach your secrets, backups nobody restored, a health check that restarts everything at once. Some of these steps ask for something new, so a map that decided one of them before is asked to look again.
+- **More to choose from in the catalog.** Guides and tools for system design, reliability, secrets, AI features and more.
+
 ## 0.3.0 (2026-12-23)
 
 - **Start your agent from the map.** The live map has a button that starts the agent you choose, of the ones you have installed (Claude Code, Codex, Gemini CLI or OpenCode, signed in as you and with your model), on one step, on every open step of a phase or on the whole map. You watch it move from step to step, and each step turns green in front of you. What it needs to know it asks you there, one question at a time, with likely answers to click, your own words, or "You decide". It leaves its changes uncommitted, so you can look first, and Stop ends it. For any other agent it copies the prompt.

@@ -20,7 +20,7 @@ decided, from idea to retirement, kept current by your AI coding agents.**
 It is for anyone building with Claude Code, Codex or any agent that reads
 `AGENTS.md`.
 
-**The blueprint** is the whole life of a project in 14 phases and 195 steps
+**The blueprint** is the whole life of a project in 14 phases and 200 steps
 (authorization, backups, rollback, alerting, pricing...), each with what it is
 for, what to do and how to know it is done. **The map**, `map/` in your repo,
 records what *this* project decided at each step, with evidence. `nomiss check`

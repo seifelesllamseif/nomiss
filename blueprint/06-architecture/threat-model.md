@@ -1,6 +1,6 @@
 ---
 title: Threat model
-version: 1
+version: 2
 changeability: moderate
 when: [public, money, critical, scale]
 ongoing: true
@@ -37,6 +37,8 @@ step ranks the threats specific to this system.
   attacker at that boundary.
 - Revisit when the architecture changes: a new entry point, integration, role
   or kind of data.
+- Never let one agent have all three of private data, untrusted content and a
+  way to send data out. Remove one, and write down which.
 
 ## Risks
 

@@ -35,8 +35,8 @@ trusts this answer, and it is hard to change later.
   accounts end them; tokens have a sensible lifetime.
 - Rate-limit every auth endpoint, and answer the same for known and unknown
   emails.
-- Keep redirect URLs on a per-environment allowlist, and decide who cannot
-  sign in.
+- Keep redirect URLs on a per-environment allowlist, matched exactly and never
+  by prefix or wildcard, and decide who cannot sign in.
 
 ## Risks
 

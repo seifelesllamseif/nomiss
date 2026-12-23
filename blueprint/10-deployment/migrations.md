@@ -38,6 +38,14 @@ reproducible.
 - Review access policies, triggers, functions and grants as schema, and
   security changes as security.
 - Confirm a backup or point-in-time recovery covers a destructive migration.
+- Before changing a busy table, look for long-running transactions: the change
+  waits for them, and everything else waits behind it. Try again after a lock
+  timeout, and never count that change as applied.
+- Add a constraint to a big table for new rows first, and check the old rows in
+  a later step. After an online index build fails, drop what it left behind.
+- When you widen a key, widen every column that points at it in the same plan.
+- Record the removal of each old path as a task with an owner, or two versions
+  stay live.
 
 ## Risks
 

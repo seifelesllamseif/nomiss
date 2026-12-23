@@ -30,6 +30,11 @@ old one no longer works.
 - Know which rotations users feel (sign-outs, provider-side changes, new app
   builds) and plan for them.
 - Prefer short-lived credentials and platform-rotated keys.
+- Where users must not notice, issue the new one, move every reader to it, then
+  revoke the old.
+- After a build tool or dependency is compromised, rotate every secret that
+  build could see. Before rotating many at once, check the providers' limits
+  and the order.
 
 ## Risks
 
