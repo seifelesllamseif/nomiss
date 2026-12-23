@@ -53,3 +53,4 @@ The live page binds 127.0.0.1 only; guests the person invites come through a tun
 - Still holds: only the drawings of the icons changed again.
 - Skills others wrote are handed to agents now: only those of catalog/skills.md, the person's own copy before the project's. An agent fetches one that is missing without asking, at the one commit the list names, whose files were looked through first; no link is followed and nothing in it is run (src/skills.rs).
 - A guest may set their own picture: only GitHub's and Gravatar's addresses or a small JPEG, PNG or WebP are taken (`face` in src/server/share.rs, tried in tests/server.rs).
+- Still holds: the page lost a library and gained nothing that reads or sends.

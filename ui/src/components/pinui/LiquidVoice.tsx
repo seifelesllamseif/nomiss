@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { animate, cancelFrame, frame, motionValue } from "motion";
+import { animate, Value, type Move, type Options } from "./animate";
 import "./liquid-voice.css";
 
 export type LiquidVoiceProps = {
@@ -394,13 +394,10 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onUnsaved, onCan
     const bars = barRefs.current.filter(Boolean) as HTMLDivElement[];
 
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const anims = new Set<{ stop: () => void }>();
-    const track = <T extends { stop: () => void; then: (a: () => void, b: () => void) => unknown }>(a: T) => {
+    const anims = new Set<Move>();
+    const track = (a: Move) => {
       anims.add(a);
-      a.then(
-        () => anims.delete(a),
-        () => anims.delete(a),
-      );
+      a.then(() => anims.delete(a));
       return a;
     };
     const timers = new Set<number>();
@@ -413,21 +410,21 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onUnsaved, onCan
         timers.add(t);
       });
 
-    const W = motionValue<number>(SIZE.idle[0]);
-    const Hh = motionValue<number>(SIZE.idle[1]);
-    const Y = motionValue(0);
+    const W = new Value(SIZE.idle[0]);
+    const Hh = new Value(SIZE.idle[1]);
+    const Y = new Value(0);
     const dark0 = live.current.theme === "dark" ? 1 : 0;
-    const reveal = { from: dark0, to: dark0, r: motionValue(0) };
+    const reveal = { from: dark0, to: dark0, r: new Value(0) };
     const f: Frame = { w: 1, h: 1, rect: { cx: 0, cy: 0, hw: 36, hh: 36 }, time: 0, from: dark0, to: dark0, reveal: 0, maxR: 1, glassDark: dark0 };
     let lastBox = "";
 
     const layout = () => {
 
       const k = GLASS.springSizeFactor / 10;
-      const squash = Math.max(-0.14, Math.min(0.14, (W.getVelocity() / 5200) * k));
-      const w = W.get() * (1 + squash * 0.25);
-      const h = Hh.get() * (1 - squash);
-      f.rect = { cx: f.w / 2, cy: f.h / 2 + Y.get(), hw: w / 2, hh: h / 2 };
+      const squash = Math.max(-0.14, Math.min(0.14, (W.speed / 5200) * k));
+      const w = W.now * (1 + squash * 0.25);
+      const h = Hh.now * (1 - squash);
+      f.rect = { cx: f.w / 2, cy: f.h / 2 + Y.now, hw: w / 2, hh: h / 2 };
       const box = `${w.toFixed(2)}|${h.toFixed(2)}`;
       if (box !== lastBox) {
         pill.style.width = `${w}px`;
@@ -473,7 +470,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onUnsaved, onCan
 
     const t0 = performance.now();
     const BAR_LEVELS = new Float32Array(BARS);
-    const barIn = Array.from({ length: BARS }, () => motionValue(0));
+    const barIn = Array.from({ length: BARS }, () => new Value(0));
     let waveLive = false;
     const renderBars = (t: number) => {
       if (!waveLive) return;
@@ -483,7 +480,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onUnsaved, onCan
         const n = 0.5 + 0.5 * Math.sin(t * 9 + i * 1.9) * Math.cos(t * 4.1 - i * 0.7);
         const v = Math.max(0.12, syll * pause * (0.35 + 0.65 * n));
         BAR_LEVELS[i] += (v - BAR_LEVELS[i]) * 0.22;
-        const k = barIn[i].get();
+        const k = barIn[i].now;
         bars[i].style.height = `${(3.5 + ENVELOPE[i] * BAR_LEVELS[i] * 24 * k).toFixed(1)}px`;
         bars[i].style.opacity = Math.min(1, k * 1.4).toFixed(2);
       }
@@ -495,19 +492,22 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onUnsaved, onCan
       f.time = reduced ? 0 : (now - t0) / 1000;
       f.from = reveal.from;
       f.to = reveal.to;
-      f.reveal = reveal.r.get();
+      f.reveal = reveal.r.now;
 
       f.glassDark = reveal.from + (reveal.to - reveal.from) * Math.min(1, Math.max(0, f.reveal / (REVEAL_FEATHER * 2)));
       renderer?.draw(f);
     };
-    let running = false;
+    let running = 0;
+    const again = () => {
+      loop();
+      running = requestAnimationFrame(again);
+    };
     let onScreen = true;
     const run = () => {
       const should = onScreen && !document.hidden;
-      if (should === running) return;
-      running = should;
-      if (should) frame.render(loop, true);
-      else cancelFrame(loop);
+      if (should === !!running) return;
+      if (!should) cancelAnimationFrame(running);
+      running = should ? requestAnimationFrame(again) : 0;
     };
     const io = new IntersectionObserver(([e]) => {
       onScreen = e.isIntersecting;
@@ -519,7 +519,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onUnsaved, onCan
     run();
 
     const shown = new WeakSet<Element>([mic]);
-    const show = (el: HTMLElement | SVGElement, on: boolean, opts: Record<string, unknown> = SNAPPY, extra: Record<string, unknown> = {}) => {
+    const show = (el: HTMLElement | SVGElement, on: boolean, opts: Options = SNAPPY, extra: { x?: number[] } = {}) => {
       if (on) shown.add(el);
       else shown.delete(el);
       if (el instanceof HTMLButtonElement) {
@@ -527,13 +527,13 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onUnsaved, onCan
         el.tabIndex = on ? 0 : -1;
         el.setAttribute("aria-hidden", on ? "false" : "true");
       }
-      const delay = (opts.delay as number | undefined) ?? 0;
+      const delay = opts.delay ?? 0;
       if (reduced) {
         track(animate(el, { opacity: on ? 1 : 0, scale: 1, x: 0 }, { duration: 0.12, delay }));
         return;
       }
 
-      track(animate(el, { opacity: on ? 1 : 0, filter: on ? "blur(0px)" : "blur(4px)" }, { duration: on ? 0.22 : 0.14, ease: on ? EASE : "easeOut", delay }));
+      track(animate(el, { opacity: on ? 1 : 0, blur: on ? 0 : 4 }, { duration: on ? 0.22 : 0.14, ease: on ? EASE : "easeOut", delay }));
       track(animate(el, { scale: on ? 1 : 0.6, ...extra }, opts));
     };
     const breathe = () => !reduced && track(animate(Y, [0, 2.5, 0], { duration: 0.45, ease: EASE }));
@@ -753,7 +753,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onUnsaved, onCan
         const target = isDark ? 1 : 0;
         if (target === reveal.to) return;
 
-        const p = Math.min(1, reveal.r.get() / f.maxR);
+        const p = Math.min(1, reveal.r.now / f.maxR);
         reveal.from = reveal.from + (reveal.to - reveal.from) * p;
         reveal.to = target;
         if (reduced) {
@@ -781,7 +781,7 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onUnsaved, onCan
       apiRef.current = null;
       ++token;
       stopListening();
-      cancelFrame(loop);
+      cancelAnimationFrame(running);
       io.disconnect();
       ro.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
@@ -796,7 +796,6 @@ function Dictate({ theme = "light", fill = false, lang, onSend, onUnsaved, onCan
       pressOffs.forEach((off) => off());
       timers.forEach((t) => clearTimeout(t));
       anims.forEach((a) => a.stop());
-      [W, Hh, Y, reveal.r, ...barIn].forEach((mv) => mv.destroy());
       renderer?.dispose();
     };
   }, []);

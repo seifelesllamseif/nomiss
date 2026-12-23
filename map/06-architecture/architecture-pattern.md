@@ -52,3 +52,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds: guests come in by a second listener of the same process; no new part to run.
 - Still holds: pictures of people need no library.
 - Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.
+- Still holds: the page lost a library and gained nothing that reads or sends.
