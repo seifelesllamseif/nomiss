@@ -594,6 +594,9 @@ async function scripts() {
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Download the page as HTML" }).click()])
   const file = join(temp, "copy.html")
   await download.saveAs(file)
+  // A copy is for someone else: the map as it is, and nothing of what it said before.
+  assert((await page.evaluate(() => fetch("/data").then((r) => r.text()))).includes('"subject":"Not committed yet"'), "the page itself has the map's past")
+  assert(!readFileSync(file, "utf8").includes('"subject":'), "a downloaded copy has the map's past")
   const copy = await browser.newPage()
   await copy.goto(pathToFileURL(file).href)
   await copy.locator("[data-hit]").first().waitFor({ timeout: 15000 })

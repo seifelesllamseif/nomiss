@@ -180,3 +180,31 @@ fn a_proof_runs_again_only_when_asked_and_says_which_step_it_no_longer_holds_for
     let (code, said) = nomiss(&["prove", "--run"]);
     assert!(code == Some(1) && dir.join("ran").exists() && said.contains("two tests failed") && said.ends_with("  sh ill.sh: 08-implementation/auth\n"), "{said}");
 }
+
+
+/// `nomiss view` writes a file to send to someone: the map as it is, not what it said before, where the code is or
+/// what other maps decided.
+#[test]
+fn the_page_view_writes_has_the_map_as_it_is_now_and_nothing_of_its_past() {
+    let step = |more: &str| fm("status: in-progress", &format!("\n## Decision\n\nA short one.\n\n## Notes\n\n- canary-kept\n{more}"));
+    let root = tree(&[("shop/map/MAP.md", &fm("stage: 3\nproduct: ../product", "\n# shop\n")), ("shop/map/03-product-definition/scope-boundaries.md", &step("- canary-removed\n")),
+        ("product/map/MAP.md", &fm("stage: 3", "\n# product\n")), ("product/map/03-product-definition/scope-boundaries.md", &fm("status: done", "\n## Decision\n\ncanary-linked.\n"))]);
+    let dir = root.join("shop");
+    let git = |args: &[&str]| assert!(std::process::Command::new("git").arg("-C").arg(&dir).args(["-c", "user.name=Lab Owner", "-c", "user.email=a@example.com"]).args(args).output().unwrap().status.success());
+    for args in [&["init", "-q"][..], &["remote", "add", "origin", "git@github.com:secretcorp/stealth-shop.git"], &["add", "-A"], &["commit", "-qm", "first"]] { git(args) }
+    let made = String::from_utf8(std::process::Command::new("git").arg("-C").arg(&dir).args(["rev-parse", "--short", "HEAD"]).output().unwrap().stdout).unwrap();
+    std::fs::write(dir.join("map/03-product-definition/scope-boundaries.md"), step(&format!("\n## Evidence\n\n- {made}"))).unwrap();
+    git(&["commit", "-qam", "canary-subject"]);
+    let temp = tree(&[]);
+    let nomiss = |command: &str| String::from_utf8(std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).arg(command).arg(&dir).env("TMPDIR", &temp).env("TMP", &temp).env("TEMP", &temp).output().unwrap().stdout).unwrap();
+    // What the live page reads has all of it.
+    let data = nomiss("data");
+    for whole in ["canary-kept", "canary-removed", "canary-subject", "canary-linked", "secretcorp/stealth-shop/commit/", "../product"] {
+        assert!(data.contains(whole), "{whole}");
+    }
+    let page = std::fs::read_to_string(nomiss("view").trim()).unwrap();
+    assert!(page.contains("canary-kept"));
+    for past in ["canary-removed", "canary-subject", "canary-linked", "secretcorp", "Lab Owner", "../product"] {
+        assert!(!page.contains(past), "{past}");
+    }
+}

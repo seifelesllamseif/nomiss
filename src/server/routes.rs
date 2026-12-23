@@ -49,6 +49,10 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
             None => respond(&mut stream, 200, Some("application/json"), &data(project).to_string()),
         };
     }
+    // And as the page puts it into a copy to send to someone.
+    if request.url == "/data?others" {
+        return respond(&mut stream, 200, Some("application/json"), &crate::page::for_others(&Blueprint::installed(), Some(&Project::load(project))).to_string());
+    }
     if request.url == "/history" {
         return respond(&mut stream, 200, Some("application/json"), &json!(log::all(project)).to_string());
     }

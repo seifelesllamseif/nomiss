@@ -637,6 +637,9 @@ fn a_guest_is_sent_the_map_as_it_is_and_nothing_else() {
     let own = door.server.get("/data").to_string();
     assert!(own.contains("canary-removed") && own.contains("canary-subject") && own.contains("secretcorp/stealth-shop/commit/") && own.contains("sibling-acme"), "{own}");
     assert!(door.server.get("/activity").to_string().contains("canary-task"));
+    // But for the copy it makes to send to someone.
+    let copy = door.server.get("/data?others").to_string();
+    assert!(copy.contains("A short one.") && !copy.contains("canary") && !copy.contains("secretcorp") && !copy.contains("sibling-acme"), "{copy}");
 
     let live = door.get("/activity", &sara);
     // Someone is here now: the server looks at the map once more.
