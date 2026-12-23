@@ -315,7 +315,7 @@ function Doc({ scope, v, base, first }: { scope: string; v: Snap; base: Snap | n
 
 async function downloadHtml(name: string) {
   // The map as it is now, as the server gives it for someone else: without its past, the code's address or other maps.
-  const map = server ? await (await fetch("/data?others")).json() : { ...sentMap(), guest: undefined }
+  const map = { ...(server ? await (await fetch("/data?others")).json() : sentMap()), guest: undefined }
   const page = document.documentElement.cloneNode(true) as HTMLElement
   const data = [...page.querySelectorAll("script")].find((s) => s.textContent!.startsWith("window.DATA = "))!
   data.textContent = `window.DATA = ${JSON.stringify(map).replace(/</g, "\\u003c")}`
