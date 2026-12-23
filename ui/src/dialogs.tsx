@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { annotate } from "rough-notation"
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleEllipsis } from "lucide-react"
-import { BookOpen, CircleAlert, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Star, Trash2, Undo2, Users } from "@/icons"
+import { BookOpen, CircleAlert, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Star, Trash2, Undo2, Users, Zap } from "@/icons"
 import { diffWords } from "diff"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -9,14 +9,14 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Stack, Tools } from "@/stack"
+import { Stack, ToolIcons, toolNames, Tools } from "@/stack"
 import { Tip } from "@/tip"
 import { useDark } from "@/theme"
 import LiquidVoice from "@/components/pinui/LiquidVoice"
 import { face } from "@/avatar"
 import { cn, plural } from "@/lib/utils"
 import { Switch } from "@/settings"
-import { Past } from "@/past"
+import { Past, Skills } from "@/past"
 import { StartHere } from "@/run"
 import { StatusIcon } from "@/status"
 import { grows, still, swaps } from "@/motion"
@@ -302,7 +302,8 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
     <Row key={l.name} title={l.name} hint={<span className="inline-flex items-center gap-2"><StatusIcon status={l.status} />{STATUS[l.status]}</span>} stack><Html html={l.decision} /></Row>
   ))
   const conns = links(step).filter(([, ids]) => ids.length)
-  const tools = step.tools ? <Row title="Tools to consider" stack><Tools html={step.tools} className={prose} /></Row> : null
+  const tools = step.tools ? <Row title="Tools and websites" stack><Tools html={step.tools} stack={stackAll()} className={prose} /></Row> : null
+  const skills = step.skills.length ? <Row title="Skills" stack><Skills skills={step.skills} step={step.id} /></Row> : null
   const readGuide = <Button variant="outline" onClick={() => onTab("guidance")}>Read the guidance</Button>
   const counts: Partial<Record<Tab, number>> = { connections: conns.reduce((n, [, ids]) => n + ids.length, 0), history: step.history.length > 1 ? step.history.length : 0 }
   const facts = [
@@ -351,7 +352,8 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
                 {readGuide}
               </Row>
             )}
-            {!p?.sections.length && tools}
+            {!step.waits && skills}
+            {!step.waits && tools}
             {!p?.sections.length && linked}
       </>, <><Dictation key={step.id} id={step.id} can={canWrite && !step.local && !step.waits} /><StartHere id={step.id} /></>],
       guidance: ["Guidance", <>
@@ -363,7 +365,7 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
                   <Row title={k} stack>
                     {v ? <Html html={v} className={TONE[k]} /> : <Empty>Nothing yet.</Empty>}
                   </Row>
-                  {k === "Guidance" && (tools ?? <Row title="Tools to consider" stack><Empty>None listed for this step yet.</Empty></Row>)}
+                  {k === "Guidance" && (tools ?? <Row title="Tools and websites" stack><Empty>None listed for this step yet.</Empty></Row>)}
                 </Fragment>
               ))}
             </>}
@@ -498,6 +500,8 @@ function authors(face: (name: string) => string) {
 
 const OVERVIEW = "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm leading-5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
 
+const stackAll = () => [...new Map(steps.flatMap((s) => s.stack).map((n) => [n.toLowerCase(), n])).values()]
+
 function overviewPage(onOpen: (id: string) => void): Page {
   const missed = steps.filter((s) => s.status === "missed")
   const broken = steps.filter((s) => s.broken)
@@ -506,7 +510,7 @@ function overviewPage(onOpen: (id: string) => void): Page {
   const changed = steps.filter((s) => s.changed)
   const unreviewed = steps.filter((s) => s.unreviewed)
   const keys = steps.filter((s) => s.key)
-  const stackAll = [...new Map(steps.flatMap((s) => s.stack).map((n) => [n.toLowerCase(), n])).values()]
+  const stack = stackAll(), skills = [...new Map(steps.flatMap((s) => s.skills).map((k) => [k.name, k])).values()], tooled = steps.filter((s) => s.tools)
   const people = authors(face)
   const attention: [string, Step[], (s: Step) => string | undefined][] = [
     ["Cannot be read", broken, (s) => s.broken ?? undefined],
@@ -522,6 +526,7 @@ function overviewPage(onOpen: (id: string) => void): Page {
     P && ["attention", "Needs attention", CircleAlert, needs],
     ["phases", "Phases", Frame, DATA.phases.length],
     keys.length > 0 && ["key", "Key steps", Star, keys.length],
+    skills.length + tooled.length > 0 && ["tools", "Skills and tools", Zap, skills.length + new Set(tooled.flatMap((s) => toolNames(s.tools))).size],
     (P?.situation || waiting.length > 0) && ["waiting", "Not yet", CircleEllipsis, waiting.length],
     P && ["history", "History", HistoryIcon, 0],
     people.length > 0 && ["people", "People", Users, people.length],
@@ -534,7 +539,7 @@ function overviewPage(onOpen: (id: string) => void): Page {
             {P && (
               <Skyline onOpen={onOpen} />
             )}
-            {stackAll.length > 0 && <Row title="Stack" stack><Stack names={stackAll} /></Row>}
+            {stack.length > 0 && <Row title="Stack" stack><Stack names={stack} /></Row>}
             {P?.about && <Row title="About this project" stack><Html html={P.about} /></Row>}
       </>],
       attention: ["Needs attention", <>
@@ -564,6 +569,20 @@ function overviewPage(onOpen: (id: string) => void): Page {
       </>],
       key: ["Key steps", <>
             <Row title="" stack><div className="-mx-2 grid grid-cols-1">{keys.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || STATUS[s.status]} />)}</div></Row>
+      </>],
+      tools: ["Skills and tools", <>
+            {skills.length > 0 && <Row title="Skills" stack><Skills skills={skills} /></Row>}
+            <Row title="Tools and websites" stack>
+              <div className="-mx-2 grid grid-cols-1">
+                {tooled.map((s) => (
+                  <button key={s.id} type="button" onClick={() => onOpen(s.id)} className={OVERVIEW}>
+                    <span className="w-6 shrink-0 text-muted-foreground tabular-nums">{s.id.slice(0, 2)}</span>
+                    <span className="min-w-0 flex-1">{s.title}<ToolIcons html={s.tools!} /></span>
+                    <span className="text-xs text-muted-foreground tabular-nums">{toolNames(s.tools).length}</span>
+                  </button>
+                ))}
+              </div>
+            </Row>
       </>],
       waiting: ["Not yet", <Waiting onOpen={onOpen} />],
       history: ["History", <Past onOpen={onOpen} />],

@@ -20,15 +20,17 @@ Work that is left goes under **Tasks** in the step it belongs to. The map is the
 
 **Status**: the user asks where things stand. Run `nomiss check` as it is (`--json` is for scripts, and much longer), then answer in three lines: the phase; what is missed, behind, stale or changed (`[key]` steps by name, the rest as a count) with the worst open tasks; and its NEXT. Say what is wrong, not which step it is in. Steps under NOT YET are not missing: they wait until the project grows. What waits on the user: `grep -rnE '(Ask|Confirm with) the user' map/`.
 
-**Release**: before a deploy or a launch, and before a merge to a branch that deploys by itself, run `nomiss check --release`. Whatever `stage` says, it asks for every step that hurts users, their data or the money when skipped, up to deployment and the later ones a launch needs. Write what you find wrong straight into its step: a line under `## Tasks` (what is wrong, where, who it hurts), and a done step it proves false back to `status: in-progress`, the false Holds line out. The next agent trusts the map. A step with no file yet: `nomiss working <phase>/<step>` prints its form. Then answer: refuse to call it ready while the check exits 1, and give the open tasks, the worst first, and what it lists as set aside. The user decides. Any other merge: `nomiss check`.
+**Release**: before a deploy or a launch, and before a merge to a branch that deploys by itself, run `nomiss check --release`. Whatever `stage` says, it asks for every step that hurts users, their data or the money when skipped, up to deployment and the later ones a launch needs. Write what you find wrong straight into its step: a line under `## Tasks` (what is wrong, where, who it hurts), and a done step it proves false back to `status: in-progress`, the false Holds line out. A step with no file yet: `nomiss working <phase>/<step>` prints its form. Then answer: refuse to call it ready while the check exits 1, and give the open tasks, the worst first, and what it lists as set aside. The user decides. Any other merge: `nomiss check`.
 
 **What did we miss**, and before a first launch: before you answer, read the code too, with the map closed. Where does it take the wrong amount, show or keep the wrong thing, let the wrong person in, or fail without a word? Write each find into its step the same way.
 
-**Show**: the user asks to see the map, the plan, the graph or the progress, in any words ("show me the map", "open the plan"). Start `nomiss serve` yourself as a background command (it never exits on its own), and give the link it prints: its port changes when another map holds the default. Never ask the user to run it.
+**Show**: the user asks to see the map, the plan, the graph or the progress, in any words. Start `nomiss serve` yourself, never the user, in the background (it never exits), and give the link it prints: its port changes when another map holds the default.
 
 **Fill**: the user asked for a map and the project has none, or a thin one. Run `nomiss skill fill` and follow what it prints, with `nomiss init` (when there is no map) and `nomiss scan` in the same go.
 
 **Review**: a step waits for one. Start a fresh subagent that did not do the work, told only to run `nomiss review` in this folder and do what it prints. Never review your own work.
+
+**Skills**: asked to add, stop or drop one nomiss hands out: `nomiss use <name> --on` or `--off`.
 
 **Now and then**: an incident or a near miss, a tool or service to pick, a name to check, work no step covers, a phase that does not apply: `nomiss skill more`.
 

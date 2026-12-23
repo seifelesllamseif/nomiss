@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react"
-import { ChevronDown } from "lucide-react"
-import { GitCommitVertical, UserRound } from "@/icons"
+import { Check, ChevronDown } from "lucide-react"
+import { GitCommitVertical, UserRound, Zap } from "@/icons"
 import { AgentStar, nameOf, useActivity } from "@/agents"
 import { face } from "@/avatar"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
-import { DATA, canWrite, phaseById, stepById, steps, useMap, waiting } from "@/data"
+import { DATA, canWrite, phaseById, stepById, steps, useMap, waiting, write, type Step } from "@/data"
 import { Empty, Row, StepLink } from "@/dialogs"
 import { cn, plural } from "@/lib/utils"
+import { tell } from "@/run"
+import { Switch } from "@/settings"
 
 /** What the page did to the map, or an agent said it does: a line of the server's history. */
-type Entry = { at: number; step: string | null } & ({ what: string; taken?: "back" | "again"; agent?: undefined } | { agent: string; state: "working" | "done" | "stopped"; task?: string })
+type AgentEntry = { at: number; step: string | null; agent: string; state: "working" | "done" | "stopped"; task?: string; used?: string; said?: true }
+type Entry = { at: number; step: string | null; what: string; taken?: "back" | "again"; agent?: undefined } | AgentEntry
 interface Deed { at: number; who: string; icon: React.ReactNode; words: string; about: string[]; times: number }
 
 const titled = (id: string) => phaseById.get(id)?.title ?? stepById.get(id)?.title ?? id
@@ -25,6 +28,8 @@ const WORDS: Record<string, [does: string, did: string, name: (at: string) => st
   add: ["Add", "Added", titled],
   on: ["Turn on:", "Turned on:", means],
   off: ["Turn off:", "Turned off:", means],
+  use: ["Let agents use", "Let agents use", (name) => name],
+  leave: ["Keep agents from using", "Kept agents from using", (name) => name],
   scope: ["Change which steps fit", "Changed which steps fit", () => ""],
 }
 export function said([what, at]: [what: string, at: string], past = false) {
@@ -40,6 +45,7 @@ function deeds(log: Entry[]): Deed[] {
       return [{ at: e.at, who: "You", icon: <UserRound />, words: e.taken ? `${e.taken === "back" ? "Undid" : "Did again"}: ${words}` : words, about, times: 1 }]
     }
     if (e.state !== "working") return []
+    if (e.used) return [{ at: e.at, who: nameOf(e.agent), icon: <Zap />, words: `${e.said ? "Says it follows" : "Opened the skill"} ${e.used}`, about, times: 1 }]
     return [{ at: e.at, who: nameOf(e.agent), icon: <AgentStar state="idle" />, words: e.task || `Worked on ${e.step ? titled(e.step) : "the map"}`, about, times: 1 }]
   })
   const commits = new Map<string, Deed>()
@@ -66,9 +72,8 @@ function dayName(at: number) {
 const PAGE = 60
 let kept: Entry[] | null = canWrite ? null : []
 
-/** Everything done on this map, by anyone, the latest first. */
-export function Past({ onOpen }: { onOpen: (id: string) => void }) {
-  const [log, setLog] = useState(kept), [room, setRoom] = useState(PAGE), turn = useMap()
+function useLog() {
+  const [log, setLog] = useState(kept), turn = useMap()
   useActivity() // an agent's own name comes with it
   useEffect(() => {
     if (!canWrite) return
@@ -77,6 +82,58 @@ export function Past({ onOpen }: { onOpen: (id: string) => void }) {
     addEventListener("nomiss-activity", get)
     return () => removeEventListener("nomiss-activity", get)
   }, [turn])
+  return log
+}
+
+/** Each time an agent opened a skill, the latest first; with a step, only in work that touched it, which the agent may have named before or after. */
+function uses(log: Entry[], skill: string, step?: string) {
+  const all: AgentEntry[] = [], work = new Map<string, { opened: AgentEntry[]; here: boolean }>()
+  const close = (agent: string) => { const w = work.get(agent); if (w?.here && w.opened.length) all.push(w.opened[0]); work.delete(agent) }
+  for (const e of log) {
+    if (e.agent === undefined) continue
+    if (e.state !== "working") { close(e.agent); continue }
+    const now = work.get(e.agent) ?? { opened: [], here: false }
+    if (e.used === skill) now.opened.push(e)
+    now.here ||= !step || e.step === step
+    work.set(e.agent, now)
+  }
+  ;[...work.keys()].forEach(close)
+  return all.sort((a, b) => b.at - a.at)
+}
+
+/** Skills, of one step or of the whole project: whether agents are to use each, and what shows that they did. */
+export function Skills({ skills, step }: { skills: Step["skills"]; step?: string }) {
+  const log = useLog(), [adding, setAdding] = useState("")
+  const turn = ({ name, here }: Step["skills"][number], on: boolean) => {
+    if (on && !here) setAdding(name)
+    void write("skill", { name, on }).catch((e: Error) => tell(e.message)).finally(() => setAdding(""))
+  }
+  return (
+    <ul className="grid gap-5">
+      {skills.map((skill) => {
+        const times = log ? uses(log, skill.name, step) : [], last = times[0]
+        const day = last && dayName(last.at).replace(/^[TY]/, (c) => c.toLowerCase())
+        return (
+          <li key={skill.name} className="flex items-start gap-3 text-sm leading-6">
+            {last ? <Check className="mt-1 size-4 shrink-0 text-success" /> : <Zap className="mt-1 size-4 shrink-0 text-muted-foreground" />}
+            <div className="min-w-0 flex-1">
+              <a href={skill.link} target="_blank" rel="noreferrer" className={cn("font-medium underline-offset-4 hover:underline", !skill.on && "text-muted-foreground")}>{skill.name}</a>
+              <p className="text-pretty text-muted-foreground first-letter:uppercase">{skill.what}</p>
+              <p className={cn("font-medium", last ? "text-success" : skill.on ? "text-warning" : "text-muted-foreground")}>
+                {last ? `${last.said ? "Says it follows it" : times.length > 1 ? `Used ${times.length} times, last` : "Used"} ${day} by ${nameOf(last.agent)}` : adding === skill.name ? "Adding it" : !skill.here ? "Not added yet" : skill.on ? "Not used yet" : "Off"}
+              </p>
+            </div>
+            {canWrite && <Switch label={`Use ${skill.name}`} on={skill.on || adding === skill.name} disabled={!!adding} onChange={(on) => turn(skill, on)} />}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/** Everything done on this map, by anyone, the latest first. */
+export function Past({ onOpen }: { onOpen: (id: string) => void }) {
+  const log = useLog(), [room, setRoom] = useState(PAGE)
   if (!log) return null
   const all = deeds(log), days = new Map<string, Deed[]>()
   for (const d of all.slice(0, room)) days.set(day(d.at), [...days.get(day(d.at)) ?? [], d])

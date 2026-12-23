@@ -1,5 +1,8 @@
+import { Button } from "@/components/ui/button"
 import { Globe } from "@/icons"
+import { Check } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useState } from "react"
 import { siAlgolia, siAndroid, siAngular, siAnthropic, siApollographql, siApple, siAstro, siAuth0, siBetterauth, siBetterstack, siBiome, siBitbucket, siBrowserslist, siBun, siBunnydotnet, siCaddy, siClaude, siClerk, siCloudflare, siCloudinary, siCodeberg, siCoderabbit, siContentful, siCypress, siDart, siDatadog, siDeno, siDevdotto, siDevelopmentcontainers, siDiagramsdotnet, siDigitalocean, siDjango, siDocker, siDotnet, siDrizzle, siElasticsearch, siEslint, siExcalidraw, siExpo, siFastapi, siFigma, siFirebase, siFlask, siFlutter, siForgejo, siFramer, siGitea, siGithub, siGithubactions, siGithubpages, siGitlab, siGo, siGoogle, siGoogleanalytics, siGooglechrome, siGooglecloud, siGooglemaps, siGrafana, siGraphql, siHetzner, siHuggingface, siI18next, siInstatus, siJavascript, siJest, siKotlin, siKubernetes, siLangchain, siLaravel, siLeaflet, siLemonsqueezy, siLighthouse, siLinux, siLivekit, siMailchimp, siMapbox, siMarkdown, siMeilisearch, siMermaid, siMixpanel, siModelcontextprotocol, siMongodb, siMysql, siNeon, siNetlify, siNextdotjs, siNginx, siNodedotjs, siNpm, siNuxt, siOllama, siOwasp, siPaddle, siPaypal, siPlausibleanalytics, siPenpot, siPhp, siPlanetscale, siPnpm, siPostgresql, siPosthog, siPrettier, siPrisma, siPusher, siPwa, siPython, siRabbitmq, siRadixui, siReact, siReacthookform, siReactquery, siRedis, siRedux, siRemix, siRender, siResend, siRevenuecat, siRollbar, siRuby, siRubyonrails, siRuff, siRust, siSafari, siSanity, siScalar, siSentry, siShadcnui, siShopify, siSketch, siSocketdotio, siSqlite, siStorybook, siStrapi, siStripe, siSupabase, siSvelte, siSwift, siTailwindcss, siTelegram, siTerraform, siThreedotjs, siTrpc, siTurborepo, siTypescript, siUmami, siUpptime, siUpstash, siUptimekuma, siVercel, siVite, siVitest, siVuedotjs, siWhatsapp, siWikipedia, siWordpress, siXcode, siYarn, siZod, type SimpleIcon } from "simple-icons"
 
 const ICONS: SimpleIcon[] = [siAlgolia, siAndroid, siAngular, siAnthropic, siApollographql, siApple, siAstro, siAuth0, siBetterauth, siBetterstack, siBiome, siBitbucket, siBrowserslist, siBun, siBunnydotnet, siCaddy, siClaude, siClerk, siCloudflare, siCloudinary, siCodeberg, siCoderabbit, siContentful, siCypress, siDart, siDatadog, siDeno, siDevdotto, siDevelopmentcontainers, siDiagramsdotnet, siDigitalocean, siDjango, siDocker, siDotnet, siDrizzle, siElasticsearch, siEslint, siExcalidraw, siExpo, siFastapi, siFigma, siFirebase, siFlask, siFlutter, siForgejo, siFramer, siGitea, siGithub, siGithubactions, siGithubpages, siGitlab, siGo, siGoogle, siGoogleanalytics, siGooglechrome, siGooglecloud, siGooglemaps, siGrafana, siGraphql, siHetzner, siHuggingface, siI18next, siInstatus, siJavascript, siJest, siKotlin, siKubernetes, siLangchain, siLaravel, siLeaflet, siLemonsqueezy, siLighthouse, siLinux, siLivekit, siMailchimp, siMapbox, siMarkdown, siMeilisearch, siMermaid, siMixpanel, siModelcontextprotocol, siMongodb, siMysql, siNeon, siNetlify, siNextdotjs, siNginx, siNodedotjs, siNpm, siNuxt, siOllama, siOwasp, siPaddle, siPaypal, siPlausibleanalytics, siPenpot, siPhp, siPlanetscale, siPnpm, siPostgresql, siPosthog, siPrettier, siPrisma, siPusher, siPwa, siPython, siRabbitmq, siRadixui, siReact, siReacthookform, siReactquery, siRedis, siRedux, siRemix, siRender, siResend, siRevenuecat, siRollbar, siRuby, siRubyonrails, siRuff, siRust, siSafari, siSanity, siScalar, siSentry, siShadcnui, siShopify, siSketch, siSocketdotio, siSqlite, siStorybook, siStrapi, siStripe, siSupabase, siSvelte, siSwift, siTailwindcss, siTelegram, siTerraform, siThreedotjs, siTrpc, siTurborepo, siTypescript, siUmami, siUpptime, siUpstash, siUptimekuma, siVercel, siVite, siVitest, siVuedotjs, siWhatsapp, siWikipedia, siWordpress, siXcode, siYarn, siZod]
@@ -56,20 +59,37 @@ const toolIcon = (name: string, url: string) => {
   return find(name) ?? find(words(name).slice(0, 2).join(" ")) ?? find(words(name)[0]) ?? BY.get(HOSTS.find(([at]) => at.test(host))?.[1] ?? "")
 }
 
-/** The catalog's tools for a step, each with its icon in the place of a bullet. `html` is the list as the server writes it. */
-export function Tools({ html, className }: { html: string; className?: string }) {
-  const items = [...new DOMParser().parseFromString(html, "text/html").querySelectorAll("li")]
+const inHtml = (html: string) => [...new DOMParser().parseFromString(html, "text/html").querySelectorAll("li")]
+const nameIn = (li: Element) => li.querySelector("b")?.textContent ?? ""
+export const toolNames = (html = "") => inHtml(html).map(nameIn)
+const isIn = (stack: string[], tool: string) => stack.some((name) => { const [a, b] = [name.toLowerCase(), tool.toLowerCase()]; return a === b || a.startsWith(`${b} `) || b.startsWith(`${a} `) })
+
+const FEW = 5
+const ToolIcon = ({ li, className }: { li: Element; className?: string }) => {
+  const icon = toolIcon(nameIn(li), li.querySelector("a")?.href ?? "")
+  return icon ? <Logo icon={icon} className={cn("size-4", className)} /> : <Globe aria-hidden className={cn("size-4 shrink-0 text-muted-foreground", className)} />
+}
+/** The icons of a step's tools, in a row. */
+export const ToolIcons = ({ html }: { html: string }) => <span className="mt-1.5 flex flex-wrap gap-2">{inHtml(html).map((li) => <ToolIcon key={nameIn(li)} li={li} />)}</span>
+
+/** The catalog's tools for a step, each with its icon in the place of a bullet, those of the project's stack first. `html` is the list as the server writes it. */
+export function Tools({ html, stack, className }: { html: string; stack: string[]; className?: string }) {
+  const [all, setAll] = useState(false)
+  const items = inHtml(html).map((li) => ({ li, used: isIn(stack, nameIn(li)) })).sort((a, b) => +b.used - +a.used)
   return (
-    <ul className="grid gap-3">
-      {items.map((li, n) => {
-        const icon = toolIcon(li.querySelector("b")?.textContent ?? "", li.querySelector("a")?.href ?? "")
-        return (
-          <li key={n} className="flex gap-3">
-            {icon ? <Logo icon={icon} className="mt-1 size-4" /> : <Globe aria-hidden className="mt-1 size-4 shrink-0 text-muted-foreground" />}
-            <div className={cn("min-w-0 flex-1", className)} dangerouslySetInnerHTML={{ __html: li.innerHTML }} />
+    <div className="grid justify-items-start gap-3">
+      <ul className="grid gap-3">
+        {(all ? items : items.slice(0, FEW)).map(({ li, used }) => (
+          <li key={nameIn(li)} className="flex gap-3">
+            <ToolIcon li={li} className="mt-1" />
+            <div className="min-w-0 flex-1">
+              <div className={className} dangerouslySetInnerHTML={{ __html: li.innerHTML }} />
+              {used && <p className="flex items-center gap-1.5 text-sm leading-6 font-medium text-success"><Check aria-hidden className="size-4" />In your stack</p>}
+            </div>
           </li>
-        )
-      })}
-    </ul>
+        ))}
+      </ul>
+      {items.length > FEW && <Button variant="outline" size="sm" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${items.length}`}</Button>}
+    </div>
   )
 }

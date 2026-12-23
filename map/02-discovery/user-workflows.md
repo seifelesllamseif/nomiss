@@ -39,3 +39,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Still holds: the README gives the size and the tokens a section of their own, and the size limit in CONTRIBUTING.md is 2.1 MB now.
 - Still holds: on a branch from before the map, `init` and `check` name the branch that has it.
 - Still holds: the usage guide says which agent the page suggests.
+- Setup asks once more: which skills the agent may use. `nomiss working` hands them out and `nomiss use` opens one.

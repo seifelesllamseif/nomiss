@@ -29,3 +29,7 @@ Worth attacking: the files of whoever runs nomiss, and their agent, which acts o
 - src/server/run.rs
 - src/server/programs.rs
 - .github/workflows/release.yml
+
+## Notes
+
+- A skill is somebody else's text that an agent follows with the person's rights. nomiss names only those in catalog/skills.md, never adds one by itself, and takes the person's own copy before one a project carries, since a project can be a stranger's.

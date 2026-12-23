@@ -1,14 +1,16 @@
 //! Agent stop hooks. When an agent ends a turn with work the map has not caught up with, the hook asks it to
 //! go on, once. One command serves every host's stop event; only where it is configured and the shape of the
 //! answer differ. Opt-in (a question when the map is made, or `nomiss init --agents`): the git pre-commit hook and CI cover every agent without it.
-use crate::activity;
+use crate::activity::{self, State};
 use crate::check::{MAY_BE_WRONG, behind_on, check, uncommitted};
 use crate::helpers::fs::write_in;
 use crate::helpers::path::user_home;
 use crate::server::{FROM_THE_MAP, run_by_an_agent};
+use crate::skills;
 use crate::store::{Blueprint, Project};
 use serde_json::{Value, json};
-use std::io::{self, IsTerminal, Read, Write};
+use std::collections::BTreeSet;
+use std::io::{self, BufRead, BufReader, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::fs;
 
@@ -20,7 +22,7 @@ const TRIED: [&str; 2] = ["claude", "codex"];
 pub fn stop(host: &str) -> i32 {
     let mut raw = String::new();
     let _ = io::stdin().read_to_string(&mut raw);
-    let answer = match (reason(&serde_json::from_str(&raw).unwrap_or(Value::Null)), host) {
+    let answer = match (reason(&serde_json::from_str(&raw).unwrap_or(Value::Null), host), host) {
         (None, _) => json!({}),
         (Some(reason), "cursor") => json!({ "followup_message": reason }),
         (Some(reason), _) => json!({ "decision": "block", "reason": reason }),
@@ -29,7 +31,7 @@ pub fn stop(host: &str) -> i32 {
     0
 }
 
-fn reason(event: &Value) -> Option<String> {
+fn reason(event: &Value, host: &str) -> Option<String> {
     // One nudge per stop: a turn a stop hook already continued, or one Cursor already followed up, may end. An agent the
     // map started may end its turn to ask.
     if std::env::var_os(FROM_THE_MAP).is_some() || event["stop_hook_active"] == true || event["loop_count"].as_u64().unwrap_or(0) > 0 || event["status"].as_str().is_some_and(|s| s != "completed") {
@@ -39,6 +41,7 @@ fn reason(event: &Value) -> Option<String> {
     let dir = cwd.ancestors().find(|dir| Project::has_map(dir))?.to_path_buf();
     // The transcript is made when the session starts: commits after it are this session's work.
     let since = event["transcript_path"].as_str().and_then(|path| fs::metadata(path).ok()?.created().ok());
+    if let Some(path) = event["transcript_path"].as_str() { note_skills(&dir, Path::new(path), host) }
     // An agent that ended its work with `nomiss working --done` has been told; what is left waits for its commit, except a
     // decision its change made wrong: Codex was seen to read that and stop.
     let told = activity::current(&dir).iter().any(|r| r["state"] == "done" && since.is_none_or(|start| activity::at(r) >= start));
@@ -46,6 +49,18 @@ fn reason(event: &Value) -> Option<String> {
     let mut lines = behind_on(&project, &check(&blueprint, &project), since);
     if told && !uncommitted(&dir).is_empty() { lines.retain(|line| line.starts_with(MAY_BE_WRONG)) }
     (!lines.is_empty()).then(|| format!("nomiss: before you finish, the map has not caught up with this session's work:\n{}", lines.join("\n")))
+}
+
+/// The skills the session opened by its own means, which no command of nomiss saw: they are in its transcript, an event a
+/// line. A host that writes it another way shows none.
+fn note_skills(dir: &Path, transcript: &Path, host: &str) {
+    let work = activity::work(dir, host);
+    let Some(file) = fs::File::open(transcript).ok().filter(|_| !work.is_empty()) else { return };
+    let calls = BufReader::new(file).lines().map_while(Result::ok).filter(|line| line.contains("\"tool_use\"")).filter_map(|line| serde_json::from_str::<Value>(&line).ok());
+    let opened: BTreeSet<String> = calls.flat_map(|event| event["message"]["content"].as_array().cloned().unwrap_or_default()).filter_map(|part| skills::opened(part["name"].as_str()?, &part["input"])).collect();
+    for name in opened.iter().filter(|name| !work.iter().any(|r| r["used"] == name.as_str())) {
+        let _ = activity::report(dir, host, State::Used(name, false));
+    }
 }
 
 /// The hosts this project or this machine uses.

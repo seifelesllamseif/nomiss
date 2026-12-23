@@ -108,6 +108,8 @@ export const PencilLine = drawn(<><Path data-m="wave" d="M15.5 3.5l5 5L9 20H4v-5
 export const Bot = drawn(<><Path d="M3.5 8.5H16l4.5 4.5v7.5h-17z" /><g data-m="rise"><Path d="M12 8.5V5.5" /><Dot x={12} y={3.5} /></g><Path data-m="blink" strokeWidth="2.4" d="M8.5 12.5v4M14.5 12.5v4" /></>)
 export const Route = drawn(<><Draw d="M10 18.5h9.5V12h-15V5.5h9" /><Dot m="grow" x={5.5} y={18.5} s={6} /><Path data-m="grow" d="M16 3h5v5h-5z" /></>)
 export const Layers2 = drawn(<><Path data-m="rise" d="m12 3 8.5 4.8-8.5 4.7-8.5-4.7z" /><Path d="m3 13.5 9 5 3.5-1.95M18 15.2l3-1.7" /></>)
+/** A skill an agent follows. */
+export const Zap = drawn(<Path data-m="wave" d="M13.5 2.5 5 13.5h6.5l-1 8L19 10.5h-6.5z" />)
 export const GitCommitVertical = drawn(<><Path d="M12 1.5v4M12 18.5v4" /><Path data-m="grow" d="m12 7.5 4.5 4.5-4.5 4.5L7.5 12z" /></>)
 
 const MOVES: Record<string, Keyframe[]> = {

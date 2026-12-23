@@ -6,6 +6,7 @@ use crate::activity::{self, State};
 use crate::check::STATUSES;
 use crate::cli::{map_brief, step_brief};
 use crate::page::markdown::to_html;
+use crate::skills;
 use crate::store::Project;
 use serde_json::{Value, json};
 use std::collections::hash_map::RandomState;
@@ -182,9 +183,12 @@ fn turn(project: &Path, clients: &Clients, id: u64, words: String) -> Option<Str
     })?;
     // The map shows it on its step at once; the agent itself says so only when it gets to it.
     let first = step.clone().or_else(|| Project::load(project).steps.keys().next().cloned()).unwrap_or("01-idea/problem".into());
-    let _ = activity::report(project, program.command, State::On(&first, ""));
+    let given = skills::given(project, step.as_slice());
+    let _ = activity::report(project, program.command, State::On(&first, "", &given));
     notify(clients, "activity");
+    let shown = std::cell::Cell::new(0);
     let heard = program.talk(project, &args, words, |heard| with(id, |run| {
+        for skill in &heard.skills[shown.replace(heard.skills.len())..] { let _ = activity::report(project, program.command, State::Used(skill, false)); }
         if (&run.now, &run.model) != (&heard.now, &heard.model) { (run.now, run.model) = (heard.now.clone(), heard.model.clone()); notify(clients, "activity") }
     }).is_some());
     let settled = step.as_deref().is_none_or(|step| is_settled(project, step));

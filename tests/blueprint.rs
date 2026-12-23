@@ -53,6 +53,19 @@ fn every_step_has_one_highlight_on_one_line() {
 }
 
 #[test]
+fn every_skill_is_at_a_phase_or_step_that_exists() {
+    let blueprint = Blueprint::installed();
+    let text = std::fs::read_to_string(blueprint.dir.with_file_name("catalog").join("skills.md")).unwrap();
+    let entry = regex::Regex::new(r"^- \*\*[\w-]+\*\* \(([^)]+)\): .+: .+\. https://github\.com/[\w.-]+/[\w.-]+$").unwrap();
+    let lines: Vec<&str> = text.lines().filter(|line| line.starts_with("- ")).collect();
+    assert!(lines.len() > 5);
+    for line in lines {
+        let found = entry.captures(line).unwrap_or_else(|| panic!("{line}"));
+        for at in found[1].split(", ") { assert!(blueprint.has_phase(at) || blueprint.knows(at), "{line}: no {at}") }
+    }
+}
+
+#[test]
 fn every_catalog_file_is_a_step_and_every_entry_reads_the_same() {
     let blueprint = Blueprint::installed();
     let known = blueprint.known_types.clone().unwrap_or_default();

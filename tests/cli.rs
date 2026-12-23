@@ -86,8 +86,8 @@ fn commands_options_and_inputs_keep_their_names() {
     let help = String::from_utf8(help).unwrap();
     let listed: Vec<&str> = help.lines().filter(|line| line.starts_with("  ")).flat_map(|line| line.split("  ").nth(1).unwrap().split(", ")).collect();
     assert_eq!(listed, [
-        "init", "i", "scan", "check", "c", "serve", "s", "view", "data", "working", "review", "skill", "hook", "name", "path", "self check", "update",
-        "--json", "--agents", "--new", "--staged", "--release", "--port <n>", "--as <name>", "--done", "-h", "--help", "-V", "--version",
+        "init", "i", "scan", "check", "c", "serve", "s", "view", "data", "working", "review", "skill", "use", "hook", "name", "path", "self check", "update",
+        "--json", "--agents", "--new", "--staged", "--release", "--port <n>", "--as <name>", "--done", "--on", "--off", "-h", "--help", "-V", "--version",
     ]);
     assert!(["  version:", "  release:"].iter().all(|input| include_str!("../action.yml").lines().any(|line| line == *input)));
 }

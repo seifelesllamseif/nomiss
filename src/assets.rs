@@ -1,3 +1,4 @@
+use crate::helpers::fs::own_temp;
 use crate::helpers::path::user_home;
 use lzma_rust2::LzmaReader;
 use std::borrow::Cow;
@@ -73,11 +74,11 @@ pub fn edited(dir: &Path) -> Vec<String> {
 
 fn installed() -> PathBuf {
     let dir = user_home().join(".nomiss");
-    if let Err(error) = unpack(&dir) {
-        eprintln!("could not write {}: {error}", dir.display());
-        std::process::exit(1);
-    }
-    dir
+    let Err(error) = unpack(&dir) else { return dir };
+    // An agent's sandbox lets nothing be written in the home folder, and after an update there is something to write.
+    if let Ok(temp) = own_temp("nomiss-files") && unpack(&temp).is_ok() { return temp }
+    eprintln!("could not write {}: {error}", dir.display());
+    std::process::exit(1);
 }
 
 fn unpack(dir: &Path) -> io::Result<()> {

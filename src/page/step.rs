@@ -6,6 +6,7 @@ use crate::helpers::git;
 use crate::helpers::text::first_sentence;
 use crate::model::Document;
 use crate::model::step_file::tasks;
+use crate::skills::{self, Skill};
 use crate::store::{Blueprint, Project};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,6 +29,8 @@ pub struct Steps<'a> {
     linked: Vec<(String, Project)>,
     /// What is wrong with a file that does not read, or has a status nobody knows.
     broken: BTreeMap<String, String>,
+    /// Each with whether it is on this computer.
+    skills: Vec<(Skill, bool)>,
 }
 
 impl<'a> Steps<'a> {
@@ -51,7 +54,8 @@ impl<'a> Steps<'a> {
         }
         let broken = report.iter().flat_map(|r| &r.invalid).filter_map(|line| line.strip_prefix("map/")?.split_once(".md: ")).map(|(id, why)| (id.to_string(), why.to_string())).collect();
         let github = project.and_then(|p| git::github(&p.dir));
-        Steps { blueprint, project, history, missed, stale, changed, unreviewed, waits, gaps, github, linked, broken }
+        let skills = project.map(|p| skills::all(blueprint).into_iter().map(|skill| { let here = skill.is_here(&p.dir); (skill, here) }).collect()).unwrap_or_default();
+        Steps { blueprint, project, history, missed, stale, changed, unreviewed, waits, gaps, github, linked, broken, skills }
     }
 
     pub fn own(&self, phase: &str, listed: &[String]) -> Vec<String> {
@@ -102,6 +106,7 @@ impl<'a> Steps<'a> {
             "waits": self.waits.get(&id),
             "gaps": self.gaps.get(&id).cloned().unwrap_or_default(),
             "tools": to_html(&self.blueprint.catalog(&id, &self.project.map(Project::types).unwrap_or_default()).join("\n")),
+            "skills": self.skills.iter().filter(|(skill, _)| skill.fits(&id)).map(|(skill, here)| json!({ "here": here, "on": *here && self.project.and_then(|p| p.head.as_ref()).is_none_or(|head| skill.is_wanted(head)), "name": skill.name, "what": skill.what, "link": skill.link })).collect::<Vec<_>>(),
             "key": is_key(self.blueprint, &id, decided),
             "gist": first_sentence(decision),
             "linked": self.linked.iter().filter_map(|(name, other)| {

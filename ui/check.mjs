@@ -653,6 +653,39 @@ async function agents(colorScheme, viewport) {
   assert.equal(wide, false, "the card fits the screen")
 }
 
+/** A step shows which skill an agent opened for it, and which are still to add. */
+async function skills() {
+  const dir = project("skills"), skill = join(dir, ".agents/skills/ponytail")
+  mkdirSync(skill, { recursive: true })
+  writeFileSync(join(skill, "SKILL.md"), "Write less.")
+  const { url } = await start(dir), page = await browser.newPage({ viewport: { width: 390, height: 780 }, ...FOR_AXE })
+  page.setDefaultTimeout(15000)
+  await page.goto(`${url.split("/#")[0]}/#08-implementation/frontend`)
+  const row = (name) => page.locator("[role=dialog] li").filter({ hasText: name })
+  await row("ponytail").getByText("Not used yet").waitFor()
+  await row("frontend-design").getByText("Not added yet").waitFor()
+  for (const words of [["working", "08-implementation/frontend"], ["use", "ponytail"]]) spawnSync(nomiss, [...words, "--as", "claude"], { env, cwd: dir })
+  await row("ponytail").getByText("Used today by Claude Code").waitFor()
+  await violations(page, "a step's skills")
+  const mine = row("ponytail").getByRole("switch")
+  assert.deepEqual([await mine.isChecked(), await row("frontend-design").getByRole("switch").isChecked()], [true, false], "one that is not here is not on")
+  await mine.click()
+  await page.waitForFunction(() => document.querySelector("[aria-label='Use ponytail']").ariaChecked === "false")
+  assert.match(readFileSync(join(dir, "map/MAP.md"), "utf8"), /^skills: (?!.*ponytail)/m)
+  await mine.click()
+  await page.waitForFunction(() => document.querySelector("[aria-label='Use ponytail']").ariaChecked === "true")
+  const wanted = /^skills: (.*)$/m.exec(readFileSync(join(dir, "map/MAP.md"), "utf8"))[1]
+  assert.ok(wanted.includes("ponytail"), wanted)
+  await page.keyboard.press("Escape")
+  await button(page, /project overview/).click()
+  await page.getByRole("tab", { name: /Skills and tools/ }).click()
+  await row("ponytail").getByText("Used today by Claude Code").waitFor()
+  await violations(page, "the skills and tools of a project")
+  await page.getByRole("button", { name: /UI design/ }).click()
+  await page.getByRole("button", { name: /Show all/ }).click()
+  await row("Penpot").waitFor()
+}
+
 /** All the steps count until the person takes the smaller map, and they can have them back. */
 async function fitting() {
   const dir = join(temp, "fitting"), head = () => readFileSync(join(dir, "map/MAP.md"), "utf8")
@@ -700,7 +733,7 @@ async function fitting() {
 }
 
 const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
-  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting }
+  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, skills }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))
 let failed = 0

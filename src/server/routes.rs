@@ -104,7 +104,7 @@ fn api_kind(request: &Request) -> Option<String> {
     if request.method != "POST" {
         return None;
     }
-    re!(r"^/api/(task|note|skip|phase|step|situation|scope|fit|undo|redo|key|run|reply|halt|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
+    re!(r"^/api/(task|note|skip|phase|step|situation|skill|scope|fit|undo|redo|key|run|reply|halt|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
 }
 
 fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, clients: &Clients) -> io::Result<()> {

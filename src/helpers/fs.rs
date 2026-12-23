@@ -39,7 +39,7 @@ pub fn stays_in(root: &Path, path: &Path) -> bool {
 }
 
 /// Writes a file that belongs in `root`, making its folders. Refused when a link leads it out of `root`.
-pub fn write_in(root: &Path, file: &Path, text: &str) -> io::Result<()> {
+pub fn write_in(root: &Path, file: &Path, text: impl AsRef<[u8]>) -> io::Result<()> {
     make_room(root, file)?;
     fs::write(file, text)
 }

@@ -5,6 +5,7 @@ use crate::helpers::text::{collapse, slug, utf16_len};
 use crate::model::Document;
 use crate::model::document::{set_in_list, set_line, title_line};
 use crate::model::step_file::{add_note, set_task};
+use crate::skills;
 use crate::store::{ASK, Blueprint, Project};
 use serde_json::Value;
 use std::fs;
@@ -19,6 +20,7 @@ pub enum Action {
     Phase { title: String, after: String, about: String },
     Step { title: String, phase: String },
     Situation { word: String, on: bool },
+    Skill { name: String, on: bool },
     Scope { answers: Answers, all: bool },
 }
 
@@ -132,6 +134,10 @@ impl Action {
                 let word = known.into_iter().find(|word| text("word") == Some(word)).ok_or_else(bad_request)?;
                 Ok(Action::Situation { word, on: body.get("on").and_then(Value::as_bool).ok_or_else(bad_request)? })
             }
+            "skill" => {
+                let name = skills::all(&Blueprint::load(&target.blueprint)).into_iter().map(|skill| skill.name).find(|name| text("name") == Some(name)).ok_or_else(bad_request)?;
+                Ok(Action::Skill { name, on: body.get("on").and_then(Value::as_bool).ok_or_else(bad_request)? })
+            }
             "scope" => Ok(Action::Scope {
                 answers: Answers::parse(body, &Blueprint::load(&target.blueprint), &target.map)?,
                 all: body.get("all").and_then(Value::as_bool).ok_or_else(bad_request)?,
@@ -149,6 +155,7 @@ impl Action {
             Action::Unskip { phase } => ("unskip", phase.clone()),
             Action::Phase { title, .. } | Action::Step { title, .. } => ("add", title.clone()),
             Action::Situation { word, on } => (if *on { "on" } else { "off" }, word.clone()),
+            Action::Skill { name, on } => (if *on { "use" } else { "leave" }, name.clone()),
             Action::Scope { .. } => ("scope", String::new()),
         }
     }
@@ -160,7 +167,7 @@ impl Action {
             Action::Skip { phase, .. } | Action::Unskip { phase } => map.join(phase).join("_phase.md"),
             Action::Phase { title, .. } => map.join(slug(title)).join("_phase.md"),
             Action::Step { title, phase } => map.join(phase).join(format!("{}.md", slug(title))),
-            Action::Situation { .. } | Action::Scope { .. } => map.join("MAP.md"),
+            Action::Situation { .. } | Action::Skill { .. } | Action::Scope { .. } => map.join("MAP.md"),
         }
     }
 
@@ -175,11 +182,15 @@ impl Action {
             Action::Note { note, .. } => {
                 // A step nobody opened yet gets its file with the note.
                 let text = if file.exists() { fs::read_to_string(&file).map_err(io_error)? } else { "---\nstatus: not-started\n---\n".into() };
-                write_in(map, &file, &add_note(&text, &note)).map_err(io_error)
+                write_in(map, &file, add_note(&text, &note)).map_err(io_error)
             }
             Action::Situation { word, on } => {
                 let text = fs::read_to_string(&file).map_err(io_error)?;
                 write_in(map, &file, &set_in_list(&text, "situation", &word, on).ok_or("map/MAP.md has no situation line")?).map_err(io_error)
+            }
+            Action::Skill { name, on } => {
+                let text = skills::turned(map.parent().unwrap_or(map), &fs::read_to_string(&file).map_err(io_error)?, &name, on)?;
+                write_in(map, &file, &text).map_err(io_error)
             }
             Action::Scope { answers, all } => {
                 let text = fs::read_to_string(&file).map_err(io_error)?;
@@ -188,7 +199,7 @@ impl Action {
             Action::Skip { reason, .. } => {
                 only_a_skip(&file)?;
                 let text = if reason.is_empty() { String::new() } else { format!("\n{reason}\n") };
-                write_in(map, &file, &format!("---\nstatus: skipped\n---\n{text}")).map_err(io_error)
+                write_in(map, &file, format!("---\nstatus: skipped\n---\n{text}")).map_err(io_error)
             }
             Action::Unskip { .. } => {
                 only_a_skip(&file)?;

@@ -11,6 +11,7 @@ mod update;
 mod view;
 mod working;
 
+pub use check::say;
 pub use working::{map_brief, step_brief};
 
 use crate::assets;
@@ -32,6 +33,7 @@ Commands:
   working       What the map says about '<a task in words>' or <step>..., before work; with --done, what it still lacks
   review        The steps that wait for a second look, for a fresh agent that did not do the work
   skill         What an agent follows: skill, or skill <work|fill|review|more|catalog/<step>>
+  use           Print one of the skills for a step, for an agent to follow, and show on the map that it did
   hook          What an agent host runs when an agent stops: hook stop <claude|codex|cursor|gemini>
   name          Is a name free as a domain, in the app stores and as social handles?
   path          Print where nomiss and its blueprint live
@@ -45,8 +47,9 @@ Options:
   --staged       For check: only the done steps a commit changes the files of (the commit hook)
   --release      For check: also fail until every key step up to deployment is settled
   --port <n>     Port for serve [default: 6420, or NOMISS_PORT]
-  --as <name>    Which agent is working, for working [default: agent]
-  --done         The agent finished its step, for working
+  --as <name>    Which agent is working, for working and use [default: agent]
+  --done         The agent finished its step, for working; for use: it follows the skill already
+  --on, --off    For use: have agents follow the skill in this project, adding it when it is missing, or not
   -h, --help     Print this help
   -V, --version  Print the version
 
@@ -74,7 +77,7 @@ pub fn run(args: Vec<String>) -> i32 {
     if let Some(option) = &args.unknown_option {
         return unknown("option", option, &["--json", "--staged", "--release", "--agents", "--new", "--port", "--as", "--done", "--help", "--version"]);
     }
-    let needs_map = matches!(args.command.as_deref(), Some("check" | "serve" | "working" | "review"));
+    let needs_map = matches!(args.command.as_deref(), Some("check" | "serve" | "working" | "review" | "use"));
     if needs_map && !args.staged && !Project::has_map(&args.dir) {
         let (problem, fix) = crate::check::lost::no_map(&args.dir);
         if args.json {
@@ -102,6 +105,14 @@ pub fn run(args: Vec<String>) -> i32 {
         Some("working") => working::run(&args),
         Some("review") => review::run(&args),
         Some("skill") => skill(args.names.first().map_or("SKILL", |name| name.trim_end_matches(".md"))),
+        Some("use") => match args.names.as_slice() {
+            [name] if args.turn.is_some() => crate::skills::turn(&args.dir, name, args.turn == Some(true)),
+            [name] => crate::skills::use_it(&args.dir, name, args.agent.as_deref().unwrap_or("agent"), args.done),
+            _ => {
+                eprintln!("error: which skill? Run: nomiss use <name> --as <your name>");
+                2
+            }
+        },
         Some("name") => name::run(&args.names, args.json),
         Some("self check") => self_check::run(args.json),
         Some("update") => update::run(),
@@ -113,7 +124,7 @@ pub fn run(args: Vec<String>) -> i32 {
             println!("{}", help());
             0
         }
-        Some(other) => unknown("command", other, &["init", "scan", "check", "serve", "view", "data", "working", "review", "skill", "name", "hook", "path", "self check", "update", "help"]),
+        Some(other) => unknown("command", other, &["init", "scan", "check", "serve", "view", "data", "working", "review", "skill", "use", "name", "hook", "path", "self check", "update", "help"]),
     };
     if matches!(args.command.as_deref(), Some("init" | "scan" | "check")) && !args.json && !args.staged && let Some(notice) = update::notice() {
         eprintln!("\n{notice}");

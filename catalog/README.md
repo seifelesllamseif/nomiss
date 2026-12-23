@@ -20,5 +20,9 @@ project without a release:
 
     https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/catalog/<step>.md
 
+`skills.md` is different: the few agent skills that agents open and follow by
+themselves at the steps it names. `nomiss working` hands them out, `nomiss use
+<name>` opens one, and the map shows who opened which.
+
 Keep entries to what a tool is and when it fits. No prices, limits or version
 numbers: they change faster than this file.

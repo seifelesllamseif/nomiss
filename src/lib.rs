@@ -10,4 +10,5 @@ pub mod model;
 pub mod page;
 pub mod scan;
 pub mod server;
+pub mod skills;
 pub mod store;

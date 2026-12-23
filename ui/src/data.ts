@@ -33,6 +33,8 @@ export interface Step {
   waits?: string[] | null
   gaps: string[]
   tools?: string
+  /** What an agent follows here by itself, whether this computer has it, and whether the project wants it. */
+  skills: { name: string; what: string; link: string; here: boolean; on: boolean }[]
   key: boolean
   gist: string
   linked?: { name: string; status: Status; decision: string }[]
@@ -95,7 +97,7 @@ let local: Local = (() => {
 const saveLocal = (next: Local) => { local = next; localStorage.setItem(LOCAL, JSON.stringify(next)); take(sent) }
 const blank = (id: string, title: string): Step => ({
   id, title, written: false, status: "not-started", version: null, changeability: null, ongoing: false, dependsOn: [], feeds: [],
-  story: "", purpose: "", guide: [], project: null, stack: [], history: [], stale: null, gaps: [], key: false, gist: "", local: true,
+  story: "", purpose: "", guide: [], project: null, stack: [], history: [], stale: null, gaps: [], skills: [], key: false, gist: "", local: true,
 })
 const slug = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "step"
 export const addStep = (phase: string, title: string) => saveLocal({ ...local, steps: [...local.steps, { id: `${phase}/mine-${slug(title)}-${Date.now() % 1e5}`, title }] })
@@ -209,7 +211,7 @@ const reload = () => {
   else location.reload()
 }
 
-export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "scope" | "undo" | "redo" | "key" | "run" | "reply" | "halt" | "stop" | "update", body: Record<string, unknown>) {
+export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "skill" | "scope" | "undo" | "redo" | "key" | "run" | "reply" | "halt" | "stop" | "update", body: Record<string, unknown>) {
   const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   if (!r.ok) throw new Error(await r.text())
   if (!["key", "run", "reply", "halt", "stop", "update"].includes(what)) await load()

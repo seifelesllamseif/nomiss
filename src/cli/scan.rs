@@ -3,6 +3,7 @@ use crate::check::fitting;
 use crate::helpers::git;
 use crate::model::Document;
 use crate::scan::{Found, QUESTIONS, scan};
+use crate::skills::wanted;
 use crate::store::{Blueprint, Project};
 use std::fmt::Write;
 use std::path::Path;
@@ -54,6 +55,12 @@ pub fn text(dir: &Path) -> String {
             let sets: Vec<String> = (*stage > 0).then(|| format!("stage: {stage}")).into_iter().chain((!words.is_empty()).then(|| format!("situation: {}", words.join(", ")))).collect();
             let _ = writeln!(out, "     - {answer}{}", if sets.is_empty() { String::new() } else { format!(" -> {}", sets.join(", ")) });
         }
+    }
+    let missing: Vec<_> = wanted(&blueprint, &project).into_iter().filter(|skill| !skill.is_here(dir)).collect();
+    if project.head.as_ref().is_none_or(|head| !head.has("skills")) && !missing.is_empty() {
+        let _ = writeln!(out, "\n  Then: which of these skills may your agent use here? Each is a text it follows at the right moment, by itself, and the map shows when it did. More than one can be true.");
+        missing.iter().for_each(|skill| { let _ = writeln!(out, "     - {}: {} {}", skill.name, skill.what, skill.link); });
+        out += "     - None\n     Run nomiss use <name> --on for each they take, and with --off for one they turn down. Suggest the ones the next steps need, not all\n";
     }
     out += "\nWRITE the answers into the head of map/MAP.md, then run nomiss check\n  stage: <from the second answer>\n  steps: <from the first; all until the user says otherwise>\n";
     let _ = writeln!(out, "  types: [{}]\n  features: [{}]", words(&found.types), words(&found.features));

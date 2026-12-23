@@ -52,6 +52,22 @@ fn a_situation_switch_changes_that_list_and_nothing_else() {
     assert!(turn("---\nstage: 8\n---\n\nsituation: [users]\n", "team", true).is_err());
 }
 
+#[test]
+fn a_skill_switch_keeps_the_others_and_takes_only_known_names() {
+    let turn = |head: &str, on: bool| {
+        let dir = tree(&[("map/MAP.md", head), (".agents/skills/ponytail/SKILL.md", "Write less."), (".agents/skills/grilling/SKILL.md", "Ask.")]);
+        Action::Skill { name: "ponytail".into(), on }.apply(&dir.join("map")).unwrap();
+        fs::read_to_string(dir.join("map/MAP.md")).unwrap()
+    };
+    let first = turn("---\nstage: 8\n---\n", false);
+    assert!(first.contains("skills: [grilling") && !first.contains("ponytail"), "{first}");
+    assert_eq!(turn("---\nskills: [ponytail]   # ours\n---\n", false), "---\nskills: off   # ours\n---\n");
+    assert_eq!(turn("---\nskills: off\n---\n", true), "---\nskills: [ponytail]\n---\n");
+    assert_eq!(turn("---\nskills: [my-own]\n---\n", true), "---\nskills: [my-own, ponytail]\n---\n");
+    let target = Target { map: "map".into(), blueprint: std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("blueprint") };
+    assert!(Action::parse("skill", &serde_json::json!({ "name": "x]\nstage: 1", "on": true }), &target).is_err());
+}
+
 #[cfg(unix)]
 #[test]
 fn the_page_writes_nothing_through_a_link_that_leaves_the_map() {

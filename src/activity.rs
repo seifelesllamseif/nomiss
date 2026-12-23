@@ -19,8 +19,10 @@ pub fn file(project: &Path) -> io::Result<PathBuf> {
 }
 
 pub enum State<'a> {
-    /// The step, and the task in the agent's words, if it gave any.
-    On(&'a str, &'a str),
+    /// The step, the task in the agent's words, if it gave any, and the skills it was given for it.
+    On(&'a str, &'a str, &'a [String]),
+    /// It opened this skill, or only said that it follows it.
+    Used(&'a str, bool),
     Done,
     /// Ended by the person at the map, or by an error: nothing is done.
     Stopped,
@@ -33,8 +35,14 @@ pub fn report(project: &Path, agent: &str, state: State) -> io::Result<()> {
         let folded: String = current(project).iter().map(|r| format!("{r}\n")).collect();
         fs::write(&path, folded)?;
     }
-    let (state, step, task) = match state { State::On(step, task) => ("working", Some(step), task), State::Done => ("done", None, ""), State::Stopped => ("stopped", None, "") };
-    let mut record = json!({ "agent": agent, "step": step, "state": state, "at": now_ms() });
+    let on = current(project).into_iter().find(|r| r["agent"] == agent).and_then(|r| r["step"].as_str().map(String::from));
+    let (word, step, task) = match state { State::On(step, task, _) => ("working", Some(step), task), State::Used(..) => ("working", on.as_deref(), ""), State::Done => ("done", None, ""), State::Stopped => ("stopped", None, "") };
+    let mut record = json!({ "agent": agent, "step": step, "state": word, "at": now_ms() });
+    match state {
+        State::On(_, _, skills) if !skills.is_empty() => record["skills"] = json!(skills),
+        State::Used(skill, said) => { record["used"] = skill.into(); if said { record["said"] = true.into() } }
+        _ => {}
+    }
     if !task.is_empty() {
         record["task"] = cut(task, 200).into();
     }
@@ -52,17 +60,22 @@ pub fn current(project: &Path) -> Vec<Value> {
         if record["step"].is_null() && let Some(before) = agents.get(&name) {
             record["step"] = before["step"].clone();
         }
-        agents.insert(name, record);
+        // A skill it opened says nothing new about where it is.
+        if record["used"].is_null() || !agents.contains_key(&name) { agents.insert(name, record); }
     }
     agents.into_iter().map(|(_, r)| r).collect()
 }
 
 /// When the agent's latest piece of work began: the first step it named after its last one ended.
 pub fn began(project: &Path, agent: &str) -> Option<SystemTime> {
+    work(project, agent).last().map(at)
+}
+
+/// What the agent reported in its latest piece of work, the last first.
+pub fn work(project: &Path, agent: &str) -> Vec<Value> {
     let text = file(project).and_then(fs::read_to_string).unwrap_or_default();
     let own: Vec<Value> = text.lines().filter_map(|l| serde_json::from_str(l).ok()).filter(|r: &Value| r["agent"] == agent).collect();
-    let first = own.iter().rev().skip_while(|r| r["state"] != "working").take_while(|r| r["state"] == "working").last()?;
-    Some(at(first))
+    own.into_iter().rev().skip_while(|r| r["state"] != "working").take_while(|r| r["state"] == "working").collect()
 }
 
 pub fn at(record: &Value) -> SystemTime {

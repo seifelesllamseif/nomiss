@@ -51,3 +51,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 - Still holds: one more choice of looks is kept in the browser, nothing about the person.
 - Still holds: the page suggests an agent from what is on this computer; nothing is sent or kept.
 - Still holds: the round icons are our own drawings too.
+- Still holds: a skill the person turns on is copied from its public repository with git, which learns nothing about the person or the project; SECURITY.md lists it.

@@ -9,6 +9,7 @@ use crate::check::{Report, behind_on, check, done_when, is_key, step_of, unsaid}
 use crate::helpers::fs::read;
 use crate::helpers::text::{cut, first_sentence};
 use crate::model::Document;
+use crate::skills;
 use crate::model::document::body;
 use crate::store::{Blueprint, Project, phase_of};
 use std::collections::{BTreeMap, BTreeSet};
@@ -54,13 +55,20 @@ pub fn run(args: &Args) -> i32 {
     let near = found.split_off(found.len().min(WHOLE.saturating_sub(steps.len())));
     steps.extend(found);
     let on = steps.first().cloned().or_else(|| phases.first().map(|phase| due(phase).first().cloned().unwrap_or(phase.clone()))).or_else(|| project.phase(&blueprint).cloned()).unwrap_or("08-implementation".into());
-    if let Err(error) = activity::report(&args.dir, agent, if args.done { State::Done } else { State::On(&on, &task) }) {
+    // A task in words is most often code, whatever step it is nearest to.
+    let about: Vec<String> = steps.iter().cloned().chain((!task.is_empty()).then(|| "08-implementation".into())).collect();
+    let given = skills::given(&args.dir, &about);
+    if let Err(error) = activity::report(&args.dir, agent, if args.done { State::Done } else { State::On(&on, &task, &given) }) {
         eprintln!("could not record the activity: {error}");
         return 1;
     }
     let mut out = String::new();
     if args.done {
-        let left = behind_on(&project, &report, activity::began(&args.dir, agent));
+        let mut left = behind_on(&project, &report, activity::began(&args.dir, agent));
+        let unused = skills::unused(&args.dir, agent);
+        if !unused.is_empty() {
+            left.push(format!("- Skills given for this work that nothing shows you opened: {}. Open each with `nomiss use <name> --as {agent}` and go over what you did with it. One you followed already: add --done. One that has nothing to do with this work: say so when you report.", unused.join(", ")));
+        }
         let _ = writeln!(out, "{agent} is done; the live map shows it");
         let _ = match left.is_empty() {
             true => writeln!(out, "\nThe map has caught up with this work; there is nothing more to run or read for it."),
@@ -91,6 +99,7 @@ pub fn run(args: &Args) -> i32 {
     if !task.is_empty() {
         out += &rules(&project);
     }
+    out += &skills::brief(&blueprint, &project, &about, agent);
     for id in &steps {
         out += &brief(&blueprint, &project, &report, id);
     }
@@ -109,7 +118,7 @@ pub fn run(args: &Args) -> i32 {
 pub fn step_brief(dir: &Path, id: &str, agent: &str) -> String {
     let (blueprint, project) = (Blueprint::installed(), Project::load(dir));
     let form = if project.steps.contains_key(id) { String::new() } else { format!("\n# The step file\n{}\n", template(&version_of(blueprint.steps.get(id)))) };
-    how_to_record(&blueprint, agent) + &rules(&project) + &brief(&blueprint, &project, &check(&blueprint, &project), id) + &form
+    how_to_record(&blueprint, agent) + &rules(&project) + &skills::brief(&blueprint, &project, &[id.to_string()], agent) + &brief(&blueprint, &project, &check(&blueprint, &project), id) + &form
 }
 
 /// All an agent needs to take on the whole map: how to fill it while steps are missing, with what the code shows, and

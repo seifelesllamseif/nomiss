@@ -25,6 +25,8 @@ pub struct Args {
     pub steps: Vec<String>,
     pub agent: Option<String>,
     pub done: bool,
+    /// For use: whether agents are to follow the skill in this project.
+    pub turn: Option<bool>,
     /// For name: the names or domains to look up.
     pub names: Vec<String>,
     /// The first option nomiss does not know, to report instead of reading it as a folder.
@@ -47,6 +49,7 @@ impl Args {
         let version = take_switch(&mut raw, "-V") || version;
         let agent = take_flag(&mut raw, "--as");
         let done = take_switch(&mut raw, "--done");
+        let turn = take_switch(&mut raw, "--on").then_some(true).or(take_switch(&mut raw, "--off").then_some(false));
         let unknown_option = raw.iter().find(|a| a.starts_with('-')).cloned();
         if raw.len() > 1 && raw[0] == "self" {
             let joined = format!("self {}", raw[1]);
@@ -66,9 +69,9 @@ impl Args {
         } else {
             vec![]
         };
-        let names = if matches!(command.as_deref(), Some("name" | "hook" | "skill")) { raw.drain(1..).collect() } else { vec![] };
+        let names = if matches!(command.as_deref(), Some("name" | "hook" | "skill" | "use")) { raw.drain(1..).collect() } else { vec![] };
         let dir = project_dir(raw.get(1).map(String::as_str), command.as_deref() == Some("init"));
-        Args { command, dir, port, json, staged, release, agents, new, help, version, steps, agent, done, names, unknown_option }
+        Args { command, dir, port, json, staged, release, agents, new, help, version, steps, agent, done, turn, names, unknown_option }
     }
 }
 

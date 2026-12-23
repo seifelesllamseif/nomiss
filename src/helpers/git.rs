@@ -30,7 +30,7 @@ const SETTINGS: [&str; 13] = [
 ];
 
 pub fn run(dir: &Path, args: &[&str], input: Option<String>) -> Option<Vec<u8>> {
-    let mut child = Command::new("git").args(SETTINGS.iter().flat_map(|setting| ["-c", setting])).arg("-C").arg(dir).args(args)
+    let mut child = Command::new("git").args(SETTINGS.iter().flat_map(|setting| ["-c", setting])).arg("-C").arg(dir).args(args).env("GIT_TERMINAL_PROMPT", "0")
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
         .spawn().ok()?;
     let mut stdin = child.stdin.take()?;

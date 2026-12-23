@@ -2,6 +2,7 @@
 //! It is the program the person has, signed in as they are; nomiss reads none of its keys.
 use crate::activity;
 use crate::helpers::text::{collapse, cut};
+use crate::skills;
 use serde_json::Value;
 use std::env;
 use std::io::{self, BufRead, BufReader, Read, Write};
@@ -186,6 +187,8 @@ pub struct Heard {
     pub asked: String,
     pub error: String,
     pub failed: bool,
+    /// The skills it opened by itself.
+    pub skills: Vec<String>,
     /// The message that is still coming in, a piece at a time.
     pub coming: String,
     /// Lines that are no events: how a program says that it could not start.
@@ -266,6 +269,7 @@ impl Heard {
 
     /// What a tool call does, in a few words.
     fn does(&mut self, tool: &str, input: &Value, project: &Path) {
+        if let Some(skill) = skills::opened(tool, input).filter(|skill| !self.skills.contains(skill)) { self.skills.push(skill) }
         let text = |keys: &[&str]| keys.iter().find_map(|key| input[key].as_str()).filter(|text| !text.is_empty());
         let now = if let Some(said) = text(&["description"]) {
             said.to_string()

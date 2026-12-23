@@ -107,6 +107,13 @@ asks for that and nothing else. With no such line every step counts.
 only those that fit the types, features and situation. Only the person's word
 turns `all` into `fit`, on the map or to their agent. With no such line it is `fit`.
 
+`skills: [ponytail, grilling]` names the skills agents follow here by themselves,
+of those `catalog/skills.md` lists for each step; `skills: off` is none.
+`nomiss use <name> --on` and `--off` write it, as the switches on the map do. `nomiss
+working` hands them out, `nomiss use <name>` opens one and records it, and
+`nomiss working --done` names those nobody opened. With no such line an agent
+uses the listed ones it already has, and asks once about the others.
+
 `replaces: [3f2a1c0]`, which `nomiss init --new` writes, names the commit up to
 which git holds an older map that was let go on purpose.
 

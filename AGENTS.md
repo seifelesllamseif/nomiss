@@ -54,7 +54,9 @@ map, keeping it current around every task, and what to check before a release.
   fires where a map exists or nomiss is asked for, and stays out otherwise.
   Each case is a model call, so it is not part of `cargo test`.
 - Named tools and services go in `catalog/<phase>/<step>.md`, in its entry
-  format, never in a step. They are options for the reader, not advice.
+  format, never in a step. They are options for the reader, not advice, except
+  `catalog/skills.md`: the skills agents open and follow by themselves, one for a
+  job, in its own format. Add one only after a real agent used it well on a project.
 - Keep the skill a skill: no `context: fork` or other harness settings. The
   integration is the pointer line, the skill, the git pre-commit hook `init`
   adds (git runs it for every agent and person; it only reminds, never blocks)
