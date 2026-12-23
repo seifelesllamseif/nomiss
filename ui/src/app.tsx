@@ -108,8 +108,8 @@ export function App() {
     addEventListener("nomiss-gone", tell)
     return () => removeEventListener("nomiss-gone", tell)
   }, [])
-  const [asking, setAsking] = useState(false)
-  const stop = () => void stopServer().then(() => setStopped(true))
+  const [asking, setAsking] = useState(false), [refused, setRefused] = useState("")
+  const stop = () => void stopServer().then(() => setStopped(true), (e: Error) => { setRefused(e.message); setAsking(true) })
   useEffect(() => {
     if (!server) return
     const project = () => fetch("/project").then((r) => r.text())
@@ -291,6 +291,7 @@ export function App() {
             <PopoverContent side="bottom" align="end" className="w-80 gap-3 p-4">
               <p className="font-medium">Stop the server?</p>
               <p className="text-sm text-muted-foreground">Changes stop saving until you run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> again.</p>
+              {refused && <p role="alert" className="text-sm text-destructive">{refused}</p>}
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" size="sm" onClick={() => setAsking(false)}>Cancel</Button>
                 <Button variant="destructive" size="sm" onClick={stop}>Stop</Button>

@@ -96,6 +96,8 @@ function People() {
   const invite = async (e: React.FormEvent) => {
     e.preventDefault()
     const { name: who, face } = await person(name.trim())
+    // Their link and what they may do are theirs: another address that starts the same is somebody else.
+    if (people.some((p) => p.name.toLowerCase() === who.toLowerCase())) return setError("Someone here has that name.")
     setComing(who)
     const got = await let_in(who, phases, face)
     setComing(null)
@@ -132,7 +134,7 @@ function People() {
         <span className="flex w-10 shrink-0 justify-end pe-1"><Switch label="Anyone with the link" on={all} disabled={coming !== null} onChange={(on) => void open(on)} /></span>
       </div>
       {list.length > 0 && (
-        <ul aria-label="People" className="grid gap-0.5">
+        <ul aria-label="People" className="grid grid-cols-1 gap-0.5">
           {list.map((p) => {
             const at = p.here && (p.at ? stepById.get(p.at)?.title ?? phaseById.get(p.at)?.title : "Here")
             return (

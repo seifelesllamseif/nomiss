@@ -245,9 +245,17 @@ async function writing() {
 
 async function stopped() {
   const { page, run, url, dir } = await open("stopped")
+  const away = page.getByText("The server is stopped"), { port } = new URL(url)
+  // A page left from an earlier `nomiss serve` does not stop this one, and says why.
+  const link = await page.evaluate(() => { const k = localStorage.getItem("nomiss-key"); localStorage.setItem("nomiss-key", "0"); return k })
+  await button(page, "Stop the server").click()
+  await page.getByRole("button", { name: "Stop", exact: true }).click()
+  await page.getByRole("alert").getByText("This link is an old one").waitFor()
+  assert.equal(await away.count(), 0)
+  await page.evaluate((k) => localStorage.setItem("nomiss-key", k), link)
+  await page.keyboard.press("Escape")
   await button(page, "Add phase").click()
   await page.getByLabel("Name").fill("Data migration")
-  const away = page.getByText("The server is stopped"), { port } = new URL(url)
   run.kill()
   await away.waitFor()
   // Another project's map at the same address is not this one: what is written here must not end up there.
@@ -774,6 +782,21 @@ async function inviting() {
   const link = await page.evaluate(() => navigator.clipboard.readText())
   assert.match(link, /^https:\/\/quiet-river\.free\.pinggy\.net\/#i=[0-9a-f]{32}$/)
   const door = readFileSync(join(temp, "bin/asked"), "utf8").match(/ 0:(\S+)/)[1]
+  // Another address that starts the same is not Sara: her link and what she may do stay hers.
+  await page.getByLabel("Name", { exact: true }).fill("sara@example.org")
+  await button(page, "Invite").click()
+  await page.getByRole("alert").getByText("Someone here has that name").waitFor()
+  assert.equal(await page.getByRole("list", { name: "People" }).getByRole("button", { name: "Sara Phase 08" }).count(), 1)
+  // One long name leaves every row its buttons.
+  const long = "M".repeat(40)
+  await page.getByLabel("Name", { exact: true }).fill(long)
+  await button(page, "Invite").click()
+  await page.getByRole("list", { name: "People" }).getByText(long).waitFor()
+  await until(async () => (await page.getByLabel("Name", { exact: true }).inputValue()) === "", "the invitation is through")
+  assert(await page.getByRole("list", { name: "People" }).evaluate((list) => { const panel = list.closest("[aria-label=Share]").getBoundingClientRect(); return [...list.querySelectorAll("button")].every((b) => b.getBoundingClientRect().right <= panel.right) }), "a long name pushes no button out of the panel")
+  await button(page, `${long} Can view`).click()
+  await page.getByRole("button", { name: "Remove" }).click()
+  await page.getByRole("list", { name: "People" }).getByText(long).waitFor({ state: "detached" })
 
   const theirs = await browser.newPage({ viewport: { width: 390, height: 800 }, ...FOR_AXE })
   theirs.setDefaultTimeout(15000)
