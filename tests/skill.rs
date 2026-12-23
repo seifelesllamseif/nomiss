@@ -29,3 +29,20 @@ fn every_text_an_agent_is_sent_to_comes_out_of_a_command() {
     named.iter().for_each(|name| assert!(nomiss(&["skill", name]).0, "nomiss skill {name}"));
     assert!(nomiss(&["skill"]).1.starts_with("# nomiss") && !nomiss(&["skill", "nope"]).0);
 }
+
+/// A repository's own `.npmrc` can name a registry, and an agent runs these lines in a folder nobody has looked at yet.
+#[test]
+fn every_npx_line_an_agent_is_given_names_the_registry() {
+    let home = assets::home();
+    let mut lines = 0;
+    for folder in ["skills", "packaging/plugin/skills"] {
+        for file in nomiss::helpers::fs::files(&home.join(folder)) {
+            let text = std::fs::read_to_string(home.join(folder).join(&file)).unwrap_or_default();
+            for line in text.lines().filter(|line| line.contains("npx ")) {
+                lines += 1;
+                assert!(line.matches("npx ").count() == line.matches("npx -y --registry=https://registry.npmjs.org ").count(), "{folder}/{file}: {line}");
+            }
+        }
+    }
+    assert!(lines > 0);
+}

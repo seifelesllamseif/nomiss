@@ -19,6 +19,9 @@ It only knows that nothing in the repository shows a thing: a backup your host m
 not in there. A trace is not proof either, so what is missing from the list may still be
 broken. An agent looks deeper: with the plugin, ask it "what did we forget?".
 
+In a repository someone else wrote, `npx --registry=https://registry.npmjs.org nomiss forgot`
+takes nomiss from npm itself, whatever that repository's own settings name.
+
 In Claude Code:
 
 ```text
