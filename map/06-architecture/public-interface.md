@@ -18,3 +18,7 @@ Public: the commands and their options, the exit codes (`check` exits 1 on anyth
 - tests/cli.rs
 - Holds: Every exported symbol, command and flag is documented as public or marked private. Checked: `nomiss --help` lists every command and option the parser takes (src/cli/args.rs against HELP in src/cli/mod.rs), docs/usage.md the environment variables and exit codes; CONTRIBUTING.md marks `nomiss data` and the whole Rust crate as private.
 - Holds: CI fails when a public signature or output format changes without a breaking version. Checked: `commands_options_and_inputs_keep_their_names` and `the_json_keeps_its_names` (tests/cli.rs) compare each name in the help, the Action's inputs and `check --json` with a written list, and the exit codes are asserted in tests/cli.rs; ci.yml runs them on every push. The JSON of `self check` and `name`, which need the network, is not compared.
+
+## Notes
+
+- New commands `forgot` and `prove`, with `--run`: public like the others, in the help, the docs and the names test (tests/cli.rs).

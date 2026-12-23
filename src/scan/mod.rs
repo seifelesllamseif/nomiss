@@ -10,6 +10,7 @@ use regex::Regex;
 use serde_json::Value;
 use std::path::Path;
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 pub struct Found {
     pub word: &'static str,
@@ -172,6 +173,66 @@ fn in_code(dir: &Path, out: &mut Scan, aside: impl Fn(&str) -> bool) {
             out.add(sign.is_type, sign.word, format!("{file}: {}", text.trim_matches(['(', '.'])));
         }
     }
+}
+
+/// Something a project like this one has, and nothing here shows.
+pub struct Forgotten {
+    pub step: &'static str,
+    pub missing: &'static str,
+    /// What says the project is of that kind, or the file that should not be there.
+    pub shown_by: Vec<String>,
+}
+
+/// Bigger than this is data or built, not something a person wrote.
+const WRITTEN: u64 = 256 << 10;
+
+/// The worst first. None outside git.
+pub fn forgotten(dir: &Path) -> Option<Vec<Forgotten>> {
+    let list = git::output(dir, &["ls-files", "--cached", "--others", "--exclude-standard"])?;
+    let tracked = git::output(dir, &["ls-files", "--cached"])?.lines().filter(|file| !is_aside(file)).collect::<Vec<_>>().join("\n");
+    let here = scan(dir)?;
+    let skills = skills(&list);
+    let shown = |word: &str| word.split('|').find_map(|word| here.types.iter().chain(&here.features).find(|found| found.word == word)).map(|found| found.shown_by.clone());
+    let at_path = |pattern: &str, files: &str| Regex::new(pattern).ok().and_then(|r| files.lines().find(|file| r.is_match(&file.to_ascii_lowercase())).map(String::from));
+    // What is asked of this project and no path answers, each with the words that would.
+    let mut open: Vec<(Forgotten, Vec<&str>)> = Vec::new();
+    'block: for block in include_str!("forgotten.txt").split("\n\n") {
+        let mut lines = block.lines();
+        let Some(mut head) = lines.next().and_then(|line| line.strip_prefix('[')?.strip_suffix(']')).map(|head| head.split(' ')) else { continue };
+        let step = head.next().unwrap_or_default();
+        let Some(mut shown_by) = head.map(shown).collect::<Option<Vec<String>>>() else { continue };
+        shown_by.dedup();
+        let (mut missing, mut traces) = ("", vec![]);
+        for (kind, what) in lines.filter_map(|line| line.split_once(' ')) {
+            match kind {
+                "missing" => missing = what,
+                "trace" => traces.extend(what.split(' ')),
+                "path" if at_path(what, &list).is_some() => continue 'block,
+                "found" => match at_path(what, &tracked) {
+                    Some(file) => shown_by.push(file),
+                    None => continue 'block,
+                },
+                _ => {}
+            }
+        }
+        open.push((Forgotten { step, missing, shown_by }, traces));
+    }
+    // What agents are told, and the map, name everything without having done it. The rest is of machines, or not theirs.
+    let told = |file: &str| re!(r"(?i)^map/|(^|/)(agents|claude|gemini)\.md$|(^|/)\.(claude|agents|cursor|codex)/|(^|/)(node_modules|vendor|third_party|pods)/|lock|\.(sum|svg|csv|map|snap)$|\.min\.").is_match(file) || skills.iter().any(|folder| file.starts_with(folder));
+    let files: Vec<&str> = list.lines().filter(|file| !told(file)).collect();
+    let left: Vec<AtomicBool> = open.iter().map(|_| AtomicBool::new(true)).collect();
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| for _ in 0..std::thread::available_parallelism().map_or(2, |n| n.get().min(8)) {
+        scope.spawn(|| while let Some(file) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
+            let path = dir.join(file);
+            if !path.symlink_metadata().is_ok_and(|found| found.is_file() && found.len() <= WRITTEN) { continue }
+            let text: String = read(&path).chars().filter(|c| !matches!(c, ' ' | '-' | '_')).map(|c| c.to_ascii_lowercase()).collect();
+            for ((_, traces), left) in open.iter().zip(&left) {
+                if left.load(Ordering::Relaxed) && traces.iter().any(|trace| text.contains(trace)) { left.store(false, Ordering::Relaxed) }
+            }
+        });
+    });
+    Some(open.into_iter().zip(left).filter(|(_, left)| left.load(Ordering::Relaxed)).map(|((one, _), _)| one).collect())
 }
 
 /// One person under several names and addresses counts once: a shared one joins them, and so does the login in

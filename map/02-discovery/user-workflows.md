@@ -43,3 +43,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Skills changed hands: the agent opens, judges and drops them by itself; the person has a switch and is asked nothing.
 - Two people can split a map: `who` in map/MAP.md says whose a phase is, and check, working and the page leave it to them. A guest without the repository works from a link in the browser.
 - Still holds: a person can be invited by GitHub username or email too.
+- Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.

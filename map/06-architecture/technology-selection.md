@@ -52,3 +52,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - Still holds: the page only shows what each skill did, from the log it already reads.
 - Still holds: no library was added for sharing; the tunnel is a program the person has.
 - Still holds: pictures of people need no library.
+- Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.

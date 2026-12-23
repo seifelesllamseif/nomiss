@@ -51,3 +51,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds: the page only shows what each skill did, from the log it already reads.
 - Still holds: guests come in by a second listener of the same process; no new part to run.
 - Still holds: pictures of people need no library.
+- Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.

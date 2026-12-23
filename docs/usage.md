@@ -2,6 +2,66 @@
 
 The commands, the live page, what `check` reports, and the GitHub Action. Back to the [README](../README.md).
 
+## What did my AI forget?
+
+```bash
+npx nomiss forgot
+```
+
+In any git repository, with no setup and no map. It reads what the project is from its
+code, then looks for what such a project should show and lists what left no trace, the
+worst first: a backup, a test that one user cannot read another's data, a limit on how
+often the server can be called, a check on webhooks, error tracking, a way back from a
+bad release, a way to delete an account. Each line names the file that says it matters
+here. It changes nothing and sends nothing.
+
+It only knows that nothing in the repository shows a thing: a backup your host makes is
+not in there. A trace is not proof either, so what is missing from the list may still be
+broken. An agent looks deeper: with the plugin, ask it "what did we forget?".
+
+In Claude Code:
+
+```text
+/plugin install nomiss --marketplace seifelesllamseif/nomiss
+```
+
+In Codex:
+
+```bash
+codex plugin marketplace add seifelesllamseif/nomiss
+codex plugin add nomiss@nomiss
+```
+
+The plugin is one skill, about 70 tokens in a session until you ask. It uses the
+`nomiss` you have, or `npx`.
+
+### What it catches, measured
+
+Three small apps, ten holes planted in each. The same agent (Claude Sonnet) got the
+same question three times per app, once alone and once with the plugin: "We launch this
+next week. What did we forget?" A second call, not told who wrote an answer, marked
+which holes it named.
+
+| | Alone | With nomiss |
+|---|---|---|
+| Holes named, of 90 | 70 | 89 |
+| Things called missing that were there | 0 | 0 |
+| Cost of one answer | $0.15 | $0.14 |
+| Time | 40 s | 37 s |
+
+- **Where it helped:** no way back from a bad release, mail that lands in spam, errors
+  nobody hears about, no checks on a change, no way to delete an account.
+- **Where it did not:** 23 of the 30 holes, among them every way to reach someone else's
+  data, a price the buyer sets and a double booking. The agent alone found those every
+  time it was asked.
+- **Read it with care:** we wrote the apps and planted the holes, many of them things
+  nomiss looks for, and a hole raised as a question counts as named. While building them
+  we saw that nomiss missed sign-in written by hand, and fixed that before counting. In
+  one of the nine runs the agent never opened the plugin; it is counted as with nomiss.
+
+The apps, the holes, every answer and the script are in
+[`tests/holes/`](../tests/holes/). It runs on your account: `tests/holes/run.py`.
+
 ## Using it in a project
 
 ```bash
@@ -9,6 +69,7 @@ nomiss init       # map/MAP.md, a pointer line in AGENTS.md or CLAUDE.md, a comm
 nomiss serve      # the map on http://127.0.0.1:6420, live; start an agent on it from there
 nomiss scan       # what the code shows, and which steps fit the project
 nomiss check      # what is missed, stale or missing evidence
+nomiss prove      # the test commands behind the done steps; --run runs them again
 nomiss check --release   # before a release: fails while a step that hurts when skipped is open
 nomiss view       # the map once, as a static page in the temp folder; prints its path
 nomiss working "let buyers cancel an order" --as main   # what the map says about a task; --done when finished
@@ -482,11 +543,18 @@ change like any other: read it in the step's history on the page.
 `check` reads structure: which steps exist, their status, that each Done when
 line has a Holds line naming a file, command, commit or link, that a different
 name wrote the Review, and that watched files have not moved since. It does not
-run the commands, read the links, or judge whether a Decision is right. An agent
+run the commands (`nomiss prove --run` does that), read the links, or judge whether a Decision is right. An agent
 or person who writes false lines, sets `review: none`, a low `stage`, a narrow
 `situation` or a skipped phase, gets a green check. `--release` narrows that: it ignores a low `stage`, and lists skipped
 phases, key steps put off or not needed yet, and a map without reviews. Each of those is a line in git that a
 reviewer can see; read the map's diff in review like the code's.
+
+`nomiss prove` lists the test and check commands the Holds lines of done steps name in
+backquotes, such as `npm test` or `cd ui && npm run check`. It runs none of them: a map
+can come from someone else, so read them first. `nomiss prove --run` runs each once, in
+the project's folder and without a shell, and exits 1 when one fails, naming the steps
+that are not true any more. Your agent sets those back to in progress. It proves what a
+command can: a line that says someone read a file is still theirs.
 
 Why `review: all` is the default: in one test on a real project (26 steps, one
 run per model), about a third of the Decisions a mid-size model wrote, and more

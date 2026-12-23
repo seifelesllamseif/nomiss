@@ -57,3 +57,4 @@ Tests run the commands against map folders and small git repositories built on d
 - Still holds: tests/skills.rs covers the whole loop, a commit the catalog does not name included, and two real-agent cases check that an agent judges and drops a skill by itself.
 - Sharing is tested through its own door with a stand-in for the tunnel program (tests/server.rs, `inviting` in ui/check.mjs); the real tunnels were tried by hand from the internet.
 - The lookup of authors is tested with a stand-in `curl` and `gh`, and pictures in `inviting` with GitHub's addresses answered by the check itself.
+- Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.

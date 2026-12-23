@@ -48,3 +48,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds: no new folder; a fetched skill goes in ~/.nomiss, outside the project.
 - Still holds: src/server/share.rs and ui/src/invite.tsx sit beside their kind.
 - Still holds: the lookup of authors is src/server/faces.rs, the picture ui/src/avatar.tsx.
+- Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.

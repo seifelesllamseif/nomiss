@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Leaf & Kettle</title>
+<main><h1>Leaf & Kettle</h1><ul id="teas"></ul><p><a href="/account.html">Your account</a></p></main>
+<script type="module">
+const teas = await (await fetch("/api/teas")).json()
+document.querySelector("#teas").replaceChildren(...teas.map((tea) => Object.assign(document.createElement("li"), { textContent: `${tea.name}, ${(tea.cents / 100).toFixed(2)} EUR` })))
+</script></html>

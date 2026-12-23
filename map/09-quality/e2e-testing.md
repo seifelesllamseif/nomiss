@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-`tests/agent/run.sh` runs a real agent on small projects and checks the skill fires where a map exists and stays out where it does not, that a typo leaves the map alone, that a reviewer needs only `nomiss review`, and prints what each case cost. It is run by hand after changing skill wording, since each case is a model call.
+`tests/agent/run.sh` runs a real agent on small projects and checks the skill fires where a map exists and stays out where it does not, that a typo leaves the map alone, that a reviewer needs only `nomiss review`, and prints what each case cost. It is run by hand after changing skill wording, since each case is a model call. `tests/holes/run.py` measures what an agent finds in three apps with planted holes, with and without nomiss; run it before quoting its numbers for a new release.
 
 ## Tasks
 

@@ -27,7 +27,7 @@ function May({ name, phases, onChange, children }: { name: string; phases: strin
   const says = phases.map((id) => num(phaseById.get(id)?.num ?? 0)).sort().join(", ")
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label={`${name || "They"} can ${says ? `work on ${says}` : "view"}`} className="max-w-32 min-w-22 shrink-0 justify-end gap-1 px-2 font-normal text-muted-foreground" />}>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label={`${name || "They"} can ${says ? `work on ${says}` : "view"}`} className="max-w-32 min-w-24 shrink-0 justify-end gap-1 px-2 font-normal text-muted-foreground" />}>
         <span className="truncate tabular-nums">{says || "can view"}</span><ChevronDown className="size-3.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6} className="max-h-(--available-height) w-80 max-w-[calc(100vw-2rem)]">

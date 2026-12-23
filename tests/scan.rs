@@ -132,3 +132,46 @@ fn a_repository_hidden_in_a_folder_cannot_start_a_program() {
     scan(&sub);
     assert!(!ran.exists());
 }
+
+fn forgot(files: &[(&str, &str)]) -> Vec<(String, Vec<String>)> {
+    let dir = tree(files);
+    git(&dir, &["init", "-q"]);
+    git(&dir, &["add", "-A"]);
+    nomiss::scan::forgotten(&dir).unwrap().into_iter().map(|one| (one.step.rsplit('/').next().unwrap().to_string(), one.shown_by)).collect()
+}
+
+#[test]
+fn what_a_project_forgot_follows_from_what_it_is() {
+    let shop = r#"{"private": true, "dependencies": {"next": "1", "@supabase/ssr": "1"}}"#;
+    let steps = |files: &[(&str, &str)]| forgot(files).into_iter().map(|(step, _)| step).collect::<Vec<_>>();
+    assert!(!steps(&[("package.json", shop), ("tests/app/.env", "KEY=1")]).contains(&"env-and-secrets".into()), "a made-up one in the tests is no secret");
+    let bare = forgot(&[("package.json", shop), (".env", "KEY=1"), ("app/login/page.tsx", "")]);
+    assert_eq!(bare[0], ("env-and-secrets".into(), vec![".env".into()]));
+    assert_eq!(bare[1], ("access-control-testing".into(), vec!["package.json: @supabase/ssr".into()]));
+    assert_eq!(bare.iter().map(|(step, _)| step.as_str()).collect::<Vec<_>>(), ["env-and-secrets", "access-control-testing", "backups-and-restore", "abuse-prevention", "error-tracking", "rollback", "migrations", "personal-data", "legal-pages", "ci-foundations", "unit-testing", "security-patches"]);
+    // However it is written, and wherever, a trace is enough.
+    assert_eq!(steps(&[("package.json", shop), (".env.example", ""), ("app/privacy/page.tsx", ""), (".github/workflows/ci.yml", "run: npm audit"), ("supabase/migrations/1.sql", ""),
+        ("tests/orders.test.ts", "it('does not show an order to another user')"), ("docs/run.md", "Back-ups nightly. Roll back with the last tag."), ("lib/a.ts", "rate_limit(); Sentry.init(); deleteAccount()")]), Vec::<String>::new());
+    // What agents are told, lock files and the map are no trace; a page with nothing behind it is asked for little.
+    let told = steps(&[("package.json", shop), ("AGENTS.md", "Add a rate limit and backups."), ("package-lock.json", "sentry"), ("map/x.md", "rollback")]);
+    assert!(["abuse-prevention", "backups-and-restore", "error-tracking", "rollback"].iter().all(|step| told.contains(&step.to_string())), "{told:?}");
+    assert_eq!(steps(&[("Cargo.toml", "[package]\nname = \"x\"\n"), ("src/main.rs", "#[test]")]), ["ci-foundations", "security-patches"]);
+}
+
+#[test]
+fn every_forgotten_thing_is_a_step_with_words_that_can_be_found() {
+    let blueprint = nomiss::store::Blueprint::load(Path::new("blueprint"));
+    let known: Vec<&String> = blueprint.known_types.iter().chain(&blueprint.known_features).flatten().collect();
+    for line in include_str!("../src/scan/forgotten.txt").lines() {
+        if let Some(head) = line.strip_prefix('[').and_then(|line| line.strip_suffix(']')) {
+            let mut head = head.split(' ');
+            let step = head.next().unwrap();
+            assert!(blueprint.knows(step), "{step}");
+            for word in head.flat_map(|words| words.split('|')) { assert!(known.iter().any(|known| *known == word), "{step}: {word}") }
+        } else if let Some(words) = line.strip_prefix("trace ") {
+            for word in words.split(' ') { assert!(word.len() > 3 && !word.contains(|c: char| c.is_uppercase() || "-_".contains(c)), "{word}") }
+        } else if let Some(pattern) = line.strip_prefix("path ").or(line.strip_prefix("found ")) {
+            assert!(regex::Regex::new(pattern).is_ok(), "{pattern}");
+        }
+    }
+}

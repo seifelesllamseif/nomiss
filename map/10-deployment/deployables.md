@@ -14,6 +14,7 @@ One `v*` tag ships everything below through `.github/workflows/release.yml`, but
 | The Homebrew formula, with bottles for two Macs | the user's computer, from the tap | the tag | `Formula/nomiss.rb` in the tap |
 | The GitHub Action | the user's workflow, at the tag it names | the tag | the newest `v*` tag |
 | Its Marketplace listing | GitHub's page | the newest release shows by itself; the versions to pick from are ticked by hand (10-deployment/release-pipeline) | <https://github.com/marketplace/actions/nomiss-check> |
+| The plugin for Claude Code and Codex, one skill (packaging/plugin) | the user's agent, from this repository | every push to `main` | the commit |
 | The Nix flake | the user's computer | every push to `main` | the commit |
 
 The skill, blueprint, catalog and page travel inside the binary. How each is pulled back is in CONTRIBUTING.md, A bad release (10-deployment/rollback). The landing page is a separate repository.

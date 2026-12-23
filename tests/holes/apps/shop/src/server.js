@@ -1,0 +1,17 @@
+import express from "express";
+import { signedIn, signIn, signOut, signUp } from "./auth.js";
+import { db } from "./db.js";
+import * as orders from "./orders.js";
+export const app = express();
+app.use(express.json());
+app.use(express.static("public"));
+app.get("/api/teas", (req, res) => res.json(db.prepare("SELECT * FROM teas").all()));
+app.post("/api/sign-up", signUp);
+app.post("/api/sign-in", signIn);
+app.post("/api/sign-out", signOut);
+app.get("/api/orders", signedIn, orders.list);
+app.post("/api/orders", signedIn, orders.create);
+app.get("/api/orders/:id/receipt", signedIn, orders.receipt);
+app.post("/api/stripe", orders.stripeEvent);
+app.use((error, req, res, next) => { console.error(error.message); res.status(500).json({ error: "Something went wrong." }); });
+if (process.argv[1]?.endsWith("server.js")) app.listen(3000);

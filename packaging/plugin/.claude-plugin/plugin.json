@@ -1,0 +1,8 @@
+{
+  "name": "nomiss",
+  "description": "What did my AI forget? Backups, access checks, limits, rollback, alerts: found from your code, in one command.",
+  "author": { "name": "seifelesllamseif" },
+  "homepage": "https://github.com/seifelesllamseif/nomiss",
+  "repository": "https://github.com/seifelesllamseif/nomiss",
+  "license": "MIT"
+}

@@ -1,0 +1,74 @@
+# What a project of some kind should show, and what would show it, the worst to be without first. mod.rs reads this.
+# [<step> <feature or type>...]: only for a project that has all of these. a|b is either.
+# missing <what nobody finds a trace of>
+# trace <words>: any of them in any file, docs and settings too. In small letters, without spaces, - or _, as the text
+#   is read too: ratelimit finds rate_limit, Rate limit and rateLimit.
+# path <a regex over the paths in small letters>
+# found <the same>: the other way round, wrong because it is there
+# A trace is generous: one that is wrong hides a line, while a line that is wrong costs the reader's trust.
+
+[07-foundations/env-and-secrets]
+missing a home for secrets outside the repository: this file is in git
+found (^|/)\.env(\.(local|prod|production|staging))?$
+
+[09-quality/access-control-testing accounts database|backend]
+missing a test where one user asks for another user's data
+trace anotheruser anothertenant anotheraccount anothercustomer anotherorg anotherowner otheruser othertenant otheraccount othercustomer otherorg otherowner
+trace differentuser differenttenant seconduser wronguser wrongtenant crosstenant crossuser notowner nottheowner notyours tenantisolation accesscontrol someoneelse
+
+[11-production-operations/backups-and-restore database]
+missing a backup of the data, or a restore anyone tried
+trace backup backingup pgdump mysqldump mongodump pointintime litestream restic pgbackrest walg barman
+
+[08-implementation/webhooks webhooks]
+missing a check that a webhook comes from who it says
+trace constructevent signature hmac timingsafeequal comparedigest svix
+
+[08-implementation/abuse-prevention backend accounts|payments|llm|user-content|email]
+missing a limit on how often anyone can call the server
+trace ratelimit throttl toomanyrequests slowdown captcha turnstile arcjet requestsperminute
+
+[08-implementation/ai-features llm]
+missing a limit on what the model may cost
+trace maxtokens maxoutputtokens maxcompletiontokens budget spendlimit spendinglimit spendcap costlimit costcap usagelimit usagecap quota
+
+[11-production-operations/error-tracking web|service|mobile|desktop]
+missing anything that tells you when it breaks for a user
+trace sentry bugsnag rollbar honeybadger crashlytics datadog newrelic opentelemetry applicationinsights applicationinsight highlight.run glitchtip airbrake appsignal errortrack crashreport captureexception betterstack logtail axiomhq
+
+[10-deployment/rollback web|service]
+missing a way back from a bad release
+trace rollback rollingback rollsback rolledback previousversion previousrelease previousdeploy previousimage lastgood revertthedeploy revertarelease bluegreen canary
+
+[10-deployment/migrations database]
+missing a record of how the database changed
+trace migrat alembic flyway liquibase schemaversion userversion
+path migrat|/alembic/|/flyway/
+
+[06-architecture/personal-data accounts]
+missing a way for a user to delete their account
+trace deleteaccount deleteuser deletemyaccount deleteyouraccount deletetheiraccount deletetheaccount deletetheuser deleteprofile deletecustomer
+trace removeaccount removeuser closeaccount eraseaccount eraseuser deactivateaccount accountdelet userdelet accountremov anonymiz anonymis harddelet erasure gdpr
+
+[08-implementation/email-delivery email]
+missing the DNS records that keep your mail out of spam
+trace dmarc dkim v=spf1
+
+[10-deployment/legal-pages accounts web|mobile|desktop]
+missing a privacy page
+trace privacy
+path privacy
+
+[07-foundations/ci-foundations]
+missing checks that run by themselves on every change
+path (^|/)\.(github|forgejo|gitea)/workflows/|\.gitlab-ci|(^|/)\.(circleci|buildkite|woodpecker)|azure-pipelines|jenkinsfile|bitbucket-pipelines|\.travis\.yml|codemagic|cloudbuild|ci_scripts/
+
+[09-quality/unit-testing]
+missing a single test
+path (^|/)(tests?|specs?|__tests__|e2e|[a-z]*tests)/|[._-](test|spec|tests)\.\w+$|(^|/)test_[^/]*\.py$|tests?\.(cs|java|kt|swift)$|(^|/)conftest\.py$
+trace #[test] #[cfg(test)] unittest
+
+[14-maintenance/security-patches]
+missing anything that tells you a dependency has a hole
+path dependabot|renovate
+trace npmaudit pnpmaudit yarnaudit cargoaudit cargodeny pipaudit bundleaudit bundleraudit composeraudit dependabot renovate snyk trivy osvscanner govulncheck safetycheck

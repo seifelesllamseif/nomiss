@@ -86,8 +86,8 @@ fn commands_options_and_inputs_keep_their_names() {
     let help = String::from_utf8(help).unwrap();
     let listed: Vec<&str> = help.lines().filter(|line| line.starts_with("  ")).flat_map(|line| line.split("  ").nth(1).unwrap().split(", ")).collect();
     assert_eq!(listed, [
-        "init", "i", "scan", "check", "c", "serve", "s", "view", "data", "working", "review", "skill", "use", "hook", "name", "path", "self check", "update",
-        "--json", "--agents", "--new", "--staged", "--release", "--port <n>", "--as <name>", "--done", "--helped <what>", "--useless <why>", "--on", "--off", "-h", "--help", "-V", "--version",
+        "init", "i", "forgot", "scan", "check", "c", "prove", "serve", "s", "view", "data", "working", "review", "skill", "use", "hook", "name", "path", "self check", "update",
+        "--json", "--agents", "--new", "--staged", "--release", "--port <n>", "--run", "--as <name>", "--done", "--helped <what>", "--useless <why>", "--on", "--off", "-h", "--help", "-V", "--version",
     ]);
     assert!(["  version:", "  release:"].iter().all(|input| include_str!("../action.yml").lines().any(|line| line == *input)));
 }
@@ -162,4 +162,21 @@ fn a_repository_git_cannot_read_never_passes_the_check() {
     assert!(!nomiss("check", "0").contains(unread));
     assert!(nomiss("check", "1").contains(unread));
     assert!(nomiss("scan", "1").contains(unread));
+}
+
+#[test]
+fn a_proof_runs_again_only_when_asked_and_says_which_step_it_no_longer_holds_for() {
+    let done = |command: &str| fm("status: done", &format!("\n## Decision\n\nA short one.\n\n## Evidence\n\n- Holds: It is tested. Checked: `{command}` passes.\n"));
+    let dir = tree(&[
+        ("map/MAP.md", &fm("stage: 8", "\n# shop\n")),
+        ("map/09-quality/unit-testing.md", &done("sh well.sh")),
+        ("map/08-implementation/auth.md", &done("sh ill.sh")),
+        ("well.sh", "echo ran >> ran\n"), ("ill.sh", "echo two tests failed\nexit 1\n"),
+    ]);
+    let nomiss = |args: &[&str]| { let out = std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).args(args).current_dir(&dir).output().unwrap(); (out.status.code(), String::from_utf8(out.stdout).unwrap()) };
+    let (code, said) = nomiss(&["prove"]);
+    assert!(code == Some(0) && said.contains("  sh well.sh\n    09-quality/unit-testing\n") && !dir.join("ran").exists(), "{said}");
+    if cfg!(windows) { return } // no sh there
+    let (code, said) = nomiss(&["prove", "--run"]);
+    assert!(code == Some(1) && dir.join("ran").exists() && said.contains("two tests failed") && said.ends_with("  sh ill.sh: 08-implementation/auth\n"), "{said}");
 }

@@ -24,7 +24,7 @@ src/
   helpers/    files, git, paths, text
   activity.rs what agents say they are on, kept in the temp folder, never in git
   assets.rs   the files built into the binary, unpacked to ~/.nomiss with a record
-tests/        one file per area; tests/agent/ runs a real agent on the skill
+tests/        one file per area; tests/agent/ runs a real agent on the skill, tests/holes/ counts what one finds with and without nomiss
 catalog/      tools and services to consider, one file per step
 packaging/    what a release uses: build.sh for the program people download, the installers, npm launcher and Homebrew formula
 ui/           the page (React), built into ui/dist/view.html

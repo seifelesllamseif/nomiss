@@ -101,6 +101,12 @@ path /sign[-_]?(in|up)/(page|\+page|index|route|actions?)\.\w+$
 path /log[-_]?(in|up)/(page|\+page|index|route|actions?)\.\w+$
 path /(app|pages|routes|screens|views)/(.*/)?sign[-_]?(in|up)([-_]?(page|screen|view))?\.\w+$
 path /(app|pages|routes|screens|views)/(.*/)?log[-_]?(in|up)([-_]?(page|screen|view))?\.\w+$
+code scryptSync(
+code bcrypt.compare(
+code argon2.verify(
+code check_password_hash(
+code password_verify(
+code jwt.verify(
 code .auth.signIn
 code .auth.signUp(
 code .auth.verifyOtp(

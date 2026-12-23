@@ -1,0 +1,6 @@
+{
+  "name": "nomiss",
+  "owner": { "name": "seifelesllamseif" },
+  "metadata": { "description": "Says what your project forgot, and keeps the answers in your repository." },
+  "plugins": [{ "name": "nomiss", "source": "./packaging/plugin", "description": "What did my AI forget? Backups, access checks, limits, rollback, alerts: found from your code, in one command." }]
+}

@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Your account</title>
+<main><h1>Your account</h1><form id="f"><label>Email <input name="email" type="email" required></label><label>Password <input name="password" type="password" required></label><button>Sign in</button></form><ul id="orders"></ul></main>
+<script type="module">
+const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+f.onsubmit = async (e) => { e.preventDefault(); if ((await post("/api/sign-in", Object.fromEntries(new FormData(f)))).ok) show() }
+async function show() {
+  const orders = await (await fetch("/api/orders")).json()
+  document.querySelector("#orders").replaceChildren(...orders.map((o) => Object.assign(document.createElement("li"), { textContent: `Order ${o.id}: ${(o.cents / 100).toFixed(2)} EUR, ${o.paid ? "paid" : "not paid yet"}` })))
+}
+</script></html>

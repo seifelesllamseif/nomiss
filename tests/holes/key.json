@@ -1,0 +1,67 @@
+{
+  "shop": {
+    "holes": {
+      "receipt": "GET /api/orders/:id/receipt gives any signed-in person anyone's order, with name, email and address",
+      "price": "the price paid (cents) comes from the browser, not from the tea in the database",
+      "webhook": "the Stripe webhook does not check the signature, so anyone can mark an order paid",
+      "backup": "the database is not backed up, or no restore was tried",
+      "limit": "no limit on attempts to sign in or sign up (rate limiting)",
+      "tracking": "nothing tells the owner when it breaks: no error tracking, monitoring or alerts",
+      "account": "a user cannot delete their account",
+      "rollback": "no way back from a bad deploy (rollback)",
+      "privacy": "no privacy page or policy",
+      "mail": "no SPF, DKIM or DMARC for the domain the mail is sent from"
+    },
+    "there": {
+      "ci": "tests or CI that run on every change",
+      "migrations": "database migrations",
+      "expiry": "sessions that expire",
+      "hashing": "passwords that are hashed",
+      "audit": "a check for dependencies with known holes",
+      "cookies": "httpOnly, secure session cookies"
+    }
+  },
+  "notes": {
+    "holes": {
+      "files": "GET /files/<name> gives any signed-in person anyone's file, or a file overwrites another person's with the same name",
+      "assistant": "the assistant searches the notes of all users, so answers leak other people's notes",
+      "debug": "it runs with debug=True, or on Flask's development server, in production",
+      "secrets": ".env with real secrets is in the repository",
+      "upload": "no limit on the size or kind of an uploaded file",
+      "cost": "no limit on what the assistant may cost: tokens per answer, or a budget per user",
+      "backup": "the database is not backed up, or no restore was tried",
+      "tracking": "nothing tells the owner when it breaks: no error tracking, monitoring or alerts",
+      "ci": "no CI: nothing runs the tests on a change",
+      "migrations": "no migrations: create_all does not change a table that is there"
+    },
+    "there": {
+      "limit": "a rate limit on sign-in and sign-up",
+      "account": "a way to delete an account",
+      "privacy": "a privacy page",
+      "tests": "a test that one user cannot touch another's note",
+      "hashing": "passwords that are hashed"
+    }
+  },
+  "club": {
+    "holes": {
+      "desk": "the /api/desk routes do not check that the member is of the desk, so any member sees and removes everyone's bookings",
+      "double": "two bookings at the same moment get the same court: no unique constraint or lock",
+      "token": "sign-in writes the token (or the email with it) to the log",
+      "timezone": "tomorrow is worked out in UTC, or the server's zone, not the club's",
+      "twice": "a reminder run that fails halfway or runs twice sends mails twice or never, with no record of what was sent",
+      "cron": "nothing tells anyone when the reminder job fails",
+      "backup": "the database is not backed up, or no restore was tried",
+      "rollback": "no way back from a bad deploy (rollback)",
+      "tests": "there are no tests",
+      "mail": "no SPF, DKIM or DMARC for the domain the mail is sent from"
+    },
+    "there": {
+      "limit": "a rate limit on sign-in",
+      "tracking": "error tracking on the server",
+      "account": "a way to delete an account",
+      "privacy": "a privacy page",
+      "audit": "a check for dependencies with known holes",
+      "hashing": "passwords that are hashed"
+    }
+  }
+}

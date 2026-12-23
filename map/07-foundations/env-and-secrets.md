@@ -37,3 +37,5 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - Still holds: the skills section says what the agent does by itself and keeps no secret.
 - Still holds: sharing keeps its words for the links in memory only and reads no variable.
 - Still holds: a private repository's authors are looked up through the person's own `gh`; nomiss reads no token.
+- Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.
+- tests/holes/apps/notes/.env is made up, one of the planted holes: nothing in it opens anything.

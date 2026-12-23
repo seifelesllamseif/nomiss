@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><title>Pocketbook</title><meta name="viewport" content="width=device-width">
+<h1>Your notes</h1>
+<form method="post" action="/notes" enctype="multipart/form-data"><input name="title" aria-label="Title" required><textarea name="text" aria-label="Note" required></textarea><input type="file" name="file" aria-label="File"><button>Add</button></form>
+<ul>{% for note in notes %}<li><b>{{ note.title }}</b> {{ note.text }} {% if note.file %}<a href="/files/{{ note.file }}">{{ note.file }}</a>{% endif %}
+<form method="post" action="/notes/{{ note.id }}/delete"><button>Delete</button></form></li>{% endfor %}</ul>
+<form id="ask"><input name="question" aria-label="Question"><button>Ask</button></form><p id="answer"></p>
+<form method="post" action="/account/delete"><button>Delete my account</button></form>
+<script>ask.onsubmit = async (e) => { e.preventDefault(); const r = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: ask.question.value }) }); answer.textContent = (await r.json()).answer }</script></html>

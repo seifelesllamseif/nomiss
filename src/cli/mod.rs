@@ -1,9 +1,11 @@
 mod args;
 mod check;
 mod find;
+mod forgot;
 mod hook;
 mod init;
 mod name;
+mod prove;
 mod review;
 mod scan;
 mod self_check;
@@ -25,8 +27,10 @@ Usage: nomiss <command> [project-dir] [options]
 
 Commands:
   init, i       Give a project a map/, point its agents at it, add the commit hook
+  forgot        What this project probably forgot, with no setup and no map
   scan          What the code shows, and the questions that fit the map to the project
   check, c      What is missed, behind or stale, and what to do next
+  prove         The test and check commands behind the done steps; with --run, runs them again
   serve, s      Show the map live at http://127.0.0.1:6420
   view          Write the map once, as a static page
   data          Print the map as JSON, as the page reads it
@@ -47,6 +51,7 @@ Options:
   --staged       For check: only the done steps a commit changes the files of (the commit hook)
   --release      For check: also fail until every key step up to deployment is settled
   --port <n>     Port for serve [default: 6420, or NOMISS_PORT]
+  --run          For prove: run them, after you have read them
   --as <name>    Which agent is working, for working and use [default: agent]
   --done         The agent finished its step, for working; for use: it follows the skill already
   --helped <what>  For use: what the skill changed in the work
@@ -77,9 +82,9 @@ pub fn run(args: Vec<String>) -> i32 {
         return 0;
     }
     if let Some(option) = &args.unknown_option {
-        return unknown("option", option, &["--json", "--staged", "--release", "--agents", "--new", "--port", "--as", "--done", "--help", "--version"]);
+        return unknown("option", option, &["--json", "--staged", "--release", "--agents", "--new", "--port", "--run", "--as", "--done", "--help", "--version"]);
     }
-    let needs_map = matches!(args.command.as_deref(), Some("check" | "serve" | "working" | "review" | "use"));
+    let needs_map = matches!(args.command.as_deref(), Some("check" | "serve" | "working" | "review" | "use" | "prove"));
     if needs_map && !args.staged && !Project::has_map(&args.dir) {
         let (problem, fix) = crate::check::lost::no_map(&args.dir);
         if args.json {
@@ -101,6 +106,8 @@ pub fn run(args: Vec<String>) -> i32 {
         Some("check") if args.staged => check::staged(&args.dir),
         Some("check") => check::run(&args.dir, args.json, args.release),
         Some("scan") => scan::run(&args.dir),
+        Some("forgot") => forgot::run(&args.dir),
+        Some("prove") => prove::run(&args.dir, args.run),
         Some("view") => view::page(&args.dir),
         Some("data") => view::data(&args.dir),
         Some("serve") => crate::server::serve(args.dir, args.port),
@@ -126,9 +133,9 @@ pub fn run(args: Vec<String>) -> i32 {
             println!("{}", help());
             0
         }
-        Some(other) => unknown("command", other, &["init", "scan", "check", "serve", "view", "data", "working", "review", "skill", "use", "name", "hook", "path", "self check", "update", "help"]),
+        Some(other) => unknown("command", other, &["init", "forgot", "scan", "check", "prove", "serve", "view", "data", "working", "review", "skill", "use", "name", "hook", "path", "self check", "update", "help"]),
     };
-    if matches!(args.command.as_deref(), Some("init" | "scan" | "check")) && !args.json && !args.staged && let Some(notice) = update::notice() {
+    if matches!(args.command.as_deref(), Some("init" | "forgot" | "scan" | "check")) && !args.json && !args.staged && let Some(notice) = update::notice() {
         eprintln!("\n{notice}");
     }
     code
