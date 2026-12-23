@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use std::fs;
 use std::hash::{BuildHasher, RandomState};
 use std::io::{self, BufRead, BufReader, Write};
-use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, UdpSocket};
+use std::net::{Shutdown, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::Ordering;
@@ -50,8 +50,8 @@ static GUESTS: Mutex<Vec<Guest>> = Mutex::new(vec![]);
 static ANYONE: Mutex<Option<String>> = Mutex::new(None);
 static TUNNEL: Mutex<Option<Tunnel>> = Mutex::new(None);
 static DOOR: OnceLock<u16> = OnceLock::new();
-/// Who is at the door: where they come from, their connection, and whether they showed a cookie that works.
-static INSIDE: Mutex<Vec<(SocketAddr, TcpStream, bool)>> = Mutex::new(vec![]);
+/// Who is at the door: the how-manieth they are, their connection, and whether they showed a cookie that works.
+static INSIDE: Mutex<Vec<(usize, TcpStream, bool)>> = Mutex::new(vec![]);
 
 /// A page asks every few seconds: with this many at once someone is only holding the door.
 const AT_ONCE: usize = 64;
@@ -279,7 +279,7 @@ fn door(project: &Path) -> io::Result<u16> {
     let port = listener.local_addr()?.port();
     let project: PathBuf = project.into();
     thread::spawn(move || {
-        for (stream, from) in std::iter::repeat_with(|| listener.accept()).flatten() {
+        for (from, stream) in listener.incoming().flatten().enumerate() {
             let Ok(held) = stream.try_clone() else { continue };
             let mut inside = INSIDE.lock().unwrap();
             if inside.len() >= AT_ONCE {
@@ -323,7 +323,7 @@ token ? join() : p.textContent = no
 
 /// Everything a guest can ask for. What is not here does not exist for them: no agents, no settings, no undo, no other
 /// project, no path on this computer.
-fn handle(mut stream: TcpStream, project: &Path, from: SocketAddr) -> io::Result<()> {
+fn handle(mut stream: TcpStream, project: &Path, from: usize) -> io::Result<()> {
     let Some(request) = Request::read(&mut stream)? else { return Ok(()) };
     let (path, query) = request.url.split_once('?').unwrap_or((&request.url, ""));
     if request.method == "POST" {
@@ -399,7 +399,7 @@ fn join(project: &Path, body: &Value) -> Result<String, (u16, &'static str)> {
 
 /// Who sent this, by the cookie their link got them, and whether they may work. A page that says what it shows marks them as
 /// here. Their connection keeps its place at the door from now on.
-fn guest(request: &Request, at: Option<Option<&str>>, from: SocketAddr) -> Option<(String, bool)> {
+fn guest(request: &Request, at: Option<Option<&str>>, from: usize) -> Option<(String, bool)> {
     let token = request.header("cookie")?.split(';').find_map(|pair| pair.trim().strip_prefix(COOKIE)?.strip_prefix('='))?;
     let mut guests = GUESTS.lock().unwrap();
     let guest = guests.iter_mut().find(|guest| guest.token == token)?;

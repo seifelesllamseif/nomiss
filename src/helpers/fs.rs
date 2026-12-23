@@ -9,7 +9,7 @@ const MOST: u64 = 16 << 20;
 /// to a device that never ends, or a file larger than memory: neither is opened.
 fn bytes(path: &Path) -> io::Result<Vec<u8>> {
     let about = fs::metadata(path)?;
-    if about.is_file() && about.len() <= MOST { fs::read(path) } else { Err(io::Error::other(format!("{} is not a file nomiss reads: no file at all, or over 16 MB", path.display()))) }
+    if about.is_file() && about.len() <= MOST { fs::read(path) } else { Err(io::Error::other("not a file nomiss reads: no file at all, or over 16 MB")) }
 }
 
 /// For showing: what cannot be read is empty.
