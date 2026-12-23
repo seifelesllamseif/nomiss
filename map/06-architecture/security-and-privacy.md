@@ -59,3 +59,4 @@ The live page binds 127.0.0.1 only; guests the person invites come through a tun
 - Still holds: the page now gets `me`, the name in git's settings of whoever serves the map, so their own changes show with their picture; a guest gets null there (src/server/share.rs), as with the GitHub repository.
 - Still holds: Move and Hand became the Settings choice with icons; nothing else changed.
 - Still holds: the bend at the glass rim is drawn in the browser from the panel's own size; nothing is read or sent for it.
+- Still holds: a guest's note is marked with their name after its day; what guests get and what agents are told of it is otherwise the same.

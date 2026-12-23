@@ -31,3 +31,4 @@ The code host's release tags and changelog, its author pictures on the map page 
 - The agent picks, judges and drops skills by itself. Tried for real with only a plain task: Claude Code and Codex opened one, then said what it changed, once `nomiss working --done` refused to end before that. Shown one that had been no help twice, Claude Code turned it off; Codex left it closed and did not turn it off.
 - Still holds: no service was added. The plugin's and the docs' `npx` lines name npm's own registry.
 - The page shows what the person did with their own picture: the name git has for them (`me`, never sent to a guest) finds it among the map's authors; no service was added.
+- Still holds: a guest's note is marked with their name after its day; what guests get and what agents are told of it is otherwise the same.
