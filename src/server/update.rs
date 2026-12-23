@@ -13,12 +13,16 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const CHANGELOG: &str = include_str!("../../CHANGELOG.md");
 const CHANGELOG_URL: &str = "https://raw.githubusercontent.com/seifelesllamseif/nomiss/main/CHANGELOG.md";
 // Look the release up once an hour, not on every load of the page.
 const KEEP: Duration = Duration::from_secs(3600);
 type Found = (Result<String, String>, String);
 static LOOKED_UP: Mutex<Option<(Instant, Found)>> = Mutex::new(None);
+
+/// The changelog nomiss came with: packed with its other files, where it is a third of its size.
+fn changelog() -> String {
+    crate::helpers::fs::read(&assets::home().join("CHANGELOG.md"))
+}
 
 /// The latest release, and the changelog from GitHub so it lists releases newer than this one (the built-in copy offline).
 fn look_up(fresh: bool) -> Found {
@@ -28,9 +32,9 @@ fn look_up(fresh: bool) -> Found {
     }
     // Git waits a minute or more for a network that is not there, so curl finds out first.
     let found = match Command::new("curl").args(["-fsSL", "--connect-timeout", "4", "--max-time", "8", CHANGELOG_URL]).output() {
-        Ok(out) if !out.status.success() => (Err("GitHub could not be reached.".into()), CHANGELOG.into()),
+        Ok(out) if !out.status.success() => (Err("GitHub could not be reached.".into()), changelog()),
         Ok(out) => (release::latest(), String::from_utf8_lossy(&out.stdout).into_owned()),
-        Err(_) => (release::latest(), CHANGELOG.into()),
+        Err(_) => (release::latest(), changelog()),
     };
     *kept = Some((Instant::now(), found.clone()));
     found
@@ -106,7 +110,7 @@ mod tests {
 
     #[test]
     fn the_changelog_lists_this_version_and_hides_releases_not_out_yet() {
-        let listed = releases(CHANGELOG, VERSION);
+        let listed = releases(&changelog(), VERSION);
         assert_eq!(listed[0]["version"], VERSION, "CHANGELOG.md needs a section for {VERSION} before it is released");
         assert!(listed[0]["date"].is_string() && listed[0]["html"].as_str().unwrap().contains("<li>"));
         let ahead = "# Changelog\n\n## 9.9.9 (2099-01-01)\n\n- **Later.** Not out.\n\n## 0.1.0\n\n- First.\n";
