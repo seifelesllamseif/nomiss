@@ -60,3 +60,11 @@ fn a_value_is_changed_whole_and_its_note_stays() {
         assert_eq!(situation(value), format!("---\nsituation: {after}\n---\n"));
     }
 }
+
+/// A file that starts with a byte order mark is written to like any other, and keeps the mark.
+#[test]
+fn a_head_after_a_byte_order_mark_is_written_to() {
+    let text = "\u{feff}---\nstage: 1\n---\n\n# shop\n";
+    assert_eq!(set_line(text, "who", "[05-design Sara]").as_deref(), Some("\u{feff}---\nstage: 1\nwho: [05-design Sara]\n---\n\n# shop\n"));
+    assert_eq!(nomiss::model::document::body(text).trim(), "# shop");
+}

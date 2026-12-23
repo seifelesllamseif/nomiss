@@ -17,7 +17,8 @@ pub fn unreadable(dir: &Path) -> bool {
 
 pub fn github(dir: &Path) -> Option<String> {
     let url = output(dir, &["remote", "get-url", "origin"])?;
-    let path = re!(r"github\.com[:/]([^/\s]+/[^/\s]+?)(\.git)?/?\s*$").captures(&url)?[1].to_string();
+    // At GitHub itself: an address that only has its name in it is some other server's, and its repository nobody's business.
+    let path = re!(r"(^|//|@)github\.com[:/]([^/\s]+/[^/\s]+?)(\.git)?/?\s*$").captures(&url)?[2].to_string();
     Some(format!("https://github.com/{path}"))
 }
 

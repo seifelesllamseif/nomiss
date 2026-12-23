@@ -9,5 +9,11 @@ fn main() {
         }
         default(panic);
     }));
+    // A relative folder in PATH, or an empty one, is wherever nomiss runs, and that can be a stranger's repository: no
+    // program is started from there, by nomiss or by what it starts.
+    if let Some(path) = std::env::var_os("PATH") && let Ok(path) = std::env::join_paths(std::env::split_paths(&path).filter(|dir| dir.is_absolute())) {
+        // Before anything else runs.
+        unsafe { std::env::set_var("PATH", path) }
+    }
     std::process::exit(nomiss::cli::run(std::env::args().skip(1).collect()));
 }

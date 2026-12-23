@@ -52,3 +52,30 @@ fn only_a_file_of_a_size_is_read() {
     }
     assert_eq!(whole(&dir.join("none")).unwrap_err().kind(), std::io::ErrorKind::NotFound);
 }
+
+/// Only a remote at GitHub itself names a repository there: its name is sent to GitHub for the pictures.
+#[test]
+fn only_a_remote_at_github_names_a_repository_there() {
+    let dir = std::env::temp_dir().join(format!("nomiss-remote-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let git = |args: &[&str]| assert!(std::process::Command::new("git").arg("-C").arg(&dir).args(args).output().unwrap().status.success());
+    git(&["init", "-q"]);
+    git(&["remote", "add", "origin", "x"]);
+    for (remote, found) in [("git@github.com:acme/shop.git", true), ("https://github.com/acme/shop", true), ("https://me:word@github.com/acme/shop.git/", true),
+        ("https://git.inside.example/github.com/team/secret.git", false), ("https://notgithub.com/team/secret.git", false), ("git@inside.example:github.com/team/secret", false)] {
+        git(&["remote", "set-url", "origin", remote]);
+        assert_eq!(nomiss::helpers::git::github(&dir).as_deref(), found.then_some("https://github.com/acme/shop"), "{remote}");
+    }
+}
+
+/// Each project has a file of its own for what its agents report, whatever letters its folders are named in and however
+/// long its path is.
+#[test]
+fn every_project_has_its_own_file_for_reports() {
+    let file = |path: &str| nomiss::activity::file(std::path::Path::new(path)).unwrap();
+    assert_ne!(file("/work/متجر"), file("/work/مدونة"));
+    assert_ne!(file("/work/متجر"), file("/work"));
+    assert_ne!(file("/work/a-b"), file("/work/a/b"));
+    assert!(file(&format!("/{}", "long/".repeat(120))).file_name().unwrap().len() < 200);
+}

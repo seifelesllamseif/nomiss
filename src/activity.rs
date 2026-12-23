@@ -11,11 +11,13 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const FOLD_PAST_BYTES: u64 = 64 * 1024;
 
-/// One file per project, named after its full path so two checkouts never share one.
+/// One file per project: the end of its path to read, and a number of the whole path, so that no two share one,
+/// whatever letters their folders are named in.
 pub fn file(project: &Path) -> io::Result<PathBuf> {
     let path = project.canonicalize().unwrap_or_else(|_| project.to_path_buf());
-    let name: String = path.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
-    Ok(own_temp("nomiss-activity")?.join(format!("{}.jsonl", name.trim_matches('-'))))
+    let path = path.to_string_lossy();
+    let name: String = path.chars().skip(path.chars().count().saturating_sub(40)).map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+    Ok(own_temp("nomiss-activity")?.join(format!("{}-{:016x}.jsonl", name.trim_matches('-'), crate::assets::hash_of(path.as_bytes()))))
 }
 
 pub enum Did<'a> {

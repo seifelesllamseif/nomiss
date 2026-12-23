@@ -73,7 +73,8 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
         // One reviewer for many steps costs a fraction of one for each, so a step that hurts nobody waits: for a key
         // step, for enough others to fill a review, or for a release.
         if report.unreviewed.len() < AT_ONCE && !report.unreviewed.iter().any(|entry| is_key(blueprint, step_of(entry), project.steps.get(step_of(entry)))) {
-            report.review_later = std::mem::take(&mut report.unreviewed);
+            // What a reviewer said fails does not wait.
+            (report.unreviewed, report.review_later) = std::mem::take(&mut report.unreviewed).into_iter().partition(|entry| entry.contains(": review fails: "));
         }
     }
     let ids: BTreeSet<&String> = blueprint.ids().chain(project.steps.keys()).collect();

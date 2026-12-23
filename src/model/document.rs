@@ -118,6 +118,7 @@ pub fn body(text: &str) -> String {
 
 /// The frontmatter and what follows it: the lines between a first line of `---` and the next one.
 fn split_meta(text: &str) -> Option<(&str, &str)> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let fence = |line: &str| line.strip_prefix("---").is_some_and(|rest| rest.trim_end_matches(['\r', '\n']).chars().all(|c| c == ' ' || c == '\t'));
     let mut lines = text.split_inclusive('\n');
     let start = lines.next().filter(|line| fence(line) && line.ends_with('\n'))?.len();

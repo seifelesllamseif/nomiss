@@ -52,7 +52,8 @@ pub fn font() -> io::Result<Cow<'static, [u8]>> {
 
 pub fn checkout() -> Option<PathBuf> {
     let exe = env::current_exe().ok()?.canonicalize().ok()?;
-    exe.ancestors().find(|dir| is_checkout(dir)).map(Path::to_path_buf)
+    // Only where it was built: a repository that has nomiss among its packages is not its source.
+    exe.ancestors().find(|dir| is_checkout(dir) && exe.starts_with(dir.join("target"))).map(Path::to_path_buf)
 }
 
 fn is_checkout(dir: &Path) -> bool {
@@ -127,7 +128,7 @@ fn keep_edits(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn hash_of(bytes: &[u8]) -> u64 {
+pub fn hash_of(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf29ce484222325, |hash, &byte| (hash ^ byte as u64).wrapping_mul(0x100000001b3))
 }
 

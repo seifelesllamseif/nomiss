@@ -57,7 +57,20 @@ pub fn stays_in(root: &Path, path: &Path) -> bool {
 /// Writes a file that belongs in `root`, making its folders. Refused when a link leads it out of `root`.
 pub fn write_in(root: &Path, file: &Path, text: impl AsRef<[u8]>) -> io::Result<()> {
     make_room(root, file)?;
-    fs::write(file, text)
+    swap(file, text)
+}
+
+/// The new text goes beside the file first and then takes its place: a write that cannot finish, on a full disk or
+/// when nomiss is ended, leaves what was there. A link stays one, and what it leads to is replaced.
+pub fn swap(file: &Path, text: impl AsRef<[u8]>) -> io::Result<()> {
+    let file = file.canonicalize().unwrap_or_else(|_| file.into());
+    let new = file.with_file_name(format!(".{}.{}.new", file.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
+    let done = fs::write(&new, text).and_then(|()| {
+        if let Ok(about) = fs::metadata(&file) { fs::set_permissions(&new, about.permissions())? }
+        fs::rename(&new, &file)
+    });
+    if done.is_err() { let _ = fs::remove_file(&new); }
+    done
 }
 
 /// The same, at the end of the file: what others append at the same time stays.

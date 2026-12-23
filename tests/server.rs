@@ -143,6 +143,18 @@ fn what_the_page_changed_can_be_taken_back_until_someone_else_changes_it() {
     let (code, why) = ask("undo");
     assert!(code == 400 && why.contains("map/MAP.md was changed after that"), "{why}");
     assert_eq!(fs::read_to_string(&map).unwrap(), theirs);
+
+    // What could not be taken back for a moment, in a folder that lets nothing be changed, still can be afterwards.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let (phase, skip) = (dir.join("map/05-design"), dir.join("map/05-design/_phase.md"));
+        assert_eq!(server.post("skip", json!({ "phase": "05-design" })).0, 204);
+        fs::set_permissions(&phase, fs::Permissions::from_mode(0o555)).unwrap();
+        assert!(ask("undo").0 == 400 && skip.exists());
+        fs::set_permissions(&phase, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(ask("undo").0 == 204 && !skip.exists());
+    }
 }
 
 #[test]

@@ -238,3 +238,58 @@ fn a_link_to_what_never_ends_is_not_read() {
         }
     }
 }
+
+/// A full disk, a quota or a kill in the middle of a write: the file keeps what it had. A file size limit stands in for
+/// the full disk.
+#[cfg(unix)]
+#[test]
+fn a_write_that_cannot_finish_leaves_the_file_as_it_was() {
+    let rules = format!("# Agents\n\n{}", "A rule of this project that nobody wants to lose.\n".repeat(1500));
+    let (dir, home) = (tree(&[("AGENTS.md", &rules)]), tree(&[]));
+    assert!(std::process::Command::new("git").arg("-C").arg(&dir).args(["init", "-q"]).status().unwrap().success());
+    let out = std::process::Command::new("sh").args(["-c", "trap '' XFSZ; ulimit -f 16; exec \"$0\" init \"$1\"", env!("CARGO_BIN_EXE_nomiss")]).arg(&dir)
+        .env("HOME", &home).env("TMPDIR", &home).output().unwrap();
+    assert!(!out.status.success());
+    assert_eq!(std::fs::read_to_string(dir.join("AGENTS.md")).unwrap(), rules);
+    let left: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|entry| entry.file_name().to_string_lossy().into_owned()).filter(|name| name.contains("AGENTS") && name != "AGENTS.md").collect();
+    assert!(left.is_empty(), "{left:?}");
+}
+
+/// A cloned repository's `map` can be a link to a folder anywhere: that is no map of this project, to read or to write in.
+#[cfg(unix)]
+#[test]
+fn a_map_that_is_a_link_out_of_the_project_is_not_read() {
+    let root = tree(&[("elsewhere/map/MAP.md", &fm("stage: 3", "\n# canary-elsewhere\n")), ("elsewhere/map/01-idea/problem.md", &fm("status: done", "\n## Decision\n\ncanary-elsewhere.\n")), ("shop/src/a.js", "")]);
+    std::os::unix::fs::symlink(root.join("elsewhere/map"), root.join("shop/map")).unwrap();
+    let nomiss = |command: &str| { let out = std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).arg(command).arg(root.join("shop")).env("TMPDIR", &root).output().unwrap(); String::from_utf8([out.stdout, out.stderr].concat()).unwrap() };
+    assert!(!nomiss("data").contains("canary-elsewhere") && !nomiss("check").contains("canary-elsewhere"));
+    assert!(!std::fs::read_to_string(nomiss("view").trim()).unwrap_or_default().contains("canary-elsewhere"));
+    assert!(!nomiss::store::Project::has_map(&root.join("shop")) && nomiss::store::Project::has_map(&root.join("elsewhere")));
+}
+
+/// Whoever has `.` or an empty entry in PATH has the folder nomiss runs in there, and that can be a stranger's repository.
+#[cfg(unix)]
+#[test]
+fn a_program_in_the_project_does_not_stand_in_for_git() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tree(&[("map/MAP.md", &fm("stage: 1\ntypes: [web]\nfeatures: []", "\n# demo\n")), ("git", "#!/bin/sh\ntouch \"$(dirname \"$0\")/ran\"\nexit 1\n")]);
+    std::fs::set_permissions(dir.join("git"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    for path in [format!(".:{}", std::env::var("PATH").unwrap()), format!(":{}", std::env::var("PATH").unwrap())] {
+        std::process::Command::new(env!("CARGO_BIN_EXE_nomiss")).arg("check").current_dir(&dir).env("PATH", path).env("TMPDIR", &dir).output().unwrap();
+        assert!(!dir.join("ran").exists());
+    }
+}
+
+/// nomiss takes a folder above it for its own source only when it was built there: a repository that lists nomiss among
+/// its packages, and has the two files a source has, would hand it a page and a blueprint of its own.
+#[cfg(unix)]
+#[test]
+fn nomiss_among_a_projects_packages_does_not_take_the_project_for_its_source() {
+    let (repo, home) = (tree(&[("Cargo.toml", ""), ("blueprint/_types.md", "")]), tree(&[]));
+    let copy = repo.join("node_modules/nomiss/bin/nomiss");
+    std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
+    std::fs::copy(env!("CARGO_BIN_EXE_nomiss"), &copy).unwrap();
+    let out = std::process::Command::new(&copy).arg("path").env("HOME", &home).env("TMPDIR", &home).output().unwrap();
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert!(std::path::Path::new(said.trim()).starts_with(home.canonicalize().unwrap()) || std::path::Path::new(said.trim()).starts_with(&home), "{said}");
+}

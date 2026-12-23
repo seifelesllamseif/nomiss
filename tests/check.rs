@@ -965,4 +965,9 @@ fn a_second_look_waits_for_a_key_step_for_company_or_for_a_release() {
     std::fs::remove_file(project.join("map/08-implementation/s7.md")).unwrap();
     write(0, "\nkey: true");
     assert_eq!(waiting(), (7, 0, true));
+    // What a reviewer said fails does not wait for company: it fails now.
+    write(0, "");
+    assert_eq!(waiting(), (0, 7, false));
+    std::fs::write(project.join("map/08-implementation/s1.md"), step("") + "\n## Review\nBy reviewer.\n- Fails: the Decision. Checked: src/a.ts.\n").unwrap();
+    assert_eq!(waiting(), (1, 6, true));
 }

@@ -62,10 +62,15 @@ pub fn back(map: &Path, again: bool) -> Result<(), String> {
         return Err(format!("map/{name} was changed after that, so it stays as it is."));
     }
     mark_own_write();
-    match then {
+    let moved = match then {
         Some(text) => write_in(map, &edit.file, text),
         None => fs::remove_file(&edit.file),
-    }.map_err(|error| error.to_string())?;
+    };
+    if let Err(error) = moved {
+        // Still there to take back, once it can be.
+        if again { edits.undone.push(edit) } else { edits.done.push(edit) }
+        return Err(error.to_string());
+    }
     log(map, json!({ "what": edit.what, "step": edit.at, "at": now_ms(), "taken": if again { "again" } else { "back" } }));
     if again { edits.done.push(edit) } else { edits.undone.push(edit) }
     Ok(())

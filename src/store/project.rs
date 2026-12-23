@@ -21,13 +21,15 @@ pub struct Project {
 impl Project {
     pub fn load(dir: &Path) -> Self {
         let map = dir.join("map");
+        // A `map` that is a link to a folder elsewhere is not this project's, to read or to write in.
+        if !stays_in(dir, &map) { return Project { dir: dir.into(), head: None, steps: Steps::new(), phases: Steps::new() } }
         let head_file = map.join("MAP.md");
         let head = stays_in(&map, &head_file).then(|| Document::load(&head_file));
         Project { dir: dir.to_path_buf(), head, steps: load_steps(&map), phases: load_phases(&map) }
     }
 
     pub fn has_map(dir: &Path) -> bool {
-        dir.join("map").join("MAP.md").exists()
+        dir.join("map").join("MAP.md").exists() && stays_in(dir, &dir.join("map"))
     }
 
     pub fn map_dir(&self) -> PathBuf {
