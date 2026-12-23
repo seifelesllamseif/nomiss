@@ -1,5 +1,5 @@
 mod data;
-mod history;
+pub mod history;
 mod labels;
 pub mod markdown;
 mod render;

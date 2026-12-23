@@ -6,7 +6,8 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStor
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { ChevronDown } from "lucide-react"
-import { Plus, Star, Undo2, UserRound } from "@/icons"
+import { Plus, Star, Undo2 } from "@/icons"
+import { Face } from "@/avatar"
 import { DATA, OPEN, idle, type Phase, type Step, P, STATUS, addStep, canEdit, canWrite, guest, derive, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
 import { TONES, setPref, usePrefs } from "@/prefs"
 import { flushSync } from "react-dom"
@@ -469,7 +470,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
                 {outOfScope(ph) ? <span className="text-xs text-muted-foreground">Skipped</span>
                   : !written ? !later.length && <span className="text-xs text-muted-foreground">No guidance yet</span>
                   : <Progress items={ph.items} label={P ? `${n}/${written}` : `${written}/${ph.items.length}`} />}
-                {ph.who && <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"><UserRound aria-hidden className="size-3.5 shrink-0" /><span className="truncate" dir="auto">{ph.who}</span></span>}
+                {ph.who && <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"><Face name={ph.who} className="size-4" /><span className="truncate" dir="auto">{ph.who}</span></span>}
               </span>
             </button>
             {ph.items.map(card)}

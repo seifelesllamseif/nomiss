@@ -58,8 +58,12 @@ It sends no telemetry. It goes online only for these:
 - `nomiss check`, `nomiss scan` and `nomiss init`: GitHub, for the release tags,
   to say when a newer nomiss is out. Once a day at most, in the background, with
   nothing about you or the project; never in CI or with `NO_UPDATE_NOTIFIER` set.
-- The map page of a project on GitHub: GitHub, for the pictures of people whose
-  commits use its no-reply address. It sends their username, never an email.
+- The map page of a project on GitHub: GitHub, for the pictures of the people in its
+  commits. `nomiss serve` asks once, as it starts, whose account each commit of the map is
+  by: with the repository's name alone, or through your own `gh` when the repository is
+  private. The page then loads each picture by username. No email is sent, or reaches the page.
+- An email you type under **Share**: Gravatar, for the picture that goes with it. It gets a
+  fingerprint of the address (SHA-256), from your browser, while that person has access.
 - An invitation to the map: Cloudflare, through your own `cloudflared`, or Pinggy, through
   `ssh`, from the moment you ask for a link. nomiss gives them no name, account or key.
 - A skill an agent opens that this computer does not have: its repository on GitHub,

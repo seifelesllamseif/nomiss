@@ -356,6 +356,29 @@ fn tunnel(url: &str) -> std::path::PathBuf {
 
 #[cfg(unix)]
 #[test]
+fn a_commit_by_any_address_gets_its_github_picture_and_no_address_leaves() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8", "\n# shop\n")), ("map/03-product-definition/scope-boundaries.md", &fm("status: in-progress", "\n## Decision\n\nA short one.\n"))]);
+    let git = |args: &[&str]| assert!(Command::new("git").arg("-C").arg(&dir).args(["-c", "user.name=Mona Lisa", "-c", "user.email=Mona@example.com"]).args(args).output().unwrap().status.success());
+    for args in [&["init", "-q"][..], &["remote", "add", "origin", "git@github.com:acme/shop.git"], &["add", "-A"], &["commit", "-qm", "x"]] { git(args) }
+    // A private repository: only the person's own `gh` gets an answer.
+    let script = |answer: &str| format!("#!/bin/sh\necho \"$@\" >> \"$(dirname \"$0\")/asked\"\n{answer}\n");
+    let bin = tree(&[("curl", &script("exit 22")), ("gh", &script(r#"echo '[{"author":{"login":"mona-l"},"commit":{"author":{"email":"mona@example.com"}}},{"author":null,"commit":{"author":{"email":"x@example.com"}}}]'"#))]);
+    for program in ["curl", "gh"] { fs::set_permissions(bin.join(program), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap() }
+    let server = Server::start(&dir, &bin);
+    let since = std::time::Instant::now();
+    loop {
+        let data = server.get("/data").to_string();
+        assert!(!data.to_lowercase().contains("@example.com"));
+        if data.contains(r#""login":"mona-l""#) { break }
+        assert!(since.elapsed().as_secs() < 5, "{data}");
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let asked = fs::read_to_string(bin.join("asked")).unwrap();
+    assert!(asked.contains("api repos/acme/shop/commits?per_page=100&path=map") && !asked.to_lowercase().contains("example.com"), "{asked}");
+}
+
+#[cfg(unix)]
+#[test]
 fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     let step = |task: &str| fm("status: in-progress\nguidance: 1", &format!("\n## Decision\n\nA short one.\n\n## Tasks\n\n- [ ] {task}\n"));
     let dir = tree(&[
@@ -405,7 +428,7 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     let post = |what: &str, body: Value| { let reply = guest.reply(&format!("POST /api/{what} HTTP/1.1"), &[&host, &origin, &cookie, json], &body.to_string()); code(&reply) };
     assert!(get("/").contains("shop"));
     let data: Value = serde_json::from_str(get("/data").split_once("\r\n\r\n").unwrap().1).unwrap();
-    assert_eq!(data["guest"], json!({ "name": "Sara", "phases": ["03-product-definition"] }));
+    assert_eq!(data["guest"], json!({ "name": "Sara", "phases": ["03-product-definition"], "face": null }));
     let steps: Vec<&Value> = data["phases"].as_array().unwrap().iter().flat_map(|phase| phase["items"].as_array().unwrap()).collect();
     assert!(steps.iter().all(|step| step["history"] == json!([]) && step["linked"].is_null()) && data["project"]["github"].is_null());
     for path in ["/history", "/project", "/events", "/scan", "/update"] {
@@ -415,6 +438,14 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     assert!(live.contains("\"map\":") && !live.contains("programs") && !live.contains("people"), "{live}");
     let people = server.get("/activity")["people"].take();
     assert!(people[0]["here"] == true && people[0]["at"] == "05-design/user-flows" && !people.to_string().contains(token), "{people}");
+
+    // A picture of their own: from GitHub, Gravatar or their phone, and from nowhere else.
+    for wrong in ["https://site.test/x.png", "javascript:alert(1)", "data:image/svg+xml;base64,PHN2Zz4=", "https://avatars.githubusercontent.com/a?s=64\" onerror=\"x"] {
+        assert_eq!(post("face", json!({ "face": wrong })), 400, "{wrong}");
+    }
+    assert_eq!(post("face", json!({ "face": "data:image/jpeg;base64,/9j/4AAQ" })), 204);
+    assert_eq!(server.get("/activity")["people"][0]["face"], "data:image/jpeg;base64,/9j/4AAQ");
+    assert!(get("/data").contains("/9j/4AAQ"));
 
     let (mine, theirs) = (dir.join("map/03-product-definition/scope-boundaries.md"), dir.join("map/05-design/user-flows.md"));
     let tick = |id: &str, text: &str| post("task", json!({ "id": id, "index": 0, "text": text, "done": true }));

@@ -50,3 +50,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds: which skills fit a step is decided in src/skills.rs, by the program; the page shows it. Where the home folder cannot be written, the files nomiss ships go to the temp folder (src/assets.rs).
 - Still holds: the page only shows what each skill did, from the log it already reads.
 - Still holds: guests come in by a second listener of the same process; no new part to run.
+- Still holds: pictures of people need no library.

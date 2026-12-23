@@ -51,3 +51,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - Still holds: no library added. A skill is fetched with git, so nothing has to be installed first and nothing of it is run.
 - Still holds: the page only shows what each skill did, from the log it already reads.
 - Still holds: no library was added for sharing; the tunnel is a program the person has.
+- Still holds: pictures of people need no library.

@@ -5,18 +5,19 @@ guidance: 1
 
 ## Decision
 
-The code host's release tags and changelog, its author pictures on the map page (by username, for people who commit with its no-reply address), domain registries over RDAP, the App Store, Google Play and social sites (`name`), npm, and Homebrew. The agent programs the person has (Claude Code, Codex, Gemini CLI, OpenCode) are run as they are, signed in as the person, with the model set there; nomiss reads none of their keys. An invitation to the map goes through a tunnel program the person has: `cloudflared` (Cloudflare) first, else `ssh` to Pinggy, whose tunnel ends after an hour; neither is given an account, key or setting, and when both fail the page says so and names what to install. `check`, `scan` and `init` look for a newer release once a day, in the background, and never wait for the answer. A failure only breaks the command that needs it: `name` and `update` report it, a daily look that fails says nothing, and everything else works offline, the map page without the pictures.
+The code host's release tags and changelog, its author pictures on the map page (by username, which its list of the map's commits gives: without an account, or through the person's own `gh` for a private repository), Gravatar for the picture of someone invited by email, domain registries over RDAP, the App Store, Google Play and social sites (`name`), npm, and Homebrew. The agent programs the person has (Claude Code, Codex, Gemini CLI, OpenCode) are run as they are, signed in as the person, with the model set there; nomiss reads none of their keys. An invitation to the map goes through a tunnel program the person has: `cloudflared` (Cloudflare) first, else `ssh` to Pinggy, whose tunnel ends after an hour; neither is given an account, key or setting, and when both fail the page says so and names what to install. `check`, `scan` and `init` look for a newer release once a day, in the background, and never wait for the answer. A failure only breaks the command that needs it: `name` and `update` report it, a daily look that fails says nothing, and everything else works offline, the map page without the pictures.
 
 ## Evidence
 
 - src/server/share.rs
 - src/cli/name.rs
-- ui/src/avatar.ts
+- ui/src/avatar.tsx
+- src/server/faces.rs
 - src/install/release.rs
 - src/cli/update.rs
 - src/server/programs.rs
 - SECURITY.md
-- Holds: Every SDK and API key in the code appears in the list. Checked: no SDK or key is used; every outside address in the code is in the Decision and in SECURITY.md under What nomiss contacts: src/cli/name.rs (registries, stores, social sites), src/install/release.rs and src/server/update.rs (GitHub), ui/src/avatar.ts (GitHub pictures).
+- Holds: Every SDK and API key in the code appears in the list. Checked: no SDK or key is used; every outside address in the code is in the Decision and in SECURITY.md under What nomiss contacts: src/cli/name.rs (registries, stores, social sites), src/install/release.rs and src/server/update.rs (GitHub), ui/src/avatar.tsx (GitHub pictures).
 - Holds: With one integration made unreachable in a non-production environment, the app behaves as the list says. Checked: with every HTTP(S) proxy variable pointed at a dead port (127.0.0.1:9), the installed 0.2.22 `nomiss self check` printed "latest release unknown: could not reach GitHub to look up the latest release" and exited 0, `nomiss name zzqqnomisstest` printed "unknown, look it up" for all 8 places and exited 0, and `nomiss check` still printed its report: only the commands that need the network lost it. On 0.3.0, with the same dead proxy and the daily look due, `nomiss check` printed its report as before and the look left no answer.
 - Each agent program was run through the map: started on a step, asked, answered and done. Claude Code and Codex with real models; Gemini CLI and OpenCode as installed, against a stand-in for the model's server, and for real only as far as their refusal: Google no longer serves Gemini CLI to personal accounts, and OpenCode's free limit was reached. A small Codex model asks in about two runs of three and otherwise leaves the open facts as tasks. When one fails (signed out, limit reached, a wrong key, a model the plan lacks), the page shows its own words.
 - Cursor's program is not among them: it was signed out here, so it could not be run through the map.

@@ -3,8 +3,12 @@ use crate::helpers::git;
 use crate::store::Project;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
+use std::sync::Mutex;
 
 pub type History = BTreeMap<String, Vec<Value>>;
+
+/// GitHub usernames by commit address, as far as a served map has looked them up.
+pub static LOGINS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
 
 struct Version {
     rev: String,
@@ -71,7 +75,8 @@ fn fill_texts(project: &Project, versions: &mut BTreeMap<String, Vec<Version>>) 
 
 fn to_json(version: Version) -> Option<Value> {
     let rev = version.rev.get(..7).unwrap_or(&version.rev).to_string();
-    // Never the email: only a GitHub username, read from a GitHub no-reply address, for the avatar.
-    let login = re!(r"(?i)^(?:\d+\+)?([a-z\d-]+)@users\.noreply\.github\.com$").captures(&version.email).map(|c| c[1].to_string());
+    // Never the email: only a GitHub username, for the picture.
+    let login = re!(r"(?i)^(?:\d+\+)?([a-z\d-]+)@users\.noreply\.github\.com$").captures(&version.email).map(|c| c[1].to_string())
+        .or_else(|| LOGINS.lock().unwrap().get(&version.email.to_lowercase()).cloned());
     version.text.map(|text| json!({ "rev": rev, "date": version.date, "subject": version.subject, "author": version.author, "login": login, "text": text }))
 }

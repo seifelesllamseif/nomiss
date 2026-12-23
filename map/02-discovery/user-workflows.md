@@ -42,3 +42,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Setup asks once more: which skills the agent may use. `nomiss working` hands them out and `nomiss use` opens one.
 - Skills changed hands: the agent opens, judges and drops them by itself; the person has a switch and is asked nothing.
 - Two people can split a map: `who` in map/MAP.md says whose a phase is, and check, working and the page leave it to them. A guest without the repository works from a link in the browser.
+- Still holds: a person can be invited by GitHub username or email too.

@@ -68,7 +68,7 @@ export interface Data {
   undo?: [what: string, at: string] | null
   redo?: [what: string, at: string] | null
   /** Someone the person who serves the map let in: their name, and the phases they may write in. */
-  guest?: { name: string; phases: string[] }
+  guest?: { name: string; phases: string[]; face: string | null }
   version: string
 }
 
@@ -220,7 +220,7 @@ const reload = () => {
   else location.reload()
 }
 
-export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "skill" | "scope" | "who" | "undo" | "redo" | "key" | "run" | "reply" | "halt" | "invite" | "uninvite" | "stop" | "update", body: Record<string, unknown>) {
+export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "skill" | "scope" | "who" | "undo" | "redo" | "key" | "run" | "reply" | "halt" | "invite" | "uninvite" | "face" | "stop" | "update", body: Record<string, unknown>) {
   const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   const said = await r.text()
   if (!r.ok) throw new Error(said)

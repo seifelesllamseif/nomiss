@@ -13,7 +13,7 @@ import { Stack, ToolIcons, toolNames, Tools } from "@/stack"
 import { Tip } from "@/tip"
 import { useDark } from "@/theme"
 import LiquidVoice from "@/components/pinui/LiquidVoice"
-import { face } from "@/avatar"
+import { Face } from "@/avatar"
 import { cn, plural } from "@/lib/utils"
 import { Switch } from "@/settings"
 import { Past, Skills } from "@/past"
@@ -491,14 +491,14 @@ function Skyline({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 const WEEK = 7 * 24 * 3600e3
-function authors(face: (name: string) => string) {
+function authors() {
   const by = new Map<string, { n: number; at: number; last: string }>()
   for (const s of steps) for (const v of s.history) if (v.author) {
     const at = v.date ? Date.parse(v.date) : Date.now(), a = by.get(v.author) ?? { n: 0, at: 0, last: s.id }
     by.set(v.author, { n: a.n + 1, at: Math.max(a.at, at), last: at >= a.at ? s.id : a.last })
   }
   return [...by].sort((a, b) => b[1].n - a[1].n).map(([name, a]) => ({
-    id: name, name, src: face(name), last: a.last, active: Date.now() - a.at < WEEK,
+    id: name, name, last: a.last, active: Date.now() - a.at < WEEK,
     caption: `${a.n} change${a.n === 1 ? "" : "s"}, last: ${stepById.get(a.last)?.title}`,
   }))
 }
@@ -516,7 +516,7 @@ function overviewPage(onOpen: (id: string) => void): Page {
   const unreviewed = steps.filter((s) => s.unreviewed)
   const keys = steps.filter((s) => s.key)
   const stack = stackAll(), skills = [...new Map(steps.flatMap((s) => s.skills).map((k) => [k.name, k])).values()], tooled = steps.filter((s) => s.tools)
-  const people = authors(face)
+  const people = authors()
   const attention: [string, Step[], (s: Step) => string | undefined][] = [
     ["Cannot be read", broken, (s) => s.broken ?? undefined],
     ["Missed or behind", missed, () => undefined],
@@ -596,7 +596,7 @@ function overviewPage(onOpen: (id: string) => void): Page {
               <div className="-mx-2 grid grid-cols-1">
                 {people.map((p) => (
                   <button key={p.id} type="button" onClick={() => onOpen(p.last)} className={OVERVIEW}>
-                    <img src={p.src} alt="" className="size-8 shrink-0 rounded-full bg-muted" />
+                    <Face name={p.name} className="size-8" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{p.name}</span>
                       <span className="block truncate text-xs text-muted-foreground">{p.caption}</span>

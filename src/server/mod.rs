@@ -1,4 +1,5 @@
 pub mod actions;
+mod faces;
 mod http;
 mod programs;
 mod routes;
@@ -26,6 +27,10 @@ pub fn serve(project: PathBuf, port: u16) -> ! {
     let clients: Clients = Arc::default();
     let watched = watch::Watched { map: project.join("map"), blueprint: assets::home().join("blueprint"), activity: crate::activity::file(&project).unwrap_or_default() };
     watch::start(watched, clients.clone());
+    std::thread::spawn({
+        let (project, clients) = (project.clone(), clients.clone());
+        move || if faces::look_up(&project) { watch::notify(&clients, "change") }
+    });
     for stream in listener.incoming().flatten() {
         let (project, clients) = (project.clone(), clients.clone());
         std::thread::spawn(move || {

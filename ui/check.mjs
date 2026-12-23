@@ -78,6 +78,8 @@ async function open(name, options) {
 }
 /** A picture of the page, where NOMISS_SHOTS names a folder for them. */
 const shot = async (page, name) => { if (process.env.NOMISS_SHOTS) await page.screenshot({ path: join(process.env.NOMISS_SHOTS, `${name}.png`) }) }
+/** Waits until `is` holds, a few seconds at most. */
+const until = async (is, what) => { for (const since = Date.now(); !(await is().catch(() => false)); await sleep(100)) assert(Date.now() - since < 8000, what) }
 const button = (page, name) => page.getByRole("button", { name }).first()
 
 /** Opens a dialog from the keyboard, looks at it, and closes it: it takes the focus, and gives it back. */
@@ -741,7 +743,17 @@ async function fitting() {
 async function inviting() {
   // Stands in for the way in from the internet: the guest goes to our own door, which is what it would lead to.
   const { page, dir, step } = await open("inviting", { ...FOR_AXE, permissions: ["clipboard-read", "clipboard-write"] })
+  // GitHub has Omar and nobody else; a picture that does not load leaves the initials.
+  const picture = await page.screenshot({ clip: { x: 0, y: 0, width: 96, height: 64 } })
+  const github = (route) => route.request().url().includes("/omar?") ? route.fulfill({ contentType: "image/png", body: picture }) : route.fulfill({ status: 404 })
+  await page.route(/avatars\.githubusercontent\.com|gravatar\.com/, github)
   await button(page, "Share").click()
+  await page.getByLabel("Name", { exact: true }).fill("Lina.K@example.com")
+  await button(page, "Invite").click()
+  const pictureOf = (name) => page.getByRole("list", { name: "People" }).getByRole("listitem").filter({ hasText: name }).locator("img")
+  await until(async () => (await pictureOf("Lina.K").getAttribute("src"))?.startsWith("data:image/svg"), "initials for who has no picture")
+  await button(page, "Lina.K can view").click()
+  await page.getByRole("menuitem", { name: "Remove" }).click()
   await page.getByLabel("Name", { exact: true }).fill("Sara")
   await button(page, "Sara can view").click()
   await page.getByRole("menuitemcheckbox", { name: /Implementation/ }).click()
@@ -805,11 +817,13 @@ async function inviting() {
   await passer.getByText("Someone here has that name").waitFor()
   await violations(passer, "who comes by the link")
   await shot(passer, "share-name")
-  await asked.fill("Omar")
+  await asked.fill("@omar")
   await button(passer, "Open the map").click()
   await passer.locator("[data-anim]").waitFor()
   await passer.getByText("View only").waitFor({ state: "attached" })
-  await people.getByText("Omar").waitFor()
+  await until(async () => await pictureOf("omar").evaluate((img) => img.src.includes("/omar?") && img.naturalWidth > 0), "a picture from GitHub")
+  await theirs.getByLabel("Your picture").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: picture })
+  await until(async () => (await pictureOf("Sara").getAttribute("src")).startsWith("data:image/jpeg"), "a picture of their own")
   await violations(page, "share, people")
   await shot(page, "share-people")
   await page.keyboard.press("Escape")

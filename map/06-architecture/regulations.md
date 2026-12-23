@@ -7,7 +7,7 @@ guidance: 1
 
 No law asks anything of the build today. An agent's reading of what nomiss is, not a lawyer's:
 
-- Data protection: does not apply to nomiss. It runs on the user's computer, has no accounts and sends no telemetry, so nobody's data reaches the maintainer. What leaves the computer goes to others: names typed into `nomiss name` to registries, stores and social sites, the GitHub username of a commit's author to GitHub, for a picture, and, while someone is invited, the map to that guest through a tunnel the person opens. SECURITY.md lists all of it.
+- Data protection: does not apply to nomiss. It runs on the user's computer, has no accounts and sends no telemetry, so nobody's data reaches the maintainer. What leaves the computer goes to others: names typed into `nomiss name` to registries, stores and social sites, the GitHub username of a commit's author to GitHub, for a picture, the fingerprint of an email typed to invite someone to Gravatar, for theirs, and, while someone is invited, the map to that guest through a tunnel the person opens. SECURITY.md lists all of it.
 - Rules for software products (the EU's Cyber Resilience Act): does not apply while nomiss is free and earns nothing. It covers open source only when it is supplied as part of a business. Selling support or a paid version, or taking more in sponsorship than nomiss costs, would need another look.
 - Sector rules: none. It is a tool for developers, in no regulated field.
 - Age rules: do not apply. It is not made for children and collects nothing about anyone.

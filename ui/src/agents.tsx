@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn, plural } from "@/lib/utils"
 import { fades, smooth } from "@/motion"
 import { canWrite, guest, load as loadMap, num, phaseById, stepById } from "@/data"
+import { faces } from "@/avatar"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tip } from "@/tip"
@@ -19,7 +20,7 @@ export interface Run {
 }
 interface Started { run: Run | null; programs: { id: string; name: string }[]; recommended: string | null }
 /** Someone let in from elsewhere: whether they may work, when their page last asked, what they have open, and whether the way in is. */
-export interface Person { name: string; works: boolean; seen: number; here: boolean; at: string | null; open: boolean }
+export interface Person { name: string; face?: string | null; works: boolean; seen: number; here: boolean; at: string | null; open: boolean }
 /** The link for anyone, and whether it still leads here. */
 type Anyone = { open: boolean } | null
 interface Snap extends Started { anyone: Anyone; people: Person[]; agents: Agent[]; written: Record<string, number>; now: number }
@@ -81,6 +82,7 @@ async function load() {
     }
     raw = { anyone: j.anyone ?? null, people: j.people ?? [], reports: j.agents, written: j.written, skew: j.now - Date.now(), run: j.run ?? null, programs: j.programs ?? [], recommended: j.recommended ?? null }
     sessionStorage.setItem(RAW, JSON.stringify(raw))
+    faces(raw.people)
     derive()
   } catch {
     // The server stopped, and its own page says so. A guest's cannot tell that from a bad connection, and goes on asking.
@@ -93,6 +95,7 @@ if (guest) setInterval(() => { if (!document.hidden || Date.now() % 12e3 < 3e3) 
 // Who is here changes without a word from the server.
 if (canWrite) setInterval(() => { if ((raw.people.length || raw.anyone) && !document.hidden) void load() }, 5000)
 if (canWrite || guest) {
+  faces(raw.people)
   derive()
   load()
   addEventListener("nomiss-activity", load)

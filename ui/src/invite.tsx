@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Check, ChevronDown, LoaderCircle, X } from "lucide-react"
 import { Globe, Invite, Link, Lock, Trash2, UserRound } from "@/icons"
 import { useActivity, type Person } from "@/agents"
-import { face } from "@/avatar"
+import { Face } from "@/avatar"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
@@ -13,7 +13,14 @@ import { fades, grows } from "@/motion"
 import { Swap } from "@/swap"
 import { Tip } from "@/tip"
 
-const Face = ({ name, className }: { name: string; className?: string }) => <img src={face(name)} alt="" className={cn("size-6 shrink-0 rounded-full bg-muted", className)} />
+/** What was typed for a person, as a name and where their picture is: `@name` is GitHub's, an address may have one at Gravatar. */
+async function person(typed: string) {
+  const at = typed.match(/^@([A-Za-z0-9-]{1,39})$/)?.[1]
+  if (at) return { name: at, face: `https://avatars.githubusercontent.com/${at}?s=64` }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) return { name: typed }
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(typed.toLowerCase()))
+  return { name: typed.split("@")[0], face: `https://gravatar.com/avatar/${[...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("")}?s=64&d=404` }
+}
 
 /** What someone may do, as a menu: only look, or work on the phases that are ticked. */
 function May({ name, phases, onChange, children }: { name: string; phases: string[]; onChange: (phases: string[]) => void; children?: React.ReactNode }) {
@@ -62,10 +69,10 @@ function People() {
   const [name, setName] = useState(""), [phases, setPhases] = useState<string[]>([])
   const [coming, setComing] = useState<string | null>(null), [copied, setCopied] = useState<string | null>(null), [error, setError] = useState("")
   /** Lets them in, or changes what they may do, and gives their link. */
-  const let_in = async (who: string, may: string[]) => {
+  const let_in = async (who: string, may: string[], face?: string) => {
     setError("")
     try {
-      const link = await write("invite", { key: key(), ...(who ? { name: who, phases: may.length ? may : null } : { anyone: true }) })
+      const link = await write("invite", { key: key(), ...(who ? { name: who, phases: may.length ? may : null, face } : { anyone: true }) })
       // A new way in: the links through the old one lead nowhere.
       if ([...links.values()].some((old) => new URL(old).host !== new URL(link).host)) links.clear()
       links.set(who, link)
@@ -80,9 +87,9 @@ function People() {
   }
   const invite = async (e: React.FormEvent) => {
     e.preventDefault()
-    const who = name.trim()
+    const { name: who, face } = await person(name.trim())
     setComing(who)
-    const got = await let_in(who, phases)
+    const got = await let_in(who, phases, face)
     setComing(null)
     if (got) { setName(""); setPhases([]); void copy({ name: who, open: true }) }
   }
@@ -99,7 +106,7 @@ function People() {
     <div ref={grows}>
       <form className="flex items-center gap-2" onSubmit={invite}>
         <span className="flex h-9 min-w-0 flex-1 items-center rounded-lg border border-input pe-1 transition-colors has-[input:focus]:border-ring has-[input:focus]:ring-3 has-[input:focus]:ring-ring/50 dark:bg-input/30">
-          <input autoFocus aria-label="Name" placeholder="Name" maxLength={40} dir="auto" autoComplete="off" list="people-known" value={name} onChange={(e) => { setName(e.target.value); setError("") }} className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-base outline-none placeholder:text-muted-foreground md:text-sm" />
+          <input autoFocus aria-label="Name" placeholder="Name, @github or email" maxLength={80} dir="auto" autoComplete="off" list="people-known" value={name} onChange={(e) => { setName(e.target.value); setError("") }} className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-base outline-none placeholder:text-muted-foreground md:text-sm" />
           <May name={name.trim()} phases={phases} onChange={setPhases} />
         </span>
         <Button type="submit" className="h-9 px-3" disabled={!name.trim() || coming !== null}>Invite</Button>
@@ -161,7 +168,17 @@ export function StepPerson({ id }: { id: string }) {
 export function GuestNote() {
   useMap()
   const mine = DATA.phases.filter((ph) => DATA.guest!.phases.includes(ph.id)).map((ph) => num(ph.num)).join(", ")
-  return <span className="flex items-center gap-2 px-2 text-sm text-muted-foreground"><Face name={guest!} /><span className="max-sm:hidden tabular-nums">{mine || "View only"}</span></span>
+  const choose = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0], pic = file && await createImageBitmap(file).catch(() => null)
+    if (!pic) return
+    // The middle of it, small enough for every page of the map to hold.
+    const side = Math.min(pic.width, pic.height), at = Object.assign(document.createElement("canvas"), { width: 96, height: 96 })
+    at.getContext("2d")!.drawImage(pic, (pic.width - side) / 2, (pic.height - side) / 2, side, side, 0, 0, 96, 96)
+    await write("face", { face: at.toDataURL("image/jpeg", 0.85) }).catch(() => {})
+  }
+  return <span className="flex items-center gap-2 px-2 text-sm text-muted-foreground">
+    <Tip label="Your picture" side="bottom"><label className="cursor-pointer rounded-full has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50"><input type="file" accept="image/*" aria-label="Your picture" className="sr-only" onChange={(e) => void choose(e)} /><Face name={guest!} /></label></Tip>
+    <span className="max-sm:hidden tabular-nums">{mine || "View only"}</span></span>
 }
 
 /** In the dialog of a phase: whose it is. Agents of the others leave it to them. */

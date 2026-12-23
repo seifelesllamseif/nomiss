@@ -255,8 +255,8 @@ asks you there.
 
 ### Sharing it
 
-**Share**, at the top right, lets one person in at a time: type a name, choose what they
-may do, press **Invite**, and send the link it copied. They open it on any phone or
+**Share**, at the top right, lets one person in at a time: type a name, `@` and a GitHub
+username, or an email (the last two bring their picture), choose what they may do, press **Invite**, and send the link it copied. They open it on any phone or
 computer and install nothing.
 
 - **Can view**: they see the map as it changes.
@@ -264,7 +264,8 @@ computer and install nothing.
 
 For more people at once, switch **Only people invited** to **Anyone with the link** and
 press **Copy link**. Whoever opens it says a name and can view; give them phases from the
-list. Switch it back, and those who came that way are out.
+list. Switch it back, and those who came that way are out. Guests press their own picture
+to choose another.
 
 You see who is here and what they have open. Take a phase back, or **Remove** someone,
 and it works at once. Guests never reach your agents, settings, files, older versions or

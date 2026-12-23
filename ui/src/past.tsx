@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { Check, ChevronDown } from "lucide-react"
 import { GitCommitVertical, UserRound, Zap } from "@/icons"
 import { AgentStar, nameOf, useActivity } from "@/agents"
-import { face } from "@/avatar"
+import { Face } from "@/avatar"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DATA, canWrite, phaseById, stepById, steps, useMap, waiting, write, type Step } from "@/data"
@@ -43,7 +43,7 @@ function deeds(log: Entry[]): Deed[] {
     const about = e.step && (stepById.has(e.step) || phaseById.has(e.step)) ? [e.step] : []
     if (e.agent === undefined) {
       const words = said([e.what, e.step ?? ""], !e.taken)
-      return [{ at: e.at, who: e.by ?? "You", icon: e.by ? <img src={face(e.by)} alt="" className="rounded-full bg-muted" /> : <UserRound />, words: e.taken ? `${e.taken === "back" ? "Undid" : "Did again"}: ${words}` : words, about, times: 1 }]
+      return [{ at: e.at, who: e.by ?? "You", icon: e.by ? <Face name={e.by} /> : <UserRound />, words: e.taken ? `${e.taken === "back" ? "Undid" : "Did again"}: ${words}` : words, about, times: 1 }]
     }
     if (e.state !== "working") return []
     if (e.used) return [{ at: e.at, who: nameOf(e.agent), icon: <Zap />, words: e.helped === undefined ? `${e.said ? "Says it follows" : "Opened the skill"} ${e.used}` : `${e.off ? "Turned off" : e.helped ? "Was helped by" : "Got no help from"} ${e.used}: ${e.why}`, about, times: 1 }]
@@ -53,7 +53,7 @@ function deeds(log: Entry[]): Deed[] {
   for (const s of [...steps, ...waiting]) for (const v of s.history) if (v.rev) {
     const same = commits.get(v.rev)
     if (same) same.about.push(s.id)
-    else commits.set(v.rev, { at: Date.parse(v.date!), who: v.author ?? "", icon: v.author ? <img src={face(v.author)} alt="" className="rounded-full bg-muted" /> : <GitCommitVertical />, words: v.subject, about: [s.id], times: 1 })
+    else commits.set(v.rev, { at: Date.parse(v.date!), who: v.author ?? "", icon: v.author ? <Face name={v.author} /> : <GitCommitVertical />, words: v.subject, about: [s.id], times: 1 })
   }
   // The same thing over and over is one line.
   return [...all, ...commits.values()].sort((a, b) => b.at - a.at).reduce<Deed[]>((list, d) => {

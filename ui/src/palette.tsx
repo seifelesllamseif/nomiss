@@ -3,7 +3,7 @@ import { CornerDownLeft } from "lucide-react"
 import { Layers2, Search, type Icon } from "@/icons"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { face } from "@/avatar"
+import { Face } from "@/avatar"
 import { StatusIcon } from "@/status"
 import { DATA, P, STATUS, num, phaseOf, settled, stepById, steps, statusOf, type Status, type Step, waiting } from "@/data"
 
@@ -127,7 +127,7 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
       ...actions.map((a) => act(a, "Actions", "do")),
       ...[...people].map(([name, p]): Row => ({
         id: `person:${name}`, label: name, hint: `${p.n} ${p.n === 1 ? "change" : "changes"}`, group: "People", scope: "people",
-        lead: <img src={face(name)} alt="" className="size-5 shrink-0 rounded-full" />, run: () => onStep(p.step),
+        lead: <Face name={name} className="size-5" />, run: () => onStep(p.step),
       })),
     ]
     const found = all.filter((r) => scope === "all" || r.scope === scope)

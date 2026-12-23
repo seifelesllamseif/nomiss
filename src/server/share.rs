@@ -31,6 +31,8 @@ struct Guest {
     works: bool,
     /// Came by the link for anyone, and nobody asked them in by name since.
     walked_in: bool,
+    /// Their picture: an address `is_face` knows, or the picture itself.
+    face: Option<String>,
     seen: u64,
     /// The step or phase they have open.
     at: Option<String>,
@@ -77,12 +79,19 @@ pub fn invite(project: &Path, body: &Value) -> Result<String, String> {
     hand_over(project, name, phases.as_deref().unwrap_or_default())?;
     let mut guests = GUESTS.lock().unwrap();
     let at = guests.iter().position(|guest| guest.name == name).unwrap_or_else(|| {
-        guests.push(Guest { name: name.into(), token: secret(), works: false, walked_in: false, seen: 0, at: None });
+        guests.push(Guest { name: name.into(), token: secret(), works: false, walked_in: false, face: None, seen: 0, at: None });
         guests.len() - 1
     });
     (guests[at].works, guests[at].walked_in) = (phases.is_some(), false);
+    if let Some(face) = face(body) { guests[at].face = Some(face) }
     watch::changed();
     Ok(format!("{url}/#i={}", guests[at].token))
+}
+
+/// A picture from GitHub or Gravatar, or a small one somebody chose: every page of this map loads it.
+fn face(body: &Value) -> Option<String> {
+    let known = re!(r"^(https://avatars\.githubusercontent\.com/[A-Za-z0-9-]{1,39}\?s=64|https://gravatar\.com/avatar/[0-9a-f]{64}\?s=64&d=404|data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]{1,60000})$");
+    body["face"].as_str().filter(|face| known.is_match(face)).map(String::from)
 }
 
 fn secret() -> String {
@@ -129,7 +138,7 @@ fn target(project: &Path) -> Target {
 pub fn people() -> Value {
     let open = is_open();
     GUESTS.lock().unwrap().iter().map(|guest| json!({
-        "name": guest.name, "works": guest.works, "seen": guest.seen, "here": here(guest), "at": guest.at.as_ref().filter(|_| here(guest)), "open": open,
+        "name": guest.name, "face": guest.face, "works": guest.works, "seen": guest.seen, "here": here(guest), "at": guest.at.as_ref().filter(|_| here(guest)), "open": open,
     })).collect::<Vec<_>>().into()
 }
 
@@ -282,16 +291,20 @@ fn door(project: &Path) -> io::Result<u16> {
 
 const COOKIE: &str = "nomiss-guest";
 /// All anyone sees without a link that works. It says nothing of the map.
-const JOIN: &str = r#"<!doctype html><html lang="en"><title>nomiss</title><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><meta name="color-scheme" content="light dark"><style>body{font:16px/1.6 system-ui;max-width:40rem;margin:20vh auto;padding:0 1.25rem}h1{font:inherit}form{display:flex;gap:.5rem}form[hidden]{display:none}input,button{font:inherit;min-width:0;padding:.4rem .75rem;border:1px solid #8888;border-radius:.6rem}input{flex:1}button{cursor:pointer}</style><main><h1 id="p" aria-live="polite">Opening the map…</h1><form id="f" hidden><input id="n" aria-label="Your name" placeholder="Your name" maxlength="40" dir="auto" autocomplete="name" required><button>Open the map</button></form></main><script>
+const JOIN: &str = r#"<!doctype html><html lang="en"><title>nomiss</title><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><meta name="color-scheme" content="light dark"><style>body{font:16px/1.6 system-ui;max-width:40rem;margin:20vh auto;padding:0 1.25rem}h1{font:inherit}form{display:flex;gap:.5rem}form[hidden]{display:none}input,button{font:inherit;min-width:0;padding:.4rem .75rem;border:1px solid #8888;border-radius:.6rem}input{flex:1}button{cursor:pointer}</style><main><h1 id="p" aria-live="polite">Opening the map…</h1><form id="f" hidden><input id="n" aria-label="Your name" placeholder="Name or @github" maxlength="40" dir="auto" autocomplete="name" required><button>Open the map</button></form></main><script>
 const token = location.hash.match(/^#i=([0-9a-f]+)$/)?.[1]
 const no = "This invitation does not work any more. Ask for a new one."
-const join = (name) => fetch("/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, name }) }).then(async (r) => {
+const join = (name, face) => fetch("/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, name, face }) }).then(async (r) => {
   if (r.status === 204) return location.replace("/")
   p.textContent = r.status === 403 ? no : await r.text()
   f.hidden = r.status === 403
   if (!f.hidden) n.focus()
 }, () => p.textContent = "The map did not answer. Open the link again.")
-f.onsubmit = (e) => { e.preventDefault(); join(n.value) }
+f.onsubmit = (e) => {
+  e.preventDefault()
+  const at = n.value.trim().match(/^@([A-Za-z0-9-]{1,39})$/)?.[1]
+  join(at ?? n.value, at && `https://avatars.githubusercontent.com/${at}?s=64`)
+}
 token ? join() : p.textContent = no
 </script>"#;
 
@@ -313,6 +326,12 @@ fn handle(mut stream: TcpStream, project: &Path) -> io::Result<()> {
             return write!(stream, "HTTP/1.1 204 No Content\r\nSet-Cookie: {COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Lax\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         }
         let Some((name, works)) = guest(&request, None) else { return respond(&mut stream, 403, Some("text/plain"), "This invitation does not work any more.") };
+        if path == "/api/face" {
+            let Some(face) = face(&body) else { return respond(&mut stream, 400, Some("text/plain"), "Choose a picture.") };
+            GUESTS.lock().unwrap().iter_mut().filter(|guest| guest.name == name).for_each(|guest| guest.face = Some(face.clone()));
+            watch::changed();
+            return respond(&mut stream, 204, None, "");
+        }
         return match change(project, &name, works, path, &body) {
             Ok(()) => respond(&mut stream, 204, None, ""),
             Err(why) => respond(&mut stream, 400, Some("text/plain"), &why),
@@ -348,7 +367,7 @@ fn join(body: &Value) -> Result<String, (u16, &'static str)> {
     if guests.iter().any(|guest| guest.name.to_lowercase() == name.to_lowercase()) { return Err((400, "Someone here has that name. Add a letter of your last name.")) }
     if guests.len() >= MOST { return Err((400, "The map is full. Ask who sent you the link.")) }
     let token = secret();
-    guests.push(Guest { name: name.into(), token: token.clone(), works: false, walked_in: true, seen: now_ms(), at: None });
+    guests.push(Guest { name: name.into(), token: token.clone(), works: false, walked_in: true, face: face(body), seen: now_ms(), at: None });
     drop(guests);
     watch::changed();
     Ok(token)
@@ -375,7 +394,8 @@ fn phases(project: &Project, name: &str, works: bool) -> Vec<String> {
 fn data(project: &Path, name: &str, works: bool) -> Value {
     let map = Project::load(project);
     let mut data = build(&Blueprint::installed(), Some(&map));
-    data["guest"] = json!({ "name": name, "phases": phases(&map, name, works) });
+    let face = GUESTS.lock().unwrap().iter().find(|guest| guest.name == name).and_then(|guest| guest.face.clone());
+    data["guest"] = json!({ "name": name, "phases": phases(&map, name, works), "face": face });
     if !data["project"].is_null() { data["project"]["github"] = Value::Null }
     for phase in data["phases"].as_array_mut().into_iter().flatten() {
         for list in ["items", "waiting"] {
