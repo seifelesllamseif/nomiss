@@ -265,6 +265,11 @@ fn a_map_that_is_a_link_out_of_the_project_is_not_read() {
     assert!(!nomiss("data").contains("canary-elsewhere") && !nomiss("check").contains("canary-elsewhere"));
     assert!(!std::fs::read_to_string(nomiss("view").trim()).unwrap_or_default().contains("canary-elsewhere"));
     assert!(!nomiss::store::Project::has_map(&root.join("shop")) && nomiss::store::Project::has_map(&root.join("elsewhere")));
+    // A head that is such a link is not read either, and `check` says there is none instead of going on without one.
+    std::fs::remove_file(root.join("shop/map")).unwrap();
+    std::fs::create_dir(root.join("shop/map")).unwrap();
+    std::os::unix::fs::symlink(root.join("elsewhere/map/MAP.md"), root.join("shop/map/MAP.md")).unwrap();
+    assert!(nomiss("check").starts_with("No map/MAP.md in "), "{}", nomiss("check"));
 }
 
 /// Whoever has `.` or an empty entry in PATH has the folder nomiss runs in there, and that can be a stranger's repository.

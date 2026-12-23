@@ -46,7 +46,7 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     let done = followed(project);
     // A watch path that is not there (a typo, a glob) would follow nothing, silently.
     for (id, paths, _) in done.iter().filter(|(_, _, watched)| *watched) {
-        for path in paths.iter().filter(|p| !crate::helpers::path::inside(&project.dir, changed::normal(p)).exists()) {
+        for path in paths.iter().filter(|p| changed::leaves(p) || !crate::helpers::path::inside(&project.dir, changed::normal(p)).exists()) {
             report.gaps.push(format!("{id}: watch names {path}, which is not in the project"));
         }
     }
@@ -74,7 +74,7 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
         // step, for enough others to fill a review, or for a release.
         if report.unreviewed.len() < AT_ONCE && !report.unreviewed.iter().any(|entry| is_key(blueprint, step_of(entry), project.steps.get(step_of(entry)))) {
             // What a reviewer said fails does not wait.
-            (report.unreviewed, report.review_later) = std::mem::take(&mut report.unreviewed).into_iter().partition(|entry| entry.contains(": review fails: "));
+            report.review_later = report.unreviewed.extract_if(.., |entry| !entry.contains(": review fails: ")).collect();
         }
     }
     let ids: BTreeSet<&String> = blueprint.ids().chain(project.steps.keys()).collect();

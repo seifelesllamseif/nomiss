@@ -97,7 +97,7 @@ fn hook(dir: &Path) -> io::Result<()> {
         _ => format!("{line}{eol}{current}"),
     };
     fs::create_dir_all(file.parent().unwrap_or(dir))?;
-    crate::helpers::fs::swap(&file, text)?;
+    crate::helpers::fs::swap(&file, text.as_bytes())?;
     #[cfg(unix)]
     if current.is_empty() {
         use std::os::unix::fs::PermissionsExt;

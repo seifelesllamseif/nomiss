@@ -147,7 +147,7 @@ fn past(log: &[Value], name: &str, agent: &str) -> String {
     let said: Vec<&Value> = log.iter().filter(|record| record["used"] == name && record["helped"].is_boolean()).collect();
     let row = said.iter().take_while(|record| record["helped"] == false).count();
     let Some(last) = said.first().filter(|_| row > 0) else { return String::new() };
-    let why = last["why"].as_str().unwrap_or_default();
+    let why = last["why"].as_str().unwrap_or_default().replace('\n', " ");
     if row == 1 { return format!(" Last time it was no help: {why}.") }
     format!(" No help the last {row} times: {why}. While that still holds, turn it off now: nomiss use {name} --useless \"<why>\" --off --as {agent}")
 }

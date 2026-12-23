@@ -18,7 +18,8 @@ pub fn changed(dir: &Path, steps: &[(String, Vec<String>, bool)]) -> Vec<String>
     let log = |args: &[&str]| git::output(dir, &[&["--literal-pathspecs"], args].concat());
     // Ask git only about the paths some step follows: on a big repo that is the difference between seconds and
     // a fraction of one. A step watching the whole project (`.`) needs everything.
-    let mut followed: Vec<&str> = steps.iter().flat_map(|(_, paths, _)| paths.iter().map(|p| normal(p))).collect();
+    // One that leads out of the project is not asked for: git would refuse the whole question, for every step.
+    let mut followed: Vec<&str> = steps.iter().flat_map(|(_, paths, _)| paths.iter().map(|p| normal(p))).filter(|p| !leaves(p)).collect();
     followed.sort_unstable();
     followed.dedup();
     let only: Vec<&str> = if followed.contains(&"") { Vec::new() } else { [&["--"][..], &followed].concat() };
@@ -107,8 +108,12 @@ pub fn decisions(log: &str) -> BTreeMap<String, (String, String)> {
 }
 
 /// `./src/` and `src` are the same path; `.` is the whole project.
+pub fn leaves(path: &str) -> bool {
+    path.split('/').any(|part| part == "..")
+}
+
 pub fn normal(path: &str) -> &str {
-    let path = path.trim_start_matches("./").trim_end_matches('/');
+    let path = path.trim_start_matches("./").trim_matches('/');
     if path == "." { "" } else { path }
 }
 

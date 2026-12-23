@@ -29,7 +29,8 @@ impl Project {
     }
 
     pub fn has_map(dir: &Path) -> bool {
-        dir.join("map").join("MAP.md").exists() && stays_in(dir, &dir.join("map"))
+        let map = dir.join("map");
+        stays_in(dir, &map) && stays_in(&map, &map.join("MAP.md"))
     }
 
     pub fn map_dir(&self) -> PathBuf {

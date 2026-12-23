@@ -366,6 +366,15 @@ fn a_done_step_comes_back_when_its_code_changes() {
         "08-implementation/api: src/api changed in 1 commit since it was decided",
         "08-implementation/jobs: src/jobs.ts changed in 1 commit since it was decided",
     ]);
+
+    // A path that leads out of the project is followed by nobody, and hides nothing of the others.
+    write("map/08-implementation/search.md", &fm("status: done\nwatch: [src/../.., /src/search.ts]", "## Decision\nx"));
+    commit("search looks outside");
+    assert_eq!(check().len(), 3);
+    assert!(run_check(&project, &blueprint).gaps.contains(&"08-implementation/search: watch names src/../.., which is not in the project".to_string()));
+    write("src/search.ts", "c");
+    commit("search again");
+    assert!(check().contains(&"08-implementation/search: src/search.ts changed in 1 commit since it was decided".to_string()), "{:?}", check());
 }
 
 /// The step was decided on one branch while the code changed on another: merged, the step never saw that change.

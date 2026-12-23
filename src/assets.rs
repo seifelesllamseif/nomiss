@@ -116,7 +116,10 @@ fn unpack(dir: &Path) -> io::Result<()> {
 }
 
 fn keep_edits(dir: &Path) -> io::Result<()> {
-    let kept: Vec<String> = edited(dir).into_iter().filter(|path| !path.ends_with(" (deleted)")).collect();
+    // And what someone put among them: the folders are replaced whole.
+    let listed = fs::read_to_string(dir.join(".files")).unwrap_or_default();
+    let added = FOLDERS.iter().flat_map(|name| crate::helpers::fs::files(&dir.join(name)).into_iter().map(move |path| format!("{name}/{path}"))).filter(|path| !listed.is_empty() && !listed.contains(&format!("\t{path}\n")));
+    let kept: Vec<String> = edited(dir).into_iter().filter(|path| !path.ends_with(" (deleted)")).chain(added).collect();
     for path in &kept {
         let copy = dir.join("edits").join(path);
         fs::create_dir_all(copy.parent().unwrap_or(dir))?;

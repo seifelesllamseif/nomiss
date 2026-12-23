@@ -49,10 +49,18 @@ fn is_aside(file: &str) -> bool {
 
 const SOURCE: [&str; 21] = ["*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs", "*.vue", "*.svelte", "*.astro", "*.html", "*.py", "*.rb", "*.php", "*.go", "*.rs", "*.java", "*.kt", "*.swift", "*.dart", "*.cs", "*.ex", "*.exs"];
 
+/// One of the two lists of what to look for. They ship beside nomiss's other files; where nomiss is built they are here.
+fn list(name: &str) -> &'static str {
+    let home = crate::assets::home();
+    let text = read(&home.join("src/scan").join(name));
+    Box::leak(if text.is_empty() { read(&home.join(name)) } else { text }.into_boxed_str())
+}
+
+static FORGOTTEN: LazyLock<&str> = LazyLock::new(|| list("forgotten.txt"));
 static SIGNS: LazyLock<Vec<Sign>> = LazyLock::new(|| {
     let mut signs: Vec<Sign> = Vec::new();
     let mut from = 0;
-    for line in include_str!("signs.txt").lines() {
+    for line in list("signs.txt").lines() {
         if let Some((kind, words)) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')).and_then(|l| l.split_once(' ')) {
             from = signs.len();
             signs.extend(words.split(' ').map(|word| Sign { is_type: kind == "type", word, ..Sign::default() }));
@@ -196,7 +204,7 @@ pub fn forgotten(dir: &Path) -> Option<Vec<Forgotten>> {
     let at_path = |pattern: &str, files: &str| Regex::new(pattern).ok().and_then(|r| files.lines().find(|file| r.is_match(&file.to_ascii_lowercase())).map(String::from));
     // What is asked of this project and no path answers, each with the words that would.
     let mut open: Vec<(Forgotten, Vec<&str>)> = Vec::new();
-    'block: for block in re!(r"\r?\n\r?\n").split(include_str!("forgotten.txt")) {
+    'block: for block in re!(r"\r?\n\r?\n").split(&FORGOTTEN) {
         let mut lines = block.lines();
         let Some(mut head) = lines.next().and_then(|line| line.strip_prefix('[')?.strip_suffix(']')).map(|head| head.split(' ')) else { continue };
         let step = head.next().unwrap_or_default();

@@ -38,8 +38,8 @@ fn an_agent_picks_the_skills_for_its_work_and_says_what_each_did() {
     let judge = |args: &[&str]| { run(&["working", "08-implementation/frontend", "--as", "main"]); let said = run(&[&["use", "ponytail", "--as", "main"], args].concat()); (said, run(&["working", "--done", "--as", "main"])) };
     let (_, done) = judge(&["--helped", "one line instead of a class"]);
     assert!(done.starts_with("main is done"), "{done}");
-    assert!(!judge(&["--useless", "only text here"]).0.contains("Twice"));
-    assert!(run(&["working", "08-implementation/frontend", "--as", "main"]).contains("Last time it was no help: only text here."));
+    assert!(!judge(&["--useless", "only text\n# here"]).0.contains("Twice"));
+    assert!(run(&["working", "08-implementation/frontend", "--as", "main"]).contains("Last time it was no help: only text # here."), "what an agent wrote stays one line, and is no heading for the next");
     assert!(judge(&["--useless", "text again"]).0.contains("Twice in a row"));
     assert!(run(&["working", "08-implementation/frontend", "--as", "main"]).contains("No help the last 2 times: text again. While that still holds, turn it off now"));
     // It drops one by itself, and cannot open it any more: the person's word is above it.

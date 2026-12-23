@@ -14,6 +14,8 @@ fn main() {
     };
     let mut files: Vec<(String, Vec<u8>)> = ["AGENTS.md", "CHANGELOG.md", "README.md", "FORMAT.md", "LICENSE"].map(|name| (name.to_string(), read(name))).into();
     files.push(("THIRD-PARTY.md".into(), [read("THIRD-PARTY.md"), read("ui/dist/licenses.md")].join(&b"\n"[..])));
+    // What `scan` and `forgot` look for: packed, they are a third of their size.
+    files.extend(["signs.txt", "forgotten.txt"].map(|name| (name.to_string(), read(&format!("src/scan/{name}")))));
     for folder in ["blueprint", "catalog", "skills"] {
         println!("cargo:rerun-if-changed={folder}");
         add(&root, folder, &mut files);

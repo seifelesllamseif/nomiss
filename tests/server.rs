@@ -154,6 +154,12 @@ fn what_the_page_changed_can_be_taken_back_until_someone_else_changes_it() {
         assert!(ask("undo").0 == 400 && skip.exists());
         fs::set_permissions(&phase, fs::Permissions::from_mode(0o755)).unwrap();
         assert!(ask("undo").0 == 204 && !skip.exists());
+
+        // A phase folder that is a link out of the map: taking a skip back deletes nothing there.
+        let away = tree(&[("_phase.md", "---\nstatus: skipped\n---\n")]);
+        std::os::unix::fs::symlink(&away, dir.join("map/04-planning")).unwrap();
+        server.post("skip", json!({ "phase": "04-planning", "reason": null }));
+        assert!(away.join("_phase.md").exists());
     }
 }
 

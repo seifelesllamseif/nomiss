@@ -223,7 +223,8 @@ impl Action {
             }
             Action::Unskip { .. } => {
                 only_a_skip(&file)?;
-                if file.exists() { fs::remove_file(file).map_err(io_error) } else { Ok(()) }
+                // One a link leads out of the map to is not ours to delete.
+                if crate::helpers::fs::stays_in(map, &file) { fs::remove_file(file).map_err(io_error) } else { Ok(()) }
             }
             Action::Phase { title, after, about } => {
                 create_new(map, &file, &format!("---\n{}\nafter: {after}\n---\n\n{about}", title_line(&title)))

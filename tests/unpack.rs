@@ -32,7 +32,9 @@ fn an_update_replaces_the_installed_copy_whole_even_when_runs_overlap() {
         assert!(run.wait().unwrap().success());
     }
 
+    // A file someone put there is no part of the new copy, and is not lost either.
     assert!(!installed.join("skills/left-over.md").exists());
+    assert_eq!(fs::read_to_string(installed.join("edits/skills/left-over.md")).unwrap(), "old");
     assert_eq!(fs::read(&skill).unwrap(), released);
     assert_eq!(fs::read_to_string(installed.join("edits/skills/nomiss/SKILL.md")).unwrap(), "my own notes");
     assert!(nomiss::assets::edited(&installed).is_empty());
