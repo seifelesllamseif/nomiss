@@ -667,6 +667,13 @@ async function agents(colorScheme, viewport) {
   await page.getByText("People sign in by a link.").waitFor()
   await violations(page, "done", ABOVE)
   assert.match(readFileSync(join(dir, "answers.txt"), "utf8"), /sign in\?\nAnswer: With a link\n[^]*stay\?\nAnswer: Three days/)
+  // A page whose link is old does not put the agent's card away for everyone, and says why.
+  await page.evaluate(() => localStorage.setItem("nomiss-key", "0"))
+  await press(page, "Close")
+  await page.getByText("This link is an old one").waitFor()
+  await page.evaluate((k) => localStorage.setItem("nomiss-key", k), link)
+  await page.reload()
+  await page.getByText("People sign in by a link.").waitFor()
   await press(page, "Close")
   await main.click()
   await card.getByRole("button", { name: /With Claude Code/ }).waitFor()

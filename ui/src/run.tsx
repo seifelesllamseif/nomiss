@@ -148,7 +148,7 @@ export function StartCard() {
 export function StartButton({ quiet }: { quiet: boolean }) {
   const { run } = useActivity(), { card } = useStarting()
   const look = "overflow-clip px-4 max-sm:ms-auto max-sm:px-3"
-  if (isBusy(run)) return <Button ref={smooth} variant="secondary" onClick={() => write("halt", {})} className={look}><Square className="fill-current" /><span>Stop<span className="max-lg:hidden"> {run!.name}</span></span></Button>
+  if (isBusy(run)) return <Button ref={smooth} variant="secondary" onClick={halt} className={look}><Square className="fill-current" /><span>Stop<span className="max-lg:hidden"> {run!.name}</span></span></Button>
   if (!offers.length) return null
   return (
     <Button ref={smooth} id="start" variant={quiet || card || run ? "secondary" : "default"} aria-expanded={isNew ? undefined : !!card} onClick={() => (card ? closeStart() : isNew ? start(offers[0]) : ask({ card: "start" }))} className={look}>
@@ -179,6 +179,8 @@ export function StartPill({ step, moved }: { step: Step; moved: () => boolean })
 
 /** Why something asked for on the map did not happen, on the card above the toolbar. */
 export const tell = (why: string) => set({ note: why, wrong: true })
+/** Stops the agent at work, or puts away what it did. A page whose link is old may not, and says so. */
+const halt = () => void write("halt", {}).catch((error: Error) => tell(error.message))
 
 /** What became of a start: a prompt to give away, or why it did not work. */
 export function StartNote() {
@@ -213,7 +215,7 @@ function Finished({ run, at }: { run: Run; at: React.ReactNode }) {
   const then = failed ? step : inOrder.find((s) => s.id !== run.step)
   const left = step?.tasks?.filter((t) => !t.done).length ?? 0
   return (
-    <Card label={`What ${run.name} did`} onClose={() => write("halt", {})}
+    <Card label={`What ${run.name} did`} onClose={halt}
       icon={failed ? <CircleAlert className="text-warning" /> : step ? <StatusIcon status={nowOf(step)} /> : <AgentStar state="done" />}
       title={failed ? <>{run.name} stopped{at && <> at {at}</>}</> : step ? <>{at} <span className="ms-1">{STATUS[nowOf(step)]}{left > 0 && `, ${plural(left, "task")} left`}</span></> : <span className="font-medium text-foreground">{run.name} is done</span>}>
       <Body>
