@@ -23,6 +23,9 @@ struct Edits {
     undone: Vec<Edit>,
 }
 
+/// As many changes as can be taken back.
+const KEPT: usize = 50;
+
 static EDITS: Mutex<Edits> = Mutex::new(Edits { done: vec![], undone: vec![] });
 
 fn held(file: &Path) -> io::Result<Option<String>> {
@@ -42,6 +45,8 @@ pub fn apply(action: Action, map: &Path, by: Option<&str>) -> Result<(), String>
         log(map, json!({ "what": what, "step": at, "at": now_ms(), "by": by }));
         edits.done.push(Edit { what, at, file, before, after });
         edits.undone.clear();
+        // Each holds its file twice, and a guest can change one as often as they like.
+        if edits.done.len() > KEPT { edits.done.remove(0); }
     }
     Ok(())
 }

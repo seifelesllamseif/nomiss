@@ -56,6 +56,8 @@ static INSIDE: AtomicUsize = AtomicUsize::new(0);
 const AT_ONCE: usize = 64;
 /// By the link for anyone: more than this is not a team.
 const MOST: usize = 50;
+/// A step file a guest still adds to.
+const FULL: u64 = 256 << 10;
 const PATIENCE: Duration = Duration::from_secs(20);
 /// Where that server cannot be asked, this long is enough.
 const NAMED_BY: Duration = Duration::from_secs(40);
@@ -434,7 +436,12 @@ fn change(project: &Path, name: &str, works: bool, path: &str, body: &Value) -> 
     // nothing the guest writes can stand before it.
     if let Some(note) = body["note"].as_str() { body["note"] = format!("{name}, a guest: {note}").into() }
     let target = target(project);
-    undo::apply(Action::parse(kind, &body, &target)?, &target.map, Some(name))?;
+    let action = Action::parse(kind, &body, &target)?;
+    // Every page is sent the step whole, and what can be taken back holds it twice.
+    if fs::metadata(action.file(&target.map)).is_ok_and(|file| file.len() > FULL) {
+        return Err("This step is full. Ask whoever sent you the link to make room in it.".into());
+    }
+    undo::apply(action, &target.map, Some(name))?;
     // Their page asks for the map at once, and is to find what they wrote in it.
     watch::changed();
     Ok(())

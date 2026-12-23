@@ -689,3 +689,30 @@ fn a_guests_note_says_first_whose_it_is_and_hides_nothing() {
     assert_eq!((note("می\u{200c}خواهم 👨\u{200d}👩\u{200d}👧"), note("cart --> checkout")), (204, 204));
 }
 
+
+/// What can be taken back, and what a guest can add to one step, has an end: both are kept in memory or sent to every page.
+#[cfg(unix)]
+#[test]
+fn what_can_be_taken_back_and_what_a_guest_adds_to_a_step_has_an_end() {
+    let full = format!("{STEP}\n## Notes\n\n{}", "- A long note someone wrote.\n".repeat(10_000));
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8\nsituation: [users]", "\n# shop\n")), ("map/03-product-definition/scope-boundaries.md", STEP), ("map/03-product-definition/full.md", &full)]);
+    let (door, word) = Door::open(&dir, json!({ "name": "Sara", "phases": ["03-product-definition"] }));
+    let sara = door.join(&word, "").unwrap();
+    assert!(full.len() > 256 << 10);
+    for what in [("note", json!({ "id": "03-product-definition/full", "note": "One more" })), ("task", json!({ "id": "03-product-definition/full", "index": 0, "text": "Say what is out", "done": true }))] {
+        assert_eq!(door.post(what.0, &sara, what.1), 400);
+    }
+    assert_eq!(fs::read_to_string(dir.join("map/03-product-definition/full.md")).unwrap(), full);
+    // The person's own page still writes there.
+    assert_eq!(door.server.post("note", json!({ "id": "03-product-definition/full", "note": "Mine" })).0, 204);
+
+    for n in 0..60 {
+        assert_eq!(door.post("note", &sara, json!({ "id": "03-product-definition/scope-boundaries", "note": format!("Note {n}") })), 204);
+    }
+    let undo = || door.server.post("undo", json!({ "key": door.server.key })).0;
+    assert!((0..50).all(|_| undo() == 204));
+    assert_eq!(undo(), 400, "only the last fifty are kept");
+    let left = fs::read_to_string(dir.join("map/03-product-definition/scope-boundaries.md")).unwrap();
+    assert!(left.contains("Note 9\n") && !left.contains("Note 10\n"), "{left}");
+}
+
