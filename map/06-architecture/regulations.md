@@ -50,3 +50,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 - Still holds: the icons are our own drawings; Lucide's and the brand icons are listed in the licences as before.
 - Still holds: one more choice of looks is kept in the browser, nothing about the person.
 - Still holds: the page suggests an agent from what is on this computer; nothing is sent or kept.
+- Still holds: the round icons are our own drawings too.

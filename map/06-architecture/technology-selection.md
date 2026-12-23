@@ -47,3 +47,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - The icons are redrawn sharp and square in the same file, and Lucide's small signs get square ends from the stylesheet. No library added.
 - Round or sharp is one set of drawings and one stylesheet rule. No library added.
 - Still holds: the card for an agent changed. No library added.
+- The round icons are the same drawings with their corners bent in the page (`soft` in ui/src/icons.tsx). No library added.

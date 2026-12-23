@@ -43,3 +43,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds: only the drawings of the icons changed; no file moved.
 - Still holds: the corners of the page became a setting; no file moved.
 - Still holds: the signs of each agent moved from src/cli/hook.rs to its entry in src/server/programs.rs; no file moved.
+- Still holds: only the drawings of the icons changed again; no file moved.
