@@ -289,6 +289,15 @@ async function icons() {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await button(page, "Settings").click()
   assert.equal(await moves(), 0)
+  // One choice for the boxes and the icons, and it is still there the next time.
+  const look = () => page.evaluate(() => [getComputedStyle(document.querySelector("aside")).borderRadius, getComputedStyle(document.querySelector(".drawn path")).strokeLinecap])
+  const round = await look()
+  await button(page, "Settings").click()
+  await page.getByRole("radio", { name: "Sharp", exact: true }).click()
+  const sharp = await look()
+  assert.ok(parseFloat(round[0]) > parseFloat(sharp[0]) && sharp[1] === "butt" && round[1] === "round", `${sharp} ${round}`)
+  await page.reload()
+  assert.deepEqual(await look(), sharp)
 }
 
 /** What people write by hand: a status nobody knows, a title that is a number, a link that is no link, words without an end. */
@@ -509,6 +518,8 @@ async function undoing() {
   await page.getByRole("dialog").waitFor({ state: "detached" })
   await button(page, "Redo").click()
   await back.waitFor()
+  // Where the browser puts what it searches for: beside the sidebar, not under it.
+  assert.ok(await back.evaluate((e) => { e.scrollIntoView({ block: "start", inline: "start" }); return e.getBoundingClientRect().left >= document.querySelector("aside").getBoundingClientRect().right }))
   await back.click()
   await back.waitFor({ state: "detached" })
   assert.ok(!existsSync(skip))

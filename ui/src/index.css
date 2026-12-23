@@ -310,4 +310,14 @@
 .drawn [data-m] { transform-box: fill-box; transform-origin: center }
 .drawn :is([data-m="turn"], [data-m="half"], [data-m="back"]) { transform-box: view-box }
 .drawn:not([class*="size-"]) { width: 1.125rem; height: 1.125rem }
-.lucide { stroke-width: 2; stroke-linecap: square; stroke-linejoin: miter }
+.lucide { stroke-width: 2 }
+/* Sharp or round, the boxes and the icons are always the same: one drawing with two kinds of ends. */
+[data-corners="sharp"] {
+  --radius: 0.1875rem;
+  & .rounded-full, & .rounded-4xl { border-radius: 2px }
+  & rect { rx: 1px }
+  & .lucide { stroke-linecap: square; stroke-linejoin: miter }
+}
+[data-corners="round"] .drawn { stroke-width: 1.75; overflow: visible }
+[data-corners="round"] .drawn * { stroke-linecap: round; stroke-linejoin: round }
+[data-corners="round"] .drawn [fill] { stroke: currentColor; stroke-width: 1 }

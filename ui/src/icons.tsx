@@ -3,8 +3,8 @@ import { still } from "@/motion"
 
 /**
  * The icons that are nomiss's own: flat ends, sharp corners, a line that is cut somewhere, and one solid piece. What has a
- * `data-m` moves when its button is pressed. Small signs (a tick, a cross, arrows, the marks of a step) are Lucide's, their
- * ends squared in index.css.
+ * `data-m` moves when its button is pressed. Small signs (a tick, a cross, arrows, the marks of a step) are Lucide's.
+ * index.css rounds or squares the ends of both, as Settings says.
  */
 type Props = React.SVGProps<SVGSVGElement>
 export type Icon = React.ComponentType<{ className?: string; strokeWidth?: number; "aria-hidden"?: boolean }>

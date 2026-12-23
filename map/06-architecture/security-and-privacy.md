@@ -47,3 +47,4 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 - A note from the page may start the file of a step nobody opened yet, only for a step the blueprint or the map has (src/server/actions.rs).
 - Still holds: the page was only made smaller; what it reads, sends and allows is the same.
 - Still holds: only the drawings of the icons changed.
+- Still holds: the corners of the page became a setting, kept in the browser with the others.

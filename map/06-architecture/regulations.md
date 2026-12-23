@@ -48,3 +48,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 - The history stays on the user's own computer and names nobody beyond the authors already in git; it touches no law.
 - Bringing a lost map back reads the project's own git history on this computer; it touches no law.
 - Still holds: the icons are our own drawings; Lucide's and the brand icons are listed in the licences as before.
+- Still holds: one more choice of looks is kept in the browser, nothing about the person.

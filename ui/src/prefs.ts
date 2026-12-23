@@ -3,6 +3,8 @@ import { useSyncExternalStore } from "react"
 export type Background = "dots" | "noise" | "none"
 export type Tone = "gray" | "blue" | "violet" | "green" | "orange"
 export interface Prefs {
+  /** Of the boxes and the icons together. */
+  corners: "round" | "sharp"
   background: Background
   flow: Tone
   links: Tone
@@ -20,7 +22,7 @@ export const TONES: Record<Tone, string> = {
 }
 
 const KEY = "nomiss-prefs"
-const DEFAULTS: Prefs = { background: "dots", flow: "gray", links: "blue", animate: "here", minimap: true, idle: true, legend: true }
+const DEFAULTS: Prefs = { corners: "round", background: "dots", flow: "gray", links: "blue", animate: "here", minimap: true, idle: true, legend: true }
 const listeners = new Set<() => void>()
 let prefs: Prefs = (() => {
   try {
@@ -29,10 +31,13 @@ let prefs: Prefs = (() => {
     return p
   } catch { return DEFAULTS }
 })()
+const shape = () => { document.documentElement.dataset.corners = prefs.corners }
+shape()
 
 export function setPref<K extends keyof Prefs>(k: K, v: Prefs[K]) {
   prefs = { ...prefs, [k]: v }
   try { localStorage.setItem(KEY, JSON.stringify(prefs)) } catch {  }
+  shape()
   listeners.forEach((l) => l())
 }
 export const readPrefs = () => prefs

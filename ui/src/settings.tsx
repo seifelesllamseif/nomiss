@@ -97,6 +97,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           ["system", "System", <span key="s" className="absolute inset-0 grid grid-cols-2"><Mini /><Mini dark /></span>],
         ]} />
         <div className="grid">
+          <Line name="Corners"><Segmented label="Corners" value={prefs.corners} onChange={pref("corners")} options={[["round", "Round"], ["sharp", "Sharp"]]} /></Line>
           <Line name="Background"><Segmented label="Background" value={prefs.background} onChange={pref("background")} options={[["dots", "Dots"], ["noise", "Grain"], ["none", "Plain"]]} /></Line>
           <Line name="Moving arrows"><Segmented label="Moving arrows" value={prefs.animate} onChange={pref("animate")} options={[["off", "Off"], ["here", "Near you"], ["all", "All"]]} /></Line>
           <Line name="Phase arrows"><Swatches label="Phase arrow colour" value={prefs.flow} onChange={pref("flow")} /></Line>

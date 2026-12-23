@@ -44,3 +44,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds: the page has icons of its own in ui/src/icons.tsx; nothing else moved.
 - Still holds: the page was only made smaller.
 - Still holds: only the drawings of the icons changed.
+- Still holds: the corners of the page became a setting in ui/src/prefs.ts, beside the others.

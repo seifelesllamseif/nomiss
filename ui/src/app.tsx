@@ -139,7 +139,11 @@ export function App() {
 
   useEffect(() => { sessionStorage.setItem(OPEN_KEY, JSON.stringify(open)) }, [open])
   useEffect(() => { sessionStorage.setItem(MIN_KEY, min ? "1" : "0") }, [min])
-  useLayoutEffect(() => { viewport.inset = { left: min ? 0 : 312, top: 64, right: 0, bottom: 72 } }, [min])
+  useLayoutEffect(() => {
+    const { left, top, right, bottom } = viewport.inset = { left: min ? 0 : 312, top: 64, right: 0, bottom: 72 }
+    // What the browser's own search finds is not left under a panel.
+    document.querySelector("main")!.style.scrollPadding = `${top}px ${right}px ${bottom}px ${left}px`
+  }, [min])
 
   useEffect(() => {
     if (!linked(hash) && restoreView()) return

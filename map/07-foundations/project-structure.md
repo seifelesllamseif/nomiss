@@ -41,3 +41,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds: ui/src/icons.tsx sits beside the other parts of the page.
 - Still holds: the page was only made smaller; no file moved.
 - Still holds: only the drawings of the icons changed; no file moved.
+- Still holds: the corners of the page became a setting; no file moved.
