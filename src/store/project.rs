@@ -109,7 +109,7 @@ impl Project {
 
 /// A name that reads back from a list in MAP.md as it was written, and that nothing unseen makes look like another.
 pub fn is_person(name: &str) -> bool {
-    !name.is_empty() && name.chars().count() <= 40 && !name.starts_with('\'') && !name.contains(|c: char| is_unseen(c) || c != ' ' && c.is_whitespace() || "[]{}\",#<>\\\u{200c}\u{200d}".contains(c))
+    !name.is_empty() && name.chars().count() <= 40 && !name.starts_with('\'') && !name.contains(|c: char| is_unseen(c) || c != ' ' && c.is_whitespace() || "[]{}\",#<>\\".contains(c))
 }
 
 /// Strangers, a client and a crowd are users too; a step names only `users`.

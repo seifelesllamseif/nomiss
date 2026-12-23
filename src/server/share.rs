@@ -387,7 +387,8 @@ fn join(project: &Path, body: &Value) -> Result<String, (u16, &'static str)> {
     if guests.iter().any(|guest| guest.token == token) { return Ok(token.into()) }
     if anyone.as_deref() != Some(token) { return Err((403, "")) }
     let Some(name) = body["name"].as_str().map(str::trim) else { return Err((400, "What is your name?")) };
-    if !is_person(name) { return Err((400, "Use a name of up to 40 letters, without a comma or a bracket.")) }
+    // The two that join letters show nothing either: in a name a stranger gives, they make it look like someone else's.
+    if !is_person(name) || name.contains(['\u{200c}', '\u{200d}']) { return Err((400, "Use a name of up to 40 letters, without a comma or a bracket.")) }
     if guests.iter().any(|guest| guest.name.to_lowercase() == name.to_lowercase()) || Project::load(project).knows(name) { return Err((400, "Someone here has that name. Add a letter of your last name.")) }
     if guests.len() >= MOST { return Err((400, "The map is full. Ask who sent you the link.")) }
     let token = secret();

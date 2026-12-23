@@ -249,12 +249,11 @@ fn is_name(name: &str) -> bool {
 }
 
 fn line(value: Option<&Value>, max: usize) -> Result<String, String> {
-    let text = value.and_then(Value::as_str).filter(|s| !s.trim().is_empty() && utf16_len(s) <= max).ok_or_else(bad_request)?;
-    // What opens a comment, or does not show: the page would leave it out, and an agent reads the file.
-    if text.contains("<!--") || text.contains(|c: char| !c.is_whitespace() && is_unseen(c)) {
-        return Err("Leave out <!-- and characters that do not show.".into());
-    }
-    Ok(collapse(text))
+    // What does not show is left out: an agent reads the file, and would read it.
+    let text = value.and_then(Value::as_str).map(|s| s.replace(|c: char| !c.is_whitespace() && is_unseen(c), "")).filter(|s| !s.trim().is_empty() && utf16_len(s) <= max).ok_or_else(bad_request)?;
+    // And what opens a comment hides the rest from the page.
+    if text.contains("<!--") { return Err("Leave out <!--, which hides what comes after it.".into()) }
+    Ok(collapse(&text))
 }
 
 /// The viewer owns a phase file only when it holds nothing but a skip and its reason.

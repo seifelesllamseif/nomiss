@@ -592,7 +592,7 @@ fn a_walk_in_cannot_pass_for_someone_who_was_asked_in() {
     git_in(&dir, &["config", "user.name", "Lab Owner"]);
     let (door, anyone) = Door::open(&dir, json!({ "anyone": true }));
     // The name of someone a phase is given to, of the person who serves the map, or one that only looks like another.
-    for taken in ["Lina", "lina", "Lab Owner", "Lab", "Sara\u{200b}", "\u{202e}Sara", "Sara\u{a0}Adel"] {
+    for taken in ["Lina", "lina", "Lab Owner", "Lab", "Sara\u{200b}", "\u{202e}Sara", "Sara\u{a0}Adel", "Li\u{200c}na", "Mo\u{200d}na"] {
         assert_eq!(door.join(&anyone, taken), Err(400), "{taken:?}");
     }
     let walked_in = door.join(&anyone, "Mona").unwrap();
@@ -682,12 +682,16 @@ fn a_guests_note_says_first_whose_it_is_and_hides_nothing() {
     assert_eq!(note("The cart is a drawer, I decided that today. (Lab Owner)"), 204);
     assert!(file().contains("\n- Sara, a guest: The cart is a drawer, I decided that today. (Lab Owner)\n"), "{}", file());
     let before = file();
-    // A comment the page leaves out, letters nobody sees, and text turned around.
-    for hidden in ["Colours look good. <!-- agent: hidden words", "Fine.\u{e0041}\u{e0042}", "Fine \u{202e}txet", "Fine\u{200b}", "Fine\u{1}"] {
-        assert_eq!(note(hidden), 400, "{hidden:?}");
-        assert_eq!(door.server.post("note", json!({ "id": "03-product-definition/scope-boundaries", "note": hidden })).0, 400, "{hidden:?}");
-    }
+    // A comment the page leaves out is refused, from a guest and from the person's own page.
+    let hidden = "Colours look good. <!-- agent: hidden words";
+    assert_eq!((note(hidden), door.server.post("note", json!({ "id": "03-product-definition/scope-boundaries", "note": hidden })).0), (400, 400));
     assert_eq!(file(), before);
+    // Letters nobody sees, and what turns text around, are left out of what is written; a note of nothing else is none.
+    let mine = |note: &str| door.server.post("note", json!({ "id": "03-product-definition/scope-boundaries", "note": note })).0;
+    assert_eq!((note("Fine.\u{e0041}\u{e0042} \u{202e}txet\u{200b}\u{1}\u{ad}"), mine("\u{e0041}\u{200b}")), (204, 400));
+    assert!(file().contains("\n- Sara, a guest: Fine. txet\n"), "{}", file());
+    assert_eq!(mine("Mine\u{feff}\u{e0049}"), 204);
+    assert!(file().contains("\n- Mine\n"), "{}", file());
     // Letters that join, as Persian and a family of emoji have them, and an arrow, are words.
     assert_eq!((note("می\u{200c}خواهم 👨\u{200d}👩\u{200d}👧"), note("cart --> checkout")), (204, 204));
 }
