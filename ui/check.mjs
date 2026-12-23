@@ -19,10 +19,11 @@ const running = new Set()
 // Stands in for Claude Code, whose name it has: asks twice, and once it is answered keeps the answer and says it is done.
 mkdirSync(join(temp, "bin"))
 writeFileSync(join(temp, "bin/claude"), `#!/usr/bin/env node
-const { appendFileSync, readFileSync, writeFileSync } = require("node:fs")
+const { appendFileSync, existsSync, readFileSync, writeFileSync } = require("node:fs")
 const told = readFileSync(0, "utf8"), again = process.argv.includes("--resume")
 writeFileSync(again ? "answers.txt" : "told.txt", told)
 appendFileSync("args.txt", process.argv.slice(2).join(" ") + "\\n")
+while (existsSync("hold") && readFileSync("args.txt", "utf8").split("\\n").length > 6) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
 console.log(JSON.stringify({ type: "result", session_id: "s-1", is_error: false, result: again ? "People sign in by a link." : "ASK: How should people sign in?\\n- With a password\\n- With a link\\n\\nASK: How long may they stay?\\n- One day\\n- One week" }))
 `, { mode: 0o755 })
 writeFileSync(join(temp, "bin/codex"), "", { mode: 0o755 })
@@ -711,6 +712,7 @@ async function deciding() {
   await page.waitForFunction(() => window.tones > 0)
   assert.equal(started().length, 1)
   assert.match(started()[0], /--model opus/)
+  writeFileSync(join(dir, "hold"), "") // at its sixth step it works until this is gone: the page has to come to rest to be looked at
   await press(page, "Auto")
   await until(async () => started().length > 5, "it goes on by itself")
   assert.match(read("map/MAP.md"), /^auto: true$/m)
@@ -722,6 +724,8 @@ async function deciding() {
   const ran = await page.evaluate(async () => (await (await fetch("/activity")).json()).run.before.map(([id]) => id))
   assert.equal(new Set(ran).size, ran.length)
   await page.locator(".agent-strip").getByRole("button", { name: "Auto" }).click()
+  await until(async () => !/^auto: true$/m.test(read("map/MAP.md")), "it is off")
+  rmSync(join(dir, "hold"))
   // Off, it ends with the step at hand, and may ask in it again.
   const rest = card.getByRole("button", { name: "You decide the rest" }), next = card.getByRole("button", { name: /^Next: / })
   await rest.or(next).waitFor()
