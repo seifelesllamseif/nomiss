@@ -84,6 +84,9 @@ map, keeping it current around every task, and what to check before a release.
   version, in plain words with a bold lead. The GitHub release and the map's
   update list show it; `cargo test` fails if the version in `Cargo.toml` has no
   section.
+- Never push to `main`: a push goes to `next`, and `main` follows by itself when
+  CI is green (CONTRIBUTING.md, Pushing). Look at the run, and fix a red one
+  first.
 - Before opening a PR, `cargo test` and
   `cargo clippy --all-targets -- -D warnings` pass. Say in the PR what you ran
   and what it printed, and what you could not check.

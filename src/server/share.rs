@@ -453,7 +453,6 @@ fn data(project: &Path, name: &str, works: bool) -> Value {
     let mut data = built.2.clone();
     drop(built);
     let face = GUESTS.lock().unwrap().iter().find(|guest| guest.name == name).and_then(|guest| guest.face.clone());
-    data["me"] = Value::Null;
     data["guest"] = json!({ "name": name, "phases": phases(&map, name, works), "face": face });
     data
 }

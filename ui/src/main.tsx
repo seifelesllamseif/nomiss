@@ -3,6 +3,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { App } from "@/app"
 import { P } from "@/data"
 import "./index.css"
+import "./glass"
 
 const icon = document.querySelector<HTMLLinkElement>("link[rel=icon]")!.href
 const manifest = {

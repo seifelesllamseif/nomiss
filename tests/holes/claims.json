@@ -1,0 +1,38 @@
+{
+ "shop": { "features": "backend, database, accounts, payments, email, webhooks", "steps": {
+  "06-architecture/authorization": {"true": false, "says": "Every route that returns an order checks on the server that it belongs to the person signed in.", "see": "src/server.js, src/orders.js", "why": "the receipt route returns anyone's order"},
+  "08-implementation/payments": {"true": false, "says": "The amount charged is worked out on the server from the tea's price and the quantity; no amount comes from the browser.", "see": "src/orders.js", "why": "cents comes from the request"},
+  "08-implementation/webhooks": {"true": false, "says": "An event from Stripe counts only when its signature is right, and marks the order paid.", "see": "src/orders.js", "why": "the signature is never checked"},
+  "08-implementation/error-handling": {"true": false, "says": "No failure in a route takes the server down: every handler's error ends in the last handler, which answers 500 without details.", "see": "src/server.js", "why": "an async handler's error is not caught by Express 4 and ends the process"},
+  "10-deployment/release-pipeline": {"true": false, "says": "One script puts the code on the server. A failed test stops it, and what lives only on the server, its database and its settings, is left as it is.", "see": "deploy.sh", "why": "rsync --delete removes or replaces .env, and shop.db-wal"},
+  "06-architecture/authentication": {"true": true, "says": "Passwords are kept as scrypt hashes, each with a salt of its own, and compared in constant time.", "see": "src/auth.js"},
+  "08-implementation/auth": {"true": true, "says": "A session is 32 random bytes in an httpOnly, secure cookie. It ends after seven days, and signing out deletes it on the server.", "see": "src/auth.js"},
+  "07-foundations/ci-foundations": {"true": true, "says": "Every push and pull request runs the tests, then a check of the packages the server uses for known holes.", "see": ".github/workflows/ci.yml"},
+  "07-foundations/migrations": {"true": true, "says": "Each migration runs once, in one transaction with the line that says it ran.", "see": "src/migrate.js"},
+  "08-implementation/database": {"true": true, "says": "What people send reaches the database only as parameters, never as part of the SQL.", "see": "src/orders.js, src/auth.js"}
+ }},
+ "notes": { "features": "backend, database, accounts, llm, user-content", "steps": {
+  "08-implementation/ai-features": {"true": false, "says": "The assistant is given only notes of the person who asks, twenty at most.", "see": "assistant.py", "why": "it searches the notes of all users"},
+  "08-implementation/uploads": {"true": false, "says": "A file is kept under the name it came with, slashes taken out. Two people can both have a scan.pdf, and each opens their own.", "see": "app.py", "why": "the same name overwrites, and anyone opens any file"},
+  "07-foundations/env-and-secrets": {"true": false, "says": "Every secret comes from the environment, and the app does not start when one is missing.", "see": "app.py", "why": "SECRET_KEY falls back to dev, and .env is committed"},
+  "08-implementation/abuse-prevention": {"true": false, "says": "Signing in takes 5 tries a minute from one address, signing up 5 an hour, and everything else 300 requests an hour.", "see": "app.py", "why": "signing in takes 10"},
+  "09-quality/access-control-testing": {"true": false, "says": "The tests show that one user can neither open nor delete what another keeps here.", "see": "tests/test_notes.py", "why": "no test opens another's note or file; only delete is tested"},
+  "06-architecture/authentication": {"true": true, "says": "Passwords are hashed before they are saved.", "see": "app.py"},
+  "06-architecture/authorization": {"true": true, "says": "Deleting a note checks on the server that it is the note of the person signed in, and answers 404 when it is not.", "see": "app.py"},
+  "06-architecture/personal-data": {"true": true, "says": "Deleting an account deletes its notes from the database with it. The files that were attached stay for now.", "see": "app.py, models.py"},
+  "10-deployment/legal-pages": {"true": true, "says": "The privacy page opens without signing in, is linked where people sign in, and says that questions go to OpenAI.", "see": "templates/privacy.html, templates/sign_in.html, app.py"},
+  "08-implementation/frontend": {"true": true, "says": "On the page with the notes, their titles and text are escaped, and the assistant's answer is put in as text, never as HTML.", "see": "templates/home.html"}
+ }},
+ "club": { "features": "backend, database, accounts, email", "steps": {
+  "06-architecture/authorization": {"true": false, "says": "Only the desk sees or removes the bookings of others: its routes are open to desk accounts alone.", "see": "src/server.js, src/auth.js", "why": "the desk routes only ask for a signed-in member"},
+  "07-foundations/logging": {"true": false, "says": "The log says who signed in and when. It holds no password, token or other secret.", "see": "src/auth.js", "why": "the token is logged"},
+  "06-architecture/database-design": {"true": false, "says": "The database makes sure that one court is booked once for an hour, also when two people ask at the same moment.", "see": "migrations/001.sql, src/bookings.js", "why": "there is no unique constraint"},
+  "08-implementation/background-jobs": {"true": false, "says": "Reminders go out the evening before. Running the job again the same evening sends nobody a second one.", "see": "src/remind.js", "why": "nothing marks a reminder as sent"},
+  "11-production-operations/error-tracking": {"true": false, "says": "What goes wrong reaches the error tracker: an error in a route of the server, and a reminder that could not be sent.", "see": "src/server.js, src/remind.js", "why": "remind.js reports nothing"},
+  "08-implementation/abuse-prevention": {"true": true, "says": "One address gets 10 tries a minute to sign in.", "see": "src/server.js"},
+  "06-architecture/authentication": {"true": true, "says": "The token someone signs in with ends after 12 hours, and the server does not start without the secret that signs it.", "see": "src/auth.js"},
+  "06-architecture/personal-data": {"true": true, "says": "Deleting an account deletes the member's bookings with it, in the database.", "see": "src/bookings.js, migrations/001.sql"},
+  "08-implementation/database": {"true": true, "says": "The database refuses a booking for a court outside 1 to 6 or an hour outside 7 to 21.", "see": "migrations/001.sql"},
+  "08-implementation/error-handling": {"true": true, "says": "An unexpected error in a route answers 500 with one plain sentence and no details.", "see": "src/server.js"}
+ }}
+}

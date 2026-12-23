@@ -51,7 +51,9 @@ function Html({ html, className }: { html: string; className?: string }) {
     const io = new IntersectionObserver((seen) => {
       for (const e of seen) if (e.isIntersecting) {
         io.unobserve(e.target)
-        const a = annotate(e.target as HTMLElement, { type: "highlight", color, multiline: true, animate: !still, animationDuration: 600, padding: 2 })
+        // Code sits on a chip of its own that would cover the stroke, so a phrase with code in it is underlined instead.
+        const type = (e.target as HTMLElement).querySelector("code") ? "underline" : "highlight"
+        const a = annotate(e.target as HTMLElement, { type, color, strokeWidth: 2.5, multiline: true, animate: !still, animationDuration: 600, padding: 2 })
         a.show(); drawn.push(a)
       }
     })

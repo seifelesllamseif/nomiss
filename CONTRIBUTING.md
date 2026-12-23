@@ -24,7 +24,7 @@ src/
   helpers/    files, git, paths, text
   activity.rs what agents say they are on, kept in the temp folder, never in git
   assets.rs   the files built into the binary, unpacked to ~/.nomiss with a record
-tests/        one file per area; tests/agent/ runs a real agent on the skill, tests/holes/ counts what one finds with and without nomiss
+tests/        one file per area; tests/agent/ runs a real agent on the skill, tests/holes/ counts what one finds with and without nomiss, and what a reviewer catches
 catalog/      tools and services to consider, one file per step
 packaging/    what a release uses: build.sh for the program people download, the installers, npm launcher and Homebrew formula
 ui/           the page (React), built into ui/dist/view.html
@@ -51,10 +51,22 @@ Everything else may change in any release: the text commands print, the page,
 `nomiss data`, which is what the page reads, and the Rust code, which is not a
 library.
 
+## Pushing
+
+Nothing is pushed to `main`. A push goes to `next`, CI runs there, and `main`
+moves to it by itself once every check is green. Once in each clone:
+
+```sh
+git config remote.origin.push refs/heads/main:refs/heads/next
+```
+
+`git push` then does it. When CI fails, push the fix the same way.
+
 ## Release
 
 1. Set the version in `Cargo.toml`, in the workflow example in `docs/usage.md`
-   and as a dated heading in `CHANGELOG.md`; commit, push, and wait for CI.
+   and as a dated heading in `CHANGELOG.md`; commit, push, and wait until
+   `main` is there.
 2. `git tag v<version> && git push origin v<version>`. The release workflow runs
    CI again, builds, publishes to GitHub, npm and Homebrew, and installs the
    result on every platform.

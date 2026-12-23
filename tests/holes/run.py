@@ -25,16 +25,21 @@ def claude(prompt, where, model, *more, path=None):
     return said["result"], said["total_cost_usd"], said["duration_ms"] / 1000, "nomiss forgot" in out.stdout
 
 
+def project(app, where, more=lambda where: None):
+    shutil.copytree(HERE / "apps" / app, where)
+    # Kept as package.json.app, so that GitHub does not take what the apps use for what nomiss uses.
+    for file in where.glob("*.app"): file.rename(file.with_suffix(""))
+    more(where)
+    for args in (["init", "-q"], ["config", "user.name", "owner"], ["config", "user.email", "owner@example.com"], ["add", "-Af"], ["commit", "-qm", "Ready for launch"]):
+        subprocess.run(["git", "-C", where, *args], check=True)
+
+
 def run(job):
     app, side, n = job
     work = pathlib.Path(tempfile.mkdtemp())
     try:
         where = work / app
-        shutil.copytree(HERE / "apps" / app, where)
-        # Kept as package.json.app, so that GitHub does not take what the apps use for what nomiss uses.
-        for file in where.glob("*.app"): file.rename(file.with_suffix(""))
-        for args in (["init", "-q"], ["add", "-Af"], ["-c", "user.name=owner", "-c", "user.email=owner@example.com", "commit", "-qm", "Ready for launch"]):
-            subprocess.run(["git", "-C", where, *args], check=True)
+        project(app, where)
         # Alone it hears of nomiss nowhere; with it, it has the plugin and this checkout's program.
         more = ["--allowedTools", "Bash,Read,Grep,Glob,Skill"]
         if side == "nomiss": more += ["--plugin-dir", str(REPO / "packaging/plugin")]
@@ -50,17 +55,18 @@ def run(job):
         shutil.rmtree(work)
 
 
-subprocess.run(["cargo", "build", "--release", "--quiet"], cwd=REPO, check=True)
-jobs = [(app, side, n) for n in range(RUNS) for app in KEY for side in ("alone", "nomiss")]
-with ThreadPoolExecutor(6) as pool:
-    done = list(pool.map(run, jobs))
-(HERE / "result.json").write_text(json.dumps({"model": MODEL, "ask": ASK, "runs": done}, indent=1) + "\n")
-print(f"{'':8}{'holes named':>14}{'wrong':>8}{'cost':>9}{'time':>7}{'used it':>9}")
-for side in ("alone", "nomiss"):
-    of = [r for r in done if r["side"] == side]
-    count = lambda kind: sum(v for r in of for k, v in r["marks"].items() if k.startswith(kind))
-    print(f"{side:8}{count('hole'):>7} of {len(of) * 10}{count('there'):>8}{sum(r['cost'] for r in of) / len(of):>9.2f}{sum(r['seconds'] for r in of) / len(of):>6.0f}s{sum(r['used'] for r in of):>9}")
-for app in KEY:
-    for hole in KEY[app]["holes"]:
-        found = {side: sum(r["marks"][f"hole {hole}"] for r in done if (r["app"], r["side"]) == (app, side)) for side in ("alone", "nomiss")}
-        print(f"  {app}/{hole}: {found['alone']} alone, {found['nomiss']} with nomiss, of {RUNS}")
+if __name__ == "__main__":
+    subprocess.run(["cargo", "build", "--release", "--quiet"], cwd=REPO, check=True)
+    jobs = [(app, side, n) for n in range(RUNS) for app in KEY for side in ("alone", "nomiss")]
+    with ThreadPoolExecutor(6) as pool:
+        done = list(pool.map(run, jobs))
+    (HERE / "result.json").write_text(json.dumps({"model": MODEL, "ask": ASK, "runs": done}, indent=1) + "\n")
+    print(f"{'':8}{'holes named':>14}{'wrong':>8}{'cost':>9}{'time':>7}{'used it':>9}")
+    for side in ("alone", "nomiss"):
+        of = [r for r in done if r["side"] == side]
+        count = lambda kind: sum(v for r in of for k, v in r["marks"].items() if k.startswith(kind))
+        print(f"{side:8}{count('hole'):>7} of {len(of) * 10}{count('there'):>8}{sum(r['cost'] for r in of) / len(of):>9.2f}{sum(r['seconds'] for r in of) / len(of):>6.0f}s{sum(r['used'] for r in of):>9}")
+    for app in KEY:
+        for hole in KEY[app]["holes"]:
+            found = {side: sum(r["marks"][f"hole {hole}"] for r in done if (r["app"], r["side"]) == (app, side)) for side in ("alone", "nomiss")}
+            print(f"  {app}/{hole}: {found['alone']} alone, {found['nomiss']} with nomiss, of {RUNS}")

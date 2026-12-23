@@ -36,3 +36,4 @@ The skill, blueprint, catalog and page travel inside the binary. How each is pul
 - `nomiss review` and `nomiss skill` are two more commands of the same binary; what ships, and how, is the same.
 - Still holds: the README gives the size and the tokens a section of their own, and the size limit in CONTRIBUTING.md is 2.1 MB now.
 - Still holds: the size limit in CONTRIBUTING.md is 2.3 MB now.
+- Still holds: CONTRIBUTING.md gained how a push reaches main (07-foundations/branching).

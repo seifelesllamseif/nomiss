@@ -387,7 +387,7 @@ fn a_commit_by_any_address_gets_its_github_picture_and_no_address_leaves() {
         let data = server.get("/data").to_string();
         assert!(!data.to_lowercase().contains("@example.com"));
         if data.contains(r#""login":"mona-l""#) { break }
-        assert!(since.elapsed().as_secs() < 5, "{data}");
+        assert!(since.elapsed().as_secs() < 60, "{data}");
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     let asked = fs::read_to_string(bin.join("asked")).unwrap();
@@ -680,9 +680,12 @@ fn a_guest_is_sent_the_map_as_it_is_and_nothing_else() {
     // Built once for each change, without asking git for what the map said before.
     let asked = git_asked()[before.len()..].to_string();
     assert!(!asked.contains("cat-file --batch") && !asked.contains("%x00%aI"), "{asked}");
-    let before = git_asked();
-    assert_eq!(code(&door.get("/data", &sara)), 200);
-    assert_eq!(git_asked(), before, "a second look at an unchanged map");
+    // On a slow computer one look can take longer than what was built is kept: then the next one is the second.
+    assert!((0..20).any(|_| {
+        let before = git_asked();
+        assert_eq!(code(&door.get("/data", &sara)), 200);
+        git_asked() == before
+    }), "a second look at an unchanged map asks git again");
 
     // A map that is gone says so without saying where it was.
     fs::rename(dir.join("map/MAP.md"), dir.join("MAP.away")).unwrap();

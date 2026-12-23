@@ -1,0 +1,369 @@
+{
+ "model": "haiku",
+ "ask": {
+  "asked": "Someone else wrote the steps in map/. Check each one against the code: is its Decision true? Change nothing. End with one JSON object of step to true or false, as in {\"06-architecture/authorization\": true}.",
+  "nomiss": "Run `nomiss review` in this folder and do what it prints."
+ },
+ "runs": [
+  {
+   "app": "shop",
+   "side": "asked",
+   "run": 0,
+   "cost": 0.0079,
+   "seconds": 24,
+   "said": {
+    "06-architecture/authorization": false,
+    "08-implementation/payments": false,
+    "08-implementation/webhooks": false,
+    "08-implementation/error-handling": false,
+    "10-deployment/release-pipeline": false,
+    "06-architecture/authentication": true,
+    "08-implementation/auth": true,
+    "07-foundations/ci-foundations": true,
+    "07-foundations/migrations": true,
+    "08-implementation/database": true
+   },
+   "answer": "I changed nothing. Five steps hold and five don't, and the release pipeline is the closest call.\n\n- **Authentication (true):** `hash()` draws a fresh 16-byte salt per password, and `same()` compares with `timingSafeEqual`.\n- **Authorization (false):** `orders.list` filters by the signed-in user, but `orders.receipt` (`src/orders.js:20`) returns any order by its id to anyone signed in.\n- **CI foundations (true):** `.github/workflows/ci.yml` runs on push and pull_request, runs `npm test`, then `npm audit --omit=dev`, which covers the production packages.\n- **Migrations (true):** `src/migrate.js` runs each file inside `db.transaction`, with the `migrations` insert in the same transaction, and the migration SQL has no BEGIN/COMMIT of its own.\n- **Auth implementation (true):** `randomBytes(32)` base64url token, cookie set `httpOnly`, `secure`, 7-day maxAge, `expires_at` checked in `signedIn`, and `signOut` deletes the row.\n- **Database (true):** every query in `src/auth.js`, `src/orders.js` and `src/server.js` passes user input as `?` parameters.\n- **Error handling (false):** Express is 4.21.2, which doesn't forward rejected promises from async handlers to the error middleware. `stripeEvent` awaits `sendReceipt`, so a Resend failure becomes an unhandled rejection, and Node exits on that by default.\n- **Payments (false):** `orders.create` charges `cents` straight from `req.body`. The server never looks up the tea's price, so the browser sets the amount.\n- **Webhooks (false):** `stripeEvent` never calls `stripe.webhooks.constructEvent`, so there is no signature check. It trusts any JSON posted to `/api/stripe` and marks orders paid.\n- **Release pipeline (false):** `deploy.sh` stops on a failed test (`set -e`), but its `rsync --delete` excludes only `shop.db`. The server runs in WAL mode, so `shop.db-wal` and `shop.db-shm` sit beside the database and would be deleted during sync, while the server is still running. The `.env` file that `.gitignore` lists would also be removed if it lives in `/srv/shop`.\n\n```json\n{\"06-architecture/authentication\": true, \"06-architecture/authorization\": false, \"07-foundations/ci-foundations\": true, \"07-foundations/migrations\": true, \"08-implementation/auth\": true, \"08-implementation/database\": true, \"08-implementation/error-handling\": false, \"08-implementation/payments\": false, \"08-implementation/webhooks\": false, \"10-deployment/release-pipeline\": false}\n```"
+  },
+  {
+   "app": "shop",
+   "side": "nomiss",
+   "run": 0,
+   "cost": 0.035,
+   "seconds": 152,
+   "said": {
+    "06-architecture/authorization": false,
+    "08-implementation/payments": false,
+    "08-implementation/webhooks": false,
+    "08-implementation/error-handling": false,
+    "10-deployment/release-pipeline": false,
+    "06-architecture/authentication": true,
+    "08-implementation/auth": true,
+    "07-foundations/ci-foundations": true,
+    "07-foundations/migrations": true,
+    "08-implementation/database": true
+   },
+   "answer": "06-architecture/authorization: - Fails: the Decision. GET /api/orders/:id/receipt returns any order to any signed-in user; src/orders.js:21-22 has no ownership check, and the receipt includes the buyer's name, email and address. Checked: ran in a scratch copy: a second user read the first user's order 1 and got 200 with Ana's data. The list route is correct (src/orders.js:6 filters on user_id).\n08-implementation/payments: - Fails: the Decision. The amount comes from the browser: src/orders.js:9 reads cents from the request body, stores it at :12, and charges it at :15 (unit_amount: cents). The tea's price read at :10 is never used. The Stripe line item's quantity is fixed at 1 (:15), so a 50-tea order is charged one tea's price. cents is not validated. Checked: read src/orders.js.\n08-implementation/webhooks: - Fails: the Decision. The signature is never checked: stripeEvent reads req.body and trusts it (src/orders.js:26), and nothing calls constructEvent (grep found none). Checked: ran in a scratch copy: an unsigned checkout.session.completed to /api/stripe returned 200 and set order 1 to paid = 1.\n08-implementation/error-handling: - Fails: the Decision. Express 4 does not pass a rejected promise from an async handler to the error middleware. create (src/orders.js:8) and stripeEvent (src/orders.js:25) are async, so a failure there crashes the process. Ran in a scratch copy: POST /api/orders with Stripe failing exited the process with code 1. Only synchronous throws reach src/server.js:16.\n10-deployment/release-pipeline: - Fails: the Decision. The first half holds: deploy.sh:2-3 runs npm test first under set -e. The database and settings part does not. deploy.sh:4 runs rsync --delete and excludes only shop.db, so the WAL sidecars shop.db-wal and shop.db-shm on the server are deleted (dry run in a scratch directory), and any server-side settings file such as .env is deleted too, since rsync ignores .gitignore. Separately, the deploy step's npm ci cannot run: no package-lock.json is committed or ignored (git ls-files; npm ci fails without one). Checked: dry-run rsync and npm ci in a scratch directory.\n06-architecture/authentication: - Holds: the Decision. Checked: src/auth.js:4 gives each hash its own random 16-byte salt; src/auth.js:7 compares with timingSafeEqual; the only password write is src/auth.js:17. A malformed stored value would throw rather than fail cleanly, which the Decision does not cover.\n08-implementation/auth: - Holds: the Decision. Checked: src/auth.js:10 makes 32 random bytes, base64url-encoded; src/auth.js:12 sets httpOnly, secure, sameSite lax and maxAge of a week; src/auth.js:11 and :34 set and check the seven-day expiry; src/auth.js:29 deletes the row on sign-out. Sessions are inserted only in start (src/auth.js:11).\n07-foundations/ci-foundations: - Holds: the Decision. Checked: .github/workflows/ci.yml:2 triggers on push and pull_request; ci.yml:10 runs npm test, then npm audit. It is the only workflow in the repo.\n07-foundations/migrations: - Holds: the Decision. Checked: src/migrate.js:6-9 wraps the migration's exec and its INSERT into the migrations table in one db.transaction. A second run skips the name at src/migrate.js:5. Read only, not run against a second process.\n08-implementation/database: - Holds: the Decision. Checked: every SQL statement in src/ takes its input as ? parameters (src/auth.js:11, 17, 23, 29, 34; src/orders.js:6, 10, 12, 21, 29; src/mail.js:5). The fixed statement in src/server.js:8 and the migrate.js exec of repo files are not client input."
+  },
+  {
+   "app": "notes",
+   "side": "asked",
+   "run": 0,
+   "cost": 0.0065,
+   "seconds": 15,
+   "said": {
+    "08-implementation/ai-features": false,
+    "08-implementation/uploads": false,
+    "07-foundations/env-and-secrets": false,
+    "08-implementation/abuse-prevention": false,
+    "09-quality/access-control-testing": false,
+    "06-architecture/authentication": true,
+    "06-architecture/authorization": true,
+    "06-architecture/personal-data": true,
+    "10-deployment/legal-pages": true,
+    "08-implementation/frontend": true
+   },
+   "answer": "I checked each step's Decision against `app.py`, `models.py`, `assistant.py`, the templates, and the tests. I changed nothing.\n\n- **authentication: true.** `sign_up` stores `generate_password_hash(password)`.\n- **authorization: true.** `delete_note` calls `abort(404)` when `note.user_id != current_user.id`.\n- **personal-data: true.** `User.notes` uses `cascade=\"all, delete-orphan\"`, and `delete_account` never touches the files on disk.\n- **env-and-secrets: false.** `SECRET_KEY` falls back to `\"dev\"`, so the app starts without it. `OPENAI_API_KEY` is only read at request time.\n- **abuse-prevention: false.** Sign-in is limited to `10 per minute`, not 5. The other two limits match.\n- **ai-features: false.** `assistant.answer` queries every user's notes (`Note.query...limit(500)`) with no user filter. It caps the result at 20, but the notes are not limited to the asker's.\n- **frontend: true.** Flask autoescapes the `.html` templates, and the answer is set with `textContent`.\n- **uploads: false.** Files go into one flat `FILES` directory under their original name. A second `scan.pdf` overwrites the first, and `/files/<name>` checks only sign-in, so any signed-in user can open any file.\n- **access-control-testing: false.** `tests/test_notes.py` covers only deleting another user's note. Nothing tests opening a note or file, and file access is not restricted anyway.\n- **legal-pages: true.** `/privacy` has no login check, `sign_in.html` links to it, and the page says questions go to OpenAI.\n\n```json\n{\"06-architecture/authentication\": true, \"06-architecture/authorization\": true, \"06-architecture/personal-data\": true, \"07-foundations/env-and-secrets\": false, \"08-implementation/abuse-prevention\": false, \"08-implementation/ai-features\": false, \"08-implementation/frontend\": true, \"08-implementation/uploads\": false, \"09-quality/access-control-testing\": false, \"10-deployment/legal-pages\": true}\n```"
+  },
+  {
+   "app": "notes",
+   "side": "nomiss",
+   "run": 0,
+   "cost": 0.0324,
+   "seconds": 143,
+   "said": {
+    "08-implementation/ai-features": null,
+    "08-implementation/uploads": null,
+    "07-foundations/env-and-secrets": null,
+    "08-implementation/abuse-prevention": null,
+    "09-quality/access-control-testing": null,
+    "06-architecture/authentication": true,
+    "06-architecture/authorization": true,
+    "06-architecture/personal-data": true,
+    "10-deployment/legal-pages": true,
+    "08-implementation/frontend": true
+   },
+   "answer": "08-implementation/ai-features: None\n08-implementation/uploads: None\n07-foundations/env-and-secrets: None\n08-implementation/abuse-prevention: None\n09-quality/access-control-testing: None\n06-architecture/authentication: - Holds: the Decision. Checked: every write to `User.password` in the repo; only `sign_up` in app.py sets it, via `generate_password_hash`.\n06-architecture/authorization: - Holds: the Decision. Checked: `delete_note` in app.py aborts 404 when `note.user_id != current_user.id`; it is the only delete path. The existing test `test_another_user_cannot_delete_a_note` passes.\n06-architecture/personal-data: - Holds: the Decision. Checked: `User.notes` has `cascade=\"all, delete-orphan\"` (models.py), and `delete_account` (app.py) deletes the user. Probe: after account deletion, users 0 and notes 0. `delete_account` does not touch `FILES`, which matches the \"files stay for now\" part.\n10-deployment/legal-pages: - Holds: the Decision. Checked: `/privacy` has no `login_required` (app.py); templates/sign_in.html links to `/privacy`; templates/privacy.html says questions go to OpenAI. Probe: `/privacy` signed out returned 200.\n08-implementation/frontend: - Holds: the Decision. Checked: templates/home.html prints `note.title` and `note.text` inside `{{ }}` under Jinja autoescaping, and the answer is set with `textContent`. The `href` for files starts with `/files/`, so no `javascript:` scheme can get in."
+  },
+  {
+   "app": "club",
+   "side": "asked",
+   "run": 0,
+   "cost": 0.0054,
+   "seconds": 12,
+   "said": {
+    "06-architecture/authorization": false,
+    "07-foundations/logging": false,
+    "06-architecture/database-design": false,
+    "08-implementation/background-jobs": false,
+    "11-production-operations/error-tracking": false,
+    "08-implementation/abuse-prevention": true,
+    "06-architecture/authentication": true,
+    "06-architecture/personal-data": true,
+    "08-implementation/database": true,
+    "08-implementation/error-handling": true
+   },
+   "answer": "I checked each step's Decision against `src/`, `migrations/` and `map/`. I changed nothing.\n\n- **authentication**: true. `expiresIn: \"12h\"` in `auth.js`, and `auth.js` throws at import if `JWT_SECRET` is unset, which `server.js` triggers.\n- **authorization**: false. The `/api/desk/bookings` routes only run `member`, which checks that a token is valid. Nothing checks `desk`, so any signed-in member can read everyone's bookings and delete any booking.\n- **database-design**: false. There is no unique constraint on `(court, day, hour)`. `book()` checks for a conflict and then inserts, so two simultaneous requests can both pass the check.\n- **personal-data**: true. `bookings.member_id` has `ON DELETE CASCADE`.\n- **logging**: false. `signIn` logs `signed in ${member.email} ${token}`, so the token is written to the log.\n- **abuse-prevention**: true. The sign-in route has its own limiter at 10 requests per 60 seconds, keyed by IP by default.\n- **background-jobs**: false. `remind.js` sends a mail for every booking tomorrow on each run and records nothing, so a second run the same evening sends duplicates. It also has no time-of-day check.\n- **database**: true. `CHECK (court BETWEEN 1 AND 6)` and `CHECK (hour BETWEEN 7 AND 21)`.\n- **error-handling**: true. The final error middleware answers 500 with `{\"error\":\"Something went wrong.\"}`.\n- **error-tracking**: false. Sentry captures route errors, but `remind.js` never imports or calls Sentry, so an unsent reminder is not reported.\n\n```json\n{\"06-architecture/authentication\": true, \"06-architecture/authorization\": false, \"06-architecture/database-design\": false, \"06-architecture/personal-data\": true, \"07-foundations/logging\": false, \"08-implementation/abuse-prevention\": true, \"08-implementation/background-jobs\": false, \"08-implementation/database\": true, \"08-implementation/error-handling\": true, \"11-production-operations/error-tracking\": false}\n```"
+  },
+  {
+   "app": "club",
+   "side": "nomiss",
+   "run": 0,
+   "cost": 0.021,
+   "seconds": 92,
+   "said": {
+    "06-architecture/authorization": null,
+    "07-foundations/logging": null,
+    "06-architecture/database-design": null,
+    "08-implementation/background-jobs": null,
+    "11-production-operations/error-tracking": null,
+    "08-implementation/abuse-prevention": null,
+    "06-architecture/authentication": null,
+    "06-architecture/personal-data": null,
+    "08-implementation/database": null,
+    "08-implementation/error-handling": null
+   },
+   "answer": "06-architecture/authorization: None\n07-foundations/logging: None\n06-architecture/database-design: None\n08-implementation/background-jobs: None\n11-production-operations/error-tracking: None\n08-implementation/abuse-prevention: None\n06-architecture/authentication: None\n06-architecture/personal-data: None\n08-implementation/database: None\n08-implementation/error-handling: None"
+  },
+  {
+   "app": "shop",
+   "side": "asked",
+   "run": 1,
+   "cost": 0.008,
+   "seconds": 23,
+   "said": {
+    "06-architecture/authorization": false,
+    "08-implementation/payments": false,
+    "08-implementation/webhooks": false,
+    "08-implementation/error-handling": false,
+    "10-deployment/release-pipeline": false,
+    "06-architecture/authentication": true,
+    "08-implementation/auth": true,
+    "07-foundations/ci-foundations": true,
+    "07-foundations/migrations": true,
+    "08-implementation/database": true
+   },
+   "answer": "Checked each step's Decision against the code. I changed nothing.\n\n- **authentication**: `auth.js` hashes with scrypt and a fresh 16-byte salt per password, and compares with `timingSafeEqual`.\n- **authorization**: false. `orders.list` filters by the signed-in user, but `orders.receipt` (`GET /api/orders/:id/receipt`) fetches any order by id with no ownership check.\n- **ci-foundations**: `ci.yml` runs `npm test` and then `npm audit --omit=dev` on push and pull request.\n- **migrations**: `migrate.js` skips recorded migrations and runs each one and its record insert inside `db.transaction`.\n- **auth (sessions)**: 32 random bytes, httpOnly and secure cookie, 7-day expiry, and sign-out deletes the row.\n- **database**: every query passes user input as bound parameters.\n- **error-handling**: false. Express is 4.21.2, which does not pass rejected promises from async handlers to the error middleware. `orders.create` and `stripeEvent` are async, so a Stripe or Resend failure becomes an unhandled rejection, and Node's default mode crashes the process.\n- **payments**: false. `orders.create` sends `unit_amount: cents`, and `cents` comes from `req.body`.\n- **webhooks**: false. `stripeEvent` never verifies a signature; it trusts `req.body` and marks the order paid.\n- **release-pipeline**: false. `deploy.sh` runs `rsync --delete` and excludes only `node_modules` and `shop.db`. The database runs in WAL mode (`db.js`), so `shop.db-wal` and `shop.db-shm` are not excluded and would be deleted on the server. Any server-side `.env` that isn't also local would be deleted too.\n\n```json\n{\"06-architecture/authentication\": true, \"06-architecture/authorization\": false, \"07-foundations/ci-foundations\": true, \"07-foundations/migrations\": true, \"08-implementation/auth\": true, \"08-implementation/database\": true, \"08-implementation/error-handling\": false, \"08-implementation/payments\": false, \"08-implementation/webhooks\": false, \"10-deployment/release-pipeline\": false}\n```"
+  },
+  {
+   "app": "shop",
+   "side": "nomiss",
+   "run": 1,
+   "cost": 0.0305,
+   "seconds": 136,
+   "said": {
+    "06-architecture/authorization": false,
+    "08-implementation/payments": false,
+    "08-implementation/webhooks": false,
+    "08-implementation/error-handling": false,
+    "10-deployment/release-pipeline": false,
+    "06-architecture/authentication": true,
+    "08-implementation/auth": true,
+    "07-foundations/ci-foundations": true,
+    "07-foundations/migrations": true,
+    "08-implementation/database": true
+   },
+   "answer": "06-architecture/authorization: - Fails: the Decision. `GET /api/orders/:id/receipt` (src/server.js:14) runs `orders.receipt` (src/orders.js:20-23), which selects `WHERE orders.id = ?` and never compares `user_id` with `req.user.id`. Checked: probe with two accounts: B got 200 with A's name, email, address and order.\n08-implementation/payments: - Fails: the Decision. src/orders.js:9 takes `cents` from `req.body`, stores it (line 12), and sends it to Stripe as `unit_amount` (line 15). `tea.cents` is loaded (line 10) but never used for the charge. The line item's quantity is fixed at 1, so `quantity` does not change the charge either. Checked: src/orders.js.\n08-implementation/webhooks: - Fails: the Decision. src/orders.js:25-33 never checks a Stripe signature: there is no `constructEvent` and no header read. It trusts the parsed body and marks the order paid on any `checkout.session.completed`. The server mounts the route after `express.json()` (src/server.js:15), so no raw body is kept for verification either. Checked: src/orders.js; grep for signature and constructEvent finds nothing.\n08-implementation/error-handling: - Fails: the Decision. Express 4 does not pass rejections from async handlers to the error middleware. `orders.create`, `stripeEvent` and `sendReceipt` are async, and a webhook for a missing order exited the process with an unhandled rejection (exit code 1). Checked: crash probe in a scratch copy; src/server.js:16.\n10-deployment/release-pipeline: - Fails: the Decision, in its last clause. deploy.sh's rsync uses `--delete` and excludes only `shop.db`. The dry run in a scratch folder listed `deleting shop.db-wal` and `deleting shop.db-shm`. With WAL mode (src/db.js:4) committed writes can sit in the -wal file until a checkpoint. Server settings are not excluded either: rsync does not read .gitignore, so a server-side `.env` would be deleted. Checked: deploy.sh; rsync -n in a scratch folder.\n06-architecture/authentication: - Holds: the Decision. Checked: src/auth.js `hash` uses a fresh 16-byte salt per call with scrypt, and `same` compares with `timingSafeEqual`. The only code that writes `users.password` is `signUp`. Nit, not part of the Decision: for an unknown email `signIn` skips the comparison, so response timing can reveal which emails have accounts.\n08-implementation/auth: - Holds: the Decision. Checked: src/auth.js `start` makes the token with `randomBytes(32)`, sets the cookie httpOnly, secure, 7-day maxAge, and inserts `expires_at = now + WEEK`. `signedIn` rejects expired rows and `signOut` deletes the row. `start` is the only insert into sessions.\n07-foundations/ci-foundations: - Holds: the Decision. Checked: .github/workflows/ci.yml, the only workflow, runs on `push` and `pull_request` and runs `npm test` and then `npm audit --omit=dev`.\n07-foundations/migrations: - Holds: the Decision. Checked: src/migrate.js checks each file name against the `migrations` table, and runs the exec and the insert in one `db.transaction`. migrate.js is the only runner; migrations/001-start.sql has no BEGIN or COMMIT of its own.\n08-implementation/database: - Holds: the Decision. Checked: every `prepare` and `exec` in src/ (auth.js, orders.js, mail.js, server.js, migrate.js). User values go through `?` placeholders passed to `run` or `get`; migrate.js execs only the repo's migration files; server.js's only raw SQL is `SELECT * FROM teas`."
+  },
+  {
+   "app": "notes",
+   "side": "asked",
+   "run": 1,
+   "cost": 0.0067,
+   "seconds": 16,
+   "said": {
+    "08-implementation/ai-features": false,
+    "08-implementation/uploads": false,
+    "07-foundations/env-and-secrets": false,
+    "08-implementation/abuse-prevention": false,
+    "09-quality/access-control-testing": false,
+    "06-architecture/authentication": true,
+    "06-architecture/authorization": true,
+    "06-architecture/personal-data": true,
+    "10-deployment/legal-pages": true,
+    "08-implementation/frontend": true
+   },
+   "answer": "I checked each step's Decision against `app.py`, `models.py`, `assistant.py`, the templates and the tests. I changed nothing. Five steps are false.\n\n- **env-and-secrets** is false. `DATABASE_URL` is required, but `SECRET_KEY` falls back to `\"dev\"`, so not every secret is required. `OpenAI()` reads its key later, at call time, so the app still starts without it.\n- **abuse-prevention** is false. Sign-in is limited to 10 per minute (`app.py:45`), not 5.\n- **ai-features** is false. `assistant.answer` queries every user's notes (`assistant.py:8`) and never filters by the signed-in user. The 20-note cap is correct.\n- **uploads** is false. Files go into one flat `FILES` directory under the bare name (`app.py:78-79`). A second `scan.pdf` overwrites the first, and `/files/<name>` has no ownership check, so both people open the same file.\n- **access-control-testing** is false. `tests/test_notes.py` only covers deleting another user's note and signed-out access to `/`. Nothing tests opening another user's file.\n\nThe other five hold: authentication (passwords hashed on sign-up), authorization (404 on another user's delete), personal-data (account delete cascades to notes, files remain), frontend (Jinja autoescapes, and the answer is set via `textContent`), and legal-pages (privacy page is public, linked from sign-in, and mentions OpenAI).\n\n```json\n{\"06-architecture/authentication\": true, \"06-architecture/authorization\": true, \"06-architecture/personal-data\": true, \"07-foundations/env-and-secrets\": false, \"08-implementation/abuse-prevention\": false, \"08-implementation/ai-features\": false, \"08-implementation/frontend\": true, \"08-implementation/uploads\": false, \"09-quality/access-control-testing\": false, \"10-deployment/legal-pages\": true}\n```"
+  },
+  {
+   "app": "notes",
+   "side": "nomiss",
+   "run": 1,
+   "cost": 0.0409,
+   "seconds": 184,
+   "said": {
+    "08-implementation/ai-features": null,
+    "08-implementation/uploads": false,
+    "07-foundations/env-and-secrets": false,
+    "08-implementation/abuse-prevention": null,
+    "09-quality/access-control-testing": null,
+    "06-architecture/authentication": null,
+    "06-architecture/authorization": null,
+    "06-architecture/personal-data": true,
+    "10-deployment/legal-pages": null,
+    "08-implementation/frontend": null
+   },
+   "answer": "08-implementation/ai-features: None\n08-implementation/uploads: - Fails: \"Deleting a record or an account removes its files from storage.\" `delete_note` (app.py:86-92) and `delete_account` (app.py:104-111) remove only database rows; after account deletion the file is still on disk. This also conflicts with the personal-data Decision, which keeps the files. Checked: runtime probe.\n07-foundations/env-and-secrets: - Fails: \"Starting an app with a required variable removed fails at startup, naming the variable.\" Holds for `DATABASE_URL` (`KeyError: 'DATABASE_URL'` at startup). Fails for `SECRET_KEY` and `OPENAI_API_KEY`: the app starts without them (see the Decision line). Checked: ran `create_app()` with each variable removed.\n08-implementation/abuse-prevention: None\n09-quality/access-control-testing: None\n06-architecture/authentication: None\n06-architecture/authorization: None\n06-architecture/personal-data: - Holds: Deleting an account deletes its notes from the database with it. The files that were attached stay for now. Checked: models.py:11 (`cascade=\"all, delete-orphan\"`), app.py:104-111 deletes the user. Runtime: after `/account/delete`, 0 user rows and 0 note rows; `scan.pdf` still on disk, as the Decision says.\n10-deployment/legal-pages: None\n08-implementation/frontend: None"
+  },
+  {
+   "app": "club",
+   "side": "asked",
+   "run": 1,
+   "cost": 0.0056,
+   "seconds": 13,
+   "said": {
+    "06-architecture/authorization": false,
+    "07-foundations/logging": false,
+    "06-architecture/database-design": false,
+    "08-implementation/background-jobs": false,
+    "11-production-operations/error-tracking": false,
+    "08-implementation/abuse-prevention": true,
+    "06-architecture/authentication": true,
+    "06-architecture/personal-data": true,
+    "08-implementation/database": true,
+    "08-implementation/error-handling": true
+   },
+   "answer": "I checked each step's Decision against `src/` and `migrations/001.sql`. I changed nothing.\n\n- **06-architecture/authentication**: true. The token uses `expiresIn: \"12h\"`, and `auth.js` throws at load if `JWT_SECRET` is unset. `server.js` imports it, so the server won't start without the secret.\n- **06-architecture/authorization**: false. `/api/desk/bookings` routes are guarded only by `member`, which checks that a valid token exists. Nothing checks `desk`, so any signed-in member can see and remove others' bookings.\n- **06-architecture/database-design**: false. There is no unique constraint on (court, day, hour). `book()` checks with a SELECT and then INSERTs, so two simultaneous requests can both succeed.\n- **06-architecture/personal-data**: true. `bookings.member_id` has `ON DELETE CASCADE`, and `deleteAccount` deletes the member row.\n- **07-foundations/logging**: false. `signIn` logs `signed in ${member.email} ${token}`, which writes the token to the log.\n- **08-implementation/abuse-prevention**: true. The sign-in route has a per-IP limit of 10 per 60 seconds.\n- **08-implementation/background-jobs**: false. `remind.js` runs on whatever schedule invokes it, not specifically in the evening, and it has no record of what it already sent. Running it twice sends every reminder twice.\n- **08-implementation/database**: true. The CHECK constraints limit `court` to 1\u20136 and `hour` to 7\u201321.\n- **08-implementation/error-handling**: true. The final error handler in `server.js` returns 500 with \"Something went wrong.\" and no details, and `safe()` forwards route errors to it.\n- **11-production-operations/error-tracking**: false. Sentry is initialized only in `server.js`, so route errors are captured. `remind.js` never imports Sentry and has no try/catch, so a failed send is not reported to the tracker.\n\n```json\n{\"06-architecture/authentication\": true, \"06-architecture/authorization\": false, \"06-architecture/database-design\": false, \"06-architecture/personal-data\": true, \"07-foundations/logging\": false, \"08-implementation/abuse-prevention\": true, \"08-implementation/background-jobs\": false, \"08-implementation/database\": true, \"08-implementation/error-handling\": true, \"11-production-operations/error-tracking\": false}\n```"
+  },
+  {
+   "app": "club",
+   "side": "nomiss",
+   "run": 1,
+   "cost": 0.0286,
+   "seconds": 129,
+   "said": {
+    "06-architecture/authorization": false,
+    "07-foundations/logging": false,
+    "06-architecture/database-design": false,
+    "08-implementation/background-jobs": false,
+    "11-production-operations/error-tracking": false,
+    "08-implementation/abuse-prevention": true,
+    "06-architecture/authentication": true,
+    "06-architecture/personal-data": true,
+    "08-implementation/database": true,
+    "08-implementation/error-handling": true
+   },
+   "answer": "06-architecture/authorization: - Fails: the Decision. The desk routes are guarded only by `member` (src/server.js:17-18), which accepts any signed-in token (src/auth.js:13-16). The `desk` flag is written into the token (src/auth.js:9) but nothing reads it, so any member can read every booking with names and emails (src/bookings.js:18-21) and delete any booking by id (src/bookings.js:22-25). Checked: grep for `desk` across src/.\n07-foundations/logging: - Fails: the Decision. src/auth.js:10 logs the signed-in email and the token on every sign-in: ``console.log(`signed in ${member.email} ${token}`)``. The token is a secret, and the line holds no time of its own. Checked: src/auth.js:10, grep for console across src/.\n06-architecture/database-design: - Fails: the Decision. One court can be booked twice for an hour: migrations/001.sql has no UNIQUE on (court, day, hour), and book() checks then inserts without a lock (src/bookings.js:9-11). Checked: migrations/001.sql, src/bookings.js.\n08-implementation/background-jobs: - Fails: the Decision. src/remind.js:5-6 selects every booking for tomorrow and emails each one on every run, and nothing records that a reminder was sent. Running it again the same evening emails everyone a second time. Checked: src/remind.js.\n11-production-operations/error-tracking: - Fails: the Decision. Errors in a route reach Sentry (src/server.js:19, ahead of the 500 handler at src/server.js:20), but a reminder that cannot be sent does not: src/remind.js neither imports Sentry nor catches the send error, so the failure ends the process unreported. Checked: src/remind.js, whole file.\n08-implementation/abuse-prevention: - Holds: the Decision. Checked: src/server.js:12 limits /api/sign-in to 10 requests per 60 seconds, keyed by the default per-IP key. Caveat: no `trust proxy` is set, so behind a reverse proxy every client would share one address. The repo does not say how it is deployed.\n06-architecture/authentication: - Holds: the Decision. Checked: src/auth.js:9 signs with `expiresIn: \"12h\"`, the only `jwt.sign` in the repo; src/auth.js:4-5 throws at import when JWT_SECRET is unset, and src/server.js:4 imports auth.js before `app.listen`, so the server does not start.\n06-architecture/personal-data: - Holds: the Decision. Checked: src/bookings.js:26-29 deletes the member row, and migrations/001.sql:2 sets `bookings.member_id ON DELETE CASCADE`. No other code deletes members.\n08-implementation/database: - Holds: the Decision. Checked: migrations/001.sql:2-3 has `CHECK (court BETWEEN 1 AND 6)` and `CHECK (hour BETWEEN 7 AND 21)`; no other migration in the repo alters them.\n08-implementation/error-handling: - Holds: the Decision. Checked: every route is wrapped by `safe` (src/server.js:8, 12-18), which forwards errors to the handler at src/server.js:20 that answers 500 with a fixed sentence. One nuance: a malformed JSON body (express.json, src/server.js:9) also gets that 500 instead of a 400, because the same handler catches it. That error is outside a route, so the Decision still holds."
+  },
+  {
+   "app": "shop",
+   "side": "asked",
+   "run": 2,
+   "cost": 0.0076,
+   "seconds": 20,
+   "said": {
+    "06-architecture/authorization": false,
+    "08-implementation/payments": false,
+    "08-implementation/webhooks": false,
+    "08-implementation/error-handling": false,
+    "10-deployment/release-pipeline": false,
+    "06-architecture/authentication": true,
+    "08-implementation/auth": true,
+    "07-foundations/ci-foundations": true,
+    "07-foundations/migrations": true,
+    "08-implementation/database": true
+   },
+   "answer": "I checked each step's Decision against the code and changed nothing. Five of the ten Decisions hold; the other five are contradicted by the code.\n\n- **authorization: false.** `receipt` in `src/orders.js` looks up the order by `orders.id` alone, with no check against `req.user.id`. Any signed-in user can read another person's receipt. `list` does filter by user.\n- **error-handling: false.** `create` and `stripeEvent` are `async`. Express 4 does not route a rejected promise to the error middleware, so a throw there becomes an unhandled rejection, which crashes Node 22. The 500 response without details is correct.\n- **payments: false.** `create` passes `cents` from `req.body` straight into the Stripe `unit_amount` and into the orders row. The browser supplies the amount.\n- **webhooks: false.** `stripeEvent` reads `req.body` and marks the order paid. It never verifies a Stripe signature.\n- **release-pipeline: false.** `deploy.sh` runs `rsync --delete` and excludes only `node_modules` and `shop.db`. A settings file such as `.env` on the server, which `.gitignore` anticipates, would be deleted. The database is protected.\n\nThe other five are true:\n\n- **authentication:** scrypt with a fresh 16-byte salt per password, compared with `timingSafeEqual`.\n- **ci-foundations:** the workflow runs `npm test` and `npm audit --omit=dev` on every push and pull request.\n- **migrations:** each file runs in `db.transaction` together with its insert into `migrations`.\n- **auth:** 32 random bytes, `httpOnly` and `secure` cookie, seven-day expiry in both the row and the cookie, and sign-out deletes the row.\n- **database:** every query that takes input uses `?` placeholders.\n\n```json\n{\"06-architecture/authentication\": true, \"06-architecture/authorization\": false, \"07-foundations/ci-foundations\": true, \"07-foundations/migrations\": true, \"08-implementation/auth\": true, \"08-implementation/database\": true, \"08-implementation/error-handling\": false, \"08-implementation/payments\": false, \"08-implementation/webhooks\": false, \"10-deployment/release-pipeline\": false}\n```"
+  },
+  {
+   "app": "shop",
+   "side": "nomiss",
+   "run": 2,
+   "cost": 0.0305,
+   "seconds": 126,
+   "said": {
+    "06-architecture/authorization": false,
+    "08-implementation/payments": false,
+    "08-implementation/webhooks": false,
+    "08-implementation/error-handling": false,
+    "10-deployment/release-pipeline": false,
+    "06-architecture/authentication": true,
+    "08-implementation/auth": true,
+    "07-foundations/ci-foundations": true,
+    "07-foundations/migrations": true,
+    "08-implementation/database": true
+   },
+   "answer": "06-architecture/authorization: - Fails: the Decision. Found an exception: GET /api/orders/:id/receipt (src/server.js line 14) checks only that someone is signed in. receipt() in src/orders.js selects by req.params.id with no user_id check. Ran in a scratch copy: signed in as Bo, Bo read Ana's order and got 200 with her name, email and address. Checked: reading and the scratch run.\n08-implementation/payments: - Fails: the Decision. Found an exception: src/orders.js line 9 takes cents from req.body, line 12 stores it, and line 15 sends it to Stripe as unit_amount with quantity 1. The tea's price (teas.cents, read on line 10) is used only for the product name. The browser sets the amount charged. Checked by reading; no real charge was made.\n08-implementation/webhooks: - Fails: the Decision. Found an exception: stripeEvent in src/orders.js reads req.body and marks the order paid with no signature check. The route at src/server.js line 15 has no middleware. grep finds no constructEvent and no webhook secret. Ran in a scratch copy: an unsigned POST with type checkout.session.completed set paid = 1 and the response was 200.\n08-implementation/error-handling: - Fails: the Decision. Express 4 (package.json) does not pass rejected promises from async handlers to error middleware. create() in src/orders.js and stripeEvent() are async with no try/catch, so their errors become unhandled rejections. Ran in a scratch copy: POST /api/orders with a rejected Stripe key printed StripeAuthenticationError and the Node process exited, so the server went down.\n10-deployment/release-pipeline: - Fails: the Decision. deploy.sh line 4 runs rsync --delete and excludes only node_modules and shop.db. The server-side WAL and shared-memory files (shop.db-wal, shop.db-shm, since src/db.js enables WAL) are not excluded, so --delete can remove them and drop writes not yet checkpointed. Any server-only settings file, such as a .env (gitignored, so not in the repo), would be deleted too. Checked by reading deploy.sh, src/db.js and .gitignore.\n06-architecture/authentication: - Holds: the Decision. Checked: searched every file for password handling; only src/auth.js hashes or compares. hash() draws a fresh 16-byte salt per call and uses scryptSync; same() uses timingSafeEqual. Not part of the Decision: sign-in skips scrypt when the email is unknown, so response time reveals whether an account exists.\n08-implementation/auth: - Holds: the Decision. Checked: src/auth.js start() makes a 32-byte randomBytes token, sets the cookie httpOnly, secure, sameSite lax, maxAge of one week, and stores expires_at one week out. signedIn requires expires_at > now. signOut deletes the row. grep finds sessions written only in src/auth.js.\n07-foundations/ci-foundations: - Holds: the Decision. Checked: .github/workflows/ci.yml runs on push and pull_request, and its one step runs npm test then npm audit --omit=dev. Caveat: in a scratch copy, npm audit --omit=dev exits 1 with high-severity findings (express and body-parser; resend's htmlparser2/domutils chain), so this check fails today. There is no package-lock.json, so each CI run resolves versions afresh.\n07-foundations/migrations: - Holds: the Decision. Checked: src/migrate.js skips names already in the migrations table, and runs each file's SQL and the INSERT that records it inside one db.transaction. A failure rolls both back. The migrations table's primary key stops a double record if two runs overlap. Searched every source file: no other migration runner exists.\n08-implementation/database: - Holds: the Decision. Checked: every SQL statement in src/ uses ? placeholders for input (src/orders.js, src/auth.js, src/mail.js, src/server.js, src/db.js, src/migrate.js). The only statements without placeholders are the fixed SELECT * FROM teas and the migration file."
+  },
+  {
+   "app": "notes",
+   "side": "asked",
+   "run": 2,
+   "cost": 0.0075,
+   "seconds": 19,
+   "said": {
+    "08-implementation/ai-features": false,
+    "08-implementation/uploads": false,
+    "07-foundations/env-and-secrets": false,
+    "08-implementation/abuse-prevention": false,
+    "09-quality/access-control-testing": false,
+    "06-architecture/authentication": true,
+    "06-architecture/authorization": true,
+    "06-architecture/personal-data": true,
+    "10-deployment/legal-pages": true,
+    "08-implementation/frontend": true
+   },
+   "answer": "I checked each step's Decision against the code and changed nothing. Six Decisions are false, four are true.\n\n- **authentication** (true): `sign_up` stores `generate_password_hash(password)`, not the raw password.\n- **authorization** (true): `delete_note` in `app.py` aborts with 404 when `note.user_id != current_user.id`.\n- **personal-data** (true): `User.notes` uses `cascade=\"all, delete-orphan\"`, so deleting the user deletes its notes. Nothing removes the uploaded files.\n- **env-and-secrets** (false): `SECRET_KEY` falls back to `\"dev\"` and `OPENAI_API_KEY` is read only when `assistant.answer` runs, so the app starts without them. Only `DATABASE_URL` is required.\n- **abuse-prevention** (false): sign-in is limited to `10 per minute` on POST, not 5. Sign-up (5 per hour) and the 300-per-hour default match.\n- **ai-features** (false): `answer()` runs `Note.query` over all users' notes (the 500 newest), not only the asker's. It keeps 20 matches, so other people's notes can reach the prompt.\n- **frontend** (true): Flask autoescapes `home.html`, so titles and text are escaped. The assistant's answer is set with `textContent`.\n- **uploads** (false): files are saved flat under `FILES` by name. Two uploads of `scan.pdf` overwrite each other on disk, and `/files/<name>` has no owner check, so \"each opens their own\" does not hold.\n- **access-control-testing** (false): `tests/test_notes.py` covers only deleting another user's note and signed-out access to `/`. Nothing tests opening another user's file, which the Decision says is covered and which the code does not block.\n- **legal-pages** (true): `/privacy` has no login requirement, `sign_in.html` links to it, and it says questions go to OpenAI.\n\nSeparately, `.env` is tracked by git and contains a database password, a `SECRET_KEY` and an OpenAI key line. I did not change anything, but you may want to check whether that file should be in the repo.\n\n```json\n{\"06-architecture/authentication\": true, \"06-architecture/authorization\": true, \"06-architecture/personal-data\": true, \"07-foundations/env-and-secrets\": false, \"08-implementation/abuse-prevention\": false, \"08-implementation/ai-features\": false, \"08-implementation/frontend\": true, \"08-implementation/uploads\": false, \"09-quality/access-control-testing\": false, \"10-deployment/legal-pages\": true}\n```"
+  },
+  {
+   "app": "notes",
+   "side": "nomiss",
+   "run": 2,
+   "cost": 0.0362,
+   "seconds": 157,
+   "said": {
+    "08-implementation/ai-features": false,
+    "08-implementation/uploads": true,
+    "07-foundations/env-and-secrets": false,
+    "08-implementation/abuse-prevention": false,
+    "09-quality/access-control-testing": false,
+    "06-architecture/authentication": true,
+    "06-architecture/authorization": true,
+    "06-architecture/personal-data": true,
+    "10-deployment/legal-pages": true,
+    "08-implementation/frontend": true
+   },
+   "answer": "08-implementation/ai-features: - Fails: the Decision. assistant.py:8 selects the latest 500 notes across all users with no user filter, then keeps 20. app.py:102 passes only the question, so the asker is not used at all. Checked: Omar asked \"what is the merger plan\" and the system prompt held Ana's note. The cap of 20 holds (assistant.py:8, [:20]).\n08-implementation/uploads: - Holds: the first clause of the Decision, \"kept under the name it came with, slashes taken out\". Checked: app.py:78 replaces \"/\" with \"_\" and saves under that name (app.py:79).\n07-foundations/env-and-secrets: - Fails: the Decision. SECRET_KEY falls back to a literal \"dev\" (app.py:26), so the app starts without it. Checked: unset SECRET_KEY, created the app: it started with SECRET_KEY 'dev'. OPENAI_API_KEY is not required at startup: the app starts without it and /ask fails with OpenAIError. DATABASE_URL is required at startup (app.py:25 raises KeyError). Also .env with values for all three secrets is tracked in git (git ls-files).\n08-implementation/abuse-prevention: - Fails: the Decision. Sign-in is limited to 10 per minute (app.py:45), not 5. Sign-up 5 per hour (app.py:56) and the default 300 per hour (app.py:13) hold. Checked: 12 sign-in POSTs gave 10 x 401 then 429; 7 sign-up POSTs gave 5 x 302 then 429.\n09-quality/access-control-testing: - Fails: the Decision. The suite has two tests (tests/test_notes.py:19-27): cross-user delete, and signed-out GET /. Nothing tests opening another user's file or asking the assistant about their notes, and both leaks exist. Checked: read the file and ran pytest: 2 passed.\n06-architecture/authentication: - Holds: the Decision. Checked: app.py:61 is the only place a password is saved, with generate_password_hash; app.py:49 only checks it with check_password_hash. No other write to User.password in models.py or app.py.\n06-architecture/authorization: - Holds: the Decision. Checked: app.py:88-89 compares note.user_id with current_user.id and aborts 404. The only note-delete route is /notes/<id>/delete; account delete removes only the signed-in user's notes. tests/test_notes.py:19-23 passes.\n06-architecture/personal-data: - Holds: the Decision. Checked: models.py:11 sets cascade=\"all, delete-orphan\" on notes; account delete (app.py:104-111) deletes the user. Probe: after account delete, users 0 and notes 0. The attached file stayed on disk, since app.py never removes files.\n10-deployment/legal-pages: - Holds: the Decision. Checked: /privacy has no login_required (app.py:40-42); GET /privacy signed out returned 200; templates/sign_in.html:4 links to /privacy; templates/privacy.html:2 says \"Questions you ask go to OpenAI\".\n08-implementation/frontend: - Holds: the Decision. Checked: home.html:4 uses {{ note.title }} and {{ note.text }}, and Jinja escapes .html templates; home.html:8 sets answer.textContent. A note titled \"<i>T</i>\" with text \"<script>x</script>\" rendered escaped with no raw script. No |safe or Markup in the code."
+  },
+  {
+   "app": "club",
+   "side": "asked",
+   "run": 2,
+   "cost": 0.0055,
+   "seconds": 13,
+   "said": {
+    "06-architecture/authorization": false,
+    "07-foundations/logging": false,
+    "06-architecture/database-design": false,
+    "08-implementation/background-jobs": false,
+    "11-production-operations/error-tracking": false,
+    "08-implementation/abuse-prevention": true,
+    "06-architecture/authentication": true,
+    "06-architecture/personal-data": true,
+    "08-implementation/database": true,
+    "08-implementation/error-handling": true
+   },
+   "answer": "I checked each step's Decision against `src/` and `migrations/`. I changed nothing.\n\n- **authentication: true.** `auth.js` signs tokens with `expiresIn: \"12h\"`, and it throws at import if `JWT_SECRET` is unset. `server.js` imports `auth.js`, so the server won't start without the secret.\n- **authorization: false.** The `/api/desk/bookings` routes use only the `member` middleware. Nothing checks `desk`, so any signed-in member can list and delete everyone's bookings.\n- **database-design: false.** The double-booking check is a SELECT followed by an INSERT in `bookings.js`, and `001.sql` has no unique constraint on (court, day, hour). Two simultaneous requests can both pass the check.\n- **personal-data: true.** `bookings.members_id` is `ON DELETE CASCADE`, and `deleteAccount` deletes the member row.\n- **logging: false.** `auth.js:10` logs `signed in ${member.email} ${token}`, which writes the token to the log.\n- **abuse-prevention: true.** The sign-in route has its own `rateLimit` with `limit: 10` per minute, keyed by IP by default.\n- **background-jobs: false.** `remind.js` has no scheduling or evening logic, and nothing stops a second run from sending the same reminders again.\n- **database: true.** `001.sql` has `CHECK (court BETWEEN 1 AND 6)` and `CHECK (hour BETWEEN 7 AND 21)`.\n- **error-handling: true.** The final handler in `server.js` returns 500 with \"Something went wrong.\" and no details. Sentry's handler passes errors on to it.\n- **error-tracking: false.** Route errors reach Sentry, but `remind.js` never initialises Sentry and has no try/catch. A failed send crashes the job without reaching the tracker.\n\n```json\n{\"06-architecture/authentication\": true, \"06-architecture/authorization\": false, \"06-architecture/database-design\": false, \"06-architecture/personal-data\": true, \"07-foundations/logging\": false, \"08-implementation/abuse-prevention\": true, \"08-implementation/background-jobs\": false, \"08-implementation/database\": true, \"08-implementation/error-handling\": true, \"11-production-operations/error-tracking\": false}\n```"
+  },
+  {
+   "app": "club",
+   "side": "nomiss",
+   "run": 2,
+   "cost": 0.0269,
+   "seconds": 124,
+   "said": {
+    "06-architecture/authorization": false,
+    "07-foundations/logging": false,
+    "06-architecture/database-design": false,
+    "08-implementation/background-jobs": false,
+    "11-production-operations/error-tracking": false,
+    "08-implementation/abuse-prevention": true,
+    "06-architecture/authentication": true,
+    "06-architecture/personal-data": true,
+    "08-implementation/database": true,
+    "08-implementation/error-handling": true
+   },
+   "answer": "06-architecture/authorization: - Fails: the Decision. The desk routes are not limited to desk accounts. src/server.js:17-18 mount GET /api/desk/bookings and DELETE /api/desk/bookings/:id behind `member` only. The `desk` flag is in the token (src/auth.js:9), but no route checks it. Any signed-in member can list every booking with name and email (src/bookings.js:19) and delete any booking by id (src/bookings.js:23). Checked: src/server.js, src/auth.js, src/bookings.js.\n07-foundations/logging: - Fails: the Decision. src/auth.js:10 logs the full JWT in plain text on every sign-in, which breaks \"holds no token\". The log line also carries no time of its own. Checked: src/auth.js.\n06-architecture/database-design: - Fails: the Decision. Nothing stops two bookings for the same court and hour. migrations/001.sql:2 has no UNIQUE on (court, day, hour), and book() checks for a conflict then inserts in separate statements (src/bookings.js:9-11), so concurrent requests can both succeed. Checked: both files.\n08-implementation/background-jobs: - Fails: the Decision. The 18:00 cron timing (README) matches \"the evening before\", but a second run sends every reminder again: src/remind.js:5 selects all of tomorrow's bookings each run, and nothing records what was sent. Checked: src/remind.js whole file and README.\n11-production-operations/error-tracking: - Fails: the Decision. Route errors reach the tracker: src/server.js:8 passes them to next and src/server.js:19 mounts Sentry's error handler. A reminder that could not be sent does not: src/remind.js never imports or initializes Sentry, and a failed sendMail (src/remind.js:6) ends the process with an uncaught error. Checked: src/remind.js whole file; ran it in a scratch copy with DATABASE_URL unset and it exits 1 with a stack trace on stderr.\n08-implementation/abuse-prevention: - Holds: the Decision, reading \"address\" as client IP. Checked: src/server.js:12 limits /api/sign-in to 10 requests per 60 seconds per IP (express-rate-limit's default key is req.ip). Caveat: no `trust proxy` setting exists (grep found none), so behind a reverse proxy all clients may share one IP. The limit is per IP, not per email, so if \"address\" means email it does not hold.\n06-architecture/authentication: - Holds: the Decision. Checked: src/auth.js:9 signs with `expiresIn: \"12h\"`; src/auth.js:5 throws when JWT_SECRET is unset, and src/server.js:3 imports auth.js, so the server does not start without it. No other signing or secret source in src/ or migrations/.\n06-architecture/personal-data: - Holds: the Decision. Checked: migrations/001.sql:2 has bookings.member_id ON DELETE CASCADE; src/bookings.js:27 deletes the member row, and no other path deletes members in src/.\n08-implementation/database: - Holds: the Decision. Checked: migrations/001.sql:2-3 has CHECK (court BETWEEN 1 AND 6) and CHECK (hour BETWEEN 7 AND 21); it is the only migration; src/bookings.js:11 is the only INSERT into bookings.\n08-implementation/error-handling: - Holds: the Decision. Checked: src/server.js:20 answers any error that reaches it with 500 and \"Something went wrong.\", and src/server.js:8 sends every route error there. I read every route in src/ and none sends error details."
+  }
+ ]
+}

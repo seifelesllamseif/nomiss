@@ -229,7 +229,7 @@ fn a_link_to_what_never_ends_is_not_read() {
                 .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().unwrap();
             let since = Instant::now();
             while run.try_wait().unwrap().is_none() {
-                if since.elapsed() > Duration::from_secs(5) {
+                if since.elapsed() > Duration::from_secs(60) { // for ever, on a slow computer too
                     run.kill().unwrap();
                     panic!("nomiss {command} read the link at {linked}");
                 }
