@@ -40,3 +40,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - Undo and the filter menu use the parts already here: no library added.
 - The history is a file of JSON lines, like the agents' reports: no library added.
 - The page's checks were made steadier on slow machines with the tools already here.
+- Still holds: a lost map is found with git, which nomiss runs already; nothing new is built in.

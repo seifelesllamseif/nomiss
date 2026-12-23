@@ -30,7 +30,7 @@ pub struct Steps<'a> {
 
 impl<'a> Steps<'a> {
     pub fn new(blueprint: &'a Blueprint, project: Option<&'a Project>, report: Option<&Report>, history: History, linked: Vec<(String, Project)>) -> Self {
-        let missed = report.iter().flat_map(|r| r.missed.iter().chain(&r.behind)).cloned().collect();
+        let missed = report.iter().flat_map(|r| r.missed.iter().chain(&r.behind).cloned().chain(r.lost.iter().map(|entry| step_of(entry).to_string()))).collect();
         let stale = report.iter().flat_map(|r| &r.stale).map(|line| {
             let id = step_of(line);
             (id.to_string(), line[id.len()..].trim().to_string())

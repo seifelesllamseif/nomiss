@@ -22,6 +22,10 @@ impl Report {
             let step = file.trim_start_matches("map/").trim_end_matches(".md").trim_end_matches("/_phase").to_string();
             return Some(Next { step, action: format!("fix {entry}") });
         }
+        if let Some(entry) = first(&self.lost) {
+            let (step, command) = about(&entry);
+            return Some(Next { action: format!("bring map/{step}.md back from git: {command}"), step });
+        }
         if let Some(entry) = self.gaps.iter().find(|gap| gap.starts_with("MAP: ")) {
             let what = &entry[5..];
             // The clone is what lacks something here, not the file.

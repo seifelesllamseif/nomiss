@@ -1,5 +1,6 @@
 mod changed;
 mod evidence;
+pub mod lost;
 mod next;
 mod report;
 mod review;
@@ -41,6 +42,7 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     check_phase_files(blueprint, project, &mut report);
     check_unopened(&scope, &mut report);
     check_step_files(&scope, &mut report);
+    check_lost(&scope, &mut report);
     let done = followed(project);
     // A watch path that is not there (a typo, a glob) would follow nothing, silently.
     for (id, paths, _) in done.iter().filter(|(_, _, watched)| *watched) {
@@ -87,9 +89,9 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
         report.behind.clear();
         report.not_started.clear();
     }
-    let Report { key, missed, behind, stale, changed, unreviewed, review_later, gaps, not_started, open, .. } = &mut report;
+    let Report { key, lost, missed, behind, stale, changed, unreviewed, review_later, gaps, not_started, open, .. } = &mut report;
     open.sort_by_key(|(id, _)| rank(blueprint, key, id));
-    for list in [missed, behind, stale, changed, unreviewed, review_later, gaps] {
+    for list in [lost, missed, behind, stale, changed, unreviewed, review_later, gaps] {
         list.sort_by_key(|entry| rank(blueprint, key, entry));
     }
     not_started.sort_by(|a, b| (phase_of(a), rank(blueprint, key, a)).cmp(&(phase_of(b), rank(blueprint, key, b))));
@@ -235,11 +237,22 @@ fn followed(project: &Project) -> Vec<(String, Vec<String>, bool)> {
         .collect()
 }
 
+/// The files a commit takes in, relative to the project.
+pub fn in_commit(dir: &Path) -> Vec<String> {
+    git::output(dir, &["diff", "--cached", "--name-only", "--no-renames", "--relative"]).unwrap_or_default().lines().map(str::to_string).collect()
+}
+
+/// For the commit hook: what this commit deletes or empties in the map, each with the command that keeps it.
+pub fn staged_lost(blueprint: &Blueprint, project: &Project, files: &[String]) -> Vec<String> {
+    if !files.iter().any(|file| file.starts_with("map/")) {
+        return vec![];
+    }
+    lost::steps(&Scope::new(blueprint, project, &mut Report::default())).into_iter().filter(|entry| files.contains(&format!("map/{}.md", step_of(entry)))).collect()
+}
+
 /// For the commit hook: done steps whose files this commit changes while their step file is not in it, as
 /// "id: file, file".
-pub fn staged(project: &Project) -> Vec<String> {
-    let files: Vec<String> = git::output(&project.dir, &["diff", "--cached", "--name-only", "--relative"])
-        .unwrap_or_default().lines().map(str::to_string).collect();
+pub fn staged(project: &Project, files: &[String]) -> Vec<String> {
     followed(project).into_iter().filter(|(id, _, _)| !files.contains(&format!("map/{id}.md"))).filter_map(|(id, paths, _)| {
         let hit: Vec<&str> = files.iter().filter(|f| !f.starts_with("map/") && paths.iter().any(|p| changed::under(f, changed::normal(p)))).map(String::as_str).collect();
         (!hit.is_empty()).then(|| format!("{id}: {}", hit.join(", ")))
@@ -407,6 +420,29 @@ fn check_unopened(scope: &Scope, report: &mut Report) {
                 if scope.passed(id) { report.behind.push(id.clone()) } else { report.not_started.push(id.clone()) }
             }
             Some(_) => {}
+        }
+    }
+}
+
+/// What was deleted or emptied is brought back from git, not decided again. A file that does not read gets its last version that did.
+fn check_lost(scope: &Scope, report: &mut Report) {
+    report.lost = lost::steps(scope);
+    let lost = report.lost.clone();
+    let is_lost = |id: &str| lost.iter().any(|entry| step_of(entry) == id);
+    for list in [&mut report.missed, &mut report.behind, &mut report.not_started] {
+        list.retain(|id| !is_lost(id));
+    }
+    if is_lost("MAP") {
+        report.gaps.retain(|gap| step_of(gap) != "MAP");
+    }
+    for entry in &mut report.invalid {
+        let path = entry.split(": ").next().unwrap_or_default().to_string();
+        let unread = match path.trim_start_matches("map/").trim_end_matches(".md") {
+            "MAP" => scope.project.head.as_ref(),
+            id => scope.project.steps.get(id),
+        }.is_some_and(|file| file.problem.is_some());
+        if unread && let Some(show) = lost::readable(&scope.project.dir, &path) {
+            *entry += &format!("; the last version in git that reads: {show}");
         }
     }
 }

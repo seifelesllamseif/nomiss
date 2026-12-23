@@ -41,6 +41,7 @@ Commands:
 Options:
   --json         JSON output, for agents and scripts (check, self check, name)
   --agents       For init: also add the stop hook for the agent hosts in use, or for those named: --agents=claude,codex
+  --new          For init: an empty map, though git still has the old one
   --staged       For check: only the done steps a commit changes the files of (the commit hook)
   --release      For check: also fail until every key step up to deployment is settled
   --port <n>     Port for serve [default: 6420, or NOMISS_PORT]
@@ -71,20 +72,20 @@ pub fn run(args: Vec<String>) -> i32 {
         return 0;
     }
     if let Some(option) = &args.unknown_option {
-        return unknown("option", option, &["--json", "--staged", "--release", "--agents", "--port", "--as", "--done", "--help", "--version"]);
+        return unknown("option", option, &["--json", "--staged", "--release", "--agents", "--new", "--port", "--as", "--done", "--help", "--version"]);
     }
     let needs_map = matches!(args.command.as_deref(), Some("check" | "serve" | "working" | "review"));
     if needs_map && !args.staged && !Project::has_map(&args.dir) {
-        let problem = format!("No map/MAP.md in {}", args.dir.display());
+        let (problem, fix) = crate::check::lost::no_map(&args.dir);
         if args.json {
-            println!("{}", serde_json::json!({ "error": problem, "fix": "nomiss init", "recovery": "agent" }));
+            println!("{}", serde_json::json!({ "error": problem, "fix": fix, "recovery": "agent" }));
         } else {
-            eprintln!("{problem}. Run: nomiss init");
+            eprintln!("{problem}");
         }
         return 2;
     }
     let code = match args.command.as_deref() {
-        Some("init") => init::run(&args.dir, args.agents.as_deref()),
+        Some("init") => init::run(&args.dir, args.agents.as_deref(), args.new),
         Some("hook") => match args.names.as_slice() {
             [event, host] if event == "stop" && hook::HOSTS.contains(&host.as_str()) => hook::stop(host),
             _ => {

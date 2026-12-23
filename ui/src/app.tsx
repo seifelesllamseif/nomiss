@@ -1,6 +1,6 @@
 import type { Tab } from "@/dialogs"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleAlert, CircleHelp, Copy, Download, Eye, EyeOff, FileCode, FileDown, FileText, Frame, Hand, History, ImageDown, LayoutDashboard, LayoutGrid, Link, ListChecks, ListFilter, Maximize, Minimize2, Monitor, MousePointer2, PanelLeft, Play, Plus, Power, Redo2, RefreshCw, Route, Search, Settings, SlidersHorizontal, Star, SunMoon, Target, Undo2 } from "lucide-react"
+import { Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, CircleAlert, CircleHelp, Copy, Download, Eye, EyeOff, FileCode, FileDown, FileText, FolderX, Frame, Hand, History, ImageDown, LayoutDashboard, LayoutGrid, Link, ListChecks, ListFilter, Maximize, Minimize2, Monitor, MousePointer2, PanelLeft, Play, Plus, Power, Redo2, RefreshCw, Route, Search, Settings, SlidersHorizontal, Star, SunMoon, Target, Undo2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Palette, type PaletteAction } from "@/palette"
@@ -97,6 +97,12 @@ export function App() {
   /** The steps that fit, while the person finds out which do. */
   const [fits, setFits] = useState<Set<string> | null>(null)
   const [stopped, setStopped] = useState(false)
+  const [gone, setGone] = useState("")
+  useEffect(() => {
+    const tell = (e: Event) => setGone((e as CustomEvent<string>).detail)
+    addEventListener("nomiss-gone", tell)
+    return () => removeEventListener("nomiss-gone", tell)
+  }, [])
   const [asking, setAsking] = useState(false)
   const stop = () => void stopServer().then(() => setStopped(true))
   useEffect(() => {
@@ -284,12 +290,14 @@ export function App() {
       <ExportDialog open={exporting} onClose={() => setExporting(false)} initial={scope} />
       <SettingsPanel open={settings} onClose={() => setSettings(false)} />
       {prefs.minimap && <Minimap />}
-      {stopped && (
+      {(stopped || gone) && (
         <div role="status" className="animate-in fade-in-0 fixed inset-0 z-60 grid place-items-center bg-background/90 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-2 text-center">
-            <Power className="size-5 text-muted-foreground" />
-            <p className="text-base font-medium">The server is stopped</p>
-            <p className="text-muted-foreground">Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> again, and this page goes on where it was.</p>
+            {stopped ? <Power className="size-5 text-muted-foreground" /> : <FolderX className="size-5 text-muted-foreground" />}
+            <p className="text-base font-medium">{stopped ? "The server is stopped" : "The map is gone"}</p>
+            {stopped
+              ? <p className="text-muted-foreground">Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> again, and this page goes on where it was.</p>
+              : <p className="max-w-xl px-4 break-words text-muted-foreground select-text">{gone}</p>}
           </div>
         </div>
       )}

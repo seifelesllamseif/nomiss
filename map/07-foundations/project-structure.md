@@ -35,3 +35,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - The highlight of a row of choices is ui/src/pill.tsx, for the toolbar and the settings.
 - Words that take the place of others are `swaps` in ui/src/motion.ts, the frame of the step, phase and project dialogs `Side` in ui/src/dialogs.tsx; the look of the document in ui/src/index.css now serves print and the export window; two icons that swap are ui/src/swap.tsx. What the page can take back is src/server/undo.rs, what was done src/log.rs and ui/src/past.tsx.
 - The README names 200 steps instead of 195; the layout did not change.
+- Still holds: src/check/lost.rs and tests/lost.rs sit in the areas they belong to.

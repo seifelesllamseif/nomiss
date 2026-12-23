@@ -1,7 +1,7 @@
 // Opens the page in Chrome the way `nomiss serve` shows it: no accessibility failures, usable from the keyboard, and
 // nothing someone is writing gets lost. `cargo build` first, then `npm run check` here.
 import assert from "node:assert/strict"
-import { spawn, spawnSync } from "node:child_process"
+import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
 import { existsSync, appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -237,6 +237,20 @@ async function stopped() {
   assert.equal(await page.getByLabel("Name").inputValue(), "Data migration")
 }
 
+/** Someone deletes the map while its page is open: the page says how to bring it back, keeps what is on it, and goes on. */
+async function gone() {
+  const { page, dir } = await open("gone"), git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args])
+  git("init", "-q"); git("add", "."); git("commit", "-qm", "map")
+  await button(page, "Add phase").click()
+  await page.getByLabel("Name").fill("Data migration")
+  rmSync(join(dir, "map"), { recursive: true })
+  const says = page.getByText(/checkout -- map$/)
+  await says.waitFor()
+  git("checkout", "--", "map")
+  await says.waitFor({ state: "detached", timeout: 15000 })
+  assert.equal(await page.getByLabel("Name").inputValue(), "Data migration")
+}
+
 /** The button to the project's phase is only an icon there, and says where it goes from anywhere else. */
 async function going() {
   const { page } = await open("going"), go = button(page, /^Go to phase/), there = page.locator("[aria-current=location]"), words = go.getByText(/^Go to phase/)
@@ -272,6 +286,7 @@ async function moving() {
 /** The map is moved from anywhere and a phase by its title, with either tool; the sidebar's button stays where it is. */
 async function dragging() {
   const { page } = await open("dragging"), card = page.locator("[id^='n:']").first(), title = page.locator("[data-title]").first()
+  await still(page) // it opens gliding to the project's phase
   const box = (what) => what.boundingBox(), round = ({ x, y }) => [Math.round(x), Math.round(y)]
   const drag = async (what) => {
     const { x, y } = await box(what)
@@ -588,7 +603,7 @@ async function fitting() {
   await page.getByText("as it is now").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))

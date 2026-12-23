@@ -35,3 +35,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - The overview lists everything done on the map; the workflow is the same.
 - The README and the usage guide name 200 steps instead of 195; the workflows did not change.
 - The stop hook asks once more about a decision a change may have made wrong; the workflows are the same.
+- Still holds: setup is the same. Only where git has a map that was deleted does `init` stop and name the command that brings it back (src/check/lost.rs).

@@ -7,6 +7,8 @@ pub struct Report {
     /// Only before a release: what it goes out without (key steps n/a, deferred or not needed yet, skipped phases, reviews
     /// off), for whoever approves it. It never fails.
     pub set_aside: Vec<String>,
+    /// Steps, or MAP, that git has with something written and the map no longer does, each with the command that brings it back.
+    pub lost: Vec<String>,
     pub missed: Vec<String>,
     pub behind: Vec<String>,
     pub stale: Vec<String>,
@@ -30,7 +32,7 @@ pub struct Report {
 
 impl Report {
     pub fn failing(&self) -> bool {
-        [&self.missed, &self.behind, &self.stale, &self.changed, &self.unreviewed, &self.gaps, &self.invalid, &self.unknown, &self.unfinished].iter().any(|list| !list.is_empty())
+        [&self.lost, &self.missed, &self.behind, &self.stale, &self.changed, &self.unreviewed, &self.gaps, &self.invalid, &self.unknown, &self.unfinished].iter().any(|list| !list.is_empty())
     }
 
     pub fn is_clean(&self) -> bool {

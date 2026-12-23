@@ -12,9 +12,14 @@ const POINTER: &str = "This project keeps a nomiss map in map/ at the repository
 
 const REMINDER: &str = "nomiss check --staged";
 
-pub fn run(dir: &Path, agents: Option<&[String]>) -> i32 {
+pub fn run(dir: &Path, agents: Option<&[String]>, anew: bool) -> i32 {
     if let Some(unknown) = agents.unwrap_or_default().iter().find(|host| !super::hook::HOSTS.contains(&host.as_str())) {
         eprintln!("error: no agent '{unknown}' here. Known: {}", super::hook::HOSTS.join(", "));
+        return 2;
+    }
+    // An empty map over one that was deleted or moved would hide that it can come back.
+    if !anew && let Some(lost) = crate::check::lost::map(dir) {
+        eprintln!("This project had a map: {}. To have it again: {}\nFor an empty one instead: nomiss init --new", lost.why, lost.fix);
         return 2;
     }
     let new = match write_head(dir) {

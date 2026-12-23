@@ -154,7 +154,9 @@ function take(next: Data) {
 let asked = 0, shown = 0, last = ""
 /** Takes in the map as it is now. What someone is writing stays: nothing on the page is thrown away. */
 export async function load() {
-  const mine = ++asked, r = await fetch("/data").catch(() => null), text = r?.ok ? await r.text() : ""
+  const mine = ++asked, r = await fetch("/data").catch(() => null), answer = await r?.text() ?? "", text = r?.ok ? answer : ""
+  // Someone deleted or moved the map: what is on the page stays, under what brings the map back.
+  if (r) dispatchEvent(new CustomEvent("nomiss-gone", { detail: r.status === 404 ? answer : "" }))
   if (!text || mine < shown) return
   shown = mine // the same map too: an older answer still on its way must not win over it
   if (text === last) return

@@ -17,6 +17,8 @@ pub struct Args {
     pub release: bool,
     /// For init: also add the stop hook, for the agent hosts named (`--agents=claude,codex`) or, with none named, those in use.
     pub agents: Option<Vec<String>>,
+    /// For init: an empty map, though git still has the one that was here.
+    pub new: bool,
     pub help: bool,
     pub version: bool,
     /// For working and review: the steps or phases named, or the task in words. For working: the agent's name and whether it is done.
@@ -38,6 +40,7 @@ impl Args {
         let named = raw.iter().position(|a| a.starts_with("--agents=")).map(|at| raw.remove(at));
         let named = named.map(|a| a["--agents=".len()..].split(',').map(|host| host.trim().to_lowercase()).filter(|host| !host.is_empty()).collect());
         let agents = if take_switch(&mut raw, "--agents") { named.or(Some(vec![])) } else { named };
+        let new = take_switch(&mut raw, "--new");
         let help = take_switch(&mut raw, "--help");
         let help = take_switch(&mut raw, "-h") || help;
         let version = take_switch(&mut raw, "--version");
@@ -65,7 +68,7 @@ impl Args {
         };
         let names = if matches!(command.as_deref(), Some("name" | "hook" | "skill")) { raw.drain(1..).collect() } else { vec![] };
         let dir = project_dir(raw.get(1).map(String::as_str), command.as_deref() == Some("init"));
-        Args { command, dir, port, json, staged, release, agents, help, version, steps, agent, done, names, unknown_option }
+        Args { command, dir, port, json, staged, release, agents, new, help, version, steps, agent, done, names, unknown_option }
     }
 }
 

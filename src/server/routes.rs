@@ -43,7 +43,10 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
     }
     // The map as it is now, for a page that is open: it takes this in without loading anew.
     if request.url == "/data" {
-        return respond(&mut stream, 200, Some("application/json"), &data(project).to_string());
+        return match gone(project) {
+            Some(why) => respond(&mut stream, 404, Some("text/plain"), &why),
+            None => respond(&mut stream, 200, Some("application/json"), &data(project).to_string()),
+        };
     }
     if request.url == "/history" {
         return respond(&mut stream, 200, Some("application/json"), &json!(log::all(project)).to_string());
@@ -114,6 +117,9 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
     if kind == "update" {
         return super::update::run(stream);
     }
+    if let Some(why) = gone(project) {
+        return respond(&mut stream, 409, Some("text/plain"), &why);
+    }
     let target = Target { map: project.join("map"), blueprint: assets::home().join("blueprint") };
     let json = serde_json::from_slice::<Value>(&body).map_err(|e| e.to_string());
     if kind == "fit" {
@@ -167,7 +173,15 @@ fn stop(mut stream: TcpStream) -> io::Result<()> {
     std::process::exit(0)
 }
 
+/// Why there is no map to show or write to, and what brings it back: someone deleted or moved it while this ran.
+fn gone(project: &Path) -> Option<String> {
+    (!Project::has_map(project)).then(|| crate::check::lost::no_map(project).0)
+}
+
 fn page(mut stream: TcpStream, project: &Path) -> io::Result<()> {
+    if let Some(why) = gone(project) {
+        return apology(&mut stream, 404, &escape(&why), "Open the map");
+    }
     match render(&data(project), LIVE) {
         Ok(html) => respond(&mut stream, 200, Some("text/html; charset=utf-8"), &html),
         Err(error) => apology(&mut stream, 500, &format!("The map could not be shown: {}.", escape(&error.to_string())), "Try again"),

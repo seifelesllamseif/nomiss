@@ -1,4 +1,4 @@
-use crate::check::{LOOK_BACK, Report, check, fitting, release, step_of};
+use crate::check::{LOOK_BACK, Report, check, fitting, in_commit, lost, release, staged_lost, step_of};
 use crate::helpers::text::cut;
 use crate::store::{Blueprint, Project};
 use serde_json::{Map, Value, json};
@@ -83,8 +83,17 @@ pub fn say(text: &str) -> i32 {
 /// The commit hook: name the done steps this commit changes the files of, so they are updated in the same
 /// commit. Always 0: a reminder, never a block (CI is where the check blocks).
 pub fn staged(dir: &Path) -> i32 {
+    let files = in_commit(dir);
+    if files.iter().any(|file| file == "map/MAP.md") && let Some(lost) = lost::map(dir) {
+        eprintln!("nomiss: this commit leaves the project without its map: {}. To put it back: {}", lost.why, lost.fix);
+        return 0;
+    }
     let project = Project::load(dir);
-    let steps = crate::check::staged(&project);
+    let lost = staged_lost(&Blueprint::installed(), &project, &files);
+    if !lost.is_empty() {
+        eprintln!("nomiss: this commit deletes or empties what the map holds on these. To keep one, run its command:\n  {}", lost.join("\n  "));
+    }
+    let steps = crate::check::staged(&project, &files);
     if !steps.is_empty() {
         let review = project.head.as_ref().and_then(|head| head.text("review")).is_some_and(|r| r == "all" || r == "key");
         let rest = if review { "The others need no note" } else { "For the others, add a line under Notes that they still hold" };
@@ -118,11 +127,12 @@ fn per_phase(ids: &[String]) -> String {
     cells.chunks(4).map(|row| row.join(", ")).collect::<Vec<_>>().join("\n  ") + "\n  (nomiss check --json lists each step)"
 }
 
-fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 15] {
+fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 16] {
     [
         ("older", "OLDER NOMISS: these steps name newer guidance than this nomiss has. Either someone on the team runs a newer one: run `nomiss update`, until then this check can differ from theirs. Or the number is a mistake", &report.older),
         ("invalid", "INVALID: fix these files first, check cannot read them", &report.invalid),
         ("unfinished", "UNFINISHED: a release waits for these, since going without hurts users, their data or the money; the worst first. Finish each, or defer it or mark it n/a only if that is the real decision, with the reason", &report.unfinished),
+        ("lost", "LOST: git has these with something written, and the map no longer does: someone deleted or emptied the file. Bring each back with its command. Taken out on purpose? Set the step to n/a or deferred, with the reason", &report.lost),
         ("missed", "MISSED: not opened, and due: the project is past their phase, or they cannot wait for its end", &report.missed),
         ("behind", "BEHIND: still not started, and overdue: the project has moved past their phase, or launched without them. Start each. Defer it or mark it n/a only if that is the real decision, with the reason", &report.behind),
         ("stale", "STALE: the guidance changed after these were decided, not the code. Re-read it, update the step and its guidance number", &report.stale),

@@ -281,6 +281,8 @@ chosen before anyone writes "technology selection"): give it a file under
 
 ## What check reports
 
+- **lost**: a step someone deleted or emptied that git still has, with the
+  command that brings it back ([more](#when-the-map-is-deleted-moved-or-overwritten)).
 - **missed**: a step with no file that is due, whether or not its guidance is
   written yet. Once the project is past a phase, all its steps are due. While the
   project is in it, only the ones that cannot wait are: key steps, steps that are
@@ -372,7 +374,7 @@ chosen before anyone writes "technology selection"): give it a file under
   and `check` says so.
 
 Last comes **NEXT**: the one thing to do now. It takes the first of these:
-invalid files; an unfinished `map/MAP.md` (its questions not answered, no
+invalid files; what was lost and git still has; an unfinished `map/MAP.md` (its questions not answered, no
 description, or no `types`: these decide what counts); with `--release`,
 unfinished; a task left in a step that lets someone in or loses data for good,
 unless a worse step is missed or behind; missed and behind; stale; changed;
@@ -385,9 +387,9 @@ that prints them, so the agent offers you the ones that fit before doing the wor
 `nomiss check --json` prints the same report as JSON for agents and scripts:
 every list by name, `open` (each step under way, blocked or behind, with its open tasks), the project's `stage`, `key` (every key step that applies, the most damaging to skip first), `failing`,
 `next` as `{ "step", "action" }`, and `update`, which says when a newer nomiss is out (else `null`). Without a
-map it prints `{ "error", "fix": "nomiss init", "recovery": "agent" }` and exits 2.
+map it prints `{ "error", "fix", "recovery": "agent" }` and exits 2; `fix` is `nomiss init`, or what brings back a map git still has.
 
-Exits 1 when anything is missed, behind, stale, changed, unreviewed, invalid, unknown or has a gap,
+Exits 1 when anything is lost, missed, behind, stale, changed, unreviewed, invalid, unknown or has a gap,
 so an agent or CI can stop on it. Before a deploy or a launch, and before a merge to a branch
 that deploys by itself, run `nomiss check --release`, which fails on **unfinished** steps too:
 that is the moment forgotten work should surface, and it needs no dates.
@@ -395,6 +397,26 @@ that is the moment forgotten work should surface, and it needs no dates.
 Run any command from anywhere inside the project: it uses the nearest folder up
 that has `map/MAP.md`. A new map goes at the root of the git repository, one per
 repository, monorepos included.
+
+### When the map is deleted, moved or overwritten
+
+The map is plain files in your repository, so git is its backup: commit `map/`
+with your code and nothing in it is lost for good. nomiss looks in git and says
+what brings it back. It never restores anything by itself.
+
+| What happened | What nomiss does |
+| --- | --- |
+| `map/` is deleted, committed or not | `check`, `serve` and `working` name the commit that did it and the command that brings it back. `init` stops instead of making an empty map; `init --new` makes one |
+| `map/` was moved or renamed | They say where it is now. nomiss reads it only at `map/` |
+| A step's file is deleted, or its decision emptied | `check` lists it under **lost**, with its command, and fails, so CI stops on it. Taken out on purpose? Set it to `n/a` or `deferred` with the reason |
+| `map/MAP.md` is replaced by an unanswered one | The same, as `MAP` |
+| A file does not read, after a bad merge say | **invalid**, with what is wrong and the last version in git that reads |
+| A commit is about to do any of this | The commit hook says so before it lands. It never blocks |
+| The map goes while its page is open | The page says so, keeps what you were writing, and goes on once the map is back |
+
+What git never had, nomiss cannot bring back: work on the map nobody committed,
+or history a shallow clone left out. A decision overwritten by another one is a
+change like any other: read it in the step's history on the page.
 
 ### What check proves, and what it does not
 
