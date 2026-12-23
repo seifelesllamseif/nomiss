@@ -323,9 +323,9 @@ computer and install nothing.
 - **Can view**: they see the map as it changes.
 - **Phases**: on those you tick they can also tick tasks, write notes and add steps.
 
-For more people at once, switch **Only people invited** to **Anyone with the link** and
+For more people at once, switch on **Anyone with the link** and
 press **Copy link**. Whoever opens it says a name and can view; give them phases from the
-list. Switch it back, and those who came that way are out. Guests press their own picture
+list. Switch it off, and those who came that way are out. Guests press their own picture
 to choose another.
 
 You see who is here and what they have open. Take a phase back, or **Remove** someone,

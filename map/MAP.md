@@ -19,6 +19,7 @@ nomiss is a command-line tool, a blueprint of lifecycle steps and an agent skill
 - After changing `ui/`, ==run `npm run build` there and commit `ui/dist/view.html`==, then `cargo build` and `npm run check`. (07-foundations/tooling)
 - A change a user would notice gets a line in CHANGELOG.md under the next version. (10-deployment/release-notes)
 - After changing the skill's wording, ==run `tests/agent/run.sh`==. (09-quality/e2e-testing)
+- On the map page, ==nothing opens over a panel or a dialog==: a choice opens inside it, below its row, and pushes the rest down; two choices are a switch. Menus are for the bars on the map. (05-design/information-architecture)
 
 ## Pitfalls
 

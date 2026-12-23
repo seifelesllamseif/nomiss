@@ -26,3 +26,4 @@ A record in your repo of everything a software project has decided, from idea to
 - Still holds: the README says beside it how small the program is and what it costs an agent.
 - Still holds: only the program's size in the README changed.
 - Still holds: sharing goes from the user's own computer, with no account and no service of ours.
+- Still holds: only the program's size in the README changed.

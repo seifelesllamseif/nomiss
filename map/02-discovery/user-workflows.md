@@ -45,3 +45,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Still holds: a person can be invited by GitHub username or email too.
 - Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.
 - Still holds: the search `forgot` does reads its table with either line end.
+- Still holds: in Share the phases open inside the panel, below their row, and one switch lets in anyone with the link; what each may do is the same.
