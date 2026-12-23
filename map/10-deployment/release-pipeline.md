@@ -27,3 +27,4 @@ One thing is done by hand: ticking the release for the GitHub Marketplace, since
 - The size limit went from 2.1 to 2.3 MB: the skills an agent picks and judges by itself took the Windows program to 2.16, and inviting people comes next.
 - Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.
 - Still holds: CONTRIBUTING.md gained how a push reaches main (07-foundations/branching).
+- Still holds after 0.3.1 (release run 51278449568): its first try stopped at a page test before anything was published, and running the failed job again published it. The test clicked in the moment the card takes no answer; ui/check.mjs waits for the button first now, and passed 48 of 48 runs on a busy computer, where it had failed 7.

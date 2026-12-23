@@ -60,3 +60,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - Still holds: Move and Hand became the Settings choice with icons; nothing else changed.
 - Still holds: no crate or library was added; build.rs packs the two lists of src/scan too.
 - Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.
+- Still holds: a page test in ui/check.mjs waits better; nothing else changed.

@@ -417,7 +417,7 @@ async function dragging() {
   await page.locator("main > canvas:first-child").waitFor() // the rain is behind the cards
   await page.waitForFunction(() => document.documentElement.classList.contains("dark") && !document.querySelector("main > canvas"))
   await page.context().setOffline(true)
-  await button(page, /^v\d/).click()
+  await button(page, /^(v\d|Update to)/).click()
   await page.getByText("You are offline.", { exact: true }).waitFor() // what changed in a release can say so too
 }
 
@@ -615,7 +615,7 @@ async function scripts() {
 }
 
 /** A row or a button of the card above the toolbar. It takes no answer in its first moment, which may be a second click. */
-async function press(page, name) { await sleep(350); await page.locator("#above > section").getByRole("button", { name }).first().click() }
+async function press(page, name) { const it = page.locator("#above > section").getByRole("button", { name }).first(); await it.waitFor(); await sleep(350); await it.click() }
 
 const ABOVE = "#above" // the map behind it is looked at on its own, and is partly covered here
 /** An agent is started, asks and is answered, all in the one card; which one is asked once and never assumed. */
@@ -732,14 +732,16 @@ async function fitting() {
   await press(page, "Web app or site")
   await violations(page, "what it is", ABOVE)
   await next.click()
-  for (let i = 0; i < 12 && !await done.count(); i++) {
-    await sleep(400)
-    if (await done.count()) break
-    if (!await next.count() || await next.isDisabled()) await card.locator("li button").first().click()
-    await sleep(100)
-    // A question with one answer moves on by itself: the next one may be here before the click is.
-    if (await next.count() && await next.isEnabled()) await next.click({ timeout: 1000 }).catch(() => {})
+  // One question at a time, however slow the computer: it is answered, and then the next one is waited for.
+  const asked = async () => (await card.locator("h2").allTextContents()).join()
+  for (let said; (said = await asked());) {
+    await sleep(350) // no answer counts the moment a question comes up
+    const many = await next.count()
+    if (!many || await next.isDisabled()) await card.locator("li button").first().click()
+    if (many) await next.click()
+    await until(async () => await asked() !== said, `the question after: ${said}`)
   }
+  await done.waitFor()
   assert.match(head(), /^steps: all\b/m, "nothing is written before the person says so")
   await page.waitForFunction(() => !document.querySelector(".leaving")) // what fades out is taken away
   assert.deepEqual(await where(), stood, "the map stays where the person was looking")
