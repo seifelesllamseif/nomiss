@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { annotate } from "rough-notation"
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleEllipsis } from "lucide-react"
-import { BookOpen, CircleAlert, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, SkipForward, Star, Trash2, Undo2, Users, Zap } from "@/icons"
+import { BookOpen, CircleAlert, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, PencilLine, SkipForward, Smile, Star, Trash2, Undo2, Users, Zap } from "@/icons"
 import { diffWords } from "diff"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -17,10 +17,11 @@ import { face } from "@/avatar"
 import { cn, plural } from "@/lib/utils"
 import { Switch } from "@/settings"
 import { Past, Skills } from "@/past"
+import { Who } from "@/invite"
 import { StartHere } from "@/run"
 import { StatusIcon } from "@/status"
 import { grows, still, swaps } from "@/motion"
-import { DATA, LOOK_BACK, OPEN, P, STATUS, canWrite, write, linkTo, links, isLocal, removeLocal, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Phase, type Status, type Step, type Version } from "@/data"
+import { DATA, LOOK_BACK, OPEN, P, STATUS, canEdit, canWrite, guest, write, linkTo, links, isLocal, removeLocal, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Phase, type Status, type Step, type Version } from "@/data"
 
 export type Tab = "decision" | "guidance" | "connections" | "history" | "details"
 export type Open =
@@ -219,7 +220,7 @@ function useSave() {
 function Tasks({ step }: { step: Step }) {
   const [, draw] = useState(0), done = step.tasks!.map((t) => t.done)
   const [save, failed] = useSave()
-  const readOnly = !canWrite || step.local
+  const readOnly = !canEdit(step.id) || step.local
   const set = (i: number, d: boolean) => {
     step.tasks![i].done = d
     draw((n) => n + 1)
@@ -251,26 +252,27 @@ function Tasks({ step }: { step: Step }) {
   )
 }
 
-/** Dictates a note. Words that could not be saved stay, to correct and save again. */
-function Dictate({ id, open, onClose }: { id: string; open: boolean; onClose: () => void }) {
+/** Takes a note, said or `written`. Words that could not be saved stay, to correct and save again. */
+function Dictate({ id, open, written, onClose }: { id: string; open: boolean; written: boolean; onClose: () => void }) {
   const dark = useDark()
-  const [kept, setKept] = useState<{ note: string; why: string } | null>(null)
+  const [failed, setKept] = useState<{ note: string; why: string } | null>(null)
+  const kept = failed ?? (written ? { note: "", why: "" } : null)
   const done = () => { setKept(null); onClose() }
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && !kept && done()} disablePointerDismissal>
+    <Dialog open={open} onOpenChange={(o) => !o && !kept?.note && done()} disablePointerDismissal>
       {/* No zoom: the glass measures itself as it opens. */}
       <DialogContent showCloseButton={!kept} className="overflow-hidden p-0 data-open:zoom-in-100 sm:max-w-xl">
-        <DialogTitle className="sr-only">Dictate a note</DialogTitle>
+        <DialogTitle className="sr-only">{written ? "Write a note" : "Dictate a note"}</DialogTitle>
         {kept ? (
           <form className="grid gap-3 p-6" onSubmit={(e) => { e.preventDefault(); write("note", { id, note: kept.note }).then(done, (error: Error) => setKept({ ...kept, why: error.message })) }}>
-            <p role="alert" className="text-sm text-destructive">Not saved: {kept.why}</p>
-            <Textarea autoFocus aria-label="Your note" value={kept.note} onChange={(e) => setKept({ ...kept, note: e.target.value })} rows={6} dir="auto" />
+            {kept.why && <p role="alert" className="text-sm text-destructive">Not saved: {kept.why}</p>}
+            <Textarea autoFocus aria-label="Your note" placeholder="Your note" value={kept.note} onChange={(e) => setKept({ ...kept, note: e.target.value })} rows={6} dir="auto" />
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" onClick={done}>Discard</Button>
+              <Button type="button" variant="ghost" onClick={done}>{failed?.note ? "Discard" : "Cancel"}</Button>
               <Button type="submit" disabled={!kept.note.trim()}>Save note</Button>
             </div>
           </form>
-        ) : <LiquidVoice theme={dark ? "dark" : "light"} onCancel={done} onSend={(note) => write("note", { id, note })} onUnsaved={(note, why) => setKept({ note, why })} />}
+        ) : <LiquidVoice theme={dark ? "dark" : "light"} onCancel={done} onSend={async (note) => void (await write("note", { id, note }))} onUnsaved={(note, why) => setKept({ note, why })} />}
       </DialogContent>
     </Dialog>
   )
@@ -279,10 +281,12 @@ function Dictate({ id, open, onClose }: { id: string; open: boolean; onClose: ()
 
 /** The button for it, and what it opens, which outlives the button: the step can leave the map while someone speaks. */
 function Dictation({ id, can }: { id: string; can: boolean }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(false), [written, setWritten] = useState(false)
+  const take = (by: boolean) => { setWritten(by); setOpen(true) }
   return <span ref={swaps}>
-    {can && <Tip label="Dictate a note" side="bottom" offset={6}><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => setOpen(true)}><Mic /></Button></Tip>}
-    <Dictate id={id} open={open} onClose={() => setOpen(false)} />
+    {can && <Tip label="Write a note" side="bottom" offset={6}><Button variant="ghost" size="icon" aria-label="Write a note" onClick={() => take(true)}><PencilLine /></Button></Tip>}
+    {can && <Tip label="Dictate a note" side="bottom" offset={6}><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => take(false)}><Mic /></Button></Tip>}
+    <Dictate id={id} open={open} written={written} onClose={() => setOpen(false)} />
   </span>
 }
 
@@ -317,7 +321,7 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
   return {
     kind: "step", id: step.id, title: step.title, icon: <StatusIcon status={statusOf(step)} />, sub: STATUS[statusOf(step)],
     tabs: TABS.map(([v, label, Icon]) => [v, label, Icon, counts[v] ?? 0]),
-    foot: <><CopyLink id={step.id} />{step.local && <button type="button" onClick={() => removeLocal(step.id)} className={navItem}><Trash2 />Delete step</button>}</>,
+    foot: <>{!guest && <CopyLink id={step.id} />}{step.local && <button type="button" onClick={() => removeLocal(step.id)} className={navItem}><Trash2 />Delete step</button>}</>,
     panes: {
       decision: ["Decision", <>
             {step.broken && <Row title="Cannot be read" hint={`map/${step.id}.md: ${step.broken}`}><span /></Row>}
@@ -355,7 +359,7 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
             {!step.waits && skills}
             {!step.waits && tools}
             {!p?.sections.length && linked}
-      </>, <><Dictation key={step.id} id={step.id} can={canWrite && !step.local && !step.waits} /><StartHere id={step.id} /></>],
+      </>, <><Dictation key={step.id} id={step.id} can={canEdit(step.id) && !step.local && !step.waits} /><StartHere id={step.id} /></>],
       guidance: ["Guidance", <>
             {!step.written ? <Row title="Not written yet"><span /></Row> : <>
               {step.story && <Row title="What breaks" stack><Html html={step.story} /></Row>}
@@ -394,7 +398,7 @@ function phasePage(ph: Phase, onOpen: (id: string) => void): Page {
   // A phase where all of it waits opens on what waits.
   const now = ph.items.length > 0 || !later.length
   return {
-    kind: "phase", id: ph.id, title: ph.title, icon: <Frame className="text-muted-foreground" />,
+    kind: "phase", id: ph.id, title: ph.title, icon: ph === stage ? <Smile className="text-info" /> : <Frame className="text-muted-foreground" />,
     sub: <>Phase {ph.num} of {DATA.phases.length} / {stands(ph)}{ph.skipped && `: ${ph.skipped}`}
       {P && ph === stage && <span className="block text-foreground">{P.name ? <bdi>{P.name}</bdi> : "The project"} is here</span>}</>,
     tabs: [
@@ -402,7 +406,8 @@ function phasePage(ph: Phase, onOpen: (id: string) => void): Page {
       later.length > 0 && ["waiting", "Not yet", CircleEllipsis, later.length],
       ["about", "About", BookOpen, 0],
     ].filter(Boolean) as Page["tabs"],
-    foot: (mine || canWrite && !ph.mine) && <>
+    foot: (mine || canWrite) && <>
+      {canWrite && <Who ph={ph} className={navItem} />}
       {canWrite && !ph.mine && <Skip id={ph.id} skipped={ph.skipped != null} />}
       {mine && <button type="button" onClick={() => removeLocal(ph.id)} className={navItem}><Trash2 />Delete phase</button>}
     </>,
@@ -655,7 +660,7 @@ function Crumb({ label, name, short, here, onGo, children }: { label: string; na
     <span className={cn("flex min-w-0 animate-in duration-300 fade-in-0", !here && "max-sm:shrink-0")}>
       {name && !here && <button ref={grows} type="button" onClick={onGo} className={cn(CRUMB, "pe-1")}>{title}</button>}
       <DropdownMenu>
-        <DropdownMenuTrigger key={name && !here ? "arrow" : "name"} ref={grows} aria-label={here ? `${name}, ${label}` : label} aria-current={here ? "page" : undefined} className={cn(CRUMB, name && !here && "w-6 shrink-0 justify-center px-0")}>{(here || !name) && title}<ChevronDown className="size-3.5! opacity-60 transition-[rotate] duration-200 ease-spring in-aria-expanded:rotate-180 motion-reduce:transition-none" /></DropdownMenuTrigger>
+        <DropdownMenuTrigger key={name && !here ? "arrow" : "name"} ref={grows} aria-label={here ? `${short ? short + " " : ""}${name}, ${label}` : label} aria-current={here ? "page" : undefined} className={cn(CRUMB, name && !here && "w-6 shrink-0 justify-center px-0")}>{(here || !name) && title}<ChevronDown className="size-3.5! opacity-60 transition-[rotate] duration-200 ease-spring in-aria-expanded:rotate-180 motion-reduce:transition-none" /></DropdownMenuTrigger>
         <DropdownMenuContent sideOffset={6} className="max-h-[min(32rem,var(--available-height))] w-max max-w-[min(24rem,calc(100vw-2rem))] min-w-44">{children}</DropdownMenuContent>
       </DropdownMenu>
     </span>

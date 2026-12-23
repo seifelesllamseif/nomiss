@@ -6,7 +6,7 @@ use crate::model::Document;
 use crate::model::document::{set_in_list, set_line, title_line};
 use crate::model::step_file::{add_note, set_task};
 use crate::skills;
-use crate::store::{ASK, Blueprint, Project};
+use crate::store::{ASK, Blueprint, Project, project::is_person};
 use serde_json::Value;
 use std::fs;
 use std::io;
@@ -22,6 +22,8 @@ pub enum Action {
     Situation { word: String, on: bool },
     Skill { name: String, on: bool },
     Scope { answers: Answers, all: bool },
+    /// Each phase with the one who works on it, or an empty name for nobody.
+    Who { who: Vec<(String, String)> },
 }
 
 /// What the project is, as the page's questions have it. No stage while the user has not said how far it is.
@@ -142,6 +144,14 @@ impl Action {
                 answers: Answers::parse(body, &Blueprint::load(&target.blueprint), &target.map)?,
                 all: body.get("all").and_then(Value::as_bool).ok_or_else(bad_request)?,
             }),
+            "who" => {
+                let there = |phase: &str| target.is_blueprint_phase(Some(phase)) || is_name(phase) && target.map.join(phase).join("_phase.md").exists();
+                let who = body["who"].as_object().ok_or_else(bad_request)?.iter().map(|(phase, name)| {
+                    let name = name.as_str().ok_or_else(bad_request)?.trim();
+                    if there(phase) && (name.is_empty() || is_person(name)) { Ok((phase.clone(), name.into())) } else { Err(bad_request()) }
+                }).collect::<Result<_, _>>()?;
+                Ok(Action::Who { who })
+            }
             _ => Err(bad_request()),
         }
     }
@@ -157,6 +167,7 @@ impl Action {
             Action::Situation { word, on } => (if *on { "on" } else { "off" }, word.clone()),
             Action::Skill { name, on } => (if *on { "use" } else { "leave" }, name.clone()),
             Action::Scope { .. } => ("scope", String::new()),
+            Action::Who { who } => ("who", if let [(phase, _)] = &who[..] { phase.clone() } else { String::new() }),
         }
     }
 
@@ -167,7 +178,7 @@ impl Action {
             Action::Skip { phase, .. } | Action::Unskip { phase } => map.join(phase).join("_phase.md"),
             Action::Phase { title, .. } => map.join(slug(title)).join("_phase.md"),
             Action::Step { title, phase } => map.join(phase).join(format!("{}.md", slug(title))),
-            Action::Situation { .. } | Action::Skill { .. } | Action::Scope { .. } => map.join("MAP.md"),
+            Action::Situation { .. } | Action::Skill { .. } | Action::Scope { .. } | Action::Who { .. } => map.join("MAP.md"),
         }
     }
 
@@ -195,6 +206,15 @@ impl Action {
             Action::Scope { answers, all } => {
                 let text = fs::read_to_string(&file).map_err(io_error)?;
                 write_in(map, &file, &answers.written(&text, all).ok_or_else(bad_request)?).map_err(io_error)
+            }
+            Action::Who { who } => {
+                let text = fs::read_to_string(&file).map_err(io_error)?;
+                // An entry nobody can read stays: someone wrote it.
+                let mut list = Document::parse(&text).list("who");
+                list.retain(|entry| !who.iter().any(|(phase, _)| entry.split(' ').next() == Some(phase)));
+                list.extend(who.iter().filter(|(_, name)| !name.is_empty()).map(|(phase, name)| format!("{phase} {name}")));
+                list.sort();
+                write_in(map, &file, &set_line(&text, "who", &format!("[{}]", list.join(", "))).ok_or("map/MAP.md has no head")?).map_err(io_error)
             }
             Action::Skip { reason, .. } => {
                 only_a_skip(&file)?;

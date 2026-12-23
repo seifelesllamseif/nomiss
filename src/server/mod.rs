@@ -3,6 +3,7 @@ mod http;
 mod programs;
 mod routes;
 mod run;
+mod share;
 mod undo;
 mod update;
 mod watch;

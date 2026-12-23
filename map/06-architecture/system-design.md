@@ -5,7 +5,7 @@ guidance: 2
 
 ## Decision
 
-The CLI reads the blueprint and the project's `map/` files and prints the check. `serve` adds a local HTTP server that watches both and writes only the edits the page offers. Agent activity lives in the temp folder, never in git. It goes online only for `name`, `update`, `self check`, the page's update check and pictures, and once a day, in the background, to look for a newer release; if the code host is down, those fail and the rest keeps working.
+The CLI reads the blueprint and the project's `map/` files and prints the check. `serve` adds a local HTTP server that watches both and writes only the edits the page offers. People the person invites reach a second listener of the same process through a tunnel program (src/server/share.rs), and ask it every few seconds for what changed. Agent activity lives in the temp folder, never in git. It goes online only for `name`, `update`, `self check`, the page's update check and pictures, an invitation, and once a day, in the background, to look for a newer release; if the code host is down, those fail and the rest keeps working.
 
 ## Tasks
 

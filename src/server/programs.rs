@@ -90,7 +90,7 @@ pub fn run_by_an_agent() -> bool {
     PROGRAMS.iter().map(|p| p.sign).chain(["CURSOR_AGENT"]).any(|sign| env::var_os(sign).is_some())
 }
 
-fn find(command: &str) -> Option<PathBuf> {
+pub fn find(command: &str) -> Option<PathBuf> {
     let ends: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat"] } else { &[""] };
     // A relative folder there, or an empty one, is wherever nomiss runs: a stranger's repository.
     env::split_paths(&env::var_os("PATH")?).filter(|dir| dir.is_absolute()).flat_map(|dir| ends.iter().map(move |end| dir.join(format!("{command}{end}")))).find(|file| file.is_file())
@@ -157,7 +157,7 @@ impl Program {
 
 /// A helper that ends the agent and all it started once the pipe to it closes: when its turn is over or stopped, and also
 /// when nomiss itself ends in any way, so that nothing goes on where nobody sees it.
-fn leash(agent: &mut Child) -> io::Result<Child> {
+pub fn leash(agent: &mut Child) -> io::Result<Child> {
     let id = agent.id();
     #[cfg(unix)]
     let mut helper = Command::new("sh");

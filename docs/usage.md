@@ -170,7 +170,7 @@ second `serve` for a map already open gives that link and exits. Choose another 
 `NOMISS_PORT` in your shell profile to change the default. Stop it with the power
 button at the top right of the page, or Ctrl-C; the page says so, and goes on once
 you run it there again. The page answers only on your
-computer and has no login, so on one with several accounts the others can open it
+computer, unless you share it, and has no login, so on one with several accounts the others can open it
 while it runs. Starting an agent and answering it takes the whole link `serve`
 prints, which ends in a key only your account can read, a new one each time it runs.
 
@@ -252,6 +252,36 @@ at the changes before you commit, and start one only in a project you trust: it
 reads and follows what is in there. **Another one** copies the prompt instead, for
 an agent you run where you always do: you still see it work on the map, and it
 asks you there.
+
+### Sharing it
+
+**Share**, at the top right, lets one person in at a time: type a name, choose what they
+may do, press **Invite**, and send the link it copied. They open it on any phone or
+computer and install nothing.
+
+- **Can view**: they see the map as it changes.
+- **Phases**: on those you tick they can also tick tasks, write notes and add steps.
+
+For more people at once, switch **Only people invited** to **Anyone with the link** and
+press **Copy link**. Whoever opens it says a name and can view; give them phases from the
+list. Switch it back, and those who came that way are out.
+
+You see who is here and what they have open. Take a phase back, or **Remove** someone,
+and it works at once. Guests never reach your agents, settings, files, older versions or
+linked maps. Every link ends when you stop `nomiss serve`.
+
+The link goes through a free tunnel to your computer, opened only when you invite. With
+`cloudflared` installed it is Cloudflare's: about twenty seconds for the first link, and it
+lasts as long as the map is open. Without it, nomiss uses `ssh` and Pinggy: at once, but it
+stops after an hour, shows a page of theirs first and has your internet address in it.
+The company that carries it can read what passes.
+
+### Two people, each on their own phases
+
+With the same repository you need no link. Open a phase and press **Assign**, or tick the
+phase when you invite. It goes in `map/MAP.md` as `who`: your agent then leaves that phase
+to them, theirs leaves yours to you, and `nomiss check` gives each of you your own next
+step. Use the name git has for that person (`git config user.name`), or its first word.
 
 ### All the steps, or only those that fit
 

@@ -101,6 +101,11 @@ only what the code cannot answer, one question at a time. Finish with `nomiss ch
 
 </details>
 
+## Working with someone
+
+Press **Share** on the map and send the link: they view it, or work on the phases you
+give them, from any browser. [How it works](docs/usage.md#sharing-it).
+
 ## What it catches
 
 The steps nobody thought to ask about: a restore that was never tested, an

@@ -317,7 +317,7 @@ function downloadHtml(name: string) {
   const page = document.documentElement.cloneNode(true) as HTMLElement
   // The map as it is now, not as it was when the page opened.
   const data = [...page.querySelectorAll("script")].find((s) => s.textContent!.startsWith("window.DATA = "))!
-  data.textContent = `window.DATA = ${JSON.stringify(sentMap()).replace(/</g, "\\u003c")}`
+  data.textContent = `window.DATA = ${JSON.stringify({ ...sentMap(), guest: undefined }).replace(/</g, "\\u003c")}`
   page.classList.remove("dark")
   page.querySelector("link[rel=manifest]")?.remove()
   for (const script of page.querySelectorAll("script")) script.setAttribute("nonce", script.nonce ?? "") // the browser hides it

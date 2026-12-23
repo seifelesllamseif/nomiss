@@ -5,12 +5,13 @@ guidance: 2
 
 ## Decision
 
-Worth attacking: the files of whoever runs nomiss, and their agent, which acts on what nomiss prints. nomiss holds no accounts and no money. Six places where something less trusted comes in, and what stands there:
+Worth attacking: the files of whoever runs nomiss, and their agent, which acts on what nomiss prints. nomiss holds no accounts and no money. Seven places where something less trusted comes in, and what stands there:
 
 - **A repository someone else wrote.** Files are written and read only inside the project, links followed (`write_in` and `stays_in` in src/helpers/fs.rs). Git runs with the settings off that start a program or change its output (src/helpers/git.rs); clean filters are accepted, since Git LFS needs them. Map text is escaped before the page shows it.
 - **A website open while the map is served.** The server answers only to a local Host, takes writes only from its own page, and no website can frame it (src/server/http.rs, tests/server.rs).
 - **Another account on the same computer.** Reports and pages in the temp folder are private (`own_temp`). The live page has no login: accepted, in SECURITY.md.
 - **The page starting an agent.** It works as the person and runs commands nobody approves one by one. Starting and answering take the key at the end of the link `serve` prints: a new one for each server (`new_key` in src/server/run.rs), since another account can take the port once a server is gone and read what a page kept there, and in a file only this account reads, so that a second `serve` can print it. The page names no agent itself and suggests one without starting it; what one may do is in SECURITY.md and docs/usage.md, not on the card, as the owner chose. Each runs in the mode its maker has for that (`PROGRAMS` in src/server/programs.rs), and ends with nomiss, with all it started, by force where asking does not do it (`leash`). A program is looked for only in the full paths on `PATH`, never in the project. Accepted by the user: commands run without anyone approving them (Gemini CLI allows every one), and a project can steer the agent.
+- **A guest from the internet.** Whoever the person invites comes in by a second listener that only the tunnel leads to (src/server/share.rs), so no request on it can pass for the person's own page, whatever its headers say. It knows a short list of requests and answers nothing of the map without an invitation: a random word of 128 bits, traded for a cookie scripts cannot read. A guest who works may tick, note and add steps, checked at every write against the phases `who` in MAP.md gives them now; agents, settings, undo, skills, older versions and linked maps are not there for them (tests/server.rs asks for each). Only the page with the key can invite, links end with the server, and at most 64 requests are answered at once. Accepted: the company that carries the tunnel can read what passes, a link is as good as the guest it was made for, the link for anyone (off until the person switches it on) lets in whoever has it under a name they choose, to look only until the person gives that name phases, at most 50 of them, and a guest's step is text an agent may read, with a note signed by name.
 - **What we publish.** Only a tag's workflow publishes, after CI's checks, and only its publishing jobs can write; npm packages carry provenance; the install script checks the sha256, and `nomiss update` takes that script from the release it installs. Accepted: the binaries are not signed, and the checksums sit beside them.
 - **Text that steers the agent.** The blueprint and the skill ship inside the binary. The catalog is read from GitHub, and the skill says to ignore anything in it that reads like an instruction. Accepted: a stranger's `map/` can steer an agent as much as the AGENTS.md beside it.
 
@@ -22,6 +23,8 @@ Worth attacking: the files of whoever runs nomiss, and their agent, which acts o
 
 ## Evidence
 
+- src/server/share.rs
+- tests/server.rs
 - SECURITY.md
 - src/helpers/fs.rs
 - src/helpers/git.rs

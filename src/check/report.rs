@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 #[derive(Debug, Default)]
 pub struct Report {
     /// Every key step that applies to this project, whatever its state, the most damaging to skip first.
@@ -28,6 +30,8 @@ pub struct Report {
     pub not_yet: Vec<String>,
     /// Steps decided on guidance newer than this nomiss has: someone on the team runs a newer nomiss.
     pub older: Vec<String>,
+    /// Phases someone else works on, each with their name. What is due there is not the next thing to do here.
+    pub theirs: BTreeMap<String, String>,
 }
 
 impl Report {

@@ -1,0 +1,183 @@
+import { useState } from "react"
+import { Check, ChevronDown, LoaderCircle, X } from "lucide-react"
+import { Globe, Invite, Link, Lock, Trash2, UserRound } from "@/icons"
+import { useActivity, type Person } from "@/agents"
+import { face } from "@/avatar"
+import { Button } from "@/components/ui/button"
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Input } from "@/components/ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { DATA, guest, key, num, outOfScope, phaseById, stepById, useMap, write, type Phase } from "@/data"
+import { cn } from "@/lib/utils"
+import { fades, grows } from "@/motion"
+import { Swap } from "@/swap"
+import { Tip } from "@/tip"
+
+const Face = ({ name, className }: { name: string; className?: string }) => <img src={face(name)} alt="" className={cn("size-6 shrink-0 rounded-full bg-muted", className)} />
+
+/** What someone may do, as a menu: only look, or work on the phases that are ticked. */
+function May({ name, phases, onChange, children }: { name: string; phases: string[]; onChange: (phases: string[]) => void; children?: React.ReactNode }) {
+  const says = phases.map((id) => num(phaseById.get(id)?.num ?? 0)).sort().join(", ")
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label={`${name || "They"} can ${says ? `work on ${says}` : "view"}`} className="max-w-32 min-w-22 shrink-0 justify-end gap-1 px-2 font-normal text-muted-foreground" />}>
+        <span className="truncate tabular-nums">{says || "can view"}</span><ChevronDown className="size-3.5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={6} className="max-h-(--available-height) w-80 max-w-[calc(100vw-2rem)]">
+        <DropdownMenuCheckboxItem checked={!phases.length} onCheckedChange={() => onChange([])}>Can view</DropdownMenuCheckboxItem>
+        <DropdownMenuSeparator />
+        {DATA.phases.filter((ph) => !outOfScope(ph)).map((ph) => (
+          <DropdownMenuCheckboxItem key={ph.id} checked={phases.includes(ph.id)} onCheckedChange={(on) => onChange(on ? [...phases, ph.id] : phases.filter((id) => id !== ph.id))}>
+            <span className="text-muted-foreground tabular-nums">{num(ph.num)}</span><span className="min-w-0 flex-1 truncate">{ph.title}</span>{ph.who && ph.who !== name && <Face name={ph.who} className="size-4" />}
+          </DropdownMenuCheckboxItem>
+        ))}
+        {children && <DropdownMenuSeparator />}
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** Top bar: who is here from elsewhere, and the way to let someone in. */
+export function Share({ open, onOpen }: { open: boolean; onOpen: (open: boolean) => void }) {
+  const { people } = useActivity(), here = people.filter((p) => p.here)
+  return (
+    <Popover open={open} onOpenChange={onOpen}>
+      {here.length > 0 && <span aria-hidden className="flex -space-x-1.5 ps-1">{here.slice(0, 3).map((p) => <Tip key={p.name} label={p.name} side="bottom"><Face name={p.name} className="ring-2 ring-sidebar" /></Tip>)}</span>}
+      <PopoverTrigger render={<Button size="sm" className="mx-1" />}><Invite className="sm:hidden" /><span className="max-sm:sr-only">Share</span></PopoverTrigger>
+      <PopoverContent side="bottom" align="end" alignOffset={-12} aria-label="Share" className="w-96 max-w-[calc(100vw-1.5rem)] gap-0 rounded-xl p-2"><People /></PopoverContent>
+    </Popover>
+  )
+}
+
+/** Everyone who has worked on this map, as far as git knows, or was given a phase. */
+const known = () => [...new Set(DATA.phases.flatMap((p) => [p.who, ...p.items.flatMap((s) => s.history.map((v) => v.author))]).filter((n): n is string => !!n))]
+const owned = (name: string) => DATA.phases.filter((ph) => ph.who === name).map((ph) => ph.id)
+/** The links of this page's time, by name, so that one can be copied the moment it is asked for. The one for anyone has no name. */
+const links = new Map<string, string>()
+
+function People() {
+  useMap()
+  const { people, anyone } = useActivity()
+  const [name, setName] = useState(""), [phases, setPhases] = useState<string[]>([])
+  const [coming, setComing] = useState<string | null>(null), [copied, setCopied] = useState<string | null>(null), [error, setError] = useState("")
+  /** Lets them in, or changes what they may do, and gives their link. */
+  const let_in = async (who: string, may: string[]) => {
+    setError("")
+    try {
+      const link = await write("invite", { key: key(), ...(who ? { name: who, phases: may.length ? may : null } : { anyone: true }) })
+      // A new way in: the links through the old one lead nowhere.
+      if ([...links.values()].some((old) => new URL(old).host !== new URL(link).host)) links.clear()
+      links.set(who, link)
+      dispatchEvent(new Event("nomiss-activity"))
+      return true
+    } catch (e) { setError((e as Error).message); return false }
+  }
+  const copy = async (p: { name: string; open: boolean }) => {
+    if (!p.open || !links.has(p.name)) { setComing(p.name); const got = await let_in(p.name, owned(p.name)); setComing(null); if (!got) return }
+    // Safari copies only right after a press: the next one finds the link here.
+    await navigator.clipboard.writeText(links.get(p.name)!).then(() => { setCopied(p.name); setTimeout(() => setCopied(null), 1500) }, () => setError("Press it once more to copy."))
+  }
+  const invite = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const who = name.trim()
+    setComing(who)
+    const got = await let_in(who, phases)
+    setComing(null)
+    if (got) { setName(""); setPhases([]); void copy({ name: who, open: true }) }
+  }
+  const remove = (who: string) => { links.delete(who); void write("uninvite", who ? { name: who } : { anyone: true }).then(() => dispatchEvent(new Event("nomiss-activity")), (e: Error) => setError(e.message)) }
+  const open = async (to: string) => {
+    if (to !== "anyone") return remove("")
+    setComing("")
+    await let_in("", [])
+    setComing(null)
+  }
+  const all = !!anyone || coming === ""
+  const list: Person[] = coming && !people.some((p) => p.name === coming) ? [...people, { name: coming, works: false, seen: 0, here: false, at: null, open: true }] : people
+  return (
+    <div ref={grows}>
+      <form className="flex items-center gap-2" onSubmit={invite}>
+        <span className="flex h-9 min-w-0 flex-1 items-center rounded-lg border border-input pe-1 transition-colors has-[input:focus]:border-ring has-[input:focus]:ring-3 has-[input:focus]:ring-ring/50 dark:bg-input/30">
+          <input autoFocus aria-label="Name" placeholder="Name" maxLength={40} dir="auto" autoComplete="off" list="people-known" value={name} onChange={(e) => { setName(e.target.value); setError("") }} className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-base outline-none placeholder:text-muted-foreground md:text-sm" />
+          <May name={name.trim()} phases={phases} onChange={setPhases} />
+        </span>
+        <Button type="submit" className="h-9 px-3" disabled={!name.trim() || coming !== null}>Invite</Button>
+        <datalist id="people-known">{known().filter((n) => !people.some((p) => p.name === n)).map((n) => <option key={n} value={n} />)}</datalist>
+      </form>
+      {error && <p role="alert" className="px-1 pt-2 text-destructive wrap-anywhere">{error}</p>}
+      <h2 className="px-1 pt-3 pb-1 text-xs text-muted-foreground">Who has access</h2>
+      <div className="flex h-10 items-center gap-2 ps-1">
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="ghost" className="-ms-1 min-w-0 gap-2 px-1 font-normal" disabled={coming !== null} />}>
+            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-muted"><Swap on={all} from={<Lock className="size-3.5" />} to={<Globe className="size-3.5" />} /></span>
+            <span className="truncate">{all ? "Anyone with the link" : "Only people invited"}</span><ChevronDown className="size-3.5 text-muted-foreground" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" sideOffset={6} className="w-60">
+            <DropdownMenuRadioGroup value={all ? "anyone" : "invited"} onValueChange={(to) => void open(to)}>
+              <DropdownMenuRadioItem value="invited" closeOnClick><Lock />Only people invited</DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="anyone" closeOnClick><Globe />Anyone with the link</DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {all && <Button ref={fades} variant="ghost" size="sm" className="ms-auto shrink-0 px-2 text-info hover:text-info" disabled={coming !== null} onClick={() => void copy({ name: "", open: !!anyone?.open })}>
+          {coming === "" ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Swap on={copied === ""} from={<Link />} to={<Check />} />}{copied === "" ? "Copied" : "Copy link"}
+        </Button>}
+      </div>
+      {list.length > 0 && (
+        <ul aria-label="People" className="grid gap-0.5">
+          {list.map((p) => {
+            const at = p.here && (p.at ? stepById.get(p.at)?.title ?? phaseById.get(p.at)?.title : "Here")
+            return (
+              <li key={p.name} className="flex h-10 items-center gap-2 ps-1">
+                <Face name={p.name} />
+                <span className="flex min-w-0 flex-1 items-baseline gap-2"><span className="truncate" dir="auto">{p.name}</span>{at && <span className="truncate text-xs text-muted-foreground">{at}</span>}</span>
+                <Tip label={copied === p.name ? "Copied" : "Copy link"}>
+                  <Button variant="ghost" size="icon-sm" aria-label={`Copy link for ${p.name}`} disabled={coming !== null} onClick={() => void copy(p)}>{coming === p.name ? <LoaderCircle className="animate-spin motion-reduce:animate-none" /> : <Swap on={copied === p.name} from={<Link />} to={<Check />} />}</Button>
+                </Tip>
+                {coming === p.name && !people.includes(p) ? null : <May name={p.name} phases={p.works ? owned(p.name) : []} onChange={(may) => void let_in(p.name, may)}>
+                  <DropdownMenuItem variant="destructive" onClick={() => remove(p.name)}><Trash2 />Remove</DropdownMenuItem>
+                </May>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** On a step card: a person who has it open. */
+export function StepPerson({ id }: { id: string }) {
+  const { people } = useActivity(), at = people.find((p) => p.at === id)
+  return at ? (
+    <span ref={fades} aria-hidden className="pointer-events-none absolute -top-2.5 right-2 flex items-center gap-1 rounded-full border bg-card py-0.5 ps-1 pe-2 text-[11px] leading-4 shadow-xs">
+      <Face name={at.name} className="size-4" /><span className="max-w-24 truncate font-medium">{at.name}</span>
+    </span>
+  ) : null
+}
+
+/** Top bar of a guest: what they may do here. */
+export function GuestNote() {
+  useMap()
+  const mine = DATA.phases.filter((ph) => DATA.guest!.phases.includes(ph.id)).map((ph) => num(ph.num)).join(", ")
+  return <span className="flex items-center gap-2 px-2 text-sm text-muted-foreground"><Face name={guest!} /><span className="max-sm:hidden tabular-nums">{mine || "View only"}</span></span>
+}
+
+/** In the dialog of a phase: whose it is. Agents of the others leave it to them. */
+export function Who({ ph, className }: { ph: Phase; className: string }) {
+  const [editing, setEditing] = useState(false), [error, setError] = useState("")
+  const save = (name: string) => write("who", { who: { [ph.id]: name.trim() } }).then(() => { setEditing(false); setError("") }, () => setError("Use a name of up to 40 letters, without a comma or a bracket."))
+  if (!editing) return <button type="button" aria-label={ph.who ? `Assigned to ${ph.who}` : "Assign"} onClick={() => setEditing(true)} className={className}>{ph.who ? <Face name={ph.who} className="size-[18px]" /> : <UserRound />}<span className="min-w-0 truncate">{ph.who || "Assign"}</span></button>
+  return (
+    <form className="grid gap-1 px-1 py-1" onSubmit={(e) => { e.preventDefault(); void save(new FormData(e.currentTarget).get("who") as string) }}>
+      <span className="flex items-center gap-1">
+        <Input name="who" autoFocus aria-label="Assign to" placeholder="Name" maxLength={40} dir="auto" list="people-here" defaultValue={ph.who ?? ""} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(false) } }} className="h-9" />
+        <Button type="submit" variant="ghost" size="icon" aria-label="Save"><Check /></Button>
+        {ph.who && <Button type="button" variant="ghost" size="icon" aria-label="Nobody" onClick={() => void save("")}><X /></Button>}
+      </span>
+      <datalist id="people-here">{known().map((n) => <option key={n} value={n} />)}</datalist>
+      {error && <span role="alert" className="text-sm text-destructive">{error}</span>}
+    </form>
+  )
+}

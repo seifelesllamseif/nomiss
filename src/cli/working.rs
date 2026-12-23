@@ -47,7 +47,7 @@ pub fn run(args: &Args) -> i32 {
     let report = check(&blueprint, &project);
     let due = |phase: &str| report.missed.iter().chain(&report.behind).chain(if all { &[] } else { &report.not_started[..] }).filter(|id| phase_of(id) == phase).cloned().collect::<Vec<_>>();
     let (mut phases, mut steps): (Vec<_>, Vec<_>) = named.into_iter().partition(|name| !name.contains('/'));
-    if all && phases.is_empty() { phases = report.missed.iter().chain(&report.behind).map(|id| phase_of(id).to_string()).collect::<BTreeSet<_>>().into_iter().collect() }
+    if all && phases.is_empty() { phases = report.missed.iter().chain(&report.behind).map(|id| phase_of(id).to_string()).filter(|phase| !report.theirs.contains_key(phase)).collect::<BTreeSet<_>>().into_iter().collect() }
     let here: BTreeSet<String> = project.steps.keys().chain(&report.missed).chain(&report.behind).chain(&report.not_started).cloned()
         .chain(report.not_yet.iter().map(|entry| step_of(entry).to_string())).filter(|id| !project.is_skipped(phase_of(id))).collect();
     let mut found = if task.is_empty() { vec![] } else { find(&task, &here, &blueprint, &project) };
@@ -87,6 +87,7 @@ pub fn run(args: &Args) -> i32 {
         return say(&out);
     }
     let _ = writeln!(out, "{agent} is on {on}; the live map shows it");
+    out += &taken(&report, phases.iter().chain(&steps));
     // First, not last: an agent in a hurry reads the top of an answer and cuts the rest.
     if !task.is_empty() {
         out += &how_to_record(&blueprint, agent);
@@ -297,6 +298,12 @@ fn to_write(blueprint: &Blueprint, project: &Project, phase: &str, due: &[String
 
 fn template(version: &str) -> String {
     format!("---\nstatus: in-progress\nby: <your name>\nguidance: {version}\n---\n\n## Decision\n\n<what was decided, in one sentence, then the details that matter>\n\n## Tasks\n\n- <what is left, the worst first>")
+}
+
+/// The phases this work touches that someone else works on.
+fn taken<'a>(report: &Report, touched: impl Iterator<Item = &'a String>) -> String {
+    let phases: BTreeSet<&str> = touched.map(|id| phase_of(id)).collect();
+    report.theirs.iter().filter(|(phase, _)| phases.contains(phase.as_str())).map(|(phase, name)| format!("\n! {name} works on {phase}, as map/MAP.md says under who. Leave its steps as they are, whatever is due there, and say in your report what they need to know; change one only if the user asks for that.\n")).collect()
 }
 
 /// What is due that this work does not touch, in a line: enough to say so, not to take it on.

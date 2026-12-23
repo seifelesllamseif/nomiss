@@ -13,7 +13,7 @@ import { Switch } from "@/settings"
 
 /** What the page did to the map, or an agent said it does: a line of the server's history. */
 type AgentEntry = { at: number; step: string | null; agent: string; state: "working" | "done" | "stopped"; task?: string; used?: string; said?: true; helped?: boolean; why?: string; off?: true }
-type Entry = { at: number; step: string | null; what: string; taken?: "back" | "again"; agent?: undefined } | AgentEntry
+type Entry = { at: number; step: string | null; what: string; by?: string | null; taken?: "back" | "again"; agent?: undefined } | AgentEntry
 interface Deed { at: number; who: string; icon: React.ReactNode; words: string; about: string[]; times: number }
 
 const titled = (id: string) => phaseById.get(id)?.title ?? stepById.get(id)?.title ?? id
@@ -30,6 +30,7 @@ const WORDS: Record<string, [does: string, did: string, name: (at: string) => st
   off: ["Turn off:", "Turned off:", means],
   use: ["Let agents use", "Let agents use", (name) => name],
   leave: ["Keep agents from using", "Kept agents from using", (name) => name],
+  who: ["Change who works on", "Changed who works on", (at) => at ? titled(at) : "phases"],
   scope: ["Change which steps fit", "Changed which steps fit", () => ""],
 }
 export function said([what, at]: [what: string, at: string], past = false) {
@@ -42,7 +43,7 @@ function deeds(log: Entry[]): Deed[] {
     const about = e.step && (stepById.has(e.step) || phaseById.has(e.step)) ? [e.step] : []
     if (e.agent === undefined) {
       const words = said([e.what, e.step ?? ""], !e.taken)
-      return [{ at: e.at, who: "You", icon: <UserRound />, words: e.taken ? `${e.taken === "back" ? "Undid" : "Did again"}: ${words}` : words, about, times: 1 }]
+      return [{ at: e.at, who: e.by ?? "You", icon: e.by ? <img src={face(e.by)} alt="" className="rounded-full bg-muted" /> : <UserRound />, words: e.taken ? `${e.taken === "back" ? "Undid" : "Did again"}: ${words}` : words, about, times: 1 }]
     }
     if (e.state !== "working") return []
     if (e.used) return [{ at: e.at, who: nameOf(e.agent), icon: <Zap />, words: e.helped === undefined ? `${e.said ? "Says it follows" : "Opened the skill"} ${e.used}` : `${e.off ? "Turned off" : e.helped ? "Was helped by" : "Got no help from"} ${e.used}: ${e.why}`, about, times: 1 }]

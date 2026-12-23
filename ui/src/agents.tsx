@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn, plural } from "@/lib/utils"
 import { fades, smooth } from "@/motion"
-import { canWrite, num, phaseById, stepById } from "@/data"
+import { canWrite, guest, load as loadMap, num, phaseById, stepById } from "@/data"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tip } from "@/tip"
@@ -18,15 +18,19 @@ export interface Run {
   asks: { ask: string; many: boolean; answers: string[] }[]; at: number; of: number; before: [string, string][]; talks: boolean
 }
 interface Started { run: Run | null; programs: { id: string; name: string }[]; recommended: string | null }
-interface Snap extends Started { agents: Agent[]; written: Record<string, number>; now: number }
+/** Someone let in from elsewhere: whether they may work, when their page last asked, what they have open, and whether the way in is. */
+export interface Person { name: string; works: boolean; seen: number; here: boolean; at: string | null; open: boolean }
+/** The link for anyone, and whether it still leads here. */
+type Anyone = { open: boolean } | null
+interface Snap extends Started { anyone: Anyone; people: Person[]; agents: Agent[]; written: Record<string, number>; now: number }
 
 const DONE_FOR = 8e3, WRITING_FOR = 8e3, UNREPORTED_FOR = 2 * 60e3, EDITED_FOR = 10 * 60e3, IDLE_AFTER = 15 * 60e3, GONE_AFTER = 2 * 3600e3
 /** Who an edit no agent reported is shown as. */
 const SOMEONE = "someone"
 // What was so before the page reloaded, until the server answers: the map would look still for a moment.
 const RAW = "nomiss-activity"
-let raw: Started & { reports: Report[]; written: Record<string, number>; skew: number } = { reports: [], written: {}, skew: 0, run: null, programs: [], recommended: null, ...(canWrite && JSON.parse(sessionStorage.getItem(RAW) ?? "{}")) }
-let snap: Snap = { agents: [], written: {}, now: Date.now(), run: null, programs: [], recommended: null }
+let raw: Started & { anyone: Anyone; people: Person[]; reports: Report[]; written: Record<string, number>; skew: number } = { anyone: null, people: [], reports: [], written: {}, skew: 0, run: null, programs: [], recommended: null, ...(canWrite && JSON.parse(sessionStorage.getItem(RAW) ?? "{}")) }
+let snap: Snap = { anyone: null, people: [], agents: [], written: {}, now: Date.now(), run: null, programs: [], recommended: null }
 const listeners = new Set<() => void>()
 
 function derive() {
@@ -54,20 +58,41 @@ function derive() {
     if (busy.length === 1 && busy[0].at <= loose[1]) agents[agents.indexOf(busy[0])] = { ...moved, name: busy[0].name }
     else agents.push(moved)
   }
-  snap = { agents, written: Object.fromEntries(Object.entries(raw.written).filter(([, at]) => now - at < EDITED_FOR)), now, run: raw.run, programs: raw.programs, recommended: raw.recommended }
+  snap = { anyone: raw.anyone, people: raw.people, agents, written: Object.fromEntries(Object.entries(raw.written).filter(([, at]) => now - at < EDITED_FOR)), now, run: raw.run, programs: raw.programs, recommended: raw.recommended }
   listeners.forEach((l) => l())
 }
 
+let at: string | null = null, map: number | null = null, silent = 0
+const ask = () => fetch(guest && at ? `/activity?at=${at}` : "/activity")
+/** What a guest has open, for the person who let them in to see. */
+export const lookAt = (id: string | null) => { if (guest && at !== id) { at = id; void load() } }
+
 async function load() {
   try {
-    const j = await (await fetch("/activity")).json()
-    raw = { reports: j.agents, written: j.written, skew: j.now - Date.now(), run: j.run, programs: j.programs, recommended: j.recommended }
+    const r = await ask()
+    // The invitation ended: the page says so in the place of the map.
+    if (guest && r.status === 403) return location.reload()
+    const j = await r.json()
+    if (guest) {
+      if (silent > 2) dispatchEvent(new CustomEvent("nomiss-gone", { detail: null }))
+      silent = 0
+      if (map !== null && map !== j.map) void loadMap()
+      map = j.map
+    }
+    raw = { anyone: j.anyone ?? null, people: j.people ?? [], reports: j.agents, written: j.written, skew: j.now - Date.now(), run: j.run ?? null, programs: j.programs ?? [], recommended: j.recommended ?? null }
     sessionStorage.setItem(RAW, JSON.stringify(raw))
     derive()
-  } catch { /* the server stopped; the page says so */ }
+  } catch {
+    // The server stopped, and its own page says so. A guest's cannot tell that from a bad connection, and goes on asking.
+    if (guest && ++silent === 3) dispatchEvent(new CustomEvent("nomiss-gone", { detail: { title: "The map does not answer", why: "This page goes on by itself once it does. If it does not come back, ask for a new invitation." } }))
+  }
 }
 
-if (canWrite) {
+// A guest's page has no line to the server: it asks, less often while nobody looks at it.
+if (guest) setInterval(() => { if (!document.hidden || Date.now() % 12e3 < 3e3) void load() }, 3000)
+// Who is here changes without a word from the server.
+if (canWrite) setInterval(() => { if ((raw.people.length || raw.anyone) && !document.hidden) void load() }, 5000)
+if (canWrite || guest) {
   derive()
   load()
   addEventListener("nomiss-activity", load)

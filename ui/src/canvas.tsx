@@ -1,12 +1,13 @@
 import { StackIcons } from "@/stack"
 import { PhaseAgents, StepAgents } from "@/agents"
+import { StepPerson } from "@/invite"
 import { StartPill, tell } from "@/run"
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { cn } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { ChevronDown } from "lucide-react"
-import { Plus, Star, Undo2 } from "@/icons"
-import { DATA, OPEN, idle, type Phase, type Step, P, STATUS, addStep, canWrite, derive, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
+import { Plus, Star, Undo2, UserRound } from "@/icons"
+import { DATA, OPEN, idle, type Phase, type Step, P, STATUS, addStep, canEdit, canWrite, guest, derive, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
 import { TONES, setPref, usePrefs } from "@/prefs"
 import { flushSync } from "react-dom"
 import { leave, placesIn, settle, type Places } from "@/motion"
@@ -443,7 +444,8 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
               </span>
               {s.key && <Star aria-hidden className="mt-1 size-3 shrink-0 fill-current text-muted-foreground" />}
             </button>
-            {canWrite && <StepAgents id={s.id} />}
+            {(canWrite || guest) && <StepAgents id={s.id} />}
+            {canWrite && <StepPerson id={s.id} />}
             {!version && !fits && !waits && <StartPill step={s} moved={() => viewport.moved} />}
             </div>
           )
@@ -467,6 +469,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
                 {outOfScope(ph) ? <span className="text-xs text-muted-foreground">Skipped</span>
                   : !written ? !later.length && <span className="text-xs text-muted-foreground">No guidance yet</span>
                   : <Progress items={ph.items} label={P ? `${n}/${written}` : `${written}/${ph.items.length}`} />}
+                {ph.who && <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"><UserRound aria-hidden className="size-3.5 shrink-0" /><span className="truncate" dir="auto">{ph.who}</span></span>}
               </span>
             </button>
             {ph.items.map(card)}
@@ -476,7 +479,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
               </button>
             )}
             {open && later.map(card)}
-            {!outOfScope(ph) && <AddInline label="Add step" onAdd={(t) => canWrite && !ph.id.startsWith("mine-") ? write("step", { phase: ph.id, title: t }) : addStep(ph.id, t)} className="transition-opacity opacity-0 pointer-coarse:opacity-100 group-hover/phase:opacity-100 focus-within:opacity-100 has-[input]:opacity-100" />}
+            {!outOfScope(ph) && (!guest || canEdit(ph.id)) && <AddInline label="Add step" onAdd={(t) => (canWrite || guest) && !ph.id.startsWith("mine-") ? write("step", { phase: ph.id, title: t }) : addStep(ph.id, t)} className="transition-opacity opacity-0 pointer-coarse:opacity-100 group-hover/phase:opacity-100 focus-within:opacity-100 has-[input]:opacity-100" />}
             {outOfScope(ph) && canWrite && !ph.mine && !version && (
               <button type="button" data-hit onClick={() => !viewport.moved && write("skip", { phase: ph.id, reason: null }).catch((e: Error) => tell(e.message))} className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
                 <Undo2 aria-hidden className="size-4" />Bring back

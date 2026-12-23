@@ -70,10 +70,14 @@ export const CircleAlert = drawn(<><Path d="M12.5 3H8.3L3 8.3v7.4L8.3 21h7.4l5.3
 export const Target = drawn(<><Dot m="grow" x={12} y={12} s={3.4} /><Ring m="grow" r={5} n={2} gap={2} at={2.5} /><Ring m="grow" r={9} n={4} gap={2} /></>)
 export const LocateFixed = drawn(<><Ring r={6.2} n={4} gap={4} /><Dot m="grow" x={12} y={12} s={3.4} /><Path data-m="turn" d="M12 1.8v5.4M12 16.8v5.4M1.8 12h5.4M16.8 12h5.4" /></>)
 export const Users = drawn(<><Path data-m="hop" d="M5.5 4h4.6l2.2 2.2V11H5.5z" /><Path d="M2.5 20.5v-3L5.5 15h6.8l3 2.5v3" /><Path data-m="hop" d="M15 4h3.5v7H15" /><Path d="m17.3 15 4.2 2.5v3" /></>)
+export const Invite = drawn(<><Path data-m="hop" d="M5.5 3.5h4.6l2.4 2.4v5.2h-7z" /><Path d="M2.5 20.5v-3L6 14.5h6l3.5 3v3" /><Path data-m="hop" d="M19 7v7M15.5 10.5h7" /></>)
 export const UserRound = drawn(<><Path data-m="hop" d="M8 3.5h5.2L16 6.3v5.2H8z" /><Path d="M4 21v-3.2L7.5 15h9l3.5 2.8V21" /></>)
 export const Star = drawn(<g data-m="point"><Path strokeLinejoin="bevel" d="M12 3 9.65 9.36l-6.78.27 5.33 4.21-1.84 6.53L12 16.6l5.64 3.77-1.84-6.53 5.33-4.21-6.78-.27z" /><Solid d="M12 3v13.6l5.64 3.77-1.84-6.53 5.33-4.21-6.78-.27z" /></g>)
 /** A phase, as it stands on the map: its title above its card. */
-export const Frame = drawn(<><Draw d="M4 4h8" /><Dot x={18.5} y={4} /><Path data-m="grow" d="M4 8.5h16v8L16 20.5H4z" /></>)
+export const Frame = drawn(<><Draw d="M7 3v18M17 3v18" /><Draw d="M3 7h18" /><Draw d="M3 17h18" /></>)
+/** The phase the project is in: it winks. */
+export const Smile = drawn(<><Draw d="M3.5 8.5 6.5 5.5 9.5 8.5" /><Dot m="hop" x={17} y={7} s={4} /><Path data-m="grow" d="M3.5 13.5h17v1.5L15.5 20.5h-7L3.5 15z" /></>)
+export const Lock = drawn(<><Path data-m="hop" d="M7.5 10V6.5L10 4h4l2.5 2.5V10" /><Path d="M4.5 10.5h15v10h-15z" /><Dot x={12} y={15.5} s={2.6} /></>)
 export const Search = drawn(<g data-m="wave"><Ring x={10.2} y={10.2} r={7} n={1} gap={1.3} at={-1.25} /><Path strokeWidth="3.4" d="m16.6 16.6 5 5" /></g>)
 export const Plus = drawn(<Path data-m="turn" strokeWidth="2.4" d="M12 3.5v17M3.5 12h17" />)
 export const Play = drawn(<><Solid d="m5 3 7.5 4.5v9L5 21z" /><Solid m="go" d="M14.6 8.8 20 12l-5.4 3.2z" /></>)

@@ -25,6 +25,9 @@ writeFileSync(again ? "answers.txt" : "told.txt", told)
 console.log(JSON.stringify({ type: "result", session_id: "s-1", is_error: false, result: again ? "People sign in by a link." : "ASK: How should people sign in?\\n- With a password\\n- With a link\\n\\nASK: How long may they stay?\\n- One day\\n- One week" }))
 `, { mode: 0o755 })
 writeFileSync(join(temp, "bin/codex"), "", { mode: 0o755 })
+// No way in from the internet is opened by a check: the first program for it fails, the other only says an address.
+writeFileSync(join(temp, "bin/cloudflared"), "#!/bin/sh\nexit 1\n", { mode: 0o755 })
+writeFileSync(join(temp, "bin/ssh"), "#!/bin/sh\necho \"$@\" > \"$(dirname \"$0\")/asked\"\necho https://quiet-river.free.pinggy.net\nexec sleep 100\n", { mode: 0o755 })
 // Claude Code runs `nomiss serve` here, so it is the one the page suggests.
 const env = { ...process.env, CLAUDECODE: "1", HOME: temp, PATH: join(temp, "bin") + delimiter + process.env.PATH }
 
@@ -73,6 +76,8 @@ async function open(name, options) {
   await still(page)
   return { page, run, url, dir, step, agentWrites: () => appendFileSync(step, "- [ ] An agent wrote this.\n") }
 }
+/** A picture of the page, where NOMISS_SHOTS names a folder for them. */
+const shot = async (page, name) => { if (process.env.NOMISS_SHOTS) await page.screenshot({ path: join(process.env.NOMISS_SHOTS, `${name}.png`) }) }
 const button = (page, name) => page.getByRole("button", { name }).first()
 
 /** Opens a dialog from the keyboard, looks at it, and closes it: it takes the focus, and gives it back. */
@@ -732,8 +737,117 @@ async function fitting() {
   await page.getByText("as it is now").waitFor()
 }
 
+/** One lets a friend in, who works on one phase from a small phone, and shuts them out again. */
+async function inviting() {
+  // Stands in for the way in from the internet: the guest goes to our own door, which is what it would lead to.
+  const { page, dir, step } = await open("inviting", { ...FOR_AXE, permissions: ["clipboard-read", "clipboard-write"] })
+  await button(page, "Share").click()
+  await page.getByLabel("Name", { exact: true }).fill("Sara")
+  await button(page, "Sara can view").click()
+  await page.getByRole("menuitemcheckbox", { name: /Implementation/ }).click()
+  await violations(page, "share, what they may do", "[role=menu]")
+  await shot(page, "share-may")
+  await page.keyboard.press("Escape")
+  await button(page, "Invite").click()
+  await page.getByRole("list", { name: "People" }).getByText("Sara").waitFor()
+  await page.getByRole("list", { name: "People" }).getByRole("button", { name: "Sara can work on 08" }).waitFor()
+  await sleep(300) // it copies the link by itself
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  assert.match(link, /^https:\/\/quiet-river\.free\.pinggy\.net\/#i=[0-9a-f]{32}$/)
+  const door = readFileSync(join(temp, "bin/asked"), "utf8").match(/ 0:(\S+)/)[1]
+
+  const theirs = await browser.newPage({ viewport: { width: 390, height: 800 }, ...FOR_AXE })
+  theirs.setDefaultTimeout(15000)
+  await theirs.goto(`http://${door}/`)
+  await theirs.getByText("This invitation does not work any more").waitFor()
+  await theirs.goto(`http://${door}/${link.split("/").at(-1)}`)
+  await theirs.reload()
+  await theirs.locator("[data-anim]").waitFor()
+  assert.equal(new URL(theirs.url()).hash, "")
+  await still(theirs)
+  for (const gone of ["Share", "Stop the server", "No agent working", "Undo"]) assert.equal(await theirs.getByRole("button", { name: gone }).count(), 0, gone)
+  await violations(theirs, "a guest's map")
+  await theirs.locator(CARD).click()
+  await theirs.getByRole("dialog").getByText("Split the cart.").first().waitFor()
+  await violations(theirs, "a guest's step")
+  await shot(theirs, "guest-step")
+  const task = theirs.getByRole("checkbox")
+  if (!(await task.count())) await theirs.getByRole("tab", { name: /Tasks/ }).click()
+  await task.first().click({ force: true })
+  for (const since = Date.now(); !readFileSync(step, "utf8").includes("[x] Split the cart."); await sleep(100)) assert(Date.now() - since < 5000, "a guest's tick is written")
+  await theirs.getByRole("tab", { name: "Decision" }).click()
+  await button(theirs, "Write a note").click()
+  await theirs.getByLabel("Your note").fill("Two carts at once")
+  await violations(theirs, "a guest writes a note")
+  await button(theirs, "Save note").click()
+  await theirs.getByLabel("Your note").waitFor({ state: "detached" })
+  assert.match(readFileSync(step, "utf8"), /- Two carts at once \(Sara\)/)
+  // What changes here is there a moment later.
+  appendFileSync(step, "- [ ] Written meanwhile.\n")
+  await theirs.getByText("Written meanwhile.").first().waitFor()
+
+  const people = page.getByRole("list", { name: "People" })
+  await people.getByText("Frontend").waitFor()
+
+  // The link for anyone asks who comes, lets them look, and takes them along when it ends.
+  await button(page, "Only people invited").click()
+  await page.getByRole("menuitemradio", { name: "Anyone with the link" }).click()
+  await button(page, "Copy link").click()
+  await sleep(300)
+  const all = await page.evaluate(() => navigator.clipboard.readText())
+  assert(all !== link && /#i=[0-9a-f]{32}$/.test(all), all)
+  const passer = await browser.newPage({ viewport: { width: 390, height: 800 }, ...FOR_AXE })
+  passer.setDefaultTimeout(15000)
+  await passer.goto(`http://${door}/${all.split("/").at(-1)}`)
+  const asked = passer.getByRole("textbox", { name: "Your name" })
+  await asked.fill("sara")
+  await passer.keyboard.press("Enter")
+  await passer.getByText("Someone here has that name").waitFor()
+  await violations(passer, "who comes by the link")
+  await shot(passer, "share-name")
+  await asked.fill("Omar")
+  await button(passer, "Open the map").click()
+  await passer.locator("[data-anim]").waitFor()
+  await passer.getByText("View only").waitFor({ state: "attached" })
+  await people.getByText("Omar").waitFor()
+  await violations(page, "share, people")
+  await shot(page, "share-people")
+  await page.keyboard.press("Escape")
+  await page.locator(CARD).locator("..").getByText("Sara").waitFor()
+  await still(page)
+  await shot(page, "host-map")
+  await page.keyboard.press("ControlOrMeta+B") // as a phone has the sidebar
+  await page.setViewportSize({ width: 390, height: 800 })
+  await button(page, "Share").click()
+  await people.getByText("Frontend").waitFor()
+  await violations(page, "share, on a phone")
+  await shot(page, "share-phone")
+  await button(page, "Sara can work on 08").click()
+  await page.getByRole("menuitem", { name: "Remove" }).click()
+  await theirs.getByText("This invitation does not work any more").waitFor()
+  await people.getByText("Sara").waitFor({ state: "detached" })
+  assert.match(readFileSync(join(dir, "map/MAP.md"), "utf8"), /\nwho: \[\]\n/)
+  await button(page, "Anyone with the link").click()
+  await page.getByRole("menuitemradio", { name: "Only people invited" }).click()
+  await people.waitFor({ state: "detached" })
+  await passer.getByText("This invitation does not work any more").waitFor()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.keyboard.press("Escape")
+
+  // Whose a phase is can be said without any link.
+  await page.keyboard.press("Escape")
+  await page.locator("[id='f:03-product-definition'] [data-title]").click()
+  await page.getByRole("button", { name: "Assign" }).click()
+  await page.getByLabel("Assign to").fill("Omar")
+  await page.keyboard.press("Enter")
+  await page.getByRole("button", { name: "Assigned to Omar" }).waitFor()
+  await violations(page, "a phase of someone")
+  await shot(page, "phase-who")
+  assert.match(readFileSync(join(dir, "map/MAP.md"), "utf8"), /\nwho: \[03-product-definition Omar\]\n/)
+}
+
 const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
-  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, skills }
+  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, skills, inviting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))
 let failed = 0

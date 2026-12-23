@@ -46,3 +46,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds: only the drawings of the icons changed again; no file moved.
 - src/skills.rs is new, and catalog/skills.md is the one catalog file that is not a step's.
 - Still holds: no new folder; a fetched skill goes in ~/.nomiss, outside the project.
+- Still holds: src/server/share.rs and ui/src/invite.tsx sit beside their kind.

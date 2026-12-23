@@ -55,3 +55,4 @@ Tests run the commands against map folders and small git repositories built on d
 - `the_agent_a_project_is_likely_worked_on_with_is_offered_first` in tests/server.rs covers the suggestion; `agents` in ui/check.mjs covers an old link and the folded list.
 - tests/skills.rs covers what an agent is given, what it opened and what it is sent back for; `skills` in ui/check.mjs covers what a step shows.
 - Still holds: tests/skills.rs covers the whole loop, a commit the catalog does not name included, and two real-agent cases check that an agent judges and drops a skill by itself.
+- Sharing is tested through its own door with a stand-in for the tunnel program (tests/server.rs, `inviting` in ui/check.mjs); the real tunnels were tried by hand from the internet.

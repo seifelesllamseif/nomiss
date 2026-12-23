@@ -2,25 +2,24 @@ import type { Tab } from "@/dialogs"
 import { createPortal } from "react-dom"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderX } from "lucide-react"
-import { CircleAlert, CircleHelp, Copy, Download, FileCode, FileDown, FileText, FoldHorizontal, Frame, Hand, History, ImageDown, LayoutDashboard, LayoutGrid, Link, ListChecks, ListFilter, Maximize, Minimize2, Monitor, MousePointer2, PanelLeft, Play, Plus, Power, Redo2, RefreshCw, Route, Search, Settings, SlidersHorizontal, Star, SunMoon, Target, Undo2, UnfoldHorizontal } from "@/icons"
+import { CircleAlert, CircleHelp, Copy, Download, FileCode, FileDown, FileText, FoldHorizontal, Frame, Hand, History, ImageDown, Invite, LayoutDashboard, LayoutGrid, Link, ListChecks, ListFilter, Maximize, Minimize2, Monitor, MousePointer2, PanelLeft, Play, Plus, Power, Redo2, RefreshCw, Route, Search, Settings, SlidersHorizontal, Smile, Star, SunMoon, Target, Undo2, UnfoldHorizontal } from "@/icons"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Palette, type PaletteAction } from "@/palette"
 import { AddPhaseDialog } from "@/add-phase"
+import { GuestNote, Share } from "@/invite"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { AgentStrip, AgentsButton, useActivity } from "@/agents"
+import { AgentStrip, AgentsButton, lookAt, useActivity } from "@/agents"
 import { FitCard, FitHint, canFit, fitCount, fitNow } from "@/fit"
 import { RunCard, StartButton, StartCard, StartNote, closeStart, offers, start, tell, useStarting } from "@/run"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import banner from "@/banner.webp"
 import { Separator } from "@/components/ui/separator"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Pill } from "@/pill"
 import { Tip } from "@/tip"
 import { fades, smooth, still } from "@/motion"
 import { cn, plural } from "@/lib/utils"
@@ -33,7 +32,7 @@ import { beside, SettingsPanel } from "@/settings"
 import { said } from "@/past"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
-import { CURRENT, DATA, OPEN, P, canWrite, changedIn, derive, differsNow, idle, linkTo, load, server, stopServer, write, num, outOfScope, phaseById, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useMap, useViewing, viewAt } from "@/data"
+import { CURRENT, DATA, OPEN, P, canWrite, guest, changedIn, derive, differsNow, idle, linkTo, load, server, stopServer, write, num, outOfScope, phaseById, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useMap, useViewing, viewAt } from "@/data"
 import { toggleTheme, useDark } from "@/theme"
 
 const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -97,6 +96,7 @@ export function App() {
   const [exporting, setExporting] = useState(false)
   const [settings, setSettings] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [inviting, setInviting] = useState(false)
   const [fitting, setFitting] = useState(false)
   const [filtering, setFiltering] = useState(false)
   /** The steps that fit, while the person finds out which do. */
@@ -134,6 +134,7 @@ export function App() {
   const prefs = usePrefs()
   const moved = Object.keys(useLayout()).length > 0
   const scope = selected ?? (open && "id" in open ? open.id : null)
+  useEffect(() => lookAt(scope), [scope])
   const tab = useRef<Tab>(P ? "decision" : "guidance")
   if (open?.kind === "step") tab.current = open.tab
 
@@ -228,7 +229,8 @@ export function App() {
     { id: "p:key", label: "Key steps", icon: Star, keys: "key filter", run: () => setFilter("key") },
     { id: "p:export", label: "Export", icon: Download, keys: "pdf png svg html markdown", run: () => setExporting(true) },
     { id: "p:settings", label: "Settings", icon: Settings, keys: "preferences theme", run: () => setSettings(true) },
-    { id: "p:add", label: "Add a phase", icon: Plus, keys: "new phase", run: () => setAdding(true) },
+    ...(guest ? [] : [{ id: "p:add", label: "Add a phase", icon: Plus, keys: "new phase", run: () => setAdding(true) }]),
+    ...(canWrite ? [{ id: "p:invite", label: "Share", icon: Invite, keys: "invite people friend team guest link", run: () => setInviting(true) }] : []),
   ]
   const idleText = `${prefs.idle ? "Hide" : "Show"} ${idle.length} not yet ${idle.length === 1 ? "phase" : "phases"}`
   const actions: PaletteAction[] = [
@@ -237,7 +239,7 @@ export function App() {
     ...(canFit ? [{ id: "a:fit", label: "Which steps fit", icon: ListFilter, keys: "scan all reduce fewer questions scope", run: () => setFitting(true) }] : []),
     ...(["undo", "redo"] as const).filter((which) => canWrite && DATA[which]).map((which) => ({ id: `a:${which}`, label: `${which === "undo" ? "Undo" : "Redo"}: ${said(DATA[which]!)}`, icon: which === "undo" ? Undo2 : Redo2, keys: "back mistake revert", run: () => void takeBack(which) })),
     { id: "a:theme", label: dark ? "Light theme" : "Dark theme", icon: SunMoon, keys: "theme mode toggle", run: () => toggleTheme() },
-    { id: "a:link", label: "Copy link", icon: Link, keys: "share url", run: copy },
+    ...(guest ? [] : [{ id: "a:link", label: "Copy link", icon: Link, keys: "url", run: copy }]),
     { id: "a:md", label: "Copy as Markdown", icon: Copy, keys: "export", run: () => void quickExport("md", scope ?? "").then(() => flash("Copied")) },
     { id: "a:min", label: min ? "Expand UI" : "Minimize UI", icon: Minimize2, shortcut: `${MOD}B`, run: toggleMin },
     ...(moved ? [{ id: "a:layout", label: "Reset layout", icon: LayoutDashboard, keys: "reset moved phases", run: autoLayout }] : []),
@@ -273,11 +275,13 @@ export function App() {
             <DropdownMenuItem onClick={() => setExporting(true)}><SlidersHorizontal />More options…</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Tip label={copied === "Copied" ? `Link to ${scopeKind(linkFor)} copied` : copied || `Copy link to ${scopeKind(linkFor)}`} side="bottom">
+        {/* A map somebody serves is shared with a link that opens elsewhere too. */}
+        {!guest && !canWrite && <Tip label={copied === "Copied" ? `Link to ${scopeKind(linkFor)} copied` : copied || `Copy link to ${scopeKind(linkFor)}`} side="bottom">
           <Button variant="ghost" size="icon" onClick={copy} onPointerEnter={() => setLinkFor(linkTarget())} onFocus={() => setLinkFor(linkTarget())} aria-label={`Copy link to ${scopeKind(linkFor)}`}><Swap on={copied === "Copied"} from={<Link />} to={<Check />} /></Button>
-        </Tip>
+        </Tip>}
         <Versions />
         {canWrite && <Separator orientation="vertical" className="mx-1 h-6 self-center!" />}
+        {guest && <><Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" /><GuestNote /></>}
         {canWrite && <AgentsButton onOpen={openStep} />}
         {canWrite && (
           <Popover open={asking} onOpenChange={setAsking}>
@@ -294,6 +298,7 @@ export function App() {
             </PopoverContent>
           </Popover>
         )}
+        {canWrite && <Share open={inviting} onOpen={setInviting} />}
       </header>
       <Viewing min={min} />
       <ExportDialog open={exporting} onClose={() => setExporting(false)} initial={scope} />
@@ -312,15 +317,19 @@ export function App() {
             {canFit && !fitting && <FitHint onOpen={() => setFitting(true)} />}
           </div>
         )}
-        <ToggleGroup value={[tool]} onValueChange={(v) => v[0] && setTool(v[0] as Tool)} aria-label="Tool" spacing={1} className="relative isolate max-sm:hidden">
-          <Pill className="inset-y-0 rounded-lg bg-primary" />
-          <Tip label="Move" keys={["V"]}>
-            <ToggleGroupItem value="move" aria-label="Move" className="aria-pressed:bg-transparent data-pressed:text-primary-foreground"><MousePointer2 /></ToggleGroupItem>
+        <DropdownMenu>
+          <Tip label={tool === "move" ? "Move" : "Hand tool"} keys={[tool === "move" ? "V" : "H"]}>
+            <DropdownMenuTrigger render={<Button aria-label={`Tool, ${tool === "move" ? "Move" : "Hand tool"}`} className="gap-1 px-2 max-sm:hidden" />}>
+              <Swap on={tool === "hand"} from={<MousePointer2 />} to={<Hand />} /><ChevronDown className="size-3.5" />
+            </DropdownMenuTrigger>
           </Tip>
-          <Tip label="Hand tool" keys={["H"]}>
-            <ToggleGroupItem value="hand" aria-label="Hand tool" className="aria-pressed:bg-transparent data-pressed:text-primary-foreground"><Hand /></ToggleGroupItem>
-          </Tip>
-        </ToggleGroup>
+          <DropdownMenuContent side="top" align="start" sideOffset={14} alignOffset={-8} className="w-52">
+            <DropdownMenuRadioGroup value={tool} onValueChange={setTool}>
+              <DropdownMenuRadioItem value="move" closeOnClick><MousePointer2 />Move<DropdownMenuShortcut>V</DropdownMenuShortcut></DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="hand" closeOnClick><Hand />Hand tool<DropdownMenuShortcut>H</DropdownMenuShortcut></DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
         <GoButton />
         {canWrite && <StartButton quiet={fitting} />}
@@ -580,7 +589,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
                         <ChevronRight className={cn("size-4 transition-transform motion-reduce:transition-none", isOpen && "rotate-90")} />
                       </CollapsibleTrigger>
                       <button type="button" id={"l:" + ph.id} data-selected={selected === ph.id || undefined} onClick={() => { onSelect(ph.id); if (!isOpen) toggle() }} className={cn(row, "ps-1", outOfScope(ph) && "text-muted-foreground")}>
-                        {ph === stage ? <Target className="size-4 shrink-0 text-info" /> : <Frame className="size-4 shrink-0 text-muted-foreground" />}
+                        {ph === stage ? <Smile className="size-4 shrink-0 text-info" /> : <Frame className="size-4 shrink-0 text-muted-foreground" />}
                         <span className="min-w-0 flex-1 text-pretty wrap-anywhere">{num(ph.num)} {ph.title}{ph === stage && <span className="sr-only">, you are here</span>}</span>
                       </button>
                     </div>
@@ -604,7 +613,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
                   </Collapsible>
                 )
               })}
-              <button type="button" onClick={onAddPhase} className={cn(row, "ps-1 text-muted-foreground hover:text-foreground")}><Plus className="size-4" />Add phase</button>
+              {!guest && <button type="button" onClick={onAddPhase} className={cn(row, "ps-1 text-muted-foreground hover:text-foreground")}><Plus className="size-4" />Add phase</button>}
             </nav>
           </div>
           <footer className="flex shrink-0 items-center gap-1 border-t p-2">

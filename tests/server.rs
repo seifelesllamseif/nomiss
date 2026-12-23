@@ -341,3 +341,147 @@ fn the_history_has_what_the_page_and_the_agents_did_and_outlives_the_temp_folder
         assert_eq!(fs::read_to_string(yours).unwrap(), "mine\n");
     }
 }
+
+/// A way in that never leaves this computer: the first program for it fails, the second says an address and keeps what it
+/// was asked to carry.
+#[cfg(unix)]
+fn tunnel(url: &str) -> std::path::PathBuf {
+    let script = format!("#!/bin/sh\necho \"$@\" > \"$(dirname \"$0\")/asked\"\necho {url}\nexec sleep 60\n");
+    let bin = tree(&[("cloudflared", "#!/bin/sh\necho no network\nexit 1\n"), ("ssh", &script)]);
+    for program in ["cloudflared", "ssh"] {
+        fs::set_permissions(bin.join(program), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    }
+    bin
+}
+
+#[cfg(unix)]
+#[test]
+fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
+    let step = |task: &str| fm("status: in-progress\nguidance: 1", &format!("\n## Decision\n\nA short one.\n\n## Tasks\n\n- [ ] {task}\n"));
+    let dir = tree(&[
+        ("map/MAP.md", &fm("stage: 8   # so far\nsituation: [users]", "\n# shop\n")),
+        ("map/03-product-definition/scope-boundaries.md", &step("Say what is out")),
+        ("map/05-design/user-flows.md", &step("Draw the first one")),
+    ]);
+    let away = "quiet-river.free.pinggy.net";
+    let bin = tunnel(&format!("https://{away}"));
+    let server = Server::start(&dir, &bin);
+    let invite = |body: Value| { let mut body = body; body["key"] = server.key.as_str().into(); server.post("invite", body) };
+
+    // Any program on this computer reaches the page's address: only the person's own page lets people in.
+    assert_eq!(server.post("invite", json!({ "name": "Sara", "phases": null })).0, 400);
+    assert!(!bin.join("asked").exists());
+    for wrong in [json!({ "name": "", "phases": null }), json!({ "name": "Sara, 05-design Sara", "phases": null }), json!({ "name": "Sara", "phases": [] }), json!({ "name": "Sara", "phases": ["../x"] })] {
+        assert_eq!(invite(wrong.clone()).0, 400, "{wrong}");
+    }
+
+    let (code, link) = invite(json!({ "name": "Sara", "phases": ["03-product-definition"] }));
+    assert_eq!(code, 200, "{link}");
+    let (base, token) = link.split_once("/#i=").unwrap();
+    assert!(base == format!("https://{away}") && token.len() == 32, "{link}");
+    let head = || fs::read_to_string(dir.join("map/MAP.md")).unwrap();
+    assert!(head().contains("stage: 8   # so far\nsituation: [users]\nwho: [03-product-definition Sara]\n"), "{}", head());
+    let asked = fs::read_to_string(bin.join("asked")).unwrap();
+    let door = asked.split(" 0:").nth(1).unwrap().split(' ').next().unwrap().to_string();
+    assert_ne!(door, server.address);
+
+    // What comes through the tunnel carries its name, whatever the guest asks for.
+    let guest = Server { program: Command::new("true").spawn().unwrap(), address: door, key: String::new() };
+    let (host, origin, json) = (format!("Host: {away}"), format!("Origin: https://{away}"), "Content-Type: application/json");
+    let code = |reply: &str| reply.split(' ').nth(1).and_then(|code| code.parse::<u16>().ok()).unwrap_or(0);
+    let shut = guest.reply("GET / HTTP/1.1", &[&host], "");
+    assert!(code(&shut) == 200 && !shut.contains("shop"), "{shut}");
+    for path in ["/data", "/activity", "/history", "/project", "/events", "/scan", "/update"] {
+        assert_eq!(code(&guest.reply(&format!("GET {path} HTTP/1.1"), &[&host], "")), 403, "{path}");
+    }
+    let join = |token: &str| guest.reply("POST /join HTTP/1.1", &[&host, &origin, json], &json!({ "token": token }).to_string());
+    assert_eq!(code(&join(&"0".repeat(32))), 403);
+    let joined = join(token);
+    let cookie = joined.split("Set-Cookie: ").nth(1).unwrap().split(';').next().unwrap().to_string();
+    assert!(code(&joined) == 204 && joined.contains("; HttpOnly; Secure; SameSite=Lax"), "{joined}");
+    let cookie = format!("Cookie: other=1; {cookie}");
+
+    let get = |path: &str| guest.reply(&format!("GET {path} HTTP/1.1"), &[&host, &cookie], "");
+    let post = |what: &str, body: Value| { let reply = guest.reply(&format!("POST /api/{what} HTTP/1.1"), &[&host, &origin, &cookie, json], &body.to_string()); code(&reply) };
+    assert!(get("/").contains("shop"));
+    let data: Value = serde_json::from_str(get("/data").split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!(data["guest"], json!({ "name": "Sara", "phases": ["03-product-definition"] }));
+    let steps: Vec<&Value> = data["phases"].as_array().unwrap().iter().flat_map(|phase| phase["items"].as_array().unwrap()).collect();
+    assert!(steps.iter().all(|step| step["history"] == json!([]) && step["linked"].is_null()) && data["project"]["github"].is_null());
+    for path in ["/history", "/project", "/events", "/scan", "/update"] {
+        assert_eq!(code(&get(path)), 404, "{path}");
+    }
+    let live = get("/activity?at=05-design/user-flows");
+    assert!(live.contains("\"map\":") && !live.contains("programs") && !live.contains("people"), "{live}");
+    let people = server.get("/activity")["people"].take();
+    assert!(people[0]["here"] == true && people[0]["at"] == "05-design/user-flows" && !people.to_string().contains(token), "{people}");
+
+    let (mine, theirs) = (dir.join("map/03-product-definition/scope-boundaries.md"), dir.join("map/05-design/user-flows.md"));
+    let tick = |id: &str, text: &str| post("task", json!({ "id": id, "index": 0, "text": text, "done": true }));
+    assert_eq!(tick("03-product-definition/scope-boundaries", "Say what is out"), 204);
+    assert!(fs::read_to_string(&mine).unwrap().contains("- [x] Say what is out"));
+    assert_eq!(tick("05-design/user-flows", "Draw the first one"), 400);
+    assert_eq!(post("note", json!({ "id": "03-product-definition/../05-design/user-flows", "note": "x" })), 400);
+    assert_eq!(post("note", json!({ "id": "03-product-definition/scope-boundaries", "note": "No shop in the first year" })), 204);
+    assert!(fs::read_to_string(&mine).unwrap().contains("- No shop in the first year (Sara)\n"));
+    assert_eq!((post("step", json!({ "phase": "03-product-definition", "title": "Wholesale" })), post("step", json!({ "phase": "05-design", "title": "Wholesale" }))), (204, 400));
+    let before = head();
+    for what in ["stop", "undo", "run", "key", "reply", "halt", "invite", "uninvite", "who", "skip", "phase", "situation", "skill", "scope", "update"] {
+        assert_eq!(post(what, json!({ "key": server.key, "name": "Sara", "phases": ["05-design"], "phase": "03-product-definition", "who": { "05-design": "Sara" } })), 400, "{what}");
+    }
+    assert!(head() == before && !fs::read_to_string(&theirs).unwrap().contains("[x]"));
+    let deed = server.get("/history").as_array().unwrap().iter().find(|deed| deed["what"] == "note").unwrap().clone();
+    assert_eq!(deed["by"], "Sara");
+    // A page of another site has no part in it, with or without the cookie.
+    let site = guest.reply("POST /api/note HTTP/1.1", &[&host, "Origin: https://site.test", &cookie, json], "{}");
+    assert_eq!(code(&site), 403);
+
+    // The same person again keeps the link; the phases are the new ones, at once.
+    assert_eq!(invite(json!({ "name": "Sara", "phases": ["05-design"] })), (200, link.clone()));
+    assert!(head().contains("who: [05-design Sara]\n"));
+    assert_eq!((tick("05-design/user-flows", "Draw the first one"), tick("03-product-definition/scope-boundaries", "Say what is out")), (204, 400));
+    assert_eq!(invite(json!({ "name": "Sara", "phases": null })).0, 200);
+    assert!(head().contains("who: []\n") && post("note", json!({ "id": "05-design/user-flows", "note": "x" })) == 400 && code(&get("/data")) == 200);
+
+    assert_eq!(server.post("uninvite", json!({ "name": "Sara" })).0, 204);
+    assert_eq!((code(&get("/data")), code(&join(token)), code(&get("/"))), (403, 403, 200));
+    assert!(!get("/").contains("shop"));
+
+    // The link for anyone asks for a name, lets them only look, and takes them along when it ends.
+    assert_eq!(server.post("invite", json!({ "anyone": true })).0, 400);
+    let (_, link) = invite(json!({ "anyone": true }));
+    let anyone = link.split_once("/#i=").unwrap().1;
+    let come = |name: Value| guest.reply("POST /join HTTP/1.1", &[&host, &origin, json], &json!({ "token": anyone, "name": name }).to_string());
+    for wrong in [Value::Null, json!(" "), json!("Omar, 05-design Omar")] {
+        assert_eq!(code(&come(wrong.clone())), 400, "{wrong}");
+    }
+    let came = come(json!("Omar"));
+    assert!(code(&came) == 204 && !came.contains(anyone), "{came}");
+    assert_eq!(code(&come(json!("omar"))), 400);
+    let cookie = format!("Cookie: {}", came.split("Set-Cookie: ").nth(1).unwrap().split(';').next().unwrap());
+    let look = |path: &str| guest.reply(&format!("GET {path} HTTP/1.1"), &[&host, &cookie], "");
+    let note = json!({ "id": "05-design/user-flows", "note": "x" }).to_string();
+    assert!(look("/data").contains("\"phases\":[]") && code(&guest.reply("POST /api/note HTTP/1.1", &[&host, &origin, &cookie, json], &note)) == 400);
+    let live = server.get("/activity");
+    assert!(live["people"][0]["name"] == "Omar" && live["anyone"] == json!({ "open": true }) && !live.to_string().contains(anyone), "{live}");
+    assert_eq!(invite(json!({ "name": "Sara", "phases": null })).0, 200);
+    assert_eq!(server.post("uninvite", json!({ "anyone": true })).0, 204);
+    assert_eq!((code(&look("/data")), code(&come(json!("Lina")))), (403, 403));
+    let live = server.get("/activity");
+    assert!(live["anyone"].is_null() && live["people"].as_array().unwrap().len() == 1, "{live}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_phase_of_someone_else_is_left_to_them() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 3\ntypes: [web]\nfeatures: []\nsituation: [users]\nwho: [01-idea Omar Said, 02-discovery sara, 03-product-definition Lina]", "\n# shop\n"))]);
+    let git = |args: &[&str]| assert!(Command::new("git").arg("-C").arg(&dir).args(args).output().unwrap().status.success());
+    git(&["init", "-q"]);
+    git(&["config", "user.name", "Sara Adel"]);
+    let run = |args: &[&str]| String::from_utf8(Command::new(env!("CARGO_BIN_EXE_nomiss")).args(args).arg(&dir).output().unwrap().stdout).unwrap();
+    let said = run(&["check"]);
+    assert!(said.contains("OTHERS WORK ON (2)") && said.contains("01-idea: Omar Said\n  03-product-definition: Lina"), "{said}");
+    assert!(said.split("NEXT: ").nth(1).unwrap().starts_with("02-discovery/"), "{said}");
+    let warned = |step: &str| run(&["working", step, "--as", "test"]).contains("works on");
+    assert!(warned("03-product-definition/scope-boundaries") && !warned("02-discovery/risks"));
+}

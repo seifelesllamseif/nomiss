@@ -32,14 +32,14 @@ fn held(file: &Path) -> io::Result<Option<String>> {
     }
 }
 
-/// Does what the page asks, and remembers it.
-pub fn apply(action: Action, map: &Path) -> Result<(), String> {
+/// Does what the page asks, and remembers it. `by` is a guest, or None for the person who serves the map.
+pub fn apply(action: Action, map: &Path, by: Option<&str>) -> Result<(), String> {
     let mut edits = EDITS.lock().unwrap();
     let ((what, at), file) = (action.name(), action.file(map));
     let before = held(&file);
     action.apply(map)?;
     if let (Ok(before), Ok(after)) = (before, held(&file)) && before != after {
-        log(map, what, &at, None);
+        log(map, json!({ "what": what, "step": at, "at": now_ms(), "by": by }));
         edits.done.push(Edit { what, at, file, before, after });
         edits.undone.clear();
     }
@@ -61,15 +61,13 @@ pub fn back(map: &Path, again: bool) -> Result<(), String> {
         Some(text) => write_in(map, &edit.file, text),
         None => fs::remove_file(&edit.file),
     }.map_err(|error| error.to_string())?;
-    log(map, edit.what, &edit.at, Some(if again { "again" } else { "back" }));
+    log(map, json!({ "what": edit.what, "step": edit.at, "at": now_ms(), "taken": if again { "again" } else { "back" } }));
     if again { edits.done.push(edit) } else { edits.undone.push(edit) }
     Ok(())
 }
 
 /// For the history of the map. What was done stands without it, so a failure is no reason to stop.
-fn log(map: &Path, what: &str, at: &str, taken: Option<&str>) {
-    let mut record = json!({ "what": what, "step": at, "at": now_ms() });
-    if let Some(taken) = taken { record["taken"] = taken.into() }
+fn log(map: &Path, record: Value) {
     let _ = crate::log::add(map.parent().unwrap_or(map), &[record.to_string()]);
 }
 

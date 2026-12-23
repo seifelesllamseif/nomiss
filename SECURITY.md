@@ -19,7 +19,8 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
 - the `nomiss` binary and its commands
 - the install scripts (`packaging/install.sh`, `packaging/install.ps1`), the npm
   packages and the Homebrew formula
-- the page `nomiss serve` serves (it listens on 127.0.0.1 only)
+- the page `nomiss serve` serves (it listens on 127.0.0.1 only), and the door it opens
+  for people you invite
 - the GitHub Action (`action.yml`)
 - the skill in `skills/nomiss/`, where its instructions could lead an agent to do
   something unsafe
@@ -33,6 +34,13 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
 - An agent started from the page works as you: it can run commands without asking,
   as far as its own permission mode allows (docs/usage.md lists them), and it
   follows what it reads in the project. Start one only in a project you trust.
+- Inviting someone opens a way in from the internet, for as long as `nomiss serve` runs or
+  until the last guest is removed. Guests come in by a listener of their own, which answers
+  nothing without an invitation and has no way to an agent, a setting or a file outside the
+  map; their phases are checked at every write. Whoever has a link is that guest, so send
+  it only to them. The link for anyone, off until you switch it on, lets in whoever has it,
+  under any name they give, to view only. The company whose tunnel carries it (Cloudflare or Pinggy) can read what
+  passes.
 - `checksums.txt` is part of the release it describes. It catches a damaged
   download, not a release someone replaced.
 - A folder copied together with its `.git` can name a program (a clean filter)
@@ -52,6 +60,8 @@ It sends no telemetry. It goes online only for these:
   nothing about you or the project; never in CI or with `NO_UPDATE_NOTIFIER` set.
 - The map page of a project on GitHub: GitHub, for the pictures of people whose
   commits use its no-reply address. It sends their username, never an email.
+- An invitation to the map: Cloudflare, through your own `cloudflared`, or Pinggy, through
+  `ssh`, from the moment you ask for a link. nomiss gives them no name, account or key.
 - A skill an agent opens that this computer does not have: its repository on GitHub,
   with git, at the one commit `catalog/skills.md` names. The files at that commit were
   looked through first, and a later change to the repository does not reach you. It

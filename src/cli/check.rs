@@ -23,6 +23,7 @@ pub fn run(dir: &Path, as_json: bool, before_release: bool) -> i32 {
         out.insert("open".into(), report.open.iter().map(|(id, tasks)| (id.clone(), json!(tasks))).collect::<Map<_, _>>().into());
         out.insert("not_yet".into(), json!(report.not_yet));
         out.insert("key".into(), json!(report.key));
+        out.insert("theirs".into(), json!(report.theirs));
         // A line per name: agents and scripts read it, and an indented list costs an agent a quarter more to read.
         say(&format!("{{\n{}\n}}", out.iter().map(|(name, value)| format!("{}: {value}", json!(name))).collect::<Vec<_>>().join(",\n")));
     } else {
@@ -64,6 +65,9 @@ pub fn run(dir: &Path, as_json: bool, before_release: bool) -> i32 {
                 None => "nomiss scan has a few questions for the user; the answers say which fit, and with steps: fit the others wait until the project grows".into(),
             };
             println!("\nEVERY STEP COUNTS ({}): {fit}", blueprint.ids().count());
+        }
+        if !report.theirs.is_empty() {
+            println!("\nOTHERS WORK ON ({}): leave the steps of these phases to them, whatever a list above says, unless the user hands you one\n  {}", report.theirs.len(), report.theirs.iter().map(|(phase, name)| format!("{phase}: {name}")).collect::<Vec<_>>().join("\n  "));
         }
         if report.is_clean() {
             println!("map is current");

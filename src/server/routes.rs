@@ -3,7 +3,7 @@ use super::http::{Request, open_event_stream, respond};
 use super::watch::Clients;
 use super::programs;
 use super::run::{self, Job};
-use super::undo;
+use super::{share, undo};
 use crate::activity;
 use crate::assets;
 use crate::helpers::clock::now_ms;
@@ -76,11 +76,19 @@ const RECENT_MS: u64 = 10 * 60 * 1000;
 /// The agents' last reports and the step files changed lately, with the server's clock to compare against, and the agent
 /// started from the page.
 fn activity(mut stream: TcpStream, project: &Path) -> io::Result<()> {
+    let programs: Vec<Value> = programs::found().map(|p| json!({ "id": p.command, "name": p.name })).collect();
+    let body = live(project, json!({ "run": run::current(), "programs": programs, "recommended": programs::recommended(project), "people": share::people(), "anyone": share::anyone() }));
+    respond(&mut stream, 200, Some("application/json"), &body.to_string())
+}
+
+/// What any page on this map may know, with what only this one may.
+pub fn live(project: &Path, mut more: Value) -> Value {
     let now = now_ms();
     let written: serde_json::Map<String, Value> = super::watch::WRITTEN.lock().unwrap().iter().filter(|(_, at)| now.saturating_sub(**at) < RECENT_MS).map(|(id, at)| (id.clone(), (*at).into())).collect();
-    let programs: Vec<Value> = programs::found().map(|p| json!({ "id": p.command, "name": p.name })).collect();
-    let body = json!({ "now": now, "agents": activity::current(project), "written": written, "run": run::current(), "programs": programs, "recommended": programs::recommended(project) });
-    respond(&mut stream, 200, Some("application/json"), &body.to_string())
+    more["now"] = now.into();
+    more["agents"] = activity::current(project).into();
+    more["written"] = written.into();
+    more
 }
 
 /// What the code shows, the questions it cannot answer, and what the map says already: what the page asks to find the
@@ -104,7 +112,7 @@ fn api_kind(request: &Request) -> Option<String> {
     if request.method != "POST" {
         return None;
     }
-    re!(r"^/api/(task|note|skip|phase|step|situation|skill|scope|fit|undo|redo|key|run|reply|halt|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
+    re!(r"^/api/(task|note|skip|phase|step|situation|skill|scope|who|fit|undo|redo|key|run|reply|halt|invite|uninvite|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
 }
 
 fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, clients: &Clients) -> io::Result<()> {
@@ -128,16 +136,25 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
         let fit = json.and_then(|json| Answers::parse(&json, &blueprint, &target.map)).ok().and_then(|answers| answers.fitting(&blueprint, project));
         return respond(&mut stream, if fit.is_some() { 200 } else { 400 }, Some("application/json"), &json!(fit).to_string());
     }
+    if kind == "invite" {
+        return match json.and_then(|json| if run::has_key(&json) { share::invite(project, &json) } else { Err(OLD_LINK.into()) }) {
+            Ok(link) => respond(&mut stream, 200, Some("text/plain"), &link),
+            Err(why) => respond(&mut stream, 400, Some("text/plain"), &why),
+        };
+    }
     let result = json.and_then(|json| match kind {
         "key" | "run" | "reply" | "halt" => command(kind, &json, project, clients),
+        "uninvite" => share::remove(project, &json),
         "undo" | "redo" => undo::back(&target.map, kind == "redo"),
-        _ => undo::apply(Action::parse(kind, &json, &target)?, &target.map),
+        _ => undo::apply(Action::parse(kind, &json, &target)?, &target.map, None),
     });
     match result {
         Ok(()) => respond(&mut stream, 204, None, ""),
         Err(message) => respond(&mut stream, 400, Some("text/plain"), &message),
     }
 }
+
+const OLD_LINK: &str = "This link is an old one and cannot do that. Run nomiss serve in the project again and open the link it prints.";
 
 /// Starts an agent, answers it or stops it. The first two make a program act for the person, so they need the key, which
 /// the page asks about before it asks the person anything.
@@ -147,7 +164,7 @@ fn command(kind: &str, body: &Value, project: &Path, clients: &Clients) -> Resul
         return Ok(());
     }
     if !run::has_key(body) {
-        return Err("This link is an old one and cannot start an agent. Run nomiss serve in the project again and open the link it prints.".into());
+        return Err(OLD_LINK.into());
     }
     if kind == "key" {
         return Ok(());
@@ -180,7 +197,7 @@ fn stop(mut stream: TcpStream) -> io::Result<()> {
 
 /// Why there is no map to show or write to, and what brings it back: someone deleted or moved it, or left MAP.md in a
 /// state nobody can read, while this ran.
-fn gone(project: &Path) -> Option<(u16, String)> {
+pub fn gone(project: &Path) -> Option<(u16, String)> {
     if !Project::has_map(project) {
         return Some((404, crate::check::lost::no_map(project).0));
     }

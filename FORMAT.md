@@ -107,6 +107,11 @@ asks for that and nothing else. With no such line every step counts.
 only those that fit the types, features and situation. Only the person's word
 turns `all` into `fit`, on the map or to their agent. With no such line it is `fit`.
 
+`who: [03-product-definition Sara, 04-planning Sara]` says who works on which phase:
+the phase's folder, then a name. Agents of the others leave its steps alone and `check`
+never gives one as the next thing to do; whose agent it is, git's `user.name` says, by
+the whole name or the first one. **Share** and **Assign** on the map write it. A phase without a name is anyone's.
+
 `skills_off: [ponytail]` names the skills agents do not use in this project, of those
 `catalog/skills.md` lists for each step. The switches on the map write it, and so does
 an agent that found one of no help. `nomiss working` hands the others out, `nomiss use

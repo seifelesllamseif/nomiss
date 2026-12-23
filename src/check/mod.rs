@@ -35,7 +35,7 @@ const DEPLOYMENT: i64 = 10;
 pub const AT_ONCE: usize = 8;
 
 pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
-    let mut report = Report::default();
+    let mut report = Report { theirs: project.theirs(), ..Report::default() };
     let scope = Scope::new(blueprint, project, &mut report);
     check_head(blueprint, project, &mut report);
     check_growth(blueprint, project, &mut report);
@@ -321,6 +321,9 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     }
     if read(&project.map_dir().join("MAP.md")).contains(DESCRIBE_ME) {
         report.gaps.push("MAP: still says \"What this project is\"; write what it is, who uses it, whether it is live".into());
+    }
+    for (phase, name) in project.who().iter().filter(|(phase, _)| !blueprint.has_phase(phase) && !project.phases.contains_key(phase)) {
+        report.gaps.push(format!("MAP: who gives {name} the phase {phase}, which this map does not have"));
     }
     // With every step on the map, what it ships and does leaves none out.
     let limited = !project.is_unanswered() && !project.holds_all();

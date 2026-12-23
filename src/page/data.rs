@@ -75,10 +75,15 @@ fn phases(blueprint: &Blueprint, project: Option<&Project>, steps: &Steps) -> Ve
         let text = phase.problem.as_ref().map(|why| format!("map/{name}/_phase.md cannot be read: {why}")).unwrap_or_else(|| body(&read(&project.map_dir().join(name).join("_phase.md"))));
         out.insert(at, json!({
             "id": name, "num": after as f64 + 0.5, "title": phase.text("title").unwrap_or_else(|| titleize(name)), "mine": true,
-            "skipped": null, "body": to_html(text.trim()), "items": items,
+            "who": who(Some(project), name), "skipped": null, "body": to_html(text.trim()), "items": items,
         }));
     }
     out
+}
+
+/// Who works on a phase, where the map says.
+fn who(project: Option<&Project>, phase: &str) -> Option<String> {
+    project?.who().into_iter().find(|(id, _)| id == phase).map(|(_, name)| name)
 }
 
 fn blueprint_phase(blueprint: &Blueprint, project: Option<&Project>, steps: &Steps, name: &str) -> Value {
@@ -103,6 +108,7 @@ fn blueprint_phase(blueprint: &Blueprint, project: Option<&Project>, steps: &Ste
         "title": phase.json("title").unwrap_or_else(|| titleize(name.get(3..).unwrap_or("")).into()),
         "skipped": skipped,
         "body": to_html(&body(&read(&blueprint.dir.join(name).join("_phase.md")))),
+        "who": who(project, name),
         "items": items,
         "waiting": waiting,
     })

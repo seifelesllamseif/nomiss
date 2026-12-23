@@ -63,7 +63,7 @@ impl Request {
     }
 
     pub fn is_from_this_page(&self) -> bool {
-        let same_origin = self.header("origin").is_none_or(|origin| origin.strip_prefix("http://") == self.header("host"));
+        let same_origin = self.header("origin").is_none_or(|origin| origin.split_once("://").map(|(_, host)| host) == self.header("host"));
         same_origin && self.header("content-type").is_some_and(|c| c.starts_with("application/json"))
     }
 }

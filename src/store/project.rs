@@ -1,7 +1,9 @@
 use super::{Blueprint, Steps, load_phases, load_steps};
 use crate::helpers::fs::stays_in;
+use crate::helpers::git;
 use crate::model::Document;
 use crate::model::value::leading_int;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const DESCRIBE_ME: &str = "What this project is, in two or three sentences.";
@@ -75,9 +77,29 @@ impl Project {
         blueprint.phases.keys().find(|name| leading_int(name) == Some(stage))
     }
 
+    /// Who works on which phase, as `who` in MAP.md has it: `[03-product-definition Sara]`.
+    pub fn who(&self) -> Vec<(String, String)> {
+        let list = self.head.as_ref().map(|head| head.list("who")).unwrap_or_default();
+        list.iter().filter_map(|entry| entry.split_once(' ')).map(|(phase, name)| (phase.to_string(), name.trim().to_string())).filter(|(_, name)| !name.is_empty()).collect()
+    }
+
+    /// The phases someone other than the person at this clone works on, by the name git has for them.
+    pub fn theirs(&self) -> BTreeMap<String, String> {
+        let who = self.who();
+        if who.is_empty() { return BTreeMap::new() }
+        let me = git::output(&self.dir, &["config", "user.name"]).unwrap_or_default().trim().to_lowercase();
+        let is_me = |name: &str| { let name = name.to_lowercase(); name == me || !name.contains(' ') && me.split(' ').next() == Some(&name) || !me.contains(' ') && name.split(' ').next() == Some(&me) };
+        who.into_iter().filter(|(_, name)| !is_me(name)).collect()
+    }
+
     pub fn is_skipped(&self, phase: &str) -> bool {
         self.phases.get(phase).is_some_and(|p| p.is("status", "skipped"))
     }
+}
+
+/// A name that reads back from a list in MAP.md as it was written.
+pub fn is_person(name: &str) -> bool {
+    !name.is_empty() && name.chars().count() <= 40 && !name.starts_with('\'') && !name.contains(|c: char| c.is_control() || "[]{}\",#<>\\".contains(c))
 }
 
 /// Strangers, a client and a crowd are users too; a step names only `users`.

@@ -46,6 +46,8 @@ export interface Phase {
   num: number
   title: string
   skipped?: string | null
+  /** Who works on it, where the map says. */
+  who?: string | null
   mine?: boolean
   body: string
   items: Step[]
@@ -65,6 +67,8 @@ export interface Data {
   /** What the page can take back of what it changed, and do again: what it was, and the step or phase. */
   undo?: [what: string, at: string] | null
   redo?: [what: string, at: string] | null
+  /** Someone the person who serves the map let in: their name, and the phases they may write in. */
+  guest?: { name: string; phases: string[] }
   version: string
 }
 
@@ -193,6 +197,8 @@ export const links = (s: Step) => [
 export const linkTo = (id: string) => location.origin + location.pathname + location.search + "#" + id
 
 // The link `nomiss serve` prints ends in a key: only a page that was opened with it may start an agent.
+// A guest's page has no more use for what their link ends in.
+if (location.hash.startsWith("#i=")) history.replaceState(null, "", location.pathname)
 const KEY = "nomiss-key", given = location.hash.match(/^#k=([0-9a-f]+)$/)?.[1]
 if (given) { localStorage.setItem(KEY, given); history.replaceState(null, "", location.pathname + location.search) }
 export const key = () => localStorage.getItem(KEY) ?? ""
@@ -200,6 +206,9 @@ export const key = () => localStorage.getItem(KEY) ?? ""
 /** The line to `nomiss serve`. An exported page has none, and cannot write. */
 export const server = (window as { NOMISS_LIVE?: EventSource }).NOMISS_LIVE
 export const canWrite = !!server
+/** The name of whoever is here by an invitation. They get the map as it is, and write only in the phases given to them. */
+export const guest = sent.guest?.name
+export const canEdit = (id: string) => canWrite || !!DATA.guest?.phases.includes(id.split("/")[0])
 
 // A text field is on the page only while someone writes in it, but for one under an agent's question; the note box is busy
 // while it holds words, and a card can hold answers not saved yet: a reload would lose them, so it waits.
@@ -211,10 +220,12 @@ const reload = () => {
   else location.reload()
 }
 
-export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "skill" | "scope" | "undo" | "redo" | "key" | "run" | "reply" | "halt" | "stop" | "update", body: Record<string, unknown>) {
+export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "skill" | "scope" | "who" | "undo" | "redo" | "key" | "run" | "reply" | "halt" | "invite" | "uninvite" | "stop" | "update", body: Record<string, unknown>) {
   const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-  if (!r.ok) throw new Error(await r.text())
+  const said = await r.text()
+  if (!r.ok) throw new Error(said)
   if (!["key", "run", "reply", "halt", "stop", "update"].includes(what)) await load()
+  return said
 }
 
 export async function stopServer() {
