@@ -34,16 +34,20 @@ function Tiles<T extends string>({ label, value, onChange, options }: { label: s
   )
 }
 
-export function Segmented<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: [T, string][] }) {
+/** One choice of a few, on a pill that slides; a choice with an icon shows only it, and says its name and keys on hover. */
+export function Segmented<T extends string>({ label, value, onChange, options, className }: { label: string; value: T; onChange: (v: T) => void; options: [T, string, React.ComponentType?, string[]?][]; className?: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="relative isolate inline-flex rounded-full bg-muted p-0.5">
+    <div role="radiogroup" aria-label={label} className={cn("relative isolate inline-flex rounded-full bg-muted p-0.5", className)}>
       <Pill className="rounded-full bg-background shadow-sm dark:bg-input" />
-      {options.map(([v, name]) => (
-        <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-          className={cn("relative rounded-full px-3 py-1 text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", value === v && "text-foreground")}>
-          {name}
-        </button>
-      ))}
+      {options.map(([v, name, Icon, keys]) => {
+        const button = (
+          <button key={v} type="button" role="radio" aria-checked={value === v} aria-label={Icon && name} onClick={() => onChange(v)}
+            className={cn("relative rounded-full text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", Icon ? "grid size-8 place-items-center [&_svg]:size-4" : "px-3 py-1", value === v && "text-foreground")}>
+            {Icon ? <Icon /> : name}
+          </button>
+        )
+        return Icon ? <Tip key={v} label={name} keys={keys}>{button}</Tip> : button
+      })}
     </div>
   )
 }

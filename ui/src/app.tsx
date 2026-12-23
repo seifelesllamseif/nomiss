@@ -22,14 +22,13 @@ import banner from "@/banner.webp"
 import { Separator } from "@/components/ui/separator"
 import { Tip } from "@/tip"
 import { fades, smooth, still } from "@/motion"
-import { Pill } from "@/pill"
 import { cn, plural } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { AddInline, Canvas, Minimap, World, autoLayout, showIdle, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
 import { Details, Logo, type Open } from "@/dialogs"
 import { Swap } from "@/swap"
 import { ExportDialog, quickExport, scopeKind } from "@/export"
-import { beside, SettingsPanel } from "@/settings"
+import { beside, Segmented, SettingsPanel } from "@/settings"
 import { said } from "@/past"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
@@ -318,15 +317,7 @@ export function App() {
             {canFit && !fitting && <FitHint onOpen={() => setFitting(true)} />}
           </div>
         )}
-        {/* The two tools in one track, as the choices in Settings, the one in use on a pill that slides. */}
-        <div role="group" aria-label="Tool" className="relative isolate inline-flex rounded-full bg-muted p-0.5 max-sm:hidden">
-          <Pill className="rounded-full bg-background shadow-sm dark:bg-input" />
-          {([["move", "Move", MousePointer2, "V"], ["hand", "Hand tool", Hand, "H"]] as const).map(([which, word, Icon, press]) => (
-            <Tip key={which} label={word} keys={[press]}>
-              <button type="button" aria-label={word} aria-pressed={tool === which} onClick={() => setTool(which)} className={cn("relative grid size-8 place-items-center rounded-full outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4", tool === which ? "text-foreground" : "text-muted-foreground")}><Icon /></button>
-            </Tip>
-          ))}
-        </div>
+        <Segmented label="Tool" value={tool} onChange={setTool} options={[["move", "Move", MousePointer2, ["V"]], ["hand", "Hand tool", Hand, ["H"]]]} className="max-sm:hidden" />
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
         <GoButton />
         {canWrite && <StartButton quiet={fitting} />}
