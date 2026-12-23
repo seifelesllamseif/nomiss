@@ -38,3 +38,4 @@ Text in the repository changes in the same commit as the code, and GitHub draws 
 
 - What a stop halfway broke was fixed with this: the install script could leave no nomiss that runs; an update that ended while it replaced `~/.nomiss` wrote over the edits it had kept; a bottle job run again stopped at its own first file; and on Linux Update on the page failed without a word once the program had been replaced (read, not run on Linux).
 - Run on macOS and Linux: the tests, and the install script against the real release. The changes to release.yml are run by the next release.
+- Still holds: Auto is on in every new map now, and an agent on it is told to leave what cannot be undone and what reaches other people to the person; a way in that closed is told apart from the new one by its process, not its address.

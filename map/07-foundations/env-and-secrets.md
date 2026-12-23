@@ -48,3 +48,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - Still holds: docs/usage.md now says that docs in a project are only a hint for the agent.
 - Still holds: the install script, the page's update and three jobs of release.yml can be run again after a stop halfway; no variable or secret was added.
 - Still holds: the page shows a decision as a sentence and points, and takes more than one thing that is wrong with a step.
+- Still holds: read again when Auto became the default in new maps; it adds no key, no setting from outside, no service and nothing about a person.

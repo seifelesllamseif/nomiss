@@ -68,3 +68,4 @@ The live page binds 127.0.0.1 only; guests the person invites come through a tun
 - Still holds: only where the map stops when an agent starts, and its page check, changed.
 - Still holds: the install script still checks the sha256 before it installs, now over a connection that gives up and with a swap at the end; after an update the page starts the `nomiss` found in the full paths of PATH, never one of the project (`program` in src/server/update.rs).
 - Still holds: an app's title from a store loses its line breaks and terminal codes before `nomiss name` prints it (`verdict` in src/cli/name.rs), and SECURITY.md says that an agent can send out what it read and that the programs are not signed.
+- Still holds: Auto is on in every new map now, and an agent on it is told to leave what cannot be undone and what reaches other people to the person; a way in that closed is told apart from the new one by its process, not its address.

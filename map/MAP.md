@@ -4,6 +4,7 @@ types: [cli]   # what it ships, any of: web, mobile, desktop, service, library, 
 features: []
 situation: [users, public]   # anyone can install it; one person builds it, and it earns nothing
 steps: fit
+auto: true
 ---
 
 # nomiss

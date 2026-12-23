@@ -66,7 +66,7 @@ derive(() => {
 })
 
 /** The same work for an agent the person runs elsewhere, which asks them there. */
-const prompt = (offer: Offer) => task(offer) + (isAuto() ? " Ask me nothing: `nomiss working` prints how to decide by yourself." : "")
+const prompt = (offer: Offer) => task(offer) + (isAuto() && !isNew ? " Ask me nothing: `nomiss working` prints how to decide by yourself." : "")
 const task = ({ steps: ids = [], job }: Offer) => job === "questions" ? "Ask me the questions that wait for me in this project's nomiss map (`grep -rnE '(Ask|Confirm with) the user' map/`), one at a time with likely answers to pick from, and write each answer into its step."
   : isNew ? "Fill this project's nomiss map: run `nomiss skill fill` and follow what it prints."
   : job ? "Bring this project's nomiss map up to date: run `nomiss check` and work through what it lists."

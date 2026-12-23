@@ -41,7 +41,7 @@ struct Guest {
 /// The way in from the internet: a program that carries what comes to `url` to our door. It ends with its leash.
 struct Tunnel {
     url: String,
-    _program: Child,
+    program: Child,
     _leash: Child,
 }
 
@@ -229,21 +229,19 @@ fn dig(file: &Path, args: &[String]) -> Result<Tunnel, String> {
     let mut program = command.args(args).stdin(Stdio::piped()).stdout(writer.try_clone().map_err(failed)?).stderr(writer).spawn().map_err(failed)?;
     drop(command);
     let leash = leash(&mut program).map_err(failed)?;
+    let id = program.id();
     let (send, lines) = channel();
     thread::spawn(move || {
         // To the end, so that the program never waits for room to write.
         let mut reader = BufReader::new(reader);
         let mut line = vec![];
-        let mut ours = None;
         while reader.read_until(b'\n', &mut line).is_ok_and(|read| read > 0) {
-            let said = String::from_utf8_lossy(&line).trim().to_string();
-            ours = ours.or_else(|| address(&said));
-            let _ = send.send(said);
+            let _ = send.send(String::from_utf8_lossy(&line).trim().to_string());
             line.clear();
         }
         drop(send);
         // It ended by itself: the next link gets a new address.
-        TUNNEL.lock().unwrap().take_if(|open| Some(&open.url) == ours.as_ref());
+        TUNNEL.lock().unwrap().take_if(|open| open.program.id() == id);
     });
     let (since, mut url, mut last) = (Instant::now(), None, String::new());
     while let Ok(line) = lines.recv_timeout(PATIENCE.saturating_sub(since.elapsed())) {
@@ -251,7 +249,7 @@ fn dig(file: &Path, args: &[String]) -> Result<Tunnel, String> {
         // cloudflared has its address before anything answers there.
         if let Some(url) = url.take_if(|url| !url.ends_with("trycloudflare.com") || line.contains("Registered tunnel connection")) {
             if url.ends_with("trycloudflare.com") { wait_for_name(&url) }
-            return Ok(Tunnel { url, _program: program, _leash: leash });
+            return Ok(Tunnel { url, program, _leash: leash });
         }
         if !line.is_empty() { last = line }
     }

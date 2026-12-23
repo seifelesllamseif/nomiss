@@ -79,6 +79,23 @@ fn a_new_map_asks_one_thing_and_then_sums_up_the_phases_not_reached() {
 }
 
 #[test]
+fn an_agent_on_a_new_map_decides_by_itself_once_it_says_what_the_project_is() {
+    let (home, dir) = (tree(&[]), tree(&[]));
+    init(&dir, &home);
+    let head = dir.join("map/MAP.md");
+    let told = |from: &str, to: &str| {
+        let text = fs::read_to_string(&head).unwrap();
+        assert!(text.contains("\nauto: true ") && text.contains(from), "{text}");
+        fs::write(&head, text.replace(from, to)).unwrap();
+        let out = Command::new(env!("CARGO_BIN_EXE_nomiss")).args(["working", "all", "--as", "claude"]).current_dir(&dir).env("HOME", &home).output().unwrap();
+        String::from_utf8(out.stdout).unwrap().contains("# Decide, do not ask")
+    };
+    assert!(!told("situation: ask", "situation: ask"), "nothing is known yet");
+    assert!(!told("situation: ask", "situation: [users]"), "nobody said what it is");
+    assert!(told("What this project is, in two or three sentences.", "A shop for bread."));
+}
+
+#[test]
 fn every_part_of_the_project_points_at_the_map_and_someone_elses_skill_does_not() {
     let home = tree(&[]);
     let dir = tree(&[("AGENTS.md", "# Shop\n"), ("packages/api/AGENTS.md", "# API\n"), ("skills/pay/AGENTS.md", "# Pay\n"), ("skills/pay/SKILL.md", "")]);

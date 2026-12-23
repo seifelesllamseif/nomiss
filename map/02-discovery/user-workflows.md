@@ -55,3 +55,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Still holds: docs/usage.md now says that docs in a project are only a hint for the agent.
 - Still holds: the README gained a link to how the parts fit together; the workflows are the same.
 - Still holds: the page shows a decision as a sentence and points, and takes more than one thing that is wrong with a step.
+- Auto is on in every new map, on the owner's word: `nomiss init` writes it, a map made before keeps what it has, and an agent still asks what the project is and what hangs on it before it decides anything (tests/init.rs).

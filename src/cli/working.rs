@@ -100,7 +100,7 @@ pub fn run(args: &Args) -> i32 {
     if !task.is_empty() {
         out += &how_to_record(&blueprint, agent);
     }
-    if project.is_auto() {
+    if project.decides() {
         let _ = write!(out, "\n# Decide, do not ask\n{DECIDE}");
     }
     if (all && phases.is_empty() || here.is_empty()) && let Some(next) = report.next(&blueprint) {

@@ -39,8 +39,8 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
   follows what it reads in the project. It can read your files, and most can reach the
   internet, so text in a project could have it send out what it read. nomiss cannot stop
   that: start one only in a project you trust.
-  With Auto on it goes on from step to step without you; it is told to leave to you what
-  cannot be undone and what reaches other people.
+  With Auto on, as in every new map, it goes on from step to step without you; it is told
+  to leave to you what cannot be undone and what reaches other people.
 - Inviting someone opens a way in from the internet, for as long as `nomiss serve` runs or
   until the last guest is removed. Guests come in by a listener of their own, which answers
   nothing without an invitation and has no way to an agent, a setting or a file outside the

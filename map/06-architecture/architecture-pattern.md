@@ -80,3 +80,4 @@ What would reopen this: a second program that needs some of the parts, or a feat
 - Still holds: only the size limit in README.md or CONTRIBUTING.md changed.
 - Still holds: a test in tests/hook.rs no longer depends on who runs it, and the view lands on the step it goes to; no file or part moved.
 - Still holds: the page shows a decision as a sentence and points, and takes more than one thing that is wrong with a step.
+- Still holds: read again when Auto became the default in new maps; it adds no key, no setting from outside, no service and nothing about a person.

@@ -108,8 +108,9 @@ only those that fit the types, features and situation. Only the person's word
 turns `all` into `fit`, on the map or to their agent. With no such line it is `fit`.
 
 `auto: true` has agents decide in place of asking the person, close each step and, started
-on the map, go on to the next. **Auto** on the map writes it. What they decided stands under
-**For now** in each step.
+on the map, go on to the next, once `situation` is answered and the map says what the
+project is. `init` writes it and **Auto** on the map changes it; with no such line they
+ask. What they decided stands under **For now** in each step.
 
 `who: [03-product-definition Sara, 04-planning Sara]` says who works on which phase:
 the phase's folder, then a name. Agents of the others leave its steps alone and `check`

@@ -8,7 +8,7 @@ use std::path::Path;
 #[test]
 fn every_host_and_every_release_job_in_the_code_is_in_the_drawing() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let read = |path: &str| fs::read_to_string(root.join(path)).unwrap_or_default();
+    let read = |path: &str| fs::read_to_string(root.join(path)).unwrap_or_default().replace("\r\n", "\n");
     let drawn = read("docs/architecture.md");
     let host = Regex::new(r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|app)\b").unwrap();
     let mut named = BTreeSet::new();

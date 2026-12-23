@@ -269,7 +269,7 @@ fn an_agent_started_on_the_map_asks_there_and_goes_on_to_the_next_step() {
 #[test]
 fn an_agent_that_is_to_decide_is_told_so_and_never_waits() {
     let program = agent(&says("ASK: Which currency?\n- Euros\n- Dollars"), &says("Euros, for now."), "");
-    let dir = tree(&[("map/MAP.md", MAP), ("map/01-idea/problem.md", &fm("status: in-progress", "\n## Decision\n\nA.\n\n## For now\n\n- Euros. Could be: dollars\n"))]);
+    let dir = tree(&[("map/MAP.md", &MAP.replace("ask", "[]")), ("map/01-idea/problem.md", &fm("status: in-progress", "\n## Decision\n\nA.\n\n## For now\n\n- Euros. Could be: dollars\n"))]);
     let server = Server::start(&dir, &program);
     let map = || fs::read_to_string(dir.join("map/MAP.md")).unwrap();
     let heard = || fs::read_to_string(program.join("heard.txt")).unwrap();
@@ -319,7 +319,7 @@ fn an_agent_that_is_to_decide_is_told_so_and_never_waits() {
 #[test]
 fn on_auto_an_agent_goes_on_from_step_to_step_each_on_the_model_that_suits_it() {
     let program = agent(&says("Written down."), "", if cfg!(windows) { "echo %* >> \"%~dp0args.txt\"" } else { "echo \"$*\" >> \"$here/args.txt\"" });
-    let dir = tree(&[("map/MAP.md", &MAP.replace("steps:", "auto: true\nwho: [02-discovery Omar]\nsteps:")), ("map/01-idea/problem.md", &fm("status: done", "\n## Decision\n\nA.\n"))]);
+    let dir = tree(&[("map/MAP.md", &MAP.replace("steps:", "auto: true\nwho: [02-discovery Omar]\nsteps:").replace("ask", "[]")), ("map/01-idea/problem.md", &fm("status: done", "\n## Decision\n\nA.\n"))]);
     let server = Server::start(&dir, &program);
     let run = |models: Value| server.post("run", json!({ "key": server.key, "agent": "opencode", "steps": ["01-idea/target-audience"], "then": ["01-idea/problem", "02-discovery/user-interviews", "08-implementation/frontend"], "models": models })).0;
     assert_eq!((run(json!(["--yolo", ""])), run(json!(["a b", ""]))), (400, 400), "a model goes on a command line");

@@ -175,7 +175,7 @@ pub fn start(project: &Path, clients: &Clients, agent: &str, models: [String; 2]
             (Some(step), steps, then, task)
         }
         Job::Map => (None, vec![], vec![], map_brief(project, agent) + &how(project, agent)),
-        Job::Questions => (None, vec![], vec![], QUESTIONS.replace("REST", if Project::load(project).is_auto() { REST_DECIDED } else { REST }) + &how(project, agent)),
+        Job::Questions => (None, vec![], vec![], QUESTIONS.replace("REST", if Project::load(project).decides() { REST_DECIDED } else { REST }) + &how(project, agent)),
     };
     *run = Some(Run { id, program, step, left, then, models, session: String::new(), model: String::new(), state: "working", now: String::new(), said: String::new(), asks: vec![], told: 0, used: Default::default(), logged: 0, before: vec![] });
     go(project, clients, id, task);
@@ -226,7 +226,7 @@ fn finish(project: &Path, agent: &str, step: &str) -> String {
 }
 
 fn how(project: &Path, agent: &str) -> String {
-    HOW.replace("ASKING", if Project::load(project).is_auto() { DECIDE } else { ASKING }).replace("AGENT", agent).replace("PROJECT", &project.to_string_lossy())
+    HOW.replace("ASKING", if Project::load(project).decides() { DECIDE } else { ASKING }).replace("AGENT", agent).replace("PROJECT", &project.to_string_lossy())
 }
 
 /// One turn of the agent, to its end. Returns what to tell it next: the next step's task, or that nobody answers.
@@ -250,7 +250,7 @@ fn turn(project: &Path, clients: &Clients, id: u64, words: String) -> Option<Str
         if (&run.now, &run.model) != (&heard.now, &heard.model) { (run.now, run.model) = (heard.now.clone(), heard.model.clone()); notify(clients, "activity") }
     }).is_some());
     let settled = step.as_deref().is_none_or(|step| is_settled(project, step));
-    let auto = Project::load(project).is_auto();
+    let auto = Project::load(project).decides();
     let next = with(id, |run| {
         let heard = heard.unwrap_or_else(|error| Heard { failed: true, error: format!("{} did not start: {error}", program.name), ..Heard::default() });
         run.uses(&heard);

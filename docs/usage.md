@@ -142,9 +142,10 @@ for, what a day down would cost. With only those that fit, the rest are listed a
 The agent then goes through the phases the project has reached, finds the
 evidence in the code (`nomiss working all` tells it where to look for every
 step), and asks you only what the code cannot answer, one question at a time with
-likely answers to pick from. "You decide" is one of them: the agent then takes
-what it suggested and writes in the step that you left it to it, so you can
-change it later. A question you skip waits in its step. A step is done only where
+likely answers to pick from, or, with **Auto** on, decides it and lists it for you
+to go over. "You decide" is one of the answers: the agent then takes what it
+suggested and writes in the step that you left it to it, so you can change it
+later. A question you skip waits in its step. A step is done only where
 the code meets every one of its **Done when** lines; one the docs, a mockup or a
 plan describe stays in-progress, with a task to confirm it with you. Docs can be
 old, so they only tell the agent where to look and what to ask: what holds now
@@ -306,11 +307,13 @@ else**, or press **You decide**, for this one or for all the rest. The tab's tit
 says that it asks you. When it is done it says what changed and what is left; you
 can reply, or start the next step.
 
-With **Auto** on it does neither: it takes the answer it would have suggested, closes the
-step and goes on to the next, each with a fresh agent, until no step is left that it can do.
-The switch is where you start an agent, beside its questions and in the bar while it works;
-switched off, the agent ends with the step at hand. What only you know, what cannot be undone
-and what reaches other people stays a task for you. What it decided is listed in each step,
+With **Auto** on, as it is in every new map, it does neither: it takes the answer it would
+have suggested, closes the step and goes on to the next, each with a fresh agent, until no
+step is left that it can do. The switch is where you start an agent, beside its questions
+and in the bar while it works; switched off, the agent ends with the step at hand. What the
+project is, and who uses it, it asks you first all the same, where the map does not say it
+yet. What only you know, what cannot be undone and what reaches other people stays a task
+for you. What it decided is listed in each step,
 which then says **Done for now**, and **Look over** goes through all of it, one at a time:
 keep it, or pick another answer and the step opens again. Auto is `auto: true` in
 `map/MAP.md`, so agents in a terminal decide too, and so do those of everyone who shares the

@@ -1,5 +1,5 @@
 use super::{Blueprint, Steps, load_phases, load_steps};
-use crate::helpers::fs::stays_in;
+use crate::helpers::fs::{read, stays_in};
 use crate::helpers::git;
 use crate::helpers::text::is_unseen;
 use crate::model::Document;
@@ -58,6 +58,11 @@ impl Project {
     /// Whether agents decide what they would ask, and close steps, by themselves.
     pub fn is_auto(&self) -> bool {
         self.head.as_ref().is_some_and(|head| head.is("auto", "true"))
+    }
+
+    /// Whether an agent is told to ask nothing: not before the person said what the project is and what hangs on it.
+    pub fn decides(&self) -> bool {
+        self.is_auto() && !self.is_unanswered() && !read(&self.map_dir().join("MAP.md")).contains(DESCRIBE_ME)
     }
 
     /// Whether nobody has answered the scan's questions yet.

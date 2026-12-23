@@ -768,6 +768,7 @@ async function deciding() {
   await page.evaluate(() => { location.hash = "01-idea/problem" })
   await button(page, "Mark as done").click()
   await until(async () => /status: done[^]*- \[x\] Change to/.test(read(problem)), "the person closes a step")
+  await button(page, "Mark as done").waitFor({ state: "detached" }) // the page has heard of it too
   await button(page, "Something is wrong").click()
   await page.getByLabel("What is wrong").fill("It was yen")
   await violations(page, "what is wrong with a done step")

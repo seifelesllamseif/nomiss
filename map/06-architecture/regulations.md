@@ -75,3 +75,4 @@ What would reopen this: earning money with nomiss, holding data of its users, or
 - Still holds: only how a step's text is laid out on the page changed.
 - Still holds: the stack was looked over and a test and the way the view moves changed; nothing new about a person is kept or sent.
 - Still holds: the page shows a decision as a sentence and points, and takes more than one thing that is wrong with a step.
+- Still holds: read again when Auto became the default in new maps; it adds no key, no setting from outside, no service and nothing about a person.
