@@ -5,7 +5,7 @@ guidance: 2
 
 ## Decision
 
-Work lands on `main`; a `v*` tag on it releases. No other branch exists on the remote, and history has no merge commits.
+A push goes to `next`; `main` moves there by itself once every check is green, so it never holds what fails one. Nobody works on `next`. A `v*` tag releases, and only an admin can create, move or delete one (ruleset on GitHub). `main` can be neither deleted nor force pushed.
 
 ## Tasks
 
@@ -13,4 +13,5 @@ Work lands on `main`; a `v*` tag on it releases. No other branch exists on the r
 
 ## Evidence
 
+- .github/workflows/next.yml
 - .github/workflows/ci.yml

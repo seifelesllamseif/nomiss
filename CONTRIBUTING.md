@@ -51,10 +51,25 @@ Everything else may change in any release: the text commands print, the page,
 `nomiss data`, which is what the page reads, and the Rust code, which is not a
 library.
 
+## Pushing
+
+Nothing is pushed to `main`. A push goes to `next`, CI runs there, and `main`
+moves to it by itself once every check is green. Once in each clone:
+
+```sh
+git config remote.origin.push refs/heads/main:refs/heads/next
+```
+
+`git push` then does it. When CI fails, push the fix the same way. GitHub does
+not let a
+workflow move `main` to a commit that changes a workflow: once CI is green, do
+that one by hand with `git push origin HEAD:refs/heads/main`.
+
 ## Release
 
 1. Set the version in `Cargo.toml`, in the workflow example in `docs/usage.md`
-   and as a dated heading in `CHANGELOG.md`; commit, push, and wait for CI.
+   and as a dated heading in `CHANGELOG.md`; commit, push, and wait until
+   `main` is there.
 2. `git tag v<version> && git push origin v<version>`. The release workflow runs
    CI again, builds, publishes to GitHub, npm and Homebrew, and installs the
    result on every platform.
