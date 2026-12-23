@@ -58,3 +58,4 @@ Rust (edition 2024) with three crates for the CLI, and a React page with Tailwin
 - Still holds: dictation draws in greys now and Glass is plain CSS; no library was added.
 - Still holds: the bend at the glass rim is an SVG filter the browser draws (ui/src/glass.ts), Chromium only; no library was added.
 - Still holds: Move and Hand became the Settings choice with icons; nothing else changed.
+- Still holds: no crate or library was added; build.rs packs the two lists of src/scan too.

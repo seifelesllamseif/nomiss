@@ -235,8 +235,8 @@ second `serve` for a map already open gives that link and exits. Choose another 
 button at the top right of the page, or Ctrl-C; the page says so, and goes on once
 you run it there again. The page answers only on your
 computer, unless you share it, and has no login, so on one with several accounts the others can open it
-while it runs. Starting an agent and answering it, sharing the map, assigning a phase, taking a
-change back and updating nomiss take the whole link `serve`
+while it runs. Starting, answering and stopping an agent, stopping the server, sharing the map,
+assigning a phase, taking a change back and updating nomiss take the whole link `serve`
 prints, which ends in a key only your account can read, a new one each time it runs.
 
 The page also shows who is working. Each agent runs `nomiss working "<its
@@ -262,7 +262,8 @@ You do not have to know which skill helps when. For the steps where one can, nom
 names it to your agent with the work: `ponytail` before it writes code, `grilling`
 before an idea is written down, `security-audit` before a launch
 ([the list](../catalog/skills.md)). The agent decides which are worth it, and one you
-do not have is fetched when it opens it.
+do not have is fetched when it opens it. A skill only the project has is given to it as
+the project's own.
 
 When it finishes, it says what each one changed in the work, or that it was no help.
 The next agent sees that. One that keeps not helping, the agent turns off, with why.
@@ -451,7 +452,7 @@ chosen before anyone writes "technology selection"): give it a file under
   or a file it follows, changed after its review (a merge that brings one in
   counts). One is asked for once a key step waits, or eight steps do: a reviewer
   that takes several in one go costs a fraction of one for each.
-- **review later**: fewer of them, none of them key. They wait for the next
+- **review later**: fewer of them, none of them key, none with a line that fails. They wait for the next
   review and fail nothing, except `--release`, which lists them as unreviewed.
 - **gaps**:
   - `map/MAP.md` still holds what `init` wrote (the placeholder description,

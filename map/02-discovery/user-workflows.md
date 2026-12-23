@@ -49,3 +49,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Still holds: the flow is the same. `nomiss view` writes a page to send, without the map's past, and in a repository someone else wrote the docs give `npx` with npm's own registry.
 - Still holds: a guest's note is marked with their name after its day; what guests get and what agents are told of it is otherwise the same.
 - Still holds: the docs gained what a reviewer catches, measured.
+- Still holds: the flows are the same. `check` no longer lets a review that fails wait, a watched path out of the project hide the others, or a map head that is a link pass for one; an update keeps files a person added beside nomiss's own.

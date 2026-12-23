@@ -32,3 +32,4 @@ The code host's release tags and changelog, its author pictures on the map page 
 - Still holds: no service was added. The plugin's and the docs' `npx` lines name npm's own registry.
 - The page shows what the person did with their own picture: the name git has for them (`me`, never sent to a guest) finds it among the map's authors; no service was added.
 - Still holds: a guest's note is marked with their name after its day; what guests get and what agents are told of it is otherwise the same.
+- Still holds: no service was added. ssh is given a name that is nobody's, and a request that came in the clear is sent to https.

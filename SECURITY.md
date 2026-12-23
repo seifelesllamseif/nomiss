@@ -28,9 +28,10 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
 ## Known limits
 
 - The live page has no login. Another account on the same computer can open it
-  while it runs, and change the steps of the map from it. Starting an agent or
-  answering one, letting someone in or removing them, saying whose a phase is,
-  taking a change back and updating nomiss take the key at the end of the link
+  while it runs, and change the steps of the map from it. Starting an agent,
+  answering or stopping one, stopping the server, letting someone in or removing
+  them, saying whose a phase is, taking a change back and updating nomiss take the
+  key at the end of the link
   `nomiss serve` prints, which is new each time it runs and kept in a file only
   your account can read.
 - An agent started from the page works as you: it can run commands without asking,
@@ -42,16 +43,23 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
   map; their phases are checked at every write. They are sent the map as it is now and which
   step each agent is on: not what the map said before, where your code is, or what an agent
   was asked to do. What a guest writes in a step starts with their name, and agents are told
-  to take it as theirs, never as yours; give phases only to people you would let write in
-  the repository. Whoever has a link is that guest, so send
+  to take it as theirs, never as yours. A task they tick or a step they add carries no name
+  in the file: History on the page says who did it. Give phases only to people you would let
+  write in the repository. Whoever has a link is that guest, so send
   it only to them. The link for anyone, off until you switch it on, lets in whoever has it,
-  to view only, under a name they give that nobody on the map has. The company whose tunnel
-  carries it (Cloudflare or Pinggy) can read what passes.
+  to view only, under a name they give that nobody on the map has. It holds a limited number
+  of people, and one visitor can take every place under different names: switch it off and on
+  for a new link. The company whose tunnel carries it (Cloudflare or Pinggy) can read what
+  passes, and the address of a link can show your internet address to whoever has it.
 - `checksums.txt` is part of the release it describes. It catches a damaged
   download, not a release someone replaced.
 - A folder copied together with its `.git` can name a program (a clean filter)
   that git runs on its files. nomiss runs git there, as your editor or shell may.
-  A clone brings no such settings.
+  Its `.git` can also hold links that lead elsewhere, and `nomiss init` writes its
+  hook where they lead. A clone brings no such settings or links.
+- A skill that only the project has, in its own agent folders, is no skill nomiss
+  looked through. `nomiss use` gives it to your agent as the project's own, to read
+  as any other file there.
 
 ## What nomiss contacts
 
@@ -71,7 +79,7 @@ It sends no telemetry. It goes online only for these:
 - An email you type under **Share**: Gravatar, for the picture that goes with it. It gets a
   fingerprint of the address (SHA-256), from your browser, while that person has access.
 - An invitation to the map: Cloudflare, through your own `cloudflared`, or Pinggy, through
-  `ssh`, from the moment you ask for a link. nomiss gives them no name, account or key.
+  `ssh`, from the moment you ask for a link. nomiss gives them no name of yours, account or key.
 - A skill an agent opens that this computer does not have: its repository on GitHub,
   with git, at the one commit `catalog/skills.md` names. The files at that commit were
   looked through first, and a later change to the repository does not reach you. It
