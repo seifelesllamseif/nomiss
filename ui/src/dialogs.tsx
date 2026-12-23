@@ -252,8 +252,8 @@ function SayWrong({ step }: { step: Step }) {
   // Put away at once, so a second Enter does not send it twice.
   const send = async () => { setOpen(false); if (await save("reopen", { id: step.id, wrong: text.trim() })) setText(""); else setOpen(true) }
   return open
-    ? <div className="-mx-1">{failed}<Field label="What is wrong" value={text} onChange={setText} onSend={send} onAway={() => setOpen(false)} /></div>
-    : <Button variant="outline" size="sm" onClick={() => setOpen(true)}><CircleAlert />Something is wrong</Button>
+    ? <div className="-mx-1 mt-3">{failed}<Field label="What is wrong" value={text} onChange={setText} onSend={send} onAway={() => setOpen(false)} /></div>
+    : <Button variant="outline" size="sm" className="ms-auto mt-3 flex" onClick={() => setOpen(true)}><CircleAlert />Something is wrong</Button>
 }
 
 function Tasks({ step }: { step: Step }) {
@@ -376,10 +376,9 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
               {/* Only a note so far. */}
               {p.sections.every(([k]) => k === "Notes") && <Row title="Not decided yet">{readGuide}</Row>}
               {p.sections.filter(([k]) => k === "Decision").map(([k, v]) => (
-                <Row key={k} title="" stack><Html html={pointed(v)} className="[&>p:first-child]:mb-4 [&>p:first-child]:text-xl [&>p:first-child]:leading-8 [&>p:first-child]:font-medium [&>p:first-child]:text-foreground" /></Row>
+                <Row key={k} title="" stack><Html html={pointed(v)} className="[&>p:first-child]:mb-4 [&>p:first-child]:text-xl [&>p:first-child]:leading-8 [&>p:first-child]:font-medium [&>p:first-child]:text-foreground" /><SayWrong key={step.id} step={step} /></Row>
               ))}
               {!!step.forNow?.length && <Row title="Decided for you" stack><ForNow step={step} /></Row>}
-              {p.sections.some(([k]) => k === "Decision") && canWrite && !step.local && !step.broken && <Row title="" stack><SayWrong key={step.id} step={step} /></Row>}
               {linked}
               {step.stack.length > 0 && <Row title="Stack" stack><Stack names={step.stack} /></Row>}
               {p.sections.filter(([k]) => k !== "Decision").map(([k, v]) => k === "Tasks" && step.tasks?.length
