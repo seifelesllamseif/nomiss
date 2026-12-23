@@ -430,7 +430,7 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     let data: Value = serde_json::from_str(get("/data").split_once("\r\n\r\n").unwrap().1).unwrap();
     assert_eq!(data["guest"], json!({ "name": "Sara", "phases": ["03-product-definition"], "face": null }));
     let steps: Vec<&Value> = data["phases"].as_array().unwrap().iter().flat_map(|phase| phase["items"].as_array().unwrap()).collect();
-    assert!(steps.iter().all(|step| step["history"] == json!([]) && step["linked"].is_null()) && data["project"]["github"].is_null());
+    assert!(steps.iter().all(|step| step["history"] == json!([]) && step["linked"] == json!([])) && data["project"]["github"].is_null());
     for path in ["/history", "/project", "/events", "/scan", "/update"] {
         assert_eq!(code(&get(path)), 404, "{path}");
     }
@@ -451,6 +451,7 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     let tick = |id: &str, text: &str| post("task", json!({ "id": id, "index": 0, "text": text, "done": true }));
     assert_eq!(tick("03-product-definition/scope-boundaries", "Say what is out"), 204);
     assert!(fs::read_to_string(&mine).unwrap().contains("- [x] Say what is out"));
+    assert!(get("/data").contains(r#"{"text":"Say what is out","done":true}"#), "their own page shows it at once");
     assert_eq!(tick("05-design/user-flows", "Draw the first one"), 400);
     assert_eq!(post("note", json!({ "id": "03-product-definition/../05-design/user-flows", "note": "x" })), 400);
     assert_eq!(post("note", json!({ "id": "03-product-definition/scope-boundaries", "note": "No shop in the first year" })), 204);
@@ -606,3 +607,62 @@ fn a_walk_in_cannot_pass_for_someone_who_was_asked_in() {
     assert_eq!(door.server.post("uninvite", json!({ "key": door.server.key, "anyone": true })).0, 204);
     assert_eq!(code(&door.get("/data", &asked_in)), 200);
 }
+
+/// What a guest is sent says nothing the page does not show them: not the agents' tasks, the code's address, a path here
+/// or what the map said before.
+#[cfg(unix)]
+#[test]
+fn a_guest_is_sent_the_map_as_it_is_and_nothing_else() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8\nsituation: [users]\nproduct: ../sibling-acme", "\n# shop\n")), ("map/03-product-definition/scope-boundaries.md", &format!("{STEP}- canary-removed\n")), ("src/a.js", "")]);
+    for args in [&["init", "-q"][..], &["remote", "add", "origin", "git@github.com:secretcorp/stealth-shop.git"], &["add", "-A"], &["commit", "-qm", "first"]] { git_in(&dir, args); }
+    let made = git_in(&dir, &["rev-parse", "--short", "HEAD"]);
+    fs::write(dir.join("map/03-product-definition/scope-boundaries.md"), format!("{STEP}\n## Evidence\n\n- {made}\n")).unwrap();
+    git_in(&dir, &["commit", "-qam", "canary-subject"]);
+    assert!(Command::new(env!("CARGO_BIN_EXE_nomiss")).args(["working", "canary-task: hide the breach", "--as", "claude-lab"]).arg(&dir).output().unwrap().status.success());
+
+    // git as the server runs it, with what it was asked.
+    let bin = tunnel(&format!("https://{AWAY}"));
+    let real = String::from_utf8(Command::new("sh").args(["-c", "command -v git"]).output().unwrap().stdout).unwrap();
+    fs::write(bin.join("git"), format!("#!/bin/sh\necho \"$@\" >> \"$(dirname \"$0\")/git-asked\"\nexec {} \"$@\"\n", real.trim())).unwrap();
+    // Nobody is asked about a made-up repository.
+    for program in ["curl", "gh"] { fs::write(bin.join(program), "#!/bin/sh\nexit 22\n").unwrap() }
+    for program in ["git", "curl", "gh"] { fs::set_permissions(bin.join(program), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap() }
+    let server = Server::start(&dir, &bin);
+    let mut door = Door { guest: Server { program: Command::new("true").spawn().unwrap(), address: String::new(), key: String::new() }, server };
+    let word = door.invite(json!({ "name": "Sara", "phases": null }));
+    door.guest.address = fs::read_to_string(bin.join("asked")).unwrap().split(" 0:").nth(1).unwrap().split(' ').next().unwrap().into();
+    let sara = door.join(&word, "").unwrap();
+
+    // The person's own page has all of it.
+    let own = door.server.get("/data").to_string();
+    assert!(own.contains("canary-removed") && own.contains("canary-subject") && own.contains("secretcorp/stealth-shop/commit/") && own.contains("sibling-acme"), "{own}");
+    assert!(door.server.get("/activity").to_string().contains("canary-task"));
+
+    let live = door.get("/activity", &sara);
+    // Someone is here now: the server looks at the map once more.
+    sleep(Duration::from_millis(900));
+    assert!(live.contains(r#""agent":"claude-lab""#) && live.contains(r#""state":"working""#) && !live.contains("canary") && !live.contains("task"), "{live}");
+    let git_asked = || fs::read_to_string(bin.join("git-asked")).unwrap();
+    let before = git_asked();
+    for path in ["/", "/data"] {
+        let sent = door.get(path, &sara);
+        assert!(code(&sent) == 200 && sent.contains("A short one."), "{path}");
+        for kept in ["canary", "secretcorp", "stealth-shop", "sibling-acme", dir.to_str().unwrap()] {
+            assert!(!sent.contains(kept), "{path} has {kept}");
+        }
+    }
+    // Built once for each change, without asking git for what the map said before.
+    let asked = git_asked()[before.len()..].to_string();
+    assert!(!asked.contains("cat-file --batch") && !asked.contains("%x00%aI"), "{asked}");
+    let before = git_asked();
+    assert_eq!(code(&door.get("/data", &sara)), 200);
+    assert_eq!(git_asked(), before, "a second look at an unchanged map");
+
+    // A map that is gone says so without saying where it was.
+    fs::rename(dir.join("map/MAP.md"), dir.join("MAP.away")).unwrap();
+    for path in ["/", "/data"] {
+        let sent = door.get(path, &sara);
+        assert!(code(&sent) == 404 && !sent.contains(dir.to_str().unwrap()) && !sent.contains("git "), "{sent}");
+    }
+}
+

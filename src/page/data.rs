@@ -12,16 +12,28 @@ use crate::store::{Blueprint, Project};
 use serde_json::{Map, Value, json};
 
 pub fn build(blueprint: &Blueprint, project: Option<&Project>) -> Value {
+    built(blueprint, project, false)
+}
+
+/// The map for someone else, a guest or whoever is sent the page: as it is now. Not what it said before, where the code
+/// is, what other maps decided or where they lie on this computer.
+pub fn for_others(blueprint: &Blueprint, project: Option<&Project>) -> Value {
+    built(blueprint, project, true)
+}
+
+fn built(blueprint: &Blueprint, project: Option<&Project>, others: bool) -> Value {
     let report = project.map(|p| check(blueprint, p));
-    let linked = project.map(|p| p.linked().iter().map(|rel| p.dir.join(rel)).filter(|dir| Project::has_map(dir)).map(|dir| {
+    let own = project.filter(|_| !others);
+    let linked = own.map(|p| p.linked().iter().map(|rel| p.dir.join(rel)).filter(|dir| Project::has_map(dir)).map(|dir| {
         let other = Project::load(&dir);
         (name(&other), other)
     }).collect()).unwrap_or_default();
-    let steps = Steps::new(blueprint, project, report.as_ref(), project.map(history).unwrap_or_default(), linked);
+    let github = own.and_then(|p| crate::helpers::git::github(&p.dir));
+    let steps = Steps::new(blueprint, project, report.as_ref(), own.map(history).unwrap_or_default(), linked, github.clone());
     let mut data = Map::new();
-    data.insert("project".into(), project.and_then(about).unwrap_or(Value::Null));
+    data.insert("project".into(), project.and_then(|p| about(p, github)).unwrap_or(Value::Null));
     data.insert("summary".into(), report.as_ref().map_or(Value::Null, summary));
-    data.insert("phases".into(), phases(blueprint, project, &steps).into());
+    data.insert("phases".into(), phases(blueprint, project, &steps, others).into());
     data.insert("situations".into(), json!(blueprint.situations));
     data.insert("scope".into(), project.map_or(Value::Null, |p| scope(blueprint, p)));
     data.insert("next".into(), json!(report.as_ref().and_then(|report| report.next(blueprint)).map(|next| next.step)));
@@ -29,7 +41,7 @@ pub fn build(blueprint: &Blueprint, project: Option<&Project>) -> Value {
     Value::Object(data)
 }
 
-fn about(project: &Project) -> Option<Value> {
+fn about(project: &Project, github: Option<String>) -> Option<Value> {
     let head = project.head.as_ref()?;
     let text = body(&read(&project.map_dir().join("MAP.md")));
     let name = name_in(&text, project);
@@ -38,7 +50,7 @@ fn about(project: &Project) -> Option<Value> {
         "name": name,
         "stage": number_json(if stage.is_nan() { 0.0 } else { stage }),
         "about": to_html(&re!(r"(?m)^# .*$").replace(&text, "")),
-        "github": crate::helpers::git::github(&project.dir),
+        "github": github,
         "situation": project.situation(),
     }))
 }
@@ -61,9 +73,9 @@ fn summary(report: &Report) -> Value {
     json!({ "missed": report.lost.len() + report.missed.len() + report.behind.len(), "stale": report.stale.len(), "changed": report.changed.len(), "unreviewed": report.unreviewed.len() + report.review_later.len(), "gaps": report.gaps.len(), "blocked": report.blocked.len(), "older": report.older.len() })
 }
 
-fn phases(blueprint: &Blueprint, project: Option<&Project>, steps: &Steps) -> Vec<Value> {
+fn phases(blueprint: &Blueprint, project: Option<&Project>, steps: &Steps, others: bool) -> Vec<Value> {
     let numbered = blueprint.numbered_phases();
-    let mut out: Vec<Value> = numbered.iter().map(|name| blueprint_phase(blueprint, project, steps, name)).collect();
+    let mut out: Vec<Value> = numbered.iter().map(|name| blueprint_phase(blueprint, project, steps, name, others)).collect();
     let Some(project) = project else { return out };
     for (name, phase) in &project.phases {
         if numbered.contains(&name) || !phase.has("title") && phase.problem.is_none() {
@@ -86,7 +98,7 @@ fn who(project: Option<&Project>, phase: &str) -> Option<String> {
     project?.who().into_iter().find(|(id, _)| id == phase).map(|(_, name)| name)
 }
 
-fn blueprint_phase(blueprint: &Blueprint, project: Option<&Project>, steps: &Steps, name: &str) -> Value {
+fn blueprint_phase(blueprint: &Blueprint, project: Option<&Project>, steps: &Steps, name: &str, others: bool) -> Value {
     let phase = &blueprint.phases[name];
     let listed = phase.list("nodes");
     let prefix = format!("{name}/");
@@ -100,7 +112,7 @@ fn blueprint_phase(blueprint: &Blueprint, project: Option<&Project>, steps: &Ste
         })
         .map(|slug| steps.json(name, &slug))
         .partition(|step| !step["waits"].is_null());
-    let kept_elsewhere = project.and_then(Project::product).filter(|_| phase.is("level", "product")).map(|product| format!("Kept in the product's map, {product}."));
+    let kept_elsewhere = project.and_then(Project::product).filter(|_| phase.is("level", "product")).map(|product| if others { "Kept in the product's map.".into() } else { format!("Kept in the product's map, {product}.") });
     let skipped = project.filter(|p| p.is_skipped(name)).map(|p| body(&read(&p.map_dir().join(name).join("_phase.md"))).trim().to_string()).or(kept_elsewhere);
     json!({
         "id": name,

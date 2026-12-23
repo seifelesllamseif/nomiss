@@ -9,7 +9,7 @@ use super::{undo, watch};
 use crate::assets;
 use crate::helpers::clock::now_ms;
 use crate::helpers::fs::own_temp;
-use crate::page::{build, render};
+use crate::page::{for_others, render};
 use crate::store::{Blueprint, Project, phase_of, project::is_person};
 use serde_json::{Value, json};
 use std::fs;
@@ -292,6 +292,8 @@ fn door(project: &Path) -> io::Result<u16> {
 }
 
 const COOKIE: &str = "nomiss-guest";
+/// Why it cannot names a folder of this computer, and a command for the person there.
+const GONE: &str = "The map cannot be shown right now.";
 /// All anyone sees without a link that works. It says nothing of the map.
 const JOIN: &str = r#"<!doctype html><html lang="en"><title>nomiss</title><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><meta name="color-scheme" content="light dark"><style>body{font:16px/1.6 system-ui;max-width:40rem;margin:20vh auto;padding:0 1.25rem}h1{font:inherit}form{display:flex;gap:.5rem}form[hidden]{display:none}input,button{font:inherit;min-width:0;padding:.4rem .75rem;border:1px solid #8888;border-radius:.6rem}input{flex:1}button{cursor:pointer}</style><main><h1 id="p" aria-live="polite">Opening the map…</h1><form id="f" hidden><input id="n" aria-label="Your name" placeholder="Name or @github" maxlength="40" dir="auto" autocomplete="name" required><button>Open the map</button></form></main><script>
 const token = location.hash.match(/^#i=([0-9a-f]+)$/)?.[1]
@@ -343,8 +345,8 @@ fn handle(mut stream: TcpStream, project: &Path) -> io::Result<()> {
     let Some((name, works)) = guest(&request, (path == "/activity").then_some(at)) else {
         return if path == "/" { respond(&mut stream, 200, Some("text/html; charset=utf-8"), JOIN) } else { respond(&mut stream, 403, None, "") };
     };
-    if let Some((_, why)) = gone(project).filter(|_| ["/", "/data"].contains(&path)) {
-        return respond(&mut stream, 404, Some("text/plain"), &why);
+    if gone(project).is_some() && ["/", "/data"].contains(&path) {
+        return respond(&mut stream, 404, Some("text/plain"), GONE);
     }
     match path {
         "/" => match render(&data(project, &name, works), "") {
@@ -352,7 +354,14 @@ fn handle(mut stream: TcpStream, project: &Path) -> io::Result<()> {
             Err(_) => respond(&mut stream, 500, Some("text/plain"), "The map could not be shown."),
         },
         "/data" => respond(&mut stream, 200, Some("application/json"), &data(project, &name, works).to_string()),
-        "/activity" => respond(&mut stream, 200, Some("application/json"), &live(project, json!({ "map": watch::CHANGES.load(Ordering::SeqCst) })).to_string()),
+        "/activity" => {
+            let mut live = live(project, json!({ "map": watch::CHANGES.load(Ordering::SeqCst) }));
+            // Where each agent is, as the page draws it. What it was asked to do is the person's own.
+            for agent in live["agents"].as_array_mut().into_iter().flatten().filter_map(Value::as_object_mut) {
+                agent.retain(|key, _| ["agent", "step", "state", "at"].contains(&key.as_str()));
+            }
+            respond(&mut stream, 200, Some("application/json"), &live.to_string())
+        }
         _ => respond(&mut stream, 404, None, ""),
     }
 }
@@ -393,21 +402,22 @@ fn phases(project: &Project, name: &str, works: bool) -> Vec<String> {
     project.who().into_iter().filter(|(_, who)| works && who == name).map(|(phase, _)| phase).collect()
 }
 
+/// The map as guests get it, built once for each change: every page of theirs asks again and again.
+static BUILT: Mutex<(u64, u64, Value)> = Mutex::new((0, 0, Value::Null));
+
 /// The map as a guest gets it: as it is now, without its past, the code's address or what other maps decided.
 fn data(project: &Path, name: &str, works: bool) -> Value {
     let map = Project::load(project);
-    let mut data = build(&Blueprint::installed(), Some(&map));
+    let mut built = BUILT.lock().unwrap();
+    // A second or two at most, since nothing counts the changes while nobody has the map open.
+    let (now, changes) = (now_ms(), watch::CHANGES.load(Ordering::SeqCst) + 1);
+    if built.0 != changes || now.saturating_sub(built.1) > 2000 {
+        *built = (changes, now, for_others(&Blueprint::installed(), Some(&map)));
+    }
+    let mut data = built.2.clone();
+    drop(built);
     let face = GUESTS.lock().unwrap().iter().find(|guest| guest.name == name).and_then(|guest| guest.face.clone());
     data["guest"] = json!({ "name": name, "phases": phases(&map, name, works), "face": face });
-    if !data["project"].is_null() { data["project"]["github"] = Value::Null }
-    for phase in data["phases"].as_array_mut().into_iter().flatten() {
-        for list in ["items", "waiting"] {
-            for step in phase.get_mut(list).and_then(Value::as_array_mut).into_iter().flatten() {
-                step["history"] = json!([]);
-                step["linked"] = Value::Null;
-            }
-        }
-    }
     data
 }
 
@@ -418,10 +428,13 @@ fn change(project: &Path, name: &str, works: bool, path: &str, body: &Value) -> 
     if !phases(&Project::load(project), name, works).iter().any(|own| own == phase) {
         return Err("This phase is not yours to change.".into());
     }
-    if let Some((_, why)) = gone(project) { return Err(why) }
+    if gone(project).is_some() { return Err(GONE.into()) }
     let mut body = body.clone();
     // The commit is by whoever keeps the map: the note says whose words these are.
     if let Some(note) = body["note"].as_str() { body["note"] = format!("{} ({name})", note.trim()).into() }
     let target = target(project);
-    undo::apply(Action::parse(kind, &body, &target)?, &target.map, Some(name))
+    undo::apply(Action::parse(kind, &body, &target)?, &target.map, Some(name))?;
+    // Their page asks for the map at once, and is to find what they wrote in it.
+    watch::changed();
+    Ok(())
 }
