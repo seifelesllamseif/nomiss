@@ -26,4 +26,4 @@ The code host's release tags and changelog, its author pictures on the map page 
 - The look for a newer release tries the changelog with a time limit first and git only when that worked, so no connection ends in seconds (src/server/update.rs); no service was added.
 - How each agent program is run is the same; each now also has the variable and the files that tell it is the one in use, for the suggestion.
 - Tried for real: Claude Code and Codex, given a small task on a test project, each opened the skill they were handed before writing code.
-- A switch on the map turns each skill on or off, and Claude Code and Codex both did it from plain words in a trial.
+- The agent picks, judges and drops skills by itself. Tried for real with only a plain task: Claude Code and Codex opened one, then said what it changed, once `nomiss working --done` refused to end before that. Shown one that had been no help twice, Claude Code turned it off; Codex left it closed and did not turn it off.

@@ -22,7 +22,8 @@ project without a release:
 
 `skills.md` is different: the few agent skills that agents open and follow by
 themselves at the steps it names. `nomiss working` hands them out, `nomiss use
-<name>` opens one, and the map shows who opened which.
+<name>` opens one and fetches it when it is missing, at the commit the list names, and
+the map shows who opened which and what it did.
 
 Keep entries to what a tool is and when it fits. No prices, limits or version
 numbers: they change faster than this file.

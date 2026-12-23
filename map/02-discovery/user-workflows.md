@@ -40,3 +40,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Still holds: on a branch from before the map, `init` and `check` name the branch that has it.
 - Still holds: the usage guide says which agent the page suggests.
 - Setup asks once more: which skills the agent may use. `nomiss working` hands them out and `nomiss use` opens one.
+- Skills changed hands: the agent opens, judges and drops them by itself; the person has a switch and is asked nothing.

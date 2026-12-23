@@ -7,40 +7,56 @@ use std::process::Command;
 
 const PONYTAIL: &str = ".claude/skills/ponytail/SKILL.md";
 
-/// `nomiss` in this folder, with a home of its own: what it printed.
+/// `nomiss` in this folder, with a home and a temp folder of its own: what it printed.
 fn nomiss(dir: &Path, home: &Path, args: &[&str]) -> String {
-    let out = Command::new(env!("CARGO_BIN_EXE_nomiss")).args(args).current_dir(dir).env("HOME", home).env("USERPROFILE", home).output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_nomiss")).args(args).current_dir(dir).env("HOME", home).env("USERPROFILE", home).env("TMPDIR", home).env("TMP", home).env("TEMP", home).output().unwrap();
     String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
 }
 
 #[test]
-fn an_agent_is_given_the_skills_for_its_work_and_told_which_it_did_not_open() {
-    let home = tree(&[(PONYTAIL, "---\nname: ponytail\n---\n\nWrite less.\n")]);
+fn an_agent_picks_the_skills_for_its_work_and_says_what_each_did() {
+    let home = tree(&[(PONYTAIL, "---\nname: ponytail\n---\n\nWrite less.\n"), (".claude/skills/ponytail/more.md", "More."), ("key.txt", "secret")]);
     let dir = tree(&[("map/MAP.md", &fm("stage: 8\ntypes: [web]\nfeatures: []\nsituation: []", "\n# shop\n"))]);
+    assert!(Command::new("git").arg("-C").arg(&dir).args(["init", "-q"]).status().unwrap().success()); // its log is there
     let run = |args: &[&str]| nomiss(&dir, &home, args);
+    let head = || std::fs::read_to_string(dir.join("map/MAP.md")).unwrap();
     let given = run(&["working", "add a coupon field", "08-implementation/frontend", "--as", "main"]);
-    assert!(given.contains("`nomiss use <name> --as main`") && given.contains("- ponytail: before you write"), "{given}");
-    // One nobody has is offered once, with its command, and never used by itself.
-    assert!(given.contains("Ask the user once") && given.contains("`nomiss use <name> --on`") && given.contains("- frontend-design: "), "{given}");
-    assert!(run(&["working", "--done", "--as", "main"]).contains("nothing shows you opened: ponytail."));
+    assert!(given.contains("`nomiss use <name> --as main`") && given.contains("- ponytail: before you write") && given.contains("- frontend-design: ") && !given.contains("o help"), "{given}");
+    // Only one that is here can have been left aside.
+    let done = run(&["working", "--done", "--as", "main"]);
+    assert!(done.contains("nothing shows you opened: ponytail.") && done.contains("main is done"), "{done}");
 
     run(&["working", "08-implementation/frontend", "--as", "main"]);
     let opened = run(&["use", "ponytail", "--as", "main"]);
     assert!(opened.contains("Write less.") && !opened.contains("name: ponytail"), "{opened}");
-    assert!(!run(&["working", "--done", "--as", "main"]).contains("nothing shows"));
-    let used = nomiss::log::all(&dir).into_iter().find(|r| r["used"] == "ponytail").unwrap();
-    assert_eq!((&used["agent"], &used["step"], &used["said"]), (&json!("main"), &json!("08-implementation/frontend"), &Value::Null));
+    assert_eq!(run(&["use", "ponytail", "more.md"]).trim(), "More.");
+    assert!(run(&["use", "ponytail", "../../../key.txt"]).starts_with("error: "));
+    let done = run(&["working", "--done", "--as", "main"]);
+    assert!(done.starts_with("main is not done") && done.contains("- nomiss use ponytail --helped"), "{done}");
+    assert!(run(&["use", "ponytail", "--helped", "", "--as", "main"]).starts_with("error: "));
 
-    // Said is not seen, and what the people of the project turned down is not given.
+    let judge = |args: &[&str]| { run(&["working", "08-implementation/frontend", "--as", "main"]); let said = run(&[&["use", "ponytail", "--as", "main"], args].concat()); (said, run(&["working", "--done", "--as", "main"])) };
+    let (_, done) = judge(&["--helped", "one line instead of a class"]);
+    assert!(done.starts_with("main is done"), "{done}");
+    assert!(!judge(&["--useless", "only text here"]).0.contains("Twice"));
+    assert!(run(&["working", "08-implementation/frontend", "--as", "main"]).contains("Last time it was no help: only text here."));
+    assert!(judge(&["--useless", "text again"]).0.contains("Twice in a row"));
+    assert!(run(&["working", "08-implementation/frontend", "--as", "main"]).contains("No help the last 2 times: text again. While that still holds, turn it off now"));
+    // It drops one by itself, and cannot open it any more: the person's word is above it.
+    judge(&["--useless", "no code here", "--off"]);
+    assert!(head().contains("skills_off: [ponytail]"), "{}", head());
+    assert!(!run(&["working", "08-implementation/frontend", "--as", "main"]).contains("- ponytail:"));
+    assert!(run(&["use", "ponytail", "--as", "main"]).starts_with("error: ponytail is off"));
+    let log = nomiss::log::all(&dir);
+    let last = log.iter().find(|r| r["off"] == true).unwrap();
+    assert_eq!((&last["agent"], &last["used"], &last["helped"], &last["why"]), (&json!("main"), &json!("ponytail"), &json!(false), &json!("no code here")));
+    assert!(run(&["use", "ponytail", "--on"]).contains("is on") && !head().contains("ponytail"));
+
+    // Said is not seen.
     run(&["working", "08-implementation/frontend", "--as", "helper"]);
     assert!(!run(&["use", "ponytail", "--done", "--as", "helper"]).contains("Write less."));
     assert_eq!(nomiss::log::all(&dir).iter().find(|r| r["agent"] == "helper" && r["used"] == "ponytail").unwrap()["said"], true);
-    for (skills, here) in [("off", false), ("[ponytail]", true)] {
-        std::fs::write(dir.join("map/MAP.md"), fm(&format!("stage: 8\ntypes: [web]\nfeatures: []\nsituation: []\nskills: {skills}"), "\n# shop\n")).unwrap();
-        let given = run(&["working", "08-implementation/frontend", "--as", "main"]);
-        assert_eq!((given.contains("- ponytail:"), given.contains("frontend-design")), (here, false), "{given}");
-    }
-    for wrong in ["../ponytail", "nope", "grilling"] { assert!(run(&["use", wrong]).starts_with("error: "), "{wrong}") }
+    for wrong in ["../ponytail", "nope"] { assert!(run(&["use", wrong]).starts_with("error: "), "{wrong}") }
 }
 
 #[test]
@@ -52,31 +68,18 @@ fn a_skill_an_agent_opened_by_its_own_means_is_seen() {
     assert_eq!(opened("Bash", json!({ "command": "ls .agents/skills" })), None);
 }
 
-/// Its repository stands in for the real one by a setting of git's.
+/// Its repository stands in for the real one by a setting of git's, and has no commit the catalog names.
 #[cfg(unix)]
 #[test]
-fn a_skill_turned_on_is_copied_from_its_repository_and_nothing_else_is() {
-    let secret = tree(&[("key.txt", "secret\n")]).join("key.txt");
-    let repo = tree(&[("skills/ponytail/SKILL.md", "Write less."), ("skills/ponytail/more/how.md", "How."), ("skills/other/SKILL.md", "Other."), (".old/skills/ponytail/SKILL.md", "Old.")]);
-    std::os::unix::fs::symlink(&secret, repo.join("skills/ponytail/notes.md")).unwrap();
+fn a_skill_is_fetched_only_at_the_commit_the_catalog_names() {
+    let repo = tree(&[("skills/ponytail/SKILL.md", "Not looked through.")]);
     for args in [&["init", "-q"][..], &["add", "-A"], &["-c", "user.name=a", "-c", "user.email=a@example.com", "commit", "-qm", "skills"]] {
         assert!(Command::new("git").arg("-C").arg(&repo).args(args).status().unwrap().success());
     }
     let (home, dir) = (tree(&[]), tree(&[("map/MAP.md", "---\nstage: 8\n---\n")]));
-    let run = |args: &[&str], from: &Path| {
-        let out = Command::new(env!("CARGO_BIN_EXE_nomiss")).args(args).current_dir(&dir).env("HOME", &home).env("GIT_CONFIG_COUNT", "1")
-            .env("GIT_CONFIG_KEY_0", format!("url.{}.insteadOf", from.display())).env("GIT_CONFIG_VALUE_0", "https://github.com/DietrichGebert/ponytail").output().unwrap();
-        (out.status.success(), String::from_utf8([out.stdout, out.stderr].concat()).unwrap())
-    };
-    let head = || std::fs::read_to_string(dir.join("map/MAP.md")).unwrap();
-    // One that cannot be had is not on.
-    let (went, said) = run(&["use", "ponytail", "--on"], &repo.join("gone"));
-    assert!(!went && said.contains("could not be read") && !head().contains("skills"), "{said}");
-
-    assert!(run(&["use", "ponytail", "--on"], &repo).0);
-    let at = |file: &str| std::fs::read_to_string(dir.join(".agents/skills").join(file)).ok();
-    assert_eq!((at("ponytail/SKILL.md").as_deref(), at("ponytail/more/how.md").as_deref(), at("other/SKILL.md")), (Some("Write less."), Some("How."), None));
-    assert!(!at("ponytail/notes.md").unwrap().contains("secret\n"), "a link in it is not followed");
-    assert!(head().contains("skills: [ponytail]"), "{}", head());
-    assert!(run(&["use", "ponytail", "--off"], &repo).0 && head().contains("skills: off") && at("ponytail/SKILL.md").is_some());
+    let out = Command::new(env!("CARGO_BIN_EXE_nomiss")).args(["use", "ponytail"]).current_dir(&dir).env("HOME", &home).env("TMPDIR", &home).env("GIT_CONFIG_COUNT", "1")
+        .env("GIT_CONFIG_KEY_0", format!("url.{}.insteadOf", repo.display())).env("GIT_CONFIG_VALUE_0", "https://github.com/DietrichGebert/ponytail").output().unwrap();
+    let said = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
+    assert!(!out.status.success() && said.contains("could not be fetched") && !said.contains("Not looked"), "{said}");
+    assert!(!home.join(".nomiss/fetched").exists());
 }

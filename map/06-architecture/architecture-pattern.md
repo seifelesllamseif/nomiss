@@ -48,3 +48,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds: the server says which agent to suggest with the rest of `/activity`; the page only shows it.
 - Still holds: the round icons are bent from the same drawings in the page.
 - Still holds: which skills fit a step is decided in src/skills.rs, by the program; the page shows it. Where the home folder cannot be written, the files nomiss ships go to the temp folder (src/assets.rs).
+- Still holds: the page only shows what each skill did, from the log it already reads.

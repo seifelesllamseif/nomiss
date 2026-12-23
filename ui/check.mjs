@@ -653,29 +653,29 @@ async function agents(colorScheme, viewport) {
   assert.equal(wide, false, "the card fits the screen")
 }
 
-/** A step shows which skill an agent opened for it, and which are still to add. */
+/** A step shows which skill an agent opened for it and what it says that did; a switch has the last word. */
 async function skills() {
-  const dir = project("skills"), skill = join(dir, ".agents/skills/ponytail")
+  const dir = project("skills"), skill = join(dir, ".agents/skills/ponytail"), head = () => readFileSync(join(dir, "map/MAP.md"), "utf8")
   mkdirSync(skill, { recursive: true })
   writeFileSync(join(skill, "SKILL.md"), "Write less.")
   const { url } = await start(dir), page = await browser.newPage({ viewport: { width: 390, height: 780 }, ...FOR_AXE })
   page.setDefaultTimeout(15000)
   await page.goto(`${url.split("/#")[0]}/#08-implementation/frontend`)
-  const row = (name) => page.locator("[role=dialog] li").filter({ hasText: name })
+  const row = (name) => page.locator("[role=dialog] li").filter({ hasText: name }), agent = (...words) => spawnSync(nomiss, [...words, "--as", "claude"], { env, cwd: dir })
+  const turn = async (on) => { await row("ponytail").getByRole("switch").click(); await page.waitForFunction((on) => document.querySelector("[aria-label='Use ponytail']").ariaChecked === on, String(on)) }
   await row("ponytail").getByText("Not used yet").waitFor()
-  await row("frontend-design").getByText("Not added yet").waitFor()
-  for (const words of [["working", "08-implementation/frontend"], ["use", "ponytail"]]) spawnSync(nomiss, [...words, "--as", "claude"], { env, cwd: dir })
+  agent("working", "08-implementation/frontend")
+  agent("use", "ponytail")
+  agent("use", "ponytail", "--helped", "One line instead of a class")
   await row("ponytail").getByText("Used today by Claude Code").waitFor()
+  await row("ponytail").getByText("Helped: One line instead of a class").waitFor()
   await violations(page, "a step's skills")
-  const mine = row("ponytail").getByRole("switch")
-  assert.deepEqual([await mine.isChecked(), await row("frontend-design").getByRole("switch").isChecked()], [true, false], "one that is not here is not on")
-  await mine.click()
-  await page.waitForFunction(() => document.querySelector("[aria-label='Use ponytail']").ariaChecked === "false")
-  assert.match(readFileSync(join(dir, "map/MAP.md"), "utf8"), /^skills: (?!.*ponytail)/m)
-  await mine.click()
-  await page.waitForFunction(() => document.querySelector("[aria-label='Use ponytail']").ariaChecked === "true")
-  const wanted = /^skills: (.*)$/m.exec(readFileSync(join(dir, "map/MAP.md"), "utf8"))[1]
-  assert.ok(wanted.includes("ponytail"), wanted)
+  await turn(false)
+  assert.match(head(), /^skills_off: \[ponytail\]$/m)
+  await turn(true)
+  agent("use", "ponytail", "--useless", "Only text here", "--off")
+  await row("ponytail").getByText("Claude Code turned it off: Only text here").waitFor()
+  await turn(true)
   await page.keyboard.press("Escape")
   await button(page, /project overview/).click()
   await page.getByRole("tab", { name: /Skills and tools/ }).click()

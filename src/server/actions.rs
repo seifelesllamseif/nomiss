@@ -189,7 +189,7 @@ impl Action {
                 write_in(map, &file, &set_in_list(&text, "situation", &word, on).ok_or("map/MAP.md has no situation line")?).map_err(io_error)
             }
             Action::Skill { name, on } => {
-                let text = skills::turned(map.parent().unwrap_or(map), &fs::read_to_string(&file).map_err(io_error)?, &name, on)?;
+                let text = skills::turned(&fs::read_to_string(&file).map_err(io_error)?, &name, on)?;
                 write_in(map, &file, &text).map_err(io_error)
             }
             Action::Scope { answers, all } => {

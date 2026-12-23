@@ -33,8 +33,8 @@ export interface Step {
   waits?: string[] | null
   gaps: string[]
   tools?: string
-  /** What an agent follows here by itself, whether this computer has it, and whether the project wants it. */
-  skills: { name: string; what: string; link: string; here: boolean; on: boolean }[]
+  /** What an agent may open and follow here by itself, and whether it is on for this project. */
+  skills: { name: string; what: string; link: string; on: boolean }[]
   key: boolean
   gist: string
   linked?: { name: string; status: Status; decision: string }[]

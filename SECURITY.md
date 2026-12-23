@@ -52,10 +52,11 @@ It sends no telemetry. It goes online only for these:
   nothing about you or the project; never in CI or with `NO_UPDATE_NOTIFIER` set.
 - The map page of a project on GitHub: GitHub, for the pictures of people whose
   commits use its no-reply address. It sends their username, never an email.
-- A skill you turn on that this computer does not have: its repository on GitHub,
-  one of those in `catalog/skills.md`, with git. It is copied into the project's
-  `.agents/skills`; nothing in it is run. It is text your agent will follow, so
-  read it as you would a dependency.
+- A skill an agent opens that this computer does not have: its repository on GitHub,
+  with git, at the one commit `catalog/skills.md` names. The files at that commit were
+  looked through first, and a later change to the repository does not reach you. It
+  goes in `~/.nomiss/fetched`; nomiss runs nothing in it. It is text your agent
+  follows: turn one off on the map, or name it in `skills_off` in `map/MAP.md`.
 - The install scripts: GitHub, for the release files and their checksums.
 
 The skill also has your agent read the newest list of tools for a step from this

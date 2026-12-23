@@ -49,7 +49,9 @@ Options:
   --port <n>     Port for serve [default: 6420, or NOMISS_PORT]
   --as <name>    Which agent is working, for working and use [default: agent]
   --done         The agent finished its step, for working; for use: it follows the skill already
-  --on, --off    For use: have agents follow the skill in this project, adding it when it is missing, or not
+  --helped <what>  For use: what the skill changed in the work
+  --useless <why>  For use: why it was no help
+  --on, --off    For use: whether agents here may use the skill from now on
   -h, --help     Print this help
   -V, --version  Print the version
 
@@ -106,8 +108,8 @@ pub fn run(args: Vec<String>) -> i32 {
         Some("review") => review::run(&args),
         Some("skill") => skill(args.names.first().map_or("SKILL", |name| name.trim_end_matches(".md"))),
         Some("use") => match args.names.as_slice() {
-            [name] if args.turn.is_some() => crate::skills::turn(&args.dir, name, args.turn == Some(true)),
-            [name] => crate::skills::use_it(&args.dir, name, args.agent.as_deref().unwrap_or("agent"), args.done),
+            [name, file @ ..] if file.len() < 2 => crate::skills::use_it(&args.dir, name, file.first().map(String::as_str), args.agent.as_deref().unwrap_or("agent"),
+                &crate::skills::Asked { said: args.done, helped: args.helped, useless: args.useless, turn: args.turn }),
             _ => {
                 eprintln!("error: which skill? Run: nomiss use <name> --as <your name>");
                 2

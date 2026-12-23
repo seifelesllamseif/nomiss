@@ -30,7 +30,7 @@ Work that is left goes under **Tasks** in the step it belongs to. The map is the
 
 **Review**: a step waits for one. Start a fresh subagent that did not do the work, told only to run `nomiss review` in this folder and do what it prints. Never review your own work.
 
-**Skills**: asked to add, stop or drop one nomiss hands out: `nomiss use <name> --on` or `--off`.
+**Skills**: the user wants one nomiss hands out used or not: `nomiss use <name> --on` or `--off`.
 
 **Now and then**: an incident or a near miss, a tool or service to pick, a name to check, work no step covers, a phase that does not apply: `nomiss skill more`.
 

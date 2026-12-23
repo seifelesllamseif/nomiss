@@ -12,7 +12,7 @@ import { tell } from "@/run"
 import { Switch } from "@/settings"
 
 /** What the page did to the map, or an agent said it does: a line of the server's history. */
-type AgentEntry = { at: number; step: string | null; agent: string; state: "working" | "done" | "stopped"; task?: string; used?: string; said?: true }
+type AgentEntry = { at: number; step: string | null; agent: string; state: "working" | "done" | "stopped"; task?: string; used?: string; said?: true; helped?: boolean; why?: string; off?: true }
 type Entry = { at: number; step: string | null; what: string; taken?: "back" | "again"; agent?: undefined } | AgentEntry
 interface Deed { at: number; who: string; icon: React.ReactNode; words: string; about: string[]; times: number }
 
@@ -45,7 +45,7 @@ function deeds(log: Entry[]): Deed[] {
       return [{ at: e.at, who: "You", icon: <UserRound />, words: e.taken ? `${e.taken === "back" ? "Undid" : "Did again"}: ${words}` : words, about, times: 1 }]
     }
     if (e.state !== "working") return []
-    if (e.used) return [{ at: e.at, who: nameOf(e.agent), icon: <Zap />, words: `${e.said ? "Says it follows" : "Opened the skill"} ${e.used}`, about, times: 1 }]
+    if (e.used) return [{ at: e.at, who: nameOf(e.agent), icon: <Zap />, words: e.helped === undefined ? `${e.said ? "Says it follows" : "Opened the skill"} ${e.used}` : `${e.off ? "Turned off" : e.helped ? "Was helped by" : "Got no help from"} ${e.used}: ${e.why}`, about, times: 1 }]
     return [{ at: e.at, who: nameOf(e.agent), icon: <AgentStar state="idle" />, words: e.task || `Worked on ${e.step ? titled(e.step) : "the map"}`, about, times: 1 }]
   })
   const commits = new Map<string, Deed>()
@@ -85,15 +85,15 @@ function useLog() {
   return log
 }
 
-/** Each time an agent opened a skill, the latest first; with a step, only in work that touched it, which the agent may have named before or after. */
+/** What agents did with a skill, the latest first; with a step, only in work that touched it, which the agent may have named before or after. */
 function uses(log: Entry[], skill: string, step?: string) {
-  const all: AgentEntry[] = [], work = new Map<string, { opened: AgentEntry[]; here: boolean }>()
-  const close = (agent: string) => { const w = work.get(agent); if (w?.here && w.opened.length) all.push(w.opened[0]); work.delete(agent) }
+  const all: AgentEntry[] = [], work = new Map<string, { did: AgentEntry[]; here: boolean }>()
+  const close = (agent: string) => { const w = work.get(agent); if (w?.here) all.push(...w.did); work.delete(agent) }
   for (const e of log) {
     if (e.agent === undefined) continue
     if (e.state !== "working") { close(e.agent); continue }
-    const now = work.get(e.agent) ?? { opened: [], here: false }
-    if (e.used === skill) now.opened.push(e)
+    const now = work.get(e.agent) ?? { did: [], here: false }
+    if (e.used === skill) now.did.push(e)
     now.here ||= !step || e.step === step
     work.set(e.agent, now)
   }
@@ -101,29 +101,27 @@ function uses(log: Entry[], skill: string, step?: string) {
   return all.sort((a, b) => b.at - a.at)
 }
 
-/** Skills, of one step or of the whole project: whether agents are to use each, and what shows that they did. */
+/** Skills, of one step or of the whole project: whether agents may use each, how often they did, and what they say it did for the work. */
 export function Skills({ skills, step }: { skills: Step["skills"]; step?: string }) {
-  const log = useLog(), [adding, setAdding] = useState("")
-  const turn = ({ name, here }: Step["skills"][number], on: boolean) => {
-    if (on && !here) setAdding(name)
-    void write("skill", { name, on }).catch((e: Error) => tell(e.message)).finally(() => setAdding(""))
-  }
+  const log = useLog()
   return (
     <ul className="grid gap-5">
-      {skills.map((skill) => {
-        const times = log ? uses(log, skill.name, step) : [], last = times[0]
+      {skills.map(({ name, link, what, on }) => {
+        const did = log ? uses(log, name, step) : [], used = did.filter((e) => e.helped === undefined), last = used[0]
+        const judged = did.find((e) => e.helped !== undefined), dropped = !on && log?.find((e): e is AgentEntry => e.agent !== undefined && e.used === name && !!e.off)
         const day = last && dayName(last.at).replace(/^[TY]/, (c) => c.toLowerCase())
         return (
-          <li key={skill.name} className="flex items-start gap-3 text-sm leading-6">
+          <li key={name} className="flex items-start gap-3 text-sm leading-6">
             {last ? <Check className="mt-1 size-4 shrink-0 text-success" /> : <Zap className="mt-1 size-4 shrink-0 text-muted-foreground" />}
             <div className="min-w-0 flex-1">
-              <a href={skill.link} target="_blank" rel="noreferrer" className={cn("font-medium underline-offset-4 hover:underline", !skill.on && "text-muted-foreground")}>{skill.name}</a>
-              <p className="text-pretty text-muted-foreground first-letter:uppercase">{skill.what}</p>
-              <p className={cn("font-medium", last ? "text-success" : skill.on ? "text-warning" : "text-muted-foreground")}>
-                {last ? `${last.said ? "Says it follows it" : times.length > 1 ? `Used ${times.length} times, last` : "Used"} ${day} by ${nameOf(last.agent)}` : adding === skill.name ? "Adding it" : !skill.here ? "Not added yet" : skill.on ? "Not used yet" : "Off"}
+              <a href={link} target="_blank" rel="noreferrer" className={cn("font-medium underline-offset-4 hover:underline", !on && "text-muted-foreground")}>{name}</a>
+              <p className="text-pretty text-muted-foreground first-letter:uppercase">{what}</p>
+              <p className={cn("font-medium", last ? "text-success" : on ? "text-warning" : "text-muted-foreground")}>
+                {last ? `${used.every((e) => e.said) ? "Says it follows it" : used.length > 1 ? `Used ${used.length} times, last` : "Used"} ${day} by ${nameOf(last.agent)}` : on ? "Not used yet" : "Off"}
               </p>
+              {(dropped || judged) && <p className="text-pretty wrap-anywhere"><span className="font-medium">{dropped ? `${nameOf(dropped.agent)} turned it off: ` : judged!.helped ? "Helped: " : "No help: "}</span>{(dropped || judged!).why}</p>}
             </div>
-            {canWrite && <Switch label={`Use ${skill.name}`} on={skill.on || adding === skill.name} disabled={!!adding} onChange={(on) => turn(skill, on)} />}
+            {canWrite && <Switch label={`Use ${name}`} on={on} onChange={(on) => void write("skill", { name, on }).catch((e: Error) => tell(e.message))} />}
           </li>
         )
       })}

@@ -26,7 +26,7 @@ Tests run the commands against map folders and small git repositories built on d
 - Still holds after 0.3.0: tests/cli.rs adds `check_fails_on_unfinished_work_only_before_a_release`, run on map folders on disk like the rest, and tests/scan.rs runs the scan on small repositories, one per thing it has to tell apart. tests/server.rs starts the real server and speaks to it as a website would. The `page` job in ci.yml adds ui/check.mjs, with a project and a server of its own for each check, and uses no secrets either. The test of a repository git refuses to read runs without the machine's own git settings: GitHub's machines trust every folder, so git never refused there.
 - tests/cli.rs now also holds the names of the commands, the options, the Action's inputs and the `check --json` fields, and tests/page.rs that a page runs only its own scripts; `scripts` in ui/check.mjs shows it in Chrome. A test that reads one of the repository's files goes line by line: Windows checks them out with its own line endings, which CI caught.
 - tests/install.rs runs a nomiss installed outside the checkout, with a git of its own that answers for GitHub, so the daily look for a newer release is tested without going online (not on Windows, where that git cannot stand in).
-- ci.yml also fails when the release build passes 2.1 MB. The integration tests run as before.
+- ci.yml also fails when the release build passes 2.3 MB. The integration tests run as before.
 - tests/working.rs runs `nomiss working` and `nomiss review` on small repositories: what a task in words finds, what `--done` says is missing, and what a reviewer gets after the code changed.
 - tests/server.rs also starts a stand-in agent through the server: it asks, is answered, goes on to the next step, fails, is stopped, and ends with nomiss.
 - tests/server.rs also runs an agent that leaves a program talking, and one that ignores being told to end; tests/frontmatter.rs changes a value in each way a person writes one.
@@ -54,3 +54,4 @@ Tests run the commands against map folders and small git repositories built on d
 - The page's checks cover the choice of corners, kept after a reload, and that what the browser scrolls to is not under the sidebar.
 - `the_agent_a_project_is_likely_worked_on_with_is_offered_first` in tests/server.rs covers the suggestion; `agents` in ui/check.mjs covers an old link and the folded list.
 - tests/skills.rs covers what an agent is given, what it opened and what it is sent back for; `skills` in ui/check.mjs covers what a step shows.
+- Still holds: tests/skills.rs covers the whole loop, a commit the catalog does not name included, and two real-agent cases check that an agent judges and drops a skill by itself.

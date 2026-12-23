@@ -50,4 +50,4 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 - Still holds: the corners of the page became a setting, kept in the browser with the others.
 - Still holds: starting an agent and answering it take the key as before; the page can now ask whether its key is good (`key` in src/server/routes.rs), which tells nothing else. The card no longer says that an agent works as the person; SECURITY.md and docs/usage.md do.
 - Still holds: only the drawings of the icons changed again.
-- Skills others wrote are handed to agents now: only those of catalog/skills.md, the person's own copy before the project's. One that is missing is copied in only on the person's yes, from the repository the list names, without following links and without running anything in it (src/skills.rs).
+- Skills others wrote are handed to agents now: only those of catalog/skills.md, the person's own copy before the project's. An agent fetches one that is missing without asking, at the one commit the list names, whose files were looked through first; no link is followed and nothing in it is run (src/skills.rs).

@@ -34,3 +34,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - Still holds: the usage guide only says more about a lost map.
 - The variables an agent sets for its commands now also tell which agent the page suggests (`recommended` in src/server/programs.rs); only whether they are set is read.
 - Still holds: the usage guide has a section on skills; no variable was added.
+- Still holds: the skills section says what the agent does by itself and keeps no secret.

@@ -56,7 +56,7 @@ fn every_step_has_one_highlight_on_one_line() {
 fn every_skill_is_at_a_phase_or_step_that_exists() {
     let blueprint = Blueprint::installed();
     let text = std::fs::read_to_string(blueprint.dir.with_file_name("catalog").join("skills.md")).unwrap();
-    let entry = regex::Regex::new(r"^- \*\*[\w-]+\*\* \(([^)]+)\): .+: .+\. https://github\.com/[\w.-]+/[\w.-]+$").unwrap();
+    let entry = regex::Regex::new(r"^- \*\*[\w-]+\*\* \(([^)]+)\): .+: .+\. https://github\.com/[\w.-]+/[\w.-]+/tree/[0-9a-f]{40}/[\w./-]+$").unwrap();
     let lines: Vec<&str> = text.lines().filter(|line| line.starts_with("- ")).collect();
     assert!(lines.len() > 5);
     for line in lines {

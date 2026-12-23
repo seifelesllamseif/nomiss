@@ -193,21 +193,21 @@ never committed: on another computer the history starts with the commits.
 
 ### Skills your agent uses by itself
 
-You do not have to know which skill helps when. For the steps where one does, nomiss
-hands it to your agent with the work: `ponytail` before it writes code,
-`grilling` before an idea is written down, `security-audit` before a launch
-([the list](../catalog/skills.md)). One that is not on your computer is asked about
-once, and added only on your yes.
+You do not have to know which skill helps when. For the steps where one can, nomiss
+names it to your agent with the work: `ponytail` before it writes code, `grilling`
+before an idea is written down, `security-audit` before a launch
+([the list](../catalog/skills.md)). The agent decides which are worth it, and one you
+do not have is fetched when it opens it.
 
-An open step lists its skills, each with a switch for the whole project. Turning on
-one you do not have copies it from its GitHub repository into `.agents/skills`, with
-git; turning one off leaves its files. Or tell your agent, in your own words: it runs
-`nomiss use <name> --on` or `--off`. Each also says what is known of it: **Used**, with how often, when and by whom, **Says it
-follows it**, **Not used yet** or **Not added yet**. Used means that nomiss gave the agent
-the skill's text, or saw the agent open it. That is proof that it had the instructions,
-not that it followed every one. When it finishes, `nomiss working --done` names the
-skills it never opened, and sends it back to them. It is kept as `skills: [ponytail]` in the
-head of `map/MAP.md`; `skills: off` is none.
+When it finishes, it says what each one changed in the work, or that it was no help.
+The next agent sees that. One that keeps not helping, the agent turns off, with why.
+
+An open step shows all of it: **Used**, with how often, when and by whom, or **Says it
+follows it** or **Not used yet**; then **Helped** or **No help**, in the agent's words.
+Used means that nomiss gave the agent the skill's text, or saw the agent open it. That
+is proof that it had the instructions, not that it followed every one, and what it
+says of the result is its own word. The switch is yours: an agent cannot open one that
+is off. The map keeps those in `skills_off`, in the head of `map/MAP.md`.
 
 **Skills and tools**, in the project's own page, has them all in one place: every
 skill with its switch, and every step the catalog has tools, services or websites for.

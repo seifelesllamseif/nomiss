@@ -1,7 +1,7 @@
 //! Agent stop hooks. When an agent ends a turn with work the map has not caught up with, the hook asks it to
 //! go on, once. One command serves every host's stop event; only where it is configured and the shape of the
 //! answer differ. Opt-in (a question when the map is made, or `nomiss init --agents`): the git pre-commit hook and CI cover every agent without it.
-use crate::activity::{self, State};
+use crate::activity::{self, Did, State};
 use crate::check::{MAY_BE_WRONG, behind_on, check, uncommitted};
 use crate::helpers::fs::write_in;
 use crate::helpers::path::user_home;
@@ -59,7 +59,7 @@ fn note_skills(dir: &Path, transcript: &Path, host: &str) {
     let calls = BufReader::new(file).lines().map_while(Result::ok).filter(|line| line.contains("\"tool_use\"")).filter_map(|line| serde_json::from_str::<Value>(&line).ok());
     let opened: BTreeSet<String> = calls.flat_map(|event| event["message"]["content"].as_array().cloned().unwrap_or_default()).filter_map(|part| skills::opened(part["name"].as_str()?, &part["input"])).collect();
     for name in opened.iter().filter(|name| !work.iter().any(|r| r["used"] == name.as_str())) {
-        let _ = activity::report(dir, host, State::Used(name, false));
+        let _ = activity::report(dir, host, State::Used(name, Did::Opened));
     }
 }
 

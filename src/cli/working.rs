@@ -58,6 +58,13 @@ pub fn run(args: &Args) -> i32 {
     // A task in words is most often code, whatever step it is nearest to.
     let about: Vec<String> = steps.iter().cloned().chain((!task.is_empty()).then(|| "08-implementation".into())).collect();
     let given = skills::given(&args.dir, &about);
+    let (unused, unjudged) = if args.done { skills::left(&args.dir, agent) } else { Default::default() };
+    // An agent that reads "is done" stops there, so it is not done before it said what each skill it used did.
+    if !unjudged.is_empty() {
+        let say_each: String = unjudged.iter().map(|name| format!("- {}\n", skills::judge(name, agent))).collect();
+        println!("{agent} is not done: say what each skill you used changed in this work, by what you see and not by what it promises, then run this again:\n{say_each}");
+        return 1;
+    }
     if let Err(error) = activity::report(&args.dir, agent, if args.done { State::Done } else { State::On(&on, &task, &given) }) {
         eprintln!("could not record the activity: {error}");
         return 1;
@@ -65,9 +72,8 @@ pub fn run(args: &Args) -> i32 {
     let mut out = String::new();
     if args.done {
         let mut left = behind_on(&project, &report, activity::began(&args.dir, agent));
-        let unused = skills::unused(&args.dir, agent);
         if !unused.is_empty() {
-            left.push(format!("- Skills given for this work that nothing shows you opened: {}. Open each with `nomiss use <name> --as {agent}` and go over what you did with it. One you followed already: add --done. One that has nothing to do with this work: say so when you report.", unused.join(", ")));
+            left.push(format!("- Skills for this work that nothing shows you opened: {}. One whose moment came: open it with `nomiss use <name> --as {agent}` and go over what you did. One you followed: add --done. Leave the others.", unused.join(", ")));
         }
         let _ = writeln!(out, "{agent} is done; the live map shows it");
         let _ = match left.is_empty() {

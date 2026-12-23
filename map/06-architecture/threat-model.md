@@ -32,4 +32,4 @@ Worth attacking: the files of whoever runs nomiss, and their agent, which acts o
 
 ## Notes
 
-- A skill is somebody else's text that an agent follows with the person's rights. nomiss names only those in catalog/skills.md, never adds one by itself, and takes the person's own copy before one a project carries, since a project can be a stranger's.
+- A skill is somebody else's text that an agent follows with the person's rights, and an agent may fetch one by itself. So catalog/skills.md names one commit for each, looked through for anything it runs, sends or downloads: a repository taken over later reaches nobody. The person's own copy comes before one a project carries, since a project can be a stranger's, and an agent cannot open one that is off. security-audit can start many agents, only when the user asks for a full audit.

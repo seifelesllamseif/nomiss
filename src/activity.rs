@@ -18,11 +18,19 @@ pub fn file(project: &Path) -> io::Result<PathBuf> {
     Ok(own_temp("nomiss-activity")?.join(format!("{}.jsonl", name.trim_matches('-'))))
 }
 
+pub enum Did<'a> {
+    Opened,
+    /// It says that it follows it already.
+    Said,
+    /// What it did for the work, and whether the agent turned it off for that.
+    Judged { helped: bool, why: &'a str, off: bool },
+}
+
 pub enum State<'a> {
     /// The step, the task in the agent's words, if it gave any, and the skills it was given for it.
     On(&'a str, &'a str, &'a [String]),
-    /// It opened this skill, or only said that it follows it.
-    Used(&'a str, bool),
+    /// What it did with this skill.
+    Used(&'a str, Did<'a>),
     Done,
     /// Ended by the person at the map, or by an error: nothing is done.
     Stopped,
@@ -40,7 +48,18 @@ pub fn report(project: &Path, agent: &str, state: State) -> io::Result<()> {
     let mut record = json!({ "agent": agent, "step": step, "state": word, "at": now_ms() });
     match state {
         State::On(_, _, skills) if !skills.is_empty() => record["skills"] = json!(skills),
-        State::Used(skill, said) => { record["used"] = skill.into(); if said { record["said"] = true.into() } }
+        State::Used(skill, did) => {
+            record["used"] = skill.into();
+            match did {
+                Did::Opened => {}
+                Did::Said => record["said"] = true.into(),
+                Did::Judged { helped, why, off } => {
+                    record["helped"] = helped.into();
+                    record["why"] = cut(why.trim(), 200).into();
+                    if off { record["off"] = true.into() }
+                }
+            }
+        }
         _ => {}
     }
     if !task.is_empty() {
