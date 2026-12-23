@@ -45,3 +45,4 @@ The live page binds 127.0.0.1 only, answers only to a 127.0.0.1 or localhost Hos
 - nomiss names the git command that brings a lost map back and never runs it. A file name in it is quoted, since a stranger's repository chose it (tests/lost.rs). The page refuses writes while the map is gone.
 - A step or phase in a write from the page may now have capitals, dots and underscores in its name; it still starts with a letter or digit and holds no slash, so it cannot leave the map (src/server/actions.rs). The page takes no input at all while the map or the server is gone, and refuses writes to a MAP.md it cannot read.
 - A note from the page may start the file of a step nobody opened yet, only for a step the blueprint or the map has (src/server/actions.rs).
+- Still holds: the page was only made smaller; what it reads, sends and allows is the same.

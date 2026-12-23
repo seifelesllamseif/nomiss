@@ -28,10 +28,13 @@ const sample = (): Plugin => ({
   },
 })
 
-/** The brand icons are drawn 16 pixels high at most: a tenth of a unit is finer than a screen shows, and a tenth of the page lighter. */
+/** The brand icons are drawn 16 pixels high at most: a tenth of a unit is finer than a screen shows, and a tenth of the page lighter.
+ *  What else each one carries (where it came from, its brand's rules, a whole SVG) the page never reads. */
 const roundIcons = (): Plugin => ({
   name: "nomiss-icons",
-  renderChunk: (code) => code.replace(/\bpath:\s*(["'`])(m[^"'`]+)\1/gi, (_, quote, d) => `path:${quote}${svgpath(d).rel().round(1)}${quote}`),
+  renderChunk: (code) => code.replace(/\bpath:\s*(["'`])(m[^"'`]+)\1/gi, (_, quote, d) => `path:${quote}${svgpath(d).rel().round(1)}${quote}`)
+    .replace(/get svg\(\)\s*\{[^}]*this\.path[^}]*\},\s*/g, "")
+    .replace(/,\s*(?:source|guidelines):\s*(["'`])https?:[^"'`]*\1/g, ""),
 })
 
 export default defineConfig({

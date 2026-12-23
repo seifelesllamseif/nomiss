@@ -39,3 +39,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds: the README gives the size and the tokens a section of their own, and the size limit in CONTRIBUTING.md is 2.1 MB now.
 - Still holds: the changes sit in the files of their areas; the hover list of waiting steps is gone (ui/src/components/ui/preview-card.tsx).
 - Still holds: ui/src/icons.tsx sits beside the other parts of the page.
+- Still holds: the page was only made smaller; no file moved.
