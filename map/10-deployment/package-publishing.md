@@ -22,3 +22,4 @@ CI publishes to npm with provenance from the tag, skipping versions already ther
 - Still holds: only the program's size in the README changed.
 - Still holds: the README has a section on working with someone; the package is the same.
 - Still holds: only the program's size in the README changed.
+- Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.

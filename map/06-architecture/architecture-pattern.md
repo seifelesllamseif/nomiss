@@ -61,3 +61,4 @@ One crate, a library and a thin binary, split by area (cli, model, store, scan, 
 - Still holds: a guest's note is marked with their name after its day; the parts are the same.
 - Still holds: CONTRIBUTING.md gained how a push reaches main (07-foundations/branching).
 - Still holds: no new part. A file nomiss writes takes its place whole (`swap` in src/helpers/fs.rs), the two lists `scan` reads are packed with nomiss's other files, and PATH is cut to its absolute folders as nomiss starts.
+- Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.

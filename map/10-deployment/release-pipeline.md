@@ -11,7 +11,7 @@ One thing is done by hand: ticking the release for the GitHub Marketplace, since
 
 ## Tasks
 
-- [ ] Protect the `v*` tags and require the checks on main: the only ruleset (30028656) blocks deletion and force-push. A release is safe without it, since it runs the checks itself.
+- [ ] Have GitHub itself require the checks on main: a push goes to `next` first (.github/workflows/next.yml), but nothing refuses one sent straight to main. A release is safe without it, since it runs the checks itself. The `v*` tags are protected: only an administrator makes, moves or deletes one (ruleset 30295918).
 
 ## Evidence
 

@@ -15,17 +15,47 @@
   <a href="docs/install.md"><img alt="Runs on macOS, Linux and Windows" src="https://img.shields.io/badge/runs%20on-macOS%20%7C%20Linux%20%7C%20Windows-555?style=flat-square" /></a>
 </p>
 
-**nomiss is a record, in your repo, of everything your software project has
-decided, from idea to retirement, kept current by your AI coding agents.**
-It is for anyone building with Claude Code, Codex or any agent that reads
-`AGENTS.md`.
+**Asked "what did we forget?" a week before launch, an AI agent named 70 of 90 planted
+holes. With nomiss the same agent named 89, for the same cost.**
+
+An online store goes live. Any signed-in customer can read another customer's
+orders: nobody asked about it, so the AI that built it never said. Ask yours what it
+forgot, in any git repository, with nothing to set up:
+
+```bash
+npx nomiss forgot
+```
+
+It lists what such a project should show and does not, the worst first, each with the
+file that says it matters. It changes nothing and sends nothing. Or ask inside your
+agent, which looks deeper:
+
+```text
+Claude Code   /plugin install nomiss --marketplace seifelesllamseif/nomiss
+Codex         codex plugin marketplace add seifelesllamseif/nomiss
+              codex plugin add nomiss@nomiss
+```
+
+Then "what did we forget?" is all you say.
+[How we measured, and where it did not help](docs/usage.md#what-it-catches-measured).
+
+<p align="center">
+  <img src="docs/assets/demo.webp" alt="The nomiss star breaks into three agents, who turn a missed Authorization step into a decided one with tasks and evidence. The map pulls back to all 14 phases, six more subagents join in and close the open steps, nomiss check reports nothing missed, and the agents come back together as the star" width="100%">
+</p>
+
+## Keep it from being forgotten again
+
+nomiss is a record, in your repo, of everything your software project has decided,
+from idea to retirement, kept current by your AI coding agents: Claude Code, Codex or
+any that reads `AGENTS.md`.
 
 **The blueprint** is the whole life of a project in 14 phases and 200 steps
 (authorization, backups, rollback, alerting, pricing...), each with what it is
 for, what to do and how to know it is done. **The map**, `map/` in your repo,
 records what *this* project decided at each step, with evidence. `nomiss check`
 lists the steps nobody has decided yet. It checks that proof is written down,
-not that it is true, so review the map's diff like the code's. Anyone learning reads both: the
+not that it is true: review the map's diff like the code's, and `nomiss prove --run`
+runs the tests it names again. Anyone learning reads both: the
 blueprint says what and why, real project maps show what it looked like done.
 
 | nomiss is | nomiss is not |
@@ -51,16 +81,6 @@ blueprint says what and why, real project maps show what it looked like done.
 In our tests a feature cost about 40% more than with no map, down from two to
 three times as much in 0.2.25. Part of that is work the map pointed at.
 [What it costs, measured](docs/usage.md#what-it-costs-your-agent).
-
-## See it in action
-
-<p align="center">
-  <img src="docs/assets/demo.webp" alt="The nomiss star breaks into three agents, who turn a missed Authorization step into a decided one with tasks and evidence. The map pulls back to all 14 phases, six more subagents join in and close the open steps, nomiss check reports nothing missed, and the agents come back together as the star" width="100%">
-</p>
-
-An online store is live and nobody decided its authorization: any signed-in user could
-read another user's orders. The agents decide it, prove it with a test, and
-`nomiss check` finds nothing missed.
 
 ## Quick start
 
@@ -105,12 +125,6 @@ only what the code cannot answer, one question at a time. Finish with `nomiss ch
 
 Press **Share** on the map and send the link: they view it, or work on the phases you
 give them, from any browser. [How it works](docs/usage.md#sharing-it).
-
-## What it catches
-
-The steps nobody thought to ask about: a restore that was never tested, an
-alert nobody gets, a rollback nobody planned, an admin route anyone can call, a
-name already taken in the App Store.
 
 ## Docs
 

@@ -3,7 +3,7 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
-## 0.3.1
+## 0.3.1 (2026-12-23)
 
 - **Glass, if you like it.** In Settings, Glass lets the map show through the bars, panels and menus, lit along their edges like the dictation button, with a slider for how much that opens below it. In Chrome and Edge the glass bends what is behind it along its rim, as a lens does. It is on at first, at its clearest.
 - **Highlights work around code.** A highlighted phrase with code in it is underlined with the marker instead, so the code no longer covers the highlight.

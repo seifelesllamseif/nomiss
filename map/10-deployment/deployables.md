@@ -37,3 +37,4 @@ The skill, blueprint, catalog and page travel inside the binary. How each is pul
 - Still holds: the README gives the size and the tokens a section of their own, and the size limit in CONTRIBUTING.md is 2.1 MB now.
 - Still holds: the size limit in CONTRIBUTING.md is 2.3 MB now.
 - Still holds: CONTRIBUTING.md gained how a push reaches main (07-foundations/branching).
+- Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.

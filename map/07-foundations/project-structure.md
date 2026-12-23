@@ -57,3 +57,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds: Move and Hand became the Settings choice with icons; nothing else changed.
 - Still holds: CONTRIBUTING.md gained how a push reaches main (07-foundations/branching).
 - Still holds: no folder was added; signs.txt and forgotten.txt stay in src/scan and are packed from there.
+- Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.
