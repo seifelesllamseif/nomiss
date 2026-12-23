@@ -12,7 +12,10 @@ fn main() {
         println!("cargo:rerun-if-changed={path}");
         fs::read(root.join(path)).unwrap_or_else(|error| panic!("{path}: {error}"))
     };
-    let mut files: Vec<(String, Vec<u8>)> = ["AGENTS.md", "CHANGELOG.md", "README.md", "FORMAT.md", "LICENSE"].map(|name| (name.to_string(), read(name))).into();
+    let mut files: Vec<(String, Vec<u8>)> = ["FORMAT.md", "LICENSE"].map(|name| (name.to_string(), read(name))).into();
+    // The page shows it where it cannot get the whole one: the last two releases do.
+    let changes = String::from_utf8(read("CHANGELOG.md")).unwrap().replace("\r\n", "\n");
+    files.push(("CHANGELOG.md".into(), changes.split("\n## ").take(3).collect::<Vec<_>>().join("\n## ").into_bytes()));
     files.push(("THIRD-PARTY.md".into(), [read("THIRD-PARTY.md"), read("ui/dist/licenses.md")].join(&b"\n"[..])));
     // What `scan` and `forgot` look for: packed, they are a third of their size.
     files.extend(["signs.txt", "forgotten.txt"].map(|name| (name.to_string(), read(&format!("src/scan/{name}")))));

@@ -14,14 +14,16 @@ import { Tip } from "@/tip"
 import { useDark } from "@/theme"
 import LiquidVoice from "@/components/pinui/LiquidVoice"
 import { Face } from "@/avatar"
-import { cn, plural } from "@/lib/utils"
+import { cn, plural, stamped } from "@/lib/utils"
+import { Field } from "@/ask"
+import { ForNow } from "@/later"
 import { Switch } from "@/settings"
 import { Past, Skills } from "@/past"
 import { Who } from "@/invite"
 import { StartHere } from "@/run"
 import { StatusIcon } from "@/status"
-import { grows, still, swaps } from "@/motion"
-import { DATA, LOOK_BACK, OPEN, P, STATUS, canEdit, canWrite, guest, write, linkTo, links, isLocal, removeLocal, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Phase, type Status, type Step, type Version } from "@/data"
+import { fades, grows, still, swaps } from "@/motion"
+import { DATA, LOOK_BACK, OPEN, P, STATUS, canEdit, canWrite, guest, write, linkTo, links, isLocal, removeLocal, nowOf, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Phase, type Status, type Step, type Version } from "@/data"
 
 export type Tab = "decision" | "guidance" | "connections" | "history" | "details"
 export type Open =
@@ -219,6 +221,25 @@ function useSave() {
   return [save, why && <p role="alert" className="text-sm text-destructive">Not saved: {why}</p>] as const
 }
 
+/** What `check` says, without what it tells an agent to do about it. */
+const forPeople = (gap: string) => gap.split("; ")[0]
+
+/** The person's own word that a step is done, whatever is left in it. */
+function MarkDone({ step }: { step: Step }) {
+  const [save, failed] = useSave()
+  if (!canWrite || step.local || !step.project || !OPEN.has(nowOf(step)) || step.broken) return null
+  return <span className="flex items-center gap-3">{failed}<Button ref={fades} variant="outline" size="sm" onClick={() => save("close", { id: step.id, note: stamped("The user says this is done.") })}><Check />Mark as done</Button></span>
+}
+
+/** The other way: what is wrong in a settled step becomes its task, and an agent can be started on it. */
+function SayWrong({ step }: { step: Step }) {
+  const [text, setText] = useState(""), [open, setOpen] = useState(false), [save, failed] = useSave()
+  if (!canWrite || step.local || !step.project || OPEN.has(nowOf(step))) return null
+  return open
+    ? <div className="-mx-1">{failed}<Field label="What is wrong" value={text} onChange={setText} onSend={() => save("reopen", { id: step.id, wrong: text.trim() })} onAway={() => setOpen(false)} /></div>
+    : <Button variant="outline" size="sm" onClick={() => setOpen(true)}><CircleAlert />Something is wrong</Button>
+}
+
 function Tasks({ step }: { step: Step }) {
   const [, draw] = useState(0), done = step.tasks!.map((t) => t.done)
   const [save, failed] = useSave()
@@ -233,7 +254,10 @@ function Tasks({ step }: { step: Step }) {
   }
   return (
     <div className="grid gap-2">
-      <p className="text-sm text-muted-foreground tabular-nums">{done.filter(Boolean).length} of {done.length} done</p>
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground tabular-nums">{done.filter(Boolean).length} of {done.length} done</p>
+        <MarkDone step={step} />
+      </div>
       {failed}
       <ul className="-mx-2 grid grid-cols-1">
         {step.tasks!.map((t, i) => (
@@ -254,8 +278,7 @@ function Tasks({ step }: { step: Step }) {
   )
 }
 
-// A note begins with the day it was taken, as 2026-12-23: the file says it plainly and the page shows 26 Dec 23.
-const stamped = (note: string) => `${new Date().toLocaleDateString("sv")}: ${note.trim()}`
+// The file has the day of a note as 2026-12-23, and the page shows 26 Dec 23.
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const dated = (html: string) => html.replace(/(<li>(?:<p>)?)(\d\d(\d\d))-(\d\d)-(\d\d): /g, (all, li, yyyy, yy, m, d) =>
   MONTH[+m - 1] ? `${li}<time datetime="${yyyy}-${m}-${d}" class="me-2 text-muted-foreground tabular-nums">${yy} ${MONTH[+m - 1]} ${d}</time>` : all)
@@ -339,12 +362,15 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
               {p.sections.filter(([k]) => k === "Decision").map(([k, v]) => (
                 <Row key={k} title="" stack><Html html={v} className="text-lg leading-8 text-foreground [&_p:first-child]:text-xl [&_p:first-child]:leading-9 [&_p:first-child]:font-medium" /></Row>
               ))}
+              {!!step.forNow?.length && <Row title="Decided for you" stack><ForNow step={step} /></Row>}
+              {p.sections.some(([k]) => k === "Decision") && canWrite && !step.local && !OPEN.has(nowOf(step)) && <Row title="" stack><SayWrong key={step.id} step={step} /></Row>}
               {linked}
               {step.stack.length > 0 && <Row title="Stack" stack><Stack names={step.stack} /></Row>}
               {p.sections.filter(([k]) => k !== "Decision").map(([k, v]) => k === "Tasks" && step.tasks?.length
                 ? <Row key={k} title="Tasks" stack><Tasks step={step} /></Row>
                 : <Row key={k} title={k} stack><Html html={k === "Notes" ? dated(v) : v} /></Row>)}
-              {step.gaps.map((g) => <Row key={g} title="Evidence missing" hint={g}><span /></Row>)}
+              {!step.tasks?.length && canWrite && OPEN.has(nowOf(step)) && p.sections.some(([k]) => k === "Decision") && <Row title=""><MarkDone step={step} /></Row>}
+              {step.gaps.map((g) => <Row key={g} title="Evidence missing" hint={forPeople(g)}><span /></Row>)}
               {step.unreviewed && <Row key="unreviewed" title="Waits for a review" hint={step.unreviewed}><span /></Row>}
               {step.changed && <Row key="changed" title="Code changed" hint={step.changed}><span /></Row>}
               {step.stale && (
@@ -434,6 +460,7 @@ function Skip({ id, skipped }: { id: string; skipped: boolean }) {
 
 const PARTS: [string, Status, Status[], string][] = [
   ["Done", "done", ["done"], "bg-success"],
+  ["Done for now", "for-now", ["for-now"], "bg-success/60"],
   ["In progress", "in-progress", ["in-progress"], "bg-info"],
   ["Missed", "missed", ["missed"], "bg-warning"],
   ["Blocked", "blocked", ["blocked"], "bg-destructive"],
@@ -531,7 +558,7 @@ function overviewPage(onOpen: (id: string) => void): Page {
     ["Guidance changed", stale, (s) => s.stale?.replace(/[()]/g, "")],
     ["Code changed", changed, (s) => s.changed ?? undefined],
     ["Wait for a review", unreviewed, (s) => s.unreviewed ?? undefined],
-    ["Gaps", gaps, (s) => s.gaps.join(" / ")],
+    ["Gaps", gaps, (s) => s.gaps.map(forPeople).join(" / ")],
   ]
   const needs = broken.length + missed.length + stale.length + changed.length + unreviewed.length + gaps.length
   const tabs = [

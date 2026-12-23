@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react"
 
 export type Background = "dots" | "noise" | "none"
 export type Tone = "gray" | "blue" | "violet" | "green" | "orange"
+export type Sounds = "classic" | "soft" | "retro" | "wood"
 export interface Prefs {
   /** Of the boxes and the icons together. */
   corners: "round" | "sharp"
@@ -17,6 +18,9 @@ export interface Prefs {
   idle: boolean
   /** What the marks mean, under an exported picture. */
   legend: boolean
+  /** How the person hears that an agent is done, asks or stopped, and in which sounds. */
+  alerts: "none" | "notification" | "sound" | "both"
+  sounds: Sounds
 }
 
 export const TONES: Record<Tone, string> = {
@@ -25,7 +29,7 @@ export const TONES: Record<Tone, string> = {
 }
 
 const KEY = "nomiss-prefs"
-const DEFAULTS: Prefs = { corners: "round", background: "dots", flow: "gray", links: "blue", animate: "here", glass: true, solid: 30, minimap: true, idle: true, legend: true }
+const DEFAULTS: Prefs = { corners: "round", background: "dots", flow: "gray", links: "blue", animate: "here", glass: true, solid: 30, minimap: true, idle: true, legend: true, alerts: "none", sounds: "classic" }
 const listeners = new Set<() => void>()
 let prefs: Prefs = (() => {
   try {

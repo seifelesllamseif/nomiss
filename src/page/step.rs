@@ -5,7 +5,7 @@ use crate::check::{Report, STATUSES, is_key, step_of};
 use crate::helpers::git;
 use crate::helpers::text::first_sentence;
 use crate::model::Document;
-use crate::model::step_file::tasks;
+use crate::model::step_file::{for_now, tasks};
 use crate::skills::{self, Skill};
 use crate::store::{Blueprint, Project};
 use serde_json::{Value, json};
@@ -97,6 +97,7 @@ impl<'a> Steps<'a> {
             "project": decided.map(|d| self.project_part(d)),
             "stack": decided.map(|d| d.list("stack")).unwrap_or_default(),
             "tasks": decided.map(|d| tasks(d.section("Tasks"))).unwrap_or_default().into_iter().map(|t| json!({ "text": t.text, "done": t.done })).collect::<Vec<_>>(),
+            "forNow": decided.map(|d| for_now(d.section("For now"))).unwrap_or_default(),
             "history": self.history.get(&id).cloned().unwrap_or_default(),
             "stale": self.stale.get(&id),
             "changed": self.changed.get(&id),
@@ -127,6 +128,7 @@ impl<'a> Steps<'a> {
             return "missed".into();
         }
         match (decided, guide) {
+            (Some(d), _) if d.is("status", "done") && !for_now(d.section("For now")).is_empty() => "for-now".into(),
             (Some(d), _) => d.json("status").unwrap_or_else(|| "not-started".into()),
             (None, Some(_)) => "not-started".into(),
             (None, None) => "unwritten".into(),

@@ -24,6 +24,8 @@ pub struct Report {
     pub blocked: Vec<String>,
     /// Steps under way, blocked or overdue that say what is left, the most damaging first, each with its open tasks. It never fails.
     pub open: Vec<(String, Vec<String>)>,
+    /// What an agent decided without the person, step by step, theirs to keep or change. It never fails.
+    pub for_now: Vec<String>,
     pub for_blueprint: Vec<String>,
     pub not_started: Vec<String>,
     /// Steps that fit the project but do not count yet, each with what it waits for. It never fails.

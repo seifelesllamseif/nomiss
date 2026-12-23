@@ -37,6 +37,8 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
 - An agent started from the page works as you: it can run commands without asking,
   as far as its own permission mode allows (docs/usage.md lists them), and it
   follows what it reads in the project. Start one only in a project you trust.
+  With Auto on it goes on from step to step without you; it is told to leave to you what
+  cannot be undone and what reaches other people.
 - Inviting someone opens a way in from the internet, for as long as `nomiss serve` runs or
   until the last guest is removed. Guests come in by a listener of their own, which answers
   nothing without an invitation and has no way to an agent, a setting or a file outside the

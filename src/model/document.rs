@@ -1,4 +1,5 @@
 use super::Value;
+use super::step_file::heads;
 use super::value::{split_outside_quotes, unquote};
 use crate::helpers::fs::read;
 use crate::store::ASK;
@@ -132,7 +133,22 @@ fn split_meta(text: &str) -> Option<(&str, &str)> {
     None
 }
 
-fn without_comments(text: &str) -> String {
+/// Which lines are code between two fences: a heading or a task in there is neither. A fence nobody closed is none.
+pub fn code(lines: &[&str]) -> Vec<bool> {
+    let mut out = vec![false; lines.len()];
+    let mut open: Option<(usize, &str)> = None;
+    for (at, line) in lines.iter().map(|line| line.trim()).enumerate() {
+        let Some(mark) = ["```", "~~~"].into_iter().find(|mark| line.starts_with(mark)) else { continue };
+        match open {
+            None => open = Some((at, mark)),
+            Some((from, same)) if same == mark && line.trim_start_matches(&mark[..1]).is_empty() => { out[from..=at].fill(true); open = None }
+            _ => {}
+        }
+    }
+    out
+}
+
+pub fn without_comments(text: &str) -> String {
     let (mut out, mut rest) = (String::with_capacity(text.len()), text);
     while let Some((before, comment)) = rest.split_once("<!--") && let Some((_, after)) = comment.split_once("-->") {
         out.push_str(before);
@@ -154,9 +170,10 @@ fn parse_meta(block: &str) -> Meta {
 
 fn parse_sections(body: &str) -> BTreeMap<String, String> {
     let mut sections = BTreeMap::new();
-    for part in format!("\n{body}").split("\n## ").skip(1) {
-        let (head, rest) = part.split_once('\n').unwrap_or((part, ""));
-        sections.insert(head.trim().to_string(), without_comments(rest).trim().to_string());
+    let lines: Vec<&str> = body.split('\n').collect();
+    let heads = [heads(&lines), vec![lines.len()]].concat();
+    for part in heads.windows(2) {
+        sections.insert(lines[part[0]][3..].trim().to_string(), without_comments(&lines[part[0] + 1..part[1]].join("\n")).trim().to_string());
     }
     sections
 }

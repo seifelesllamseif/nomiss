@@ -134,7 +134,7 @@ fn per_phase(ids: &[String]) -> String {
     cells.chunks(4).map(|row| row.join(", ")).collect::<Vec<_>>().join("\n  ") + "\n  (nomiss check --json lists each step)"
 }
 
-fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 16] {
+fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 17] {
     [
         ("older", "OLDER NOMISS: these steps name newer guidance than this nomiss has. Either someone on the team runs a newer one: run `nomiss update`, until then this check can differ from theirs. Or the number is a mistake", &report.older),
         ("invalid", "INVALID: fix these files first, check cannot read them", &report.invalid),
@@ -147,6 +147,7 @@ fn sections(report: &Report) -> [(&'static str, &'static str, &Vec<String>); 16]
         ("unreviewed", "UNREVIEWED: decided steps that wait for a look by someone who did not do the work. Once it is committed, and before it is pushed or merged, start one fresh subagent and tell it only: run `nomiss review` here and do what it prints. Only if you cannot start one, ask the user", &report.unreviewed),
         ("review_later", "REVIEW LATER: steps whose second look can wait for the next review. One is asked for when a key step waits, when eight steps do, or before a release", &report.review_later),
         ("gaps", "GAPS", &report.gaps),
+        ("for_now", "FOR NOW: an agent decided these without the user, who can keep or change each on the live map, or tell you. Kept: take the line out of For now and say so under Notes. Changed: do it, and update the Decision", &report.for_now),
         ("blocked", "BLOCKED", &report.blocked),
         ("for_blueprint", "FOR THE BLUEPRINT: lessons waiting to be promoted", &report.for_blueprint),
         ("unknown", "UNKNOWN: no such blueprint step (a typo, a renamed step, or one from a newer nomiss: `nomiss update`)", &report.unknown),

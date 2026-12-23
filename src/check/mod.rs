@@ -16,7 +16,7 @@ use crate::helpers::fs::read;
 use crate::helpers::git;
 use crate::helpers::text::{cut, first_sentence};
 use crate::model::document::body;
-use crate::model::step_file::tasks;
+use crate::model::step_file::{for_now, tasks};
 use crate::model::value::leading_int;
 use crate::model::{Document, Value};
 use crate::scan::scan;
@@ -84,15 +84,17 @@ pub fn check(blueprint: &Blueprint, project: &Project) -> Report {
     report.open = project.steps.iter()
         .filter(|(id, step)| !scope.is_out(id) && step.problem.is_none() && (["in-progress", "blocked"].iter().any(|s| step.is("status", s)) || report.behind.contains(id)))
         .map(|(id, step)| (id.clone(), open_tasks(step))).filter(|(_, tasks)| !tasks.is_empty()).collect();
+    report.for_now = project.steps.iter().filter(|(id, step)| !scope.is_out(id) && step.problem.is_none())
+        .flat_map(|(id, step)| for_now(step.section("For now")).into_iter().map(move |(line, ..)| format!("{id}: {line}"))).collect();
     // Until MAP.md is answered nobody knows which steps count: answering is the one thing to do.
     if project.is_unanswered() {
         report.missed.clear();
         report.behind.clear();
         report.not_started.clear();
     }
-    let Report { key, lost, missed, behind, stale, changed, unreviewed, review_later, gaps, not_started, open, .. } = &mut report;
+    let Report { key, lost, missed, behind, stale, changed, unreviewed, review_later, gaps, for_now, not_started, open, .. } = &mut report;
     open.sort_by_key(|(id, _)| rank(blueprint, key, id));
-    for list in [lost, missed, behind, stale, changed, unreviewed, review_later, gaps] {
+    for list in [lost, missed, behind, stale, changed, unreviewed, review_later, gaps, for_now] {
         list.sort_by_key(|entry| rank(blueprint, key, entry));
     }
     not_started.sort_by(|a, b| (phase_of(a), rank(blueprint, key, a)).cmp(&(phase_of(b), rank(blueprint, key, b))));
@@ -190,6 +192,7 @@ pub fn release(blueprint: &Blueprint, project: &Project) -> Report {
     for id in report.key.iter().filter(|id| scope.reached(id) && !broken(id)) {
         let step = project.steps.get(id);
         let status = step.map_or("not opened".into(), |step| step.text("status").unwrap_or("not-started".into()));
+        report.set_aside.extend(report.for_now.iter().filter(|entry| step_of(entry) == id).map(|entry| entry.replacen(':', " (decided without the user):", 1)));
         if status == "done" { continue }
         if let Some(step) = step.filter(|_| ["deferred", "n/a"].contains(&status.as_str())) {
             report.set_aside.push(format!("{id} ({status}): {}", why(step.section("Decision"))));

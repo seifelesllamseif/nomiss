@@ -14,7 +14,7 @@ mod view;
 mod working;
 
 pub use check::say;
-pub use working::{map_brief, step_brief};
+pub use working::{DECIDE, map_brief, step_brief};
 
 use crate::assets;
 use crate::model::document::body;

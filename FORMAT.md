@@ -107,6 +107,10 @@ asks for that and nothing else. With no such line every step counts.
 only those that fit the types, features and situation. Only the person's word
 turns `all` into `fit`, on the map or to their agent. With no such line it is `fit`.
 
+`auto: true` has agents decide in place of asking the person, close each step and, started
+on the map, go on to the next. **Auto** on the map writes it. What they decided stands under
+**For now** in each step.
+
 `who: [03-product-definition Sara, 04-planning Sara]` says who works on which phase:
 the phase's folder, then a name. Agents of the others leave its steps alone and `check`
 never gives one as the next thing to do; whose agent it is, git's `user.name` says, by
@@ -166,6 +170,7 @@ by: worker              # who did the work; needed when MAP.md sets review
 ---
 
 ## Decision       what this project decided            (required once in progress, unless Tasks says what it waits on)
+## For now        what an agent decided without the person, a line each: `- <what>. Could be: <another>; <another>` (optional)
 ## Evidence       links: commits, PRs, dashboards, docs (required once done)
 ## Rationale      why                                  (optional)
 ## Tasks          what is left                         (optional)

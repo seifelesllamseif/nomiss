@@ -20,6 +20,8 @@ pub struct Program {
     pub name: &'static str,
     pub start: &'static str,
     pub resume: &'static str,
+    /// The models that suit a step that is words, and one that is code. Only its maker's names that follow the newest.
+    pub fits: Option<[&'static str; 2]>,
     /// What it sets for the commands it runs.
     sign: &'static str,
     /// What only it reads in a project. Several read AGENTS.md, so that one tells nothing.
@@ -32,6 +34,7 @@ const PROGRAMS: [Program; 4] = [
         name: "Claude Code",
         start: "-p --output-format stream-json --verbose --permission-mode auto --permission-prompts none",
         resume: "-p --output-format stream-json --verbose --permission-mode auto --permission-prompts none --resume SESSION",
+        fits: Some(["sonnet", "opus"]),
         sign: "CLAUDECODE",
         own: &["CLAUDE.md", ".claude"],
     },
@@ -40,6 +43,7 @@ const PROGRAMS: [Program; 4] = [
         name: "Codex",
         start: "exec --json --skip-git-repo-check --sandbox workspace-write -",
         resume: "exec --skip-git-repo-check --sandbox workspace-write resume --json SESSION -",
+        fits: None,
         sign: "CODEX_THREAD_ID",
         own: &[".codex"],
     },
@@ -49,6 +53,7 @@ const PROGRAMS: [Program; 4] = [
         name: "Gemini CLI",
         start: "--output-format stream-json --skip-trust --approval-mode yolo",
         resume: "--output-format stream-json --skip-trust --approval-mode yolo --resume SESSION",
+        fits: None,
         sign: "GEMINI_CLI",
         own: &["GEMINI.md", ".gemini"],
     },
@@ -58,6 +63,7 @@ const PROGRAMS: [Program; 4] = [
         name: "OpenCode",
         start: "run --format json --print-logs --log-level ERROR",
         resume: "run --format json --print-logs --log-level ERROR --session SESSION",
+        fits: None,
         sign: "OPENCODE",
         own: &["opencode.json", "opencode.jsonc", ".opencode"],
     },
@@ -108,8 +114,8 @@ const LAST_WORDS: Duration = Duration::from_secs(2);
 const LONGEST_LINE: u64 = 8 << 20;
 
 impl Program {
-    /// Runs it once with these words. `hear` gets what it printed so far, again and again, and ends it by saying no.
-    pub fn talk(&self, project: &Path, args: &str, words: String, hear: impl Fn(&Heard) -> bool) -> io::Result<Heard> {
+    /// Runs it once with these words, on `model` or, with none, as the person set it. `hear` gets what it printed so far, again and again, and ends it by saying no.
+    pub fn talk(&self, project: &Path, args: &str, model: &str, words: String, hear: impl Fn(&Heard) -> bool) -> io::Result<Heard> {
         let (reader, writer) = io::pipe()?;
         // The agent runs the nomiss that started it, whichever is installed.
         let own = env::current_exe()?.parent().map(Path::to_path_buf);
@@ -119,7 +125,9 @@ impl Program {
         // A group of its own, so that the helpers it starts itself end with it.
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
-        let mut child = command.args(args.split(' ')).current_dir(project).env("PATH", path).env(FROM_THE_MAP, "1")
+        command.args(args.split(' '));
+        if !model.is_empty() { command.args(["--model", model]); }
+        let mut child = command.current_dir(project).env("PATH", path).env(FROM_THE_MAP, "1")
             // A map an agent opened has these from it, and they would tie this one to that session.
             .env_remove("CLAUDECODE").env_remove("CLAUDE_CODE_SESSION_ID").env_remove("CLAUDE_CODE_CHILD_SESSION")
             .stdin(Stdio::piped()).stdout(writer.try_clone()?).stderr(writer).spawn()?;
@@ -174,6 +182,26 @@ pub fn leash(agent: &mut Child) -> io::Result<Child> {
     held
 }
 
+/// What a model read and wrote, and what it was given again out of its cache, which costs a fraction of that.
+#[derive(Default, Clone, Copy)]
+pub struct Tokens {
+    pub new: u64,
+    pub again: u64,
+}
+
+impl std::ops::AddAssign for Tokens {
+    fn add_assign(&mut self, more: Tokens) {
+        self.new += more.new;
+        self.again += more.again;
+    }
+}
+
+/// The numbers under `new`, without what `within` of them came out of the cache, and those under `again`.
+fn tokens(at: &Value, new: &[&str], within: &str, again: &str) -> Tokens {
+    let n = |key: &str| at.pointer(key).and_then(Value::as_u64).unwrap_or(0);
+    Tokens { new: new.iter().map(|key| n(key)).sum::<u64>().saturating_sub(n(within)), again: n(again) }
+}
+
 /// What an agent program printed so far.
 #[derive(Default)]
 pub struct Heard {
@@ -187,6 +215,11 @@ pub struct Heard {
     pub asked: String,
     pub error: String,
     pub failed: bool,
+    /// What this turn used, or with `whole` what the session did up to here: some programs count on from the turn before.
+    pub tokens: Tokens,
+    pub whole: bool,
+    /// The message counted last: it comes once for each of its parts.
+    pub counted: String,
     /// The skills it opened by itself.
     pub skills: Vec<String>,
     /// The message that is still coming in, a piece at a time.
@@ -227,27 +260,39 @@ impl Heard {
         let item = [&event["item"], &event["part"]].into_iter().find(|item| item.is_object()).unwrap_or(&Value::Null);
         match event["type"].as_str().unwrap_or("") {
             // Claude Code
-            "assistant" => for part in event["message"]["content"].as_array().into_iter().flatten() {
-                match part["text"].as_str() {
+            "assistant" => {
+                if let Some(id) = event["message"]["id"].as_str().filter(|&id| id != self.counted) {
+                    self.tokens += tokens(&event["message"]["usage"], &["/input_tokens", "/cache_creation_input_tokens", "/output_tokens"], "", "/cache_read_input_tokens");
+                    self.counted = id.to_string();
+                }
+                for part in event["message"]["content"].as_array().into_iter().flatten() { match part["text"].as_str() {
                     Some(text) if event["parent_tool_use_id"].is_null() => self.say(text),
                     // One of its own helpers talks to it, not to the person.
                     Some(_) => {}
                     None => self.does(part["name"].as_str().unwrap_or(""), &part["input"], project),
-                }
-            },
+                } }
+            }
             "result" => {
                 self.failed = event["is_error"] == true || event["status"] == "error";
                 if let Some(text) = event["result"].as_str() { self.said = text.trim().to_string() }
                 if let Some(text) = event["error"]["message"].as_str() { self.error = text.to_string() }
+                // Each model with what it used, its helpers' too.
+                if let Some(models) = event["modelUsage"].as_object() {
+                    (self.whole, self.tokens) = (true, Tokens::default());
+                    for used in models.values() { self.tokens += tokens(used, &["/inputTokens", "/cacheCreationInputTokens", "/outputTokens"], "", "/cacheReadInputTokens") }
+                }
+                self.tokens += tokens(&event["stats"], &["/input_tokens", "/output_tokens"], "/cached", "/cached");
             }
             // Codex
             "item.started" | "item.completed" => match item["text"].as_str().filter(|_| item["type"] == "agent_message") {
                 Some(text) => self.say(text),
                 None => self.does("", if item["changes"].is_array() { &item["changes"][0] } else { item }, project),
             },
+            "turn.completed" => (self.whole, self.tokens) = (true, tokens(&event["usage"], &["/input_tokens", "/output_tokens"], "/cached_input_tokens", "/cached_input_tokens")),
             "turn.failed" => (self.failed, self.error) = (true, event["error"]["message"].as_str().unwrap_or("").to_string()),
             "error" => self.error = ["/message", "/error/data/message", "/error/message", "/error/name"].iter().find_map(|at| event.pointer(at)?.as_str()).unwrap_or("").to_string(),
             // OpenCode
+            "step_finish" => self.tokens += tokens(&item["tokens"], &["/input", "/output", "/reasoning", "/cache/write"], "", "/cache/read"),
             "text" => self.say(item["text"].as_str().unwrap_or("")),
             "tool_use" if item.is_object() => self.does(item["tool"].as_str().unwrap_or(""), &item["state"]["input"], project),
             // Gemini CLI, a message a few words at a time
@@ -334,6 +379,15 @@ mod tests {
         ]);
         assert_eq!((claude.session.as_str(), claude.now.as_str(), claude.said.as_str(), claude.asked.as_str()), ("a-1", "Looks for rate limit", "Let me look.", ""));
         assert_eq!(claude.model, "a-model");
+        // As each program printed it: a message comes in parts, and Claude Code and Codex end on what the whole session used.
+        let used = |lines: &[&str]| { let heard = hear(lines); (heard.tokens.new, heard.tokens.again, heard.whole) };
+        let part = r#"{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":2,"cache_creation_input_tokens":10500,"cache_read_input_tokens":15736,"output_tokens":16},"content":[]}}"#;
+        assert_eq!(used(&[part, part]), (10518, 15736, false));
+        assert_eq!(used(&[part, r#"{"type":"result","usage":{"input_tokens":2},"modelUsage":{"a":{"inputTokens":1223,"outputTokens":168,"cacheReadInputTokens":68442,"cacheCreationInputTokens":10785}}}"#]), (12176, 68442, true));
+        assert_eq!(used(&[r#"{"type":"turn.completed","usage":{"input_tokens":54788,"cached_input_tokens":44249,"output_tokens":51}}"#]), (10590, 44249, true));
+        let step = |input: u32, read: u32| json!({ "type": "step_finish", "part": { "tokens": { "input": input, "output": 10, "reasoning": 5, "cache": { "write": 0, "read": read } } } }).to_string();
+        assert_eq!(used(&[&step(53100, 0), &step(518, 52736)]), (53648, 52736, false));
+        assert_eq!(used(&[r#"{"type":"result","status":"success","stats":{"total_tokens":110,"input_tokens":100,"output_tokens":10,"cached":60}}"#]), (50, 60, false));
         let ended = hear(&[r#"{"type":"result","subtype":"success","is_error":true,"result":"Not logged in. Please run /login"}"#]);
         assert!(ended.failed && ended.why().starts_with("Not logged in"));
         let codex = hear(&[

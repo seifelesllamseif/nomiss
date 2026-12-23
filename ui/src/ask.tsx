@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { smooth } from "@/motion"
 
 /** The one card above the toolbar: what an agent asks or did, or which steps fit. */
-export function Card({ label, icon, title, at = 0, of = 1, escape, onBack, onClose, children, ...rest }: {
+export function Card({ label, icon, title, at = 0, of = 1, escape, aside, onBack, onClose, children, ...rest }: {
   label: string
   icon: React.ReactNode
   title: React.ReactNode
@@ -15,6 +15,8 @@ export function Card({ label, icon, title, at = 0, of = 1, escape, onBack, onClo
   of?: number
   /** The person opened it: Escape closes it, and gives the focus back. */
   escape?: boolean
+  /** Before the buttons at its end. */
+  aside?: React.ReactNode
   onBack?: () => void
   onClose?: () => void
   children?: React.ReactNode
@@ -25,7 +27,8 @@ export function Card({ label, icon, title, at = 0, of = 1, escape, onBack, onClo
   useEffect(() => {
     if (!escape) return
     const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || document.querySelector("[role=dialog], [role=menu]")) return
+      // A field goes away by itself, and leaves the card.
+      if (e.key !== "Escape" || e.target instanceof Element && e.target.closest("textarea") || document.querySelector("[role=dialog], [role=menu]")) return
       e.stopImmediatePropagation()
       close.current?.()
       if (from.current instanceof HTMLElement) from.current.focus()
@@ -39,6 +42,7 @@ export function Card({ label, icon, title, at = 0, of = 1, escape, onBack, onClo
         <span className="grid size-6 shrink-0 place-items-center [&_svg]:size-4">{icon}</span>
         <p className="min-w-0 flex-1 text-pretty wrap-anywhere">{title}</p>
         <span className="flex shrink-0 items-center gap-1">
+          {aside}
           {onBack && <Button variant="ghost" size="icon-sm" aria-label="The question before" onClick={onBack}><ChevronLeft /></Button>}
           {of > 1 && <span className={cn("tabular-nums", !onClose && "pe-2")}>{at + 1} of {of}</span>}
           {onClose && <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}><X /></Button>}
@@ -82,7 +86,7 @@ export function Choices({ list, picked = [], columns, focus, onPick }: { list: C
         <li key={id}>
           <button type="button" autoFocus={focus && !i} aria-pressed={picked.includes(id)} onClick={(e) => e.detail < 2 && pick(id)} className={cn(ROW, columns && "gap-2.5 leading-5")}>
             <span aria-hidden className={cn(MARK, columns && "size-5 border-muted-foreground/60")}>{picked.includes(id) ? <Check /> : !columns && i + 1}</span>
-            <span className="min-w-0 wrap-anywhere">{label}{note && <span className="text-muted-foreground"> {note}</span>}</span>
+            <span className="min-w-0 wrap-anywhere first-letter:uppercase">{label}{note && <span className="text-muted-foreground"> {note}</span>}</span>
           </button>
         </li>
       ))}

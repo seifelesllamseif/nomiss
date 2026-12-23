@@ -33,3 +33,4 @@ The code host's release tags and changelog, its author pictures on the map page 
 - The page shows what the person did with their own picture: the name git has for them (`me`, never sent to a guest) finds it among the map's authors; no service was added.
 - Still holds: a guest's note is marked with their name after its day; what guests get and what agents are told of it is otherwise the same.
 - Still holds: no service was added. ssh is given a name that is nobody's, and a request that came in the clear is sent to https.
+- Agents are started with --model where the person chose one, or where their maker has names that follow the newest: Claude Code gets Sonnet for the phases before design and Opus after. Run for real on 2026-12-23: each step on its model, both closed, on to the next by itself. What each program says it used is read from its own output; Gemini CLI's is from its source and not tried, since it refuses this account.

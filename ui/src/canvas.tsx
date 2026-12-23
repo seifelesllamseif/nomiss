@@ -519,7 +519,7 @@ export function AddInline({ label, onAdd, className }: { label: string; onAdd: (
 }
 
 const PILE = "mb-3 border border-dashed border-muted-foreground/35 bg-card/60 hover:border-ring before:absolute before:inset-x-2 before:top-full before:h-1.5 before:rounded-b-lg before:border before:border-t-0 before:border-dashed before:border-muted-foreground/30 after:absolute after:inset-x-4 after:top-[calc(100%+0.375rem)] after:h-1.5 after:rounded-b-lg after:border after:border-t-0 after:border-dashed after:border-muted-foreground/20"
-const ORDER: [Status, string][] = [["done", "bg-success"], ["in-progress", "bg-info"], ["missed", "bg-warning"], ["blocked", "bg-destructive"], ["broken", "bg-destructive"], ["deferred", "bg-muted-foreground/40"], ["n/a", "bg-muted-foreground/40"]]
+const ORDER: [Status, string][] = [["done", "bg-success"], ["for-now", "bg-success/60"], ["in-progress", "bg-info"], ["missed", "bg-warning"], ["blocked", "bg-destructive"], ["broken", "bg-destructive"], ["deferred", "bg-muted-foreground/40"], ["n/a", "bg-muted-foreground/40"]]
 function Progress({ items, label }: { items: { status: Status }[]; label: string }) {
   const w = items.filter((i) => i.status !== "unwritten")
   return (

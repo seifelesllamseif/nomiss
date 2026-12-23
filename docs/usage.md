@@ -293,8 +293,8 @@ ran `nomiss serve`, else the last that worked on the map, else the only one the
 project has files for. The others on this computer are under **Another agent**, and
 one tap starts it. It remembers your choice, and
 **Change** in the same place picks another. The bar above the toolbar says what
-the agent is doing, and its model where the agent tells; the map follows it, and
-a step whose status changes lights up. **Stop** ends it at once; closing the page
+the agent is doing, and the list of agents at the top right which model it is on; the map
+follows it, and a step whose status changes lights up. **Stop** ends it at once; closing the page
 does not, stopping `nomiss serve` does. What an agent left running, such as a dev
 server, ends with its turn.
 
@@ -304,9 +304,28 @@ else**, or press **You decide**, for this one or for all the rest. The tab's tit
 says that it asks you. When it is done it says what changed and what is left; you
 can reply, or start the next step.
 
+With **Auto** on it does neither: it takes the answer it would have suggested, closes the
+step and goes on to the next, each with a fresh agent, until no step is left that it can do.
+The switch is where you start an agent, beside its questions and in the bar while it works;
+switched off, the agent ends with the step at hand. What only you know, what cannot be undone
+and what reaches other people stays a task for you. What it decided is listed in each step,
+which then says **Done for now**, and **Look over** goes through all of it, one at a time:
+keep it, or pick another answer and the step opens again. Auto is `auto: true` in
+`map/MAP.md`, so agents in a terminal decide too, and so do those of everyone who shares the
+map. Many steps are many agents, and each counts on your plan: the bar says how many
+tokens were used.
+
+**Something is wrong**, on a done step, opens it again with your words as its task, and
+**Mark as done** closes one on your word; `nomiss check` still asks your agent for the proof.
+
+**Alerts**, in Settings, tell you with a notification, a sound or both that an agent is
+done, asks you or stopped on an error. The map has to be open in a tab for it.
+
 It runs the Claude Code, Codex, Gemini CLI or OpenCode you have installed, signed
-in as you and with the model set there: nomiss picks no model and reads no key of
-theirs, and it counts on your plan like any other session.
+in as you: nomiss reads no key of theirs, and it counts on your plan like any other session.
+The start menu says which model it works on, and **Change** picks another. Claude Code
+starts with Sonnet for the steps before design, which are text, and Opus for the
+rest; the others start with the model set in them, and so can Claude Code.
 Nobody can approve commands from the page, so each runs in the mode its maker
 has for that: Claude Code checks each action itself (`auto`), Codex is kept to
 the project's folder and off the network, OpenCode follows your own settings,

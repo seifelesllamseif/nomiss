@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { cn, plural } from "@/lib/utils"
+import { bare, cn, plural, tokens } from "@/lib/utils"
 import { fades, smooth } from "@/motion"
-import { canWrite, guest, load as loadMap, num, phaseById, stepById } from "@/data"
+import { STATUS, isAuto, canWrite, guest, load as loadMap, num, phaseById, nowOf, stepById, useMap, write } from "@/data"
 import { faces } from "@/avatar"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tip } from "@/tip"
 import { BrushCleaning, ChevronDown, ChevronUp, CircleCheck, CircleDashed, LoaderCircle } from "lucide-react"
-import { ListChecks, LocateFixed } from "@/icons"
+import { Auto, ListChecks, LocateFixed } from "@/icons"
+import { hear } from "@/alerts"
+import { tell } from "@/run"
 
 // What agents report with `nomiss working`, and the step files that changed lately, from the live server.
 export type AgentState = "thinking" | "writing" | "asks" | "done" | "idle"
@@ -16,9 +18,11 @@ interface Report { agent: string; step: string | null; state: "working" | "done"
 /** The agent started from this page: at work, or with something to say. */
 export interface Run {
   agent: string; name: string; model: string; step: string | null; state: "working" | "asks" | "done" | "failed"; now: string; said: string
-  asks: { ask: string; many: boolean; answers: string[] }[]; at: number; of: number; before: [string, string][]; talks: boolean
+  asks: { ask: string; many: boolean; answers: string[] }[]; at: number; of: number; /** Steps it goes on with after those, for as long as the map is on auto. */ then: number; before: [id: string, said: string, tokens: number][]; talks: boolean
+  /** What it used so far, and what it was given again out of its cache. */
+  tokens: number; again: number
 }
-interface Started { run: Run | null; programs: { id: string; name: string }[]; recommended: string | null }
+interface Started { run: Run | null; programs: { id: string; name: string; /** Its models for a step that is words and for one that is code. */ fits: [string, string] | null }[]; recommended: string | null }
 /** Someone let in from elsewhere: whether they may work, when their page last asked, what they have open, and whether the way in is. */
 export interface Person { name: string; face?: string | null; works: boolean; seen: number; here: boolean; at: string | null; open: boolean }
 /** The link for anyone, and whether it still leads here. */
@@ -49,8 +53,9 @@ function derive() {
   })
   // A step file changed with no agent reporting that step: still show someone at work, so a fill
   // or a script that never runs `nomiss working` does not leave the map looking still.
-  // An edit is accounted for when an agent reported its step before it, or any agent said it was done after it.
-  const reported = (id: string, at: number) => raw.reports.some((r) => r.state === "working" ? r.step === id && r.at <= at : r.at >= at)
+  // An edit is accounted for when an agent is on its step, or any agent said it was done after it. One that was answered
+  // reports its step anew, after what it wrote there before.
+  const reported = (id: string, at: number) => raw.reports.some((r) => r.state === "working" ? r.step === id : r.at >= at)
   const loose = Object.entries(raw.written).filter(([id, w]) => now - w < UNREPORTED_FOR && !reported(id, w)).sort((a, b) => b[1] - a[1])[0]
   if (loose) {
     const moved: Agent = { name: SOMEONE, step: loose[0], state: now - loose[1] < WRITING_FOR ? "writing" : "thinking", at: loose[1] }
@@ -84,6 +89,7 @@ async function load() {
     sessionStorage.setItem(RAW, JSON.stringify(raw))
     faces(raw.people)
     derive()
+    if (canWrite) hear(raw.run, raw.reports)
   } catch {
     // The server stopped, and its own page says so. A guest's cannot tell that from a bad connection, and goes on asking.
     if (guest && ++silent === 3) dispatchEvent(new CustomEvent("nomiss-gone", { detail: { title: "The map does not answer", why: "This page goes on by itself once it does. If it does not come back, ask for a new invitation." } }))
@@ -202,54 +208,69 @@ export function PhaseAgents({ id }: { id: string }) {
   return <AgentStar state={here.some((a) => a.state === "writing") ? "writing" : here[0].state} className="inline size-3.5 align-[-2px]" />
 }
 
-// The strip's controls live through the reloads the page does on every map change.
+// The strip stays as the person left it, on their next visit too.
 const STRIP_KEY = "nomiss-strip"
 type StripPrefs = { follow: boolean; list: boolean; cleared: number; min: boolean }
-let strip: StripPrefs = { follow: false, list: false, cleared: 0, min: false, ...JSON.parse(sessionStorage.getItem(STRIP_KEY) ?? "{}") }
-const setStrip = (p: Partial<StripPrefs>) => { strip = { ...strip, ...p }; sessionStorage.setItem(STRIP_KEY, JSON.stringify(strip)); listeners.forEach((l) => l()) }
-/** Someone who starts an agent wants to see it. */
-export const followAgents = () => setStrip({ follow: true, min: false })
+let strip: StripPrefs = { follow: false, list: false, cleared: 0, min: false, ...JSON.parse(localStorage.getItem(STRIP_KEY) ?? "{}") }
+const setStrip = (p: Partial<StripPrefs>) => { strip = { ...strip, ...p }; localStorage.setItem(STRIP_KEY, JSON.stringify(strip)); listeners.forEach((l) => l()) }
+/** Someone who starts an agent wants to see where it works. */
+export const followAgents = () => setStrip({ follow: true })
 // One look for every control; a toggle that is on gets a filled background.
 const round = "size-7 rounded-full p-0 text-muted-foreground hover:text-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground [&_svg]:size-3.5"
+
+export const setAuto = (on: boolean, then?: () => void) => void write("auto", { on }).then(() => on && then?.(), (e: Error) => tell(e.message))
+export function AutoButton({ named, then }: { named?: boolean; /** What it goes on with once it is on. */ then?: () => void }) {
+  useMap()
+  const on = isAuto()
+  return (
+    <Tip label={on ? "Auto is on: agents decide, and go on to the next step" : "Auto: agents decide, and go on from step to step"}>
+      <Button variant="ghost" aria-label="Auto" aria-pressed={on} onClick={() => setAuto(!on, then)} className={cn(round, "aria-pressed:bg-success/15 aria-pressed:text-success", named && "w-auto gap-1.5 px-2.5 text-[13px]")}><Auto />{named && <span className="max-sm:hidden">Auto</span>}</Button>
+    </Tip>
+  )
+}
 
 /** Above the bottom toolbar while agents work: what one of them is doing, taking turns, with follow, the task list, clear and minimize. */
 export function AgentStrip({ onOpen, onFollow }: { onOpen: (id: string) => void; onFollow: (id: string) => void }) {
   const { agents, now, run } = useActivity()
+  useMap()
   const prefs = useSyncExternalStore((l) => (listeners.add(l), () => { listeners.delete(l) }), () => strip)
   const busy = agents.filter((a) => a.state !== "idle")
   const listed = agents.filter((a) => a.state === "thinking" || a.state === "writing" || a.at > prefs.cleared)
   const latest = busy.reduce<Agent | undefined>((m, a) => (!m || a.at > m.at ? a : m), undefined)
-  const [turn, setTurn] = useState(0)
+  const [turn, setTurn] = useState(0), several = busy.length > 1
   useEffect(() => {
-    if (busy.length < 2) return
+    if (!several) return
     const t = setInterval(() => setTurn((n) => n + 1), 3500)
     return () => clearInterval(t)
-  }, [busy.length])
+  }, [several])
   // Following: the canvas goes to the step the latest agent moved to.
   const target = prefs.follow ? latest?.step : undefined
   useEffect(() => { if (target) onFollow(target) }, [target, onFollow])
   // What the agent started here asks or did takes its place.
   if (!busy.length || run && run.state !== "working") return null
-  const a = busy[turn % busy.length], own = run?.agent === a.name
+  const a = busy[turn % busy.length], own = run?.agent === a.name, of = run ? run.of + (isAuto() ? run.then : 0) : 1
   return (
     <div ref={smooth} className={cn("agent-strip flex flex-col overflow-clip rounded-t-xl border border-b-0 bg-muted dark:bg-card", prefs.min ? "ms-3 self-start" : "mx-3 self-stretch")}>
       {prefs.list && !prefs.min && (
-        <ul className="max-h-[50vh] space-y-1 overflow-y-auto p-1.5 pb-0">
+        <ul className="max-h-[50vh] space-y-1 overflow-y-auto overscroll-contain p-1.5 pb-0 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-foreground/25">
           {listed.map((g) => <AgentTasks key={g.name} agent={g} onOpen={onOpen} />)}
         </ul>
       )}
-      <div className="flex min-h-9 items-center gap-1 ps-3 pe-1 max-sm:py-1">
+      <div className="flex min-h-9 items-center gap-1 py-1 ps-3 pe-1">
         <button type="button" onClick={() => a.step && onOpen(a.step)} className="flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <AgentStar state={a.state} />
-          {prefs.min ? <span className="text-sm tabular-nums">{plural(busy.length, "agent")} at work</span> : <span key={a.name + a.state} className="agent-strip-text min-w-0 flex-1 truncate">
-            <span className={cn("max-sm:block max-sm:truncate", a.state !== "done" && "shimmer")}>{LABEL[a.state]} {stepName(a.step)}</span>
-            {own && run.now ? <span className="ms-1 text-muted-foreground max-sm:ms-0 max-sm:block max-sm:truncate max-sm:text-xs"> {run.now}</span> : a.name !== "agent" && <span className="text-muted-foreground"> {nameOf(a.name)}</span>}
+          {prefs.min ? <span className="text-sm tabular-nums">{plural(busy.length, "agent")} at work</span> : <span key={a.name + a.state} className="agent-strip-text min-w-0 flex-1">
+            <span className="block truncate"><span className={cn(a.state !== "done" && "shimmer")}>{LABEL[a.state]} {stepName(a.step)}</span>{!own && a.name !== "agent" && <span className="text-muted-foreground"> {nameOf(a.name)}</span>}</span>
+            {own && (of > 1 || run.tokens > 0 || run.now) && <span className="flex gap-3 text-xs text-muted-foreground tabular-nums">
+              {of > 1 && <span className="shrink-0">Step {run.at} of {of}</span>}
+              {run.tokens > 0 && <span title={run.again ? `and ${tokens(run.again)} read again from its cache` : undefined} className="shrink-0">{tokens(run.tokens)}</span>}
+              <span className="truncate">{run.now}</span>
+            </span>}
           </span>}
-          {own && run.model && !prefs.min && <span className="max-w-48 shrink-0 truncate text-xs text-muted-foreground max-lg:hidden">{run.model}</span>}
-          {own && run.of > 1 && !prefs.min && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">Step {run.at} of {run.of}</span>}
           {busy.length > 1 && !prefs.min && <span className="shrink-0 max-sm:hidden text-xs text-muted-foreground tabular-nums">{(turn % busy.length) + 1}/{busy.length}</span>}
         </button>
         {!prefs.min && <>
+          <AutoButton />
           <Tip label={prefs.follow ? "Stop following" : "Follow: the map moves to each step an agent works on"}>
             <Button variant="ghost" aria-label="Follow the agents" aria-pressed={prefs.follow} onClick={() => setStrip({ follow: !prefs.follow })} className={round}>
               <LocateFixed />
@@ -278,7 +299,7 @@ export function AgentStrip({ onOpen, onFollow }: { onOpen: (id: string) => void;
 
 /** One agent in the strip's list: its step and the step's tasks, the next open one turning. */
 function AgentTasks({ agent, onOpen }: { agent: Agent; onOpen: (id: string) => void }) {
-  const tasks = (agent.step && stepById.get(agent.step)?.tasks) || []
+  const step = agent.step ? stepById.get(agent.step) : undefined, tasks = step?.tasks ?? []
   const done = tasks.filter((t) => t.done).length, next = agent.state === "thinking" || agent.state === "writing" ? tasks.findIndex((t) => !t.done) : -1
   return (
     <li>
@@ -288,15 +309,15 @@ function AgentTasks({ agent, onOpen }: { agent: Agent; onOpen: (id: string) => v
           <button type="button" disabled={!agent.step} onClick={(e) => { e.preventDefault(); if (agent.step) onOpen(agent.step) }} className="min-w-0 flex-1 truncate text-left font-medium hover:underline disabled:no-underline">
             {stepName(agent.step)}{agent.name !== "agent" && <span className="font-normal text-muted-foreground"> {nameOf(agent.name)}</span>}
           </button>
-          {tasks.length > 0 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{done}/{tasks.length}</span>}
+          <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{tasks.length ? `${done}/${tasks.length}` : step && STATUS[nowOf(step)]}</span>
           {tasks.length > 0 && <ChevronDown className="size-3.5 shrink-0 text-muted-foreground transition-transform -rotate-90 group-open:rotate-0" />}
         </summary>
         {tasks.length > 0 && (
           <ul className="space-y-0.5 px-2.5 pb-2">
             {tasks.map((t, i) => (
-              <li key={i} className={cn("flex min-h-7 items-center gap-2 text-sm", !t.done && i !== next && "text-muted-foreground")}>
+              <li key={i} className={cn("flex min-h-7 items-start gap-2 py-1 text-sm leading-5 [&>svg]:mt-0.5", !t.done && i !== next && "text-muted-foreground")}>
                 {t.done ? <CircleCheck className="size-4 shrink-0 text-success" /> : i === next ? <LoaderCircle className="size-4 shrink-0 animate-spin motion-reduce:animate-none" /> : <CircleDashed className="size-4 shrink-0 opacity-60" />}
-                <span className={cn("min-w-0 flex-1 truncate", t.done && "line-through decoration-muted-foreground/50")}>{t.text.replace(/\*\*|`/g, "")}</span>
+                <span className={cn("min-w-0 flex-1 wrap-anywhere", t.done && "line-through decoration-muted-foreground/50")}>{bare(t.text)}</span>
                 {i === next && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground tabular-nums dark:bg-background">{Math.round((done / tasks.length) * 100)}%</span>}
               </li>
             ))}

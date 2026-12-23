@@ -51,6 +51,7 @@ fn about(project: &Project, github: Option<String>) -> Option<Value> {
         "stage": number_json(if stage.is_nan() { 0.0 } else { stage }),
         "about": to_html(&re!(r"(?m)^# .*$").replace(&text, "")),
         "github": github,
+        "auto": project.is_auto(),
         "situation": project.situation(),
     }))
 }

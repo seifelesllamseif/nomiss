@@ -55,6 +55,11 @@ impl Project {
         if self.holds_all() { (vec![], None) } else { (self.types(), self.features()) }
     }
 
+    /// Whether agents decide what they would ask, and close steps, by themselves.
+    pub fn is_auto(&self) -> bool {
+        self.head.as_ref().is_some_and(|head| head.is("auto", "true"))
+    }
+
     /// Whether nobody has answered the scan's questions yet.
     pub fn is_unanswered(&self) -> bool {
         self.head.as_ref().is_some_and(|head| head.is("situation", ASK))

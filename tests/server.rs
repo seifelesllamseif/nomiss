@@ -223,7 +223,8 @@ const MAP: &str = "---\nstage: 3\nsteps: all\nsituation: ask\n---\n\n# shop\n";
 
 #[test]
 fn an_agent_started_on_the_map_asks_there_and_goes_on_to_the_next_step() {
-    let program = agent(&says("ASK: Who is it for?\n- Shops\n- Buyers"), &says("The [audience](/shop/map/a.md) is written down."), if cfg!(windows) { "" } else { "(trap '' TERM; while sleep 0.1; do echo still here; done) &" });
+    let used = json!({ "type": "step_finish", "part": { "tokens": { "input": 100, "output": 10, "cache": { "read": 7 } } } }).to_string() + "\n";
+    let program = agent(&(says("ASK: Who is it for?\n- Shops\n- Buyers") + &used), &(used.clone() + &says("The [audience](/shop/map/a.md) is written down.")), if cfg!(windows) { "" } else { "(trap '' TERM; while sleep 0.1; do echo still here; done) &" });
     let settled = fm("status: n/a", "\n## Decision\n\nNo.\n");
     let dir = tree(&[("map/MAP.md", MAP), ("map/01-idea/revenue-model.md", &settled)]);
     let server = Server::start(&dir, &program);
@@ -250,13 +251,91 @@ fn an_agent_started_on_the_map_asks_there_and_goes_on_to_the_next_step() {
     assert_eq!(server.post("reply", json!({ "key": server.key, "text": "Who is it for? Shops" })).0, 204);
     // Answered, it ends that step; the settled one is passed over, and a fresh agent asks on the last.
     let run = server.run_that("asks");
-    assert_eq!((&run["step"], &run["at"]), (&json!("01-idea/problem"), &json!(3)));
-    assert_eq!(run["before"], json!([["01-idea/target-audience", "<p>The audience is written down.</p>"]]));
+    assert_eq!((&run["step"], &run["at"]), (&json!("01-idea/problem"), &json!(2)));
+    assert_eq!(run["before"], json!([["01-idea/target-audience", "<p>The audience is written down.</p>", 220]]));
+    assert_eq!((&run["tokens"], &run["again"]), (&json!(330), &json!(21)), "every turn of every step");
     assert_eq!(server.post("reply", json!({ "key": server.key, "text": "It is slow" })).0, 204);
     assert_eq!(server.run_that("done")["said"], "<p>The audience is written down.</p>");
     assert_eq!(heard().trim(), "It is slow");
+    // The history has it a moment after the page.
+    let (since, mut log) = (Instant::now(), String::new());
+    while log.matches("\"tokens\":220").count() < 2 && since.elapsed() < Duration::from_secs(5) { log = server.get("/history").to_string() }
+    assert_eq!((log.matches("\"tokens\":220").count(), log.contains("\"tokens\":440")), (2, false), "what each step used, once: {log}");
     assert_eq!(server.post("halt", json!({ "key": server.key })).0, 204);
     assert_eq!(server.get("/activity")["run"], Value::Null);
+}
+
+/// With `auto` on, an agent that asks all the same is told to decide, a few times, and only then the person is asked.
+#[test]
+fn an_agent_that_is_to_decide_is_told_so_and_never_waits() {
+    let program = agent(&says("ASK: Which currency?\n- Euros\n- Dollars"), &says("Euros, for now."), "");
+    let dir = tree(&[("map/MAP.md", MAP), ("map/01-idea/problem.md", &fm("status: in-progress", "\n## Decision\n\nA.\n\n## For now\n\n- Euros. Could be: dollars\n"))]);
+    let server = Server::start(&dir, &program);
+    let map = || fs::read_to_string(dir.join("map/MAP.md")).unwrap();
+    let heard = || fs::read_to_string(program.join("heard.txt")).unwrap();
+    let post = |what: &str, mut body: Value| { body["key"] = json!(server.key); server.post(what, body).0 };
+    assert_eq!(server.post("auto", json!({ "on": true })).0, 400, "only the person's own page");
+
+    // Turned on while a question is open: that one is answered too.
+    assert_eq!(post("run", json!({ "agent": "opencode", "steps": ["01-idea/target-audience"] })), 204);
+    server.run_that("asks");
+    assert!(heard().contains("ASK:") && !heard().contains("wants you to decide"));
+    assert_eq!(post("auto", json!({ "on": true })), 204);
+    assert_eq!(server.run_that("done")["said"], "<p>Euros, for now.</p>");
+    assert!(heard().starts_with("- The person wants you to decide") && map().contains("\nauto: true\n"));
+    assert!(server.get("/data")["project"]["auto"] == true);
+
+    // From the start, and in a terminal.
+    assert_eq!(post("run", json!({ "agent": "opencode", "steps": ["01-idea/target-audience"] })), 204);
+    assert_eq!(server.run_that("done")["asks"], json!([]));
+    let printed = |args: &[&str]| String::from_utf8(Command::new(env!("CARGO_BIN_EXE_nomiss")).args(args).current_dir(&dir).output().unwrap().stdout).unwrap();
+    assert!(printed(&["working", "add prices", "--as", "main"]).contains("wants you to decide"));
+
+    // One that only ever asks gets the person in the end.
+    let stubborn = agent(&says("ASK: Which?\n- A\n- B"), &says("ASK: Which?\n- A\n- B"), "");
+    let server = Server::start(&dir, &stubborn);
+    assert_eq!(server.post("run", json!({ "key": server.key, "agent": "opencode", "steps": ["01-idea/target-audience"] })).0, 204);
+    server.run_that("asks");
+    assert_eq!(server.post("halt", json!({ "key": server.key })).0, 204);
+
+    // The person goes over what was decided, or closes the step.
+    let step = || fs::read_to_string(dir.join("map/01-idea/problem.md")).unwrap();
+    assert_eq!(server.post("settle", json!({ "id": "01-idea/problem", "text": "Euros. Could be: dollars", "note": "n" })).0, 400, "no key");
+    let post = |what: &str, body: Value| { let mut body = body; body["key"] = json!(server.key); server.post(what, body).0 };
+    assert_eq!(post("close", json!({ "id": "01-idea/problem", "note": "2026-12-23: The user says this is done." })), 204);
+    assert!(step().contains("status: done") && !step().contains("For now"));
+    assert_eq!(post("undo", json!({})), 204);
+    assert_eq!(post("settle", json!({ "id": "01-idea/problem", "text": "Euros. Could be: dollars", "note": "n", "to": "dollars" })), 204);
+    assert!(step().contains("- [ ] Change to: dollars (for now: Euros.)"), "{}", step());
+    assert_eq!(post("settle", json!({ "id": "01-idea/problem", "text": "Euros. Could be: dollars", "note": "n" })), 400);
+    let done = |note: &str| assert_eq!(post("close", json!({ "id": "01-idea/problem", "note": note })), 204);
+    done("n");
+    assert_eq!(post("reopen", json!({ "id": "01-idea/problem", "wrong": "It is  yen" })), 204);
+    assert!(step().contains("status: in-progress") && step().contains("- [ ] The user says this is wrong: It is yen"), "{}", step());
+    assert_eq!((post("auto", json!({})), post("auto", json!({ "on": false }))), (400, 204));
+    assert!(map().contains("\nauto: false\n"));
+}
+
+#[test]
+fn on_auto_an_agent_goes_on_from_step_to_step_each_on_the_model_that_suits_it() {
+    let program = agent(&says("Written down."), "", if cfg!(windows) { "echo %* >> \"%~dp0args.txt\"" } else { "echo \"$*\" >> \"$here/args.txt\"" });
+    let dir = tree(&[("map/MAP.md", &MAP.replace("steps:", "auto: true\nwho: [02-discovery Omar]\nsteps:")), ("map/01-idea/problem.md", &fm("status: done", "\n## Decision\n\nA.\n"))]);
+    let server = Server::start(&dir, &program);
+    let run = |models: Value| server.post("run", json!({ "key": server.key, "agent": "opencode", "steps": ["01-idea/target-audience"], "then": ["01-idea/problem", "02-discovery/user-interviews", "08-implementation/frontend"], "models": models })).0;
+    assert_eq!((run(json!(["--yolo", ""])), run(json!(["a b", ""]))), (400, 400), "a model goes on a command line");
+
+    // Not the step that is done, nor the one of someone else.
+    assert_eq!(run(json!(["words-1", "maker/code:2"])), 204);
+    let done = server.run_that("done");
+    assert_eq!((&done["step"], &done["at"], &done["of"], &done["then"]), (&json!("08-implementation/frontend"), &json!(2), &json!(2), &json!(0)));
+    let args = || fs::read_to_string(program.join("args.txt")).unwrap();
+    let ran = args();
+    assert!(ran.lines().count() == 2 && ran.lines().next().unwrap().contains("--model words-1") && ran.lines().last().unwrap().contains("--model maker/code:2"), "{ran}");
+
+    // Off, one step is one step, on the model the person set in the agent itself.
+    assert_eq!(server.post("auto", json!({ "key": server.key, "on": false })).0, 204);
+    assert_eq!(run(json!(["", ""])), 204);
+    assert_eq!((&server.run_that("done")["then"], args().lines().count(), args().matches("--model").count()), (&json!(2), 3, 2));
 }
 
 #[test]

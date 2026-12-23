@@ -3,7 +3,7 @@ import { StatusIcon } from "@/status"
 import { STATUS, type Status } from "@/data"
 
 const ITEMS: [Status, string][] = [
-  ["done", "Decided, with evidence"], ["in-progress", "Started, not finished"], ["missed", "Not opened, in a phase already reached"],
+  ["done", "Decided, with evidence"], ["for-now", "An agent decided something for you, yours to change"], ["in-progress", "Started, not finished"], ["missed", "Not opened, in a phase already reached"],
   ["blocked", "Waiting on something else"], ["deferred", "Left for later or not needed, with a reason"], ["not-started", "Nothing decided here so far"], ["not-yet", "Waits until the project grows into it"], ["unwritten", "Has a name, but no guidance"],
 ]
 

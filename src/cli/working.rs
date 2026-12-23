@@ -20,6 +20,14 @@ use std::path::Path;
 const WHOLE: usize = 3;
 const NEAR: usize = 5;
 
+/// What an agent is told in place of asking, where the person would rather not be asked: `auto: true` in MAP.md.
+pub const DECIDE: &str = "- The person wants you to decide: ask them nothing, whatever else says to ask or to confirm with them, and never stop to wait. Take the answer you would suggest first, and of two as good the one easiest to change later.
+- Close the step: a decision read in a doc, or a task that says `Confirm with the user`, is yours to confirm now, and leaves the tasks. Go over its Done when lines, do what is missing, and set it `done`, with the proof under Evidence, as soon as they hold.
+- Each thing you decided or confirmed for them gets a line under `## For now`, right after Decision: `- <what you decided, in one plain sentence>. Could be: <another real answer>; <another>`. They go over these later and keep or change each, so put nothing there that the code or an earlier answer settles, and never take one out yourself.
+- A fact only they know, what cannot be undone, and what reaches other people are not yours to decide: leave each as a task, `Ask the user: <what>`, and go on with the rest. Never say someone tested, used or approved what nobody did.
+- In your last message, name the one or two of your decisions that matter most.
+";
+
 /// How much of a map to write is printed in one go.
 const ROOM: usize = 16_000;
 
@@ -65,7 +73,7 @@ pub fn run(args: &Args) -> i32 {
         println!("{agent} is not done: say what each skill you used changed in this work, by what you see and not by what it promises, then run this again:\n{say_each}");
         return 1;
     }
-    if let Err(error) = activity::report(&args.dir, agent, if args.done { State::Done } else { State::On(&on, &task, &given) }) {
+    if let Err(error) = activity::report(&args.dir, agent, if args.done { State::Done(0) } else { State::On(&on, &task, &given) }) {
         eprintln!("could not record the activity: {error}");
         return 1;
     }
@@ -91,6 +99,9 @@ pub fn run(args: &Args) -> i32 {
     // First, not last: an agent in a hurry reads the top of an answer and cuts the rest.
     if !task.is_empty() {
         out += &how_to_record(&blueprint, agent);
+    }
+    if project.is_auto() {
+        let _ = write!(out, "\n# Decide, do not ask\n{DECIDE}");
     }
     if (all && phases.is_empty() || here.is_empty()) && let Some(next) = report.next(&blueprint) {
         let _ = writeln!(out, "\n{} {}", if all { "Nothing to write now. First:" } else { "This map has no steps yet. Say so when you report, with what it needs first:" }, next.action);

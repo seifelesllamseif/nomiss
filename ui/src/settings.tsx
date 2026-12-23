@@ -1,5 +1,9 @@
+import { useState } from "react"
 import { Check } from "lucide-react"
 import { Popover, PopoverContent } from "@/components/ui/popover"
+import { isBlocked, play, type News } from "@/alerts"
+import { Button } from "@/components/ui/button"
+import { canWrite } from "@/data"
 import { setPref, TONES, usePrefs, type Background, type Prefs, type Tone } from "@/prefs"
 import { setTheme, useTheme, type Mode } from "@/theme"
 import { Pill } from "@/pill"
@@ -81,6 +85,32 @@ const Line = ({ name, children }: { name: string; children: React.ReactNode }) =
   <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-6 gap-y-1"><span>{name}</span>{children}</div>
 )
 
+/** Opens below the row before it, pushing the rest down, and closes the same way. */
+const Fold = ({ open, children }: { open: boolean; children: React.ReactNode }) => (
+  <div inert={!open} className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-spring motion-reduce:transition-none", open ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0")}>
+    <div className="min-h-0 overflow-hidden">{children}</div>
+  </div>
+)
+
+const HEARD: [News, string][] = [["done", "Done"], ["asks", "Asks you"], ["failed", "Error"]]
+/** How the page says that an agent is done, waits for an answer or stopped, to someone who looks elsewhere. */
+function Alerts() {
+  const { alerts, sounds } = usePrefs(), [, asked] = useState(0)
+  const pick = (v: Prefs["alerts"]) => {
+    setPref("alerts", v)
+    if (v === "sound" || v === "both") void play("done")
+    if ((v === "notification" || v === "both") && "Notification" in window) void Notification.requestPermission().then(() => asked((n) => n + 1))
+  }
+  return <>
+    <Line name="Alerts"><Segmented label="Alerts" value={alerts} onChange={pick} options={[["none", "None"], ["notification", "Notification"], ["sound", "Sound"], ["both", "Both"]]} /></Line>
+    <Fold open={isBlocked()}><p role="alert" className="pb-2 text-sm text-pretty text-warning">Your browser blocks notifications here. Allow them in its settings for this page.</p></Fold>
+    <Fold open={alerts === "sound" || alerts === "both"}>
+      <Line name="Sounds"><Segmented label="Sounds" value={sounds} onChange={(v) => { setPref("sounds", v); void play("done") }} options={[["classic", "Classic"], ["soft", "Soft"], ["retro", "Retro"], ["wood", "Wood"]]} /></Line>
+      <Line name="Listen"><span className="flex gap-1">{HEARD.map(([news, name]) => <Button key={news} variant="outline" size="sm" onClick={() => void play(news)}>{name}</Button>)}</span></Line>
+    </Fold>
+  </>
+}
+
 /** Beside the open sidebar, so that what it lists stays in view. A phone has no room there: above its last row. */
 export const beside = () => {
   const phone = innerWidth < 640
@@ -107,11 +137,9 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           <Line name="Phase arrows"><Swatches label="Phase arrow colour" value={prefs.flow} onChange={pref("flow")} /></Line>
           <Line name="Step connections"><Swatches label="Connection colour" value={prefs.links} onChange={pref("links")} /></Line>
           <Line name="Glass"><Switch label="Glass" on={prefs.glass} onChange={pref("glass")} /></Line>
-          {/* Opens below Glass, pushing the rest down, and closes the same way. */}
-          <div inert={!prefs.glass} className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-spring motion-reduce:transition-none", prefs.glass ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0")}>
-            <div className="min-h-0 overflow-hidden"><Line name="Opacity"><input type="range" aria-label="Opacity" min={30} max={90} step={5} value={prefs.solid} onChange={(e) => setPref("solid", +e.target.value)} style={{ "--p": (prefs.solid - 30) / 60 } as React.CSSProperties} className="range w-40" /></Line></div>
-          </div>
+          <Fold open={prefs.glass}><Line name="Opacity"><input type="range" aria-label="Opacity" min={30} max={90} step={5} value={prefs.solid} onChange={(e) => setPref("solid", +e.target.value)} style={{ "--p": (prefs.solid - 30) / 60 } as React.CSSProperties} className="range w-40" /></Line></Fold>
           <Line name="Minimap"><Switch label="Minimap" on={prefs.minimap} onChange={pref("minimap")} /></Line>
+          {canWrite && <Alerts />}
         </div>
       </PopoverContent>
     </Popover>

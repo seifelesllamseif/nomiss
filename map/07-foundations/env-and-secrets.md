@@ -44,3 +44,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - Still holds: the docs gained what a reviewer catches, measured.
 - Still holds: no new secret or variable. Stopping an agent or the server asks for the same key.
 - Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.
+- Still holds: Auto, models and alerts take no key and no setting from outside; what docs/usage.md says of it is unchanged.

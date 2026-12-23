@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-export type Status = "done" | "in-progress" | "blocked" | "missed" | "deferred" | "n/a" | "not-started" | "not-yet" | "unwritten" | "broken"
+export type Status = "done" | "for-now" | "in-progress" | "blocked" | "missed" | "deferred" | "n/a" | "not-started" | "not-yet" | "unwritten" | "broken"
 export type Section = [string, string]
 
 export interface Version { rev: string | null; date: string | null; subject: string; text: string; author?: string; login?: string | null }
@@ -25,6 +25,8 @@ export interface Step {
   project: { owner: string; approval: string; sections: Section[] } | null
   stack: string[]
   tasks?: { text: string; done: boolean }[]
+  /** What an agent decided without the person: the line as it stands, what was decided, and what it could be. */
+  forNow?: [line: string, what: string, could: string[]][]
   history: Version[]
   stale: string | null
   changed?: string | null
@@ -55,7 +57,7 @@ export interface Phase {
 }
 
 export interface Data {
-  project: { name: string; stage: number; about: string; github: string | null; situation: string[] | null } | null
+  project: { name: string; stage: number; about: string; github: string | null; /** Agents decide in place of asking. */ auto: boolean; situation: string[] | null } | null
   /** What can be true of a project, such as team, each with what it means. */
   situations: [string, string][]
   summary: { missed: number; stale: number; changed?: number; unreviewed?: number; gaps: number; blocked: number; older?: number } | null
@@ -112,10 +114,12 @@ export const removeLocal = (id: string) => saveLocal({ steps: local.steps.filter
 export const isLocal = (id: string) => local.steps.some((s) => s.id === id) || local.phases.some((p) => p.id === id)
 
 export const STATUS: Record<Status, string> = {
-  done: "Done", "in-progress": "In progress", blocked: "Blocked", missed: "Missed", deferred: "Deferred",
+  done: "Done", "for-now": "Done for now", "in-progress": "In progress", blocked: "Blocked", missed: "Missed", deferred: "Deferred",
   "n/a": "Not applicable", "not-started": "Not started", "not-yet": "Not yet", unwritten: "Not written yet", broken: "Cannot be read",
 }
 export const OPEN = new Set<Status>(["not-started", "in-progress", "missed", "blocked", "broken"])
+/** Whether agents decide in place of asking: a setting of the project, which those in a terminal follow too. */
+export const isAuto = () => !!P?.auto
 export const LOOK_BACK = "look back"
 export const waitsFor = (s: Step) => (s.waits?.includes(LOOK_BACK) ? "From a phase the project had passed when this map began" : `Once ${s.waits!.map((w) => DATA.situations.find(([word]) => word === w)?.[1] ?? w).join(", or ")}`)
 export const phaseOf = (id: string) => phaseById.get(id.split("/")[0])!
@@ -222,7 +226,7 @@ const reload = () => {
   else location.reload()
 }
 
-export async function write(what: "task" | "note" | "skip" | "phase" | "step" | "situation" | "skill" | "scope" | "who" | "undo" | "redo" | "key" | "run" | "reply" | "halt" | "invite" | "uninvite" | "face" | "stop" | "update", body: Record<string, unknown>) {
+export async function write(what: "task" | "note" | "settle" | "close" | "reopen" | "auto" | "skip" | "phase" | "step" | "situation" | "skill" | "scope" | "who" | "undo" | "redo" | "key" | "run" | "reply" | "halt" | "invite" | "uninvite" | "face" | "stop" | "update", body: Record<string, unknown>) {
   // The key says this is the person's own page: who may write, and taking a change back, need it too.
   const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: key(), ...body }) })
   const said = await r.text()
@@ -267,6 +271,7 @@ export function statusAt(s: Step, v: Snap): Status {
   if (!P) return s.status === "unwritten" ? "unwritten" : "not-started"
   if (v.rev === null) return NOW.get(s.id) ?? s.status
   const said = at(s, v)?.text.match(/^status:\s*["']?([\w/-]+)/m)?.[1] ?? ""
+  if (said === "done" && /^## For now\s*$(?:\n(?!## ).*)*?\n[-*] /m.test(at(s, v)!.text)) return "for-now"
   return Object.hasOwn(STATUS, said) ? said as Status : "not-started"
 }
 

@@ -16,6 +16,7 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { AgentStrip, AgentsButton, lookAt, useActivity } from "@/agents"
 import { FitCard, FitHint, canFit, fitCount, fitNow } from "@/fit"
+import { LookCard } from "@/later"
 import { RunCard, StartButton, StartCard, StartNote, closeStart, offers, start, tell, useStarting } from "@/run"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import banner from "@/banner.webp"
@@ -125,7 +126,11 @@ export function App() {
     }
     // Not every browser tries the line again. A server that only started again answers within the half second.
     const listen = (line: EventSource) => {
-      line.onmessage = (e) => (e.data === "change" ? load() : dispatchEvent(new Event("nomiss-activity")))
+      line.onmessage = (e) => {
+        // An agent's report and its first file can come as one change.
+        if (e.data === "change") load()
+        dispatchEvent(new Event("nomiss-activity"))
+      }
       line.onerror = () => { line.close(); if (!updating) setTimeout(back, 500) }
     }
     listen(server)
@@ -310,7 +315,9 @@ export function App() {
         : gone && <Cover icon={<FolderX />} title={gone.title}>{gone.why}</Cover>}
 
       {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap; what is above it has that room too. */}
-      <section aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center gap-2 max-sm:w-full max-sm:gap-1 rounded-xl border bg-sidebar p-2 text-sidebar-foreground shadow-md transition-[left] duration-220 ease-spring motion-reduce:transition-none [--room:calc(100vw-1.5rem)]", !min && "md:left-[calc(50%+9.75rem)] md:[--room:calc(100vw-21rem)]")}>
+      <section aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center gap-2 max-sm:w-full max-sm:gap-1 rounded-xl border border-transparent p-2 text-sidebar-foreground transition-[left] duration-220 ease-spring motion-reduce:transition-none [--room:calc(100vw-1.5rem)]", !min && "md:left-[calc(50%+9.75rem)] md:[--room:calc(100vw-21rem)]")}>
+        {/* Its glass is behind it: a blur on the bar itself would leave the cards above it, which are in it, nothing to blur. */}
+        <div aria-hidden className="behind absolute -inset-px -z-10 rounded-xl border bg-sidebar shadow-md" />
         {canWrite && (
           <div id="above" inert={filtering} className={cn("pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center transition-opacity duration-150 *:pointer-events-auto", filtering && "opacity-0")}>
             <Above fitting={fitting} onOpen={openStep} onFits={setFits} onFitted={() => setFitting(false)} />
@@ -415,6 +422,7 @@ function Above({ fitting, onOpen, onFits, onFitted }: { fitting: boolean; onOpen
   const said = run && run.state !== "working" && <RunCard run={run} onOpen={onOpen} />
   if (run?.state === "asks") return said
   if (note) return <StartNote />
+  if (card === "look") return <LookCard onOpen={onOpen} onClose={closeStart} />
   if (card) return <StartCard />
   return fitting ? <FitCard onFits={onFits} onClose={onFitted} /> : said
 }

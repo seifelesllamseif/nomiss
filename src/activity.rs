@@ -33,9 +33,10 @@ pub enum State<'a> {
     On(&'a str, &'a str, &'a [String]),
     /// What it did with this skill.
     Used(&'a str, Did<'a>),
-    Done,
+    /// With the tokens it used since it said so last, or 0 where nobody counts them.
+    Done(u64),
     /// Ended by the person at the map, or by an error: nothing is done.
-    Stopped,
+    Stopped(u64),
 }
 
 /// Appends one line; appends from agents running at once do not overwrite each other.
@@ -46,7 +47,7 @@ pub fn report(project: &Path, agent: &str, state: State) -> io::Result<()> {
         fs::write(&path, folded)?;
     }
     let on = current(project).into_iter().find(|r| r["agent"] == agent).and_then(|r| r["step"].as_str().map(String::from));
-    let (word, step, task) = match state { State::On(step, task, _) => ("working", Some(step), task), State::Used(..) => ("working", on.as_deref(), ""), State::Done => ("done", None, ""), State::Stopped => ("stopped", None, "") };
+    let (word, step, task) = match state { State::On(step, task, _) => ("working", Some(step), task), State::Used(..) => ("working", on.as_deref(), ""), State::Done(_) => ("done", None, ""), State::Stopped(_) => ("stopped", None, "") };
     let mut record = json!({ "agent": agent, "step": step, "state": word, "at": now_ms() });
     match state {
         State::On(_, _, skills) if !skills.is_empty() => record["skills"] = json!(skills),
@@ -62,6 +63,7 @@ pub fn report(project: &Path, agent: &str, state: State) -> io::Result<()> {
                 }
             }
         }
+        State::Done(used) | State::Stopped(used) if used > 0 => record["tokens"] = used.into(),
         _ => {}
     }
     if !task.is_empty() {

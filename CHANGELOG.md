@@ -3,6 +3,18 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
+## 0.3.2
+
+- **Auto: it decides and keeps going.** Switch it on where you start an agent, beside its questions, or in the bar while it works. It stops asking, takes the answer it would have suggested, closes the step and goes on to the next, each with a fresh agent, until nothing is left that it can do. Switch it off and it ends with the step at hand. What only you know, what cannot be undone and what reaches other people still waits for you. It is one line in the map, so an agent in your terminal follows it too.
+- **Done for now.** What an agent decided without you is listed in its step, with the other answers it could have been, and the step has a mark of its own. Look over goes through them one at a time: keep it, or pick another, and the step opens again with that as its task. `nomiss check` lists them too, and a release says which key ones nobody looked at.
+- **Which model.** The start menu says which model your agent works on, and Change picks another. Claude Code starts with Sonnet for the steps that are text and Opus for those that are code; the others start with the model set in them.
+- **Alerts.** Settings can tell you with a notification, a sound or both when an agent is done, asks you or stops on an error, each with its own sound, in four sets. It starts at none, and works while the map is open in a tab.
+- **A done step is not the end.** Something is wrong, on a done step, takes your words and opens it again with them as its task. Mark as done, beside the tasks, closes a step on your word.
+- **What it used.** The bar, the card at the end, each step of a longer run and the history show the tokens an agent started from the map used.
+- **The bar stays small.** The agents bar stays minimized when a question is answered or the page is reloaded, shows each task whole and scrolls to the last one, and no longer calls the agent you started someone.
+- **Nothing is missed on the page.** An agent's report that came together with a change to a step did not show until the next one. A heading or a task inside a code sample is no longer read as one of the step's own.
+- **Glass blurs again.** Cards and menus over the map blur what is behind them, so their text can be read.
+
 ## 0.3.1 (2026-12-23)
 
 - **Glass, if you like it.** In Settings, Glass lets the map show through the bars, panels and menus, lit along their edges like the dictation button, with a slider for how much that opens below it. In Chrome and Edge the glass bends what is behind it along its rim, as a lens does. It is on at first, at its clearest.

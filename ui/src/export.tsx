@@ -43,7 +43,7 @@ const NIGHT = { bg: "#0a0a0a", card: "#171717", ink: "#fafafa", muted: "#a3a3a3"
 let C = PAPER
 const pageDark = () => document.documentElement.classList.contains("dark")
 const TONE: Record<Status, string> = {
-  done: "#16a34a", "in-progress": "#2563eb", missed: "#d97706", blocked: "#dc2626",
+  done: "#16a34a", "for-now": "#4ade80", "in-progress": "#2563eb", missed: "#d97706", blocked: "#dc2626",
   deferred: "#a3a3a3", "n/a": "#d4d4d4", "not-started": "#a3a3a3", "not-yet": "#d4d4d4", unwritten: "#d4d4d4", broken: "#dc2626",
 }
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")

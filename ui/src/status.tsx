@@ -1,9 +1,10 @@
-import { Ban, Circle, CircleAlert, CircleCheck, CircleDashed, CircleEllipsis, CircleMinus, Contrast, FileWarning, type LucideIcon } from "lucide-react"
+import { Ban, Circle, CircleAlert, CircleCheck, CircleDotDashed, CircleDashed, CircleEllipsis, CircleMinus, Contrast, FileWarning, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { Status } from "@/data"
 
 const ICON: Record<Status, [LucideIcon, string]> = {
   done: [CircleCheck, "text-success"],
+  "for-now": [CircleDotDashed, "text-success"],
   "in-progress": [Contrast, "text-info [&>path]:fill-current"],
   missed: [CircleAlert, "text-warning"],
   blocked: [Ban, "text-destructive"],

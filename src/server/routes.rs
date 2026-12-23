@@ -12,7 +12,7 @@ use crate::model::Document;
 use crate::page::markdown::escape;
 use crate::page::{build, render};
 use crate::scan::{Found, QUESTIONS, scan};
-use crate::store::{Blueprint, Project};
+use crate::store::{Blueprint, Project, phase_of};
 use serde_json::{Value, json};
 use std::io::{self, Write};
 use std::net::TcpStream;
@@ -82,7 +82,7 @@ const RECENT_MS: u64 = 10 * 60 * 1000;
 /// The agents' last reports and the step files changed lately, with the server's clock to compare against, and the agent
 /// started from the page.
 fn activity(mut stream: TcpStream, project: &Path) -> io::Result<()> {
-    let programs: Vec<Value> = programs::found().map(|p| json!({ "id": p.command, "name": p.name })).collect();
+    let programs: Vec<Value> = programs::found().map(|p| json!({ "id": p.command, "name": p.name, "fits": p.fits })).collect();
     let body = live(project, json!({ "run": run::current(), "programs": programs, "recommended": programs::recommended(project), "people": share::people(), "anyone": share::anyone() }));
     respond(&mut stream, 200, Some("application/json"), &body.to_string())
 }
@@ -118,7 +118,7 @@ fn api_kind(request: &Request) -> Option<String> {
     if request.method != "POST" {
         return None;
     }
-    re!(r"^/api/(task|note|skip|phase|step|situation|skill|scope|who|fit|undo|redo|key|run|reply|halt|invite|uninvite|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
+    re!(r"^/api/(task|note|settle|close|reopen|skip|phase|step|situation|skill|scope|who|fit|undo|redo|key|run|auto|reply|halt|invite|uninvite|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
 }
 
 fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, clients: &Clients) -> io::Result<()> {
@@ -160,7 +160,11 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
         "key" | "run" | "reply" | "halt" => command(kind, &json, project, clients),
         "uninvite" => share::remove(project, &json),
         "undo" | "redo" => undo::back(&target.map, kind == "redo"),
-        _ => undo::apply(Action::parse(kind, &json, &target)?, &target.map, None),
+        _ => {
+            undo::apply(Action::parse(kind, &json, &target)?, &target.map, None)?;
+            if kind == "auto" && json["on"] == true { run::decide(project, clients) }
+            Ok(())
+        }
     });
     match result {
         Ok(()) => respond(&mut stream, 204, None, ""),
@@ -189,14 +193,23 @@ fn command(kind: &str, body: &Value, project: &Path, clients: &Clients) -> Resul
         Some("questions") => Job::Questions,
         _ => {
             let (blueprint, map) = (Blueprint::installed(), Project::load(project));
-            let steps: Vec<String> = body["steps"].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
-            if steps.iter().any(|id| !blueprint.knows(id) && !map.steps.contains_key(id)) {
+            let ids = |key: &str| -> Vec<String> { body[key].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect() };
+            let (steps, mut then) = (ids("steps"), ids("then"));
+            if steps.iter().chain(&then).any(|id| !blueprint.knows(id) && !map.steps.contains_key(id)) {
                 return Err("bad request".into());
             }
-            Job::Steps(steps)
+            // Nobody asked for the steps of others by name.
+            let theirs = map.theirs();
+            then.retain(|id| !theirs.contains_key(phase_of(id)));
+            Job::Steps(steps, then)
         }
     };
-    run::start(project, clients, body["agent"].as_str().unwrap_or(""), job)
+    // They go on a command line.
+    let models = [0, 1].map(|i| body["models"][i].as_str().unwrap_or("").to_string());
+    if models.iter().any(|model| !re!(r"^([A-Za-z0-9][\w.:/@\[\]-]{0,99})?$").is_match(model)) {
+        return Err("this is no name of a model".into());
+    }
+    run::start(project, clients, body["agent"].as_str().unwrap_or(""), models, job)
 }
 
 fn stop(mut stream: TcpStream) -> io::Result<()> {

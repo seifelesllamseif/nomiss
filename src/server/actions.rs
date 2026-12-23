@@ -4,7 +4,7 @@ use crate::helpers::fs::{whole, write_in};
 use crate::helpers::text::{collapse, is_unseen, slug, utf16_len};
 use crate::model::Document;
 use crate::model::document::{set_in_list, set_line, title_line};
-use crate::model::step_file::{add_note, set_task};
+use crate::model::step_file::{add_note, close, reopen, set_task, settle};
 use crate::skills;
 use crate::store::{ASK, Blueprint, Project, project::is_person};
 use serde_json::Value;
@@ -15,6 +15,14 @@ use std::path::{Path, PathBuf};
 pub enum Action {
     Tick { id: String, index: usize, task: String, done: bool },
     Note { id: String, note: String },
+    /// What was decided for now, by its line: kept, or with `to` changed to something else.
+    Settle { id: String, line: String, note: String, to: Option<String> },
+    /// A step is done because the person says so.
+    Close { id: String, note: String },
+    /// Something in a settled step is wrong, in the person's words.
+    Reopen { id: String, wrong: String },
+    /// Agents decide themselves in place of asking.
+    Auto { on: bool },
     Skip { phase: String, reason: String },
     Unskip { phase: String },
     Phase { title: String, after: String, about: String },
@@ -100,6 +108,15 @@ impl Action {
                 let known = [&target.map, &target.blueprint].iter().any(|dir| dir.join(format!("{id}.md")).exists());
                 if known { Ok(Action::Note { id, note: line(body.get("note"), 4000)? }) } else { Err("not in the map".into()) }
             }
+            "settle" => Ok(Action::Settle {
+                id: step_id(text("id"))?,
+                line: text("text").ok_or_else(bad_request)?.into(),
+                note: line(body.get("note"), 4000)?,
+                to: body.get("to").filter(|to| !to.is_null()).map(|to| line(Some(to), 2000)).transpose()?,
+            }),
+            "close" => Ok(Action::Close { id: step_id(text("id"))?, note: line(body.get("note"), 4000)? }),
+            "reopen" => Ok(Action::Reopen { id: step_id(text("id"))?, wrong: line(body.get("wrong"), 4000)? }),
+            "auto" => Ok(Action::Auto { on: body.get("on").and_then(Value::as_bool).ok_or_else(bad_request)? }),
             "skip" => {
                 if !target.is_blueprint_phase(text("phase")) {
                     return Err(bad_request());
@@ -161,6 +178,10 @@ impl Action {
         match self {
             Action::Tick { id, done, .. } => (if *done { "tick" } else { "untick" }, id.clone()),
             Action::Note { id, .. } => ("note", id.clone()),
+            Action::Settle { id, to, .. } => (if to.is_some() { "change" } else { "keep" }, id.clone()),
+            Action::Close { id, .. } => ("close", id.clone()),
+            Action::Reopen { id, .. } => ("reopen", id.clone()),
+            Action::Auto { on } => (if *on { "auto" } else { "ask" }, String::new()),
             Action::Skip { phase, .. } => ("skip", phase.clone()),
             Action::Unskip { phase } => ("unskip", phase.clone()),
             Action::Phase { title, .. } | Action::Step { title, .. } => ("add", title.clone()),
@@ -174,11 +195,11 @@ impl Action {
     /// The one file it changes.
     pub fn file(&self, map: &Path) -> PathBuf {
         match self {
-            Action::Tick { id, .. } | Action::Note { id, .. } => map.join(format!("{id}.md")),
+            Action::Tick { id, .. } | Action::Note { id, .. } | Action::Settle { id, .. } | Action::Close { id, .. } | Action::Reopen { id, .. } => map.join(format!("{id}.md")),
             Action::Skip { phase, .. } | Action::Unskip { phase } => map.join(phase).join("_phase.md"),
             Action::Phase { title, .. } => map.join(slug(title)).join("_phase.md"),
             Action::Step { title, phase } => map.join(phase).join(format!("{}.md", slug(title))),
-            Action::Situation { .. } | Action::Skill { .. } | Action::Scope { .. } | Action::Who { .. } => map.join("MAP.md"),
+            Action::Situation { .. } | Action::Skill { .. } | Action::Scope { .. } | Action::Who { .. } | Action::Auto { .. } => map.join("MAP.md"),
         }
     }
 
@@ -194,6 +215,20 @@ impl Action {
                 // A step nobody opened yet gets its file with the note.
                 let text = if file.exists() { whole(&file).map_err(io_error)? } else { "---\nstatus: not-started\n---\n".into() };
                 write_in(map, &file, add_note(&text, &note)).map_err(io_error)
+            }
+            Action::Settle { line, note, to, .. } => {
+                let text = whole(&file).map_err(io_error)?;
+                write_in(map, &file, &settle(&text, &line, &note, to.as_deref())?).map_err(io_error)
+            }
+            Action::Close { note, .. } => {
+                write_in(map, &file, &close(&whole(&file).map_err(io_error)?, &note)?).map_err(io_error)
+            }
+            Action::Reopen { wrong, .. } => {
+                write_in(map, &file, &reopen(&whole(&file).map_err(io_error)?, &format!("The user says this is wrong: {wrong}"))?).map_err(io_error)
+            }
+            Action::Auto { on } => {
+                let text = whole(&file).map_err(io_error)?;
+                write_in(map, &file, &set_line(&text, "auto", &on.to_string()).ok_or("map/MAP.md has no head")?).map_err(io_error)
             }
             Action::Situation { word, on } => {
                 let text = whole(&file).map_err(io_error)?;

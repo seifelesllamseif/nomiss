@@ -59,3 +59,4 @@ The licences of what it is built from do ask for something, their notices, and 0
 - Still holds: Move and Hand became the Settings choice with icons; nothing else changed.
 - Still holds: the bend at the glass rim is drawn in the browser from the panel's own size; nothing is read or sent for it.
 - Still holds: the page gained a refusal for a name already in the list and for a stop with an old link; nothing new is kept or sent.
+- Still holds: SECURITY.md has one more line, on Auto; nothing new about a person is kept or sent.

@@ -19,9 +19,10 @@ const running = new Set()
 // Stands in for Claude Code, whose name it has: asks twice, and once it is answered keeps the answer and says it is done.
 mkdirSync(join(temp, "bin"))
 writeFileSync(join(temp, "bin/claude"), `#!/usr/bin/env node
-const { readFileSync, writeFileSync } = require("node:fs")
+const { appendFileSync, readFileSync, writeFileSync } = require("node:fs")
 const told = readFileSync(0, "utf8"), again = process.argv.includes("--resume")
 writeFileSync(again ? "answers.txt" : "told.txt", told)
+appendFileSync("args.txt", process.argv.slice(2).join(" ") + "\\n")
 console.log(JSON.stringify({ type: "result", session_id: "s-1", is_error: false, result: again ? "People sign in by a link." : "ASK: How should people sign in?\\n- With a password\\n- With a link\\n\\nASK: How long may they stay?\\n- One day\\n- One week" }))
 `, { mode: 0o755 })
 writeFileSync(join(temp, "bin/codex"), "", { mode: 0o755 })
@@ -681,6 +682,77 @@ async function agents(colorScheme, viewport) {
   assert.equal(wide, false, "the card fits the screen")
 }
 
+/** On auto an agent decides and goes on from step to step; what it decided is looked over after, and a done step is not the end. */
+async function deciding() {
+  const { page, dir } = await open("deciding", FOR_AXE), read = (file) => readFileSync(join(dir, file), "utf8"), card = page.locator("#above > section")
+  const problem = "map/01-idea/problem.md", started = () => read("args.txt").trim().split("\n")
+  mkdirSync(join(dir, "map/01-idea"))
+  writeFileSync(join(dir, problem), "---\nstatus: done\nguidance: 1\n---\n\n## Decision\n\nShops cannot take cards.\n\n## For now\n\n- Prices are in euros. Could be: dollars; pounds\n- Buyers pay the fee. Could be: the shop pays it\n")
+  spawnSync(nomiss, ["working", "08-implementation/backend", "--as", "codex"], { env, cwd: dir })
+
+  // An alert is asked for, and then it is heard once for each thing.
+  await page.evaluate(() => { window.tones = 0; const make = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { window.tones++; return make.call(this) } })
+  await button(page, "Settings").click()
+  await page.getByRole("radio", { name: "Sound", exact: true }).click()
+  await violations(page, "alerts")
+  await page.keyboard.press("Escape")
+  await page.waitForFunction(() => window.tones > 0)
+  await page.evaluate(() => { window.tones = 0 })
+
+  await button(page, "Minimize the agents bar").click()
+  await page.locator("#start").click()
+  await press(page, /for code/)
+  await violations(page, "which model", ABOVE)
+  await press(page, "Opus")
+  await press(page, /Next step/)
+  await violations(page, "another agent is at work", ABOVE)
+  await press(page, /Claude Code/)
+  await page.getByText("How should people sign in?").waitFor()
+  await page.waitForFunction(() => window.tones > 0)
+  assert.equal(started().length, 1)
+  assert.match(started()[0], /--model opus/)
+  await press(page, "Auto")
+  await until(async () => started().length > 5, "it goes on by itself")
+  assert.match(read("map/MAP.md"), /^auto: true$/m)
+  await page.getByText("agents at work").waitFor() // as small as it was put
+  await button(page, "Show the agents bar").click()
+  await page.getByText(/^Step \d+ of \d+$/).waitFor()
+  await violations(page, "on auto", ABOVE)
+  // No step twice, though none of them was closed.
+  const ran = await page.evaluate(async () => (await (await fetch("/activity")).json()).run.before.map(([id]) => id))
+  assert.equal(new Set(ran).size, ran.length)
+  await page.locator(".agent-strip").getByRole("button", { name: "Auto" }).click()
+  // Off, it ends with the step at hand, and may ask in it again.
+  const rest = card.getByRole("button", { name: "You decide the rest" }), next = card.getByRole("button", { name: /^Next: / })
+  await rest.or(next).waitFor()
+  if (await rest.isVisible()) await press(page, "You decide the rest")
+  await next.waitFor()
+  await violations(page, "done, with something to look over", ABOVE)
+
+  await press(page, "Look over 2")
+  await page.getByText("Prices are in euros.").waitFor()
+  await violations(page, "looking over", ABOVE)
+  // Escape puts the field away and leaves the card.
+  await press(page, "Something else")
+  await page.getByLabel("What it should be").fill("Yen")
+  await page.keyboard.press("Escape")
+  await page.getByLabel("What it should be").waitFor({ state: "detached" })
+  await press(page, /dollars/)
+  await page.getByText("Buyers pay the fee.").waitFor()
+  await press(page, "Keep it")
+  await until(async () => !read(problem).includes("## For now"), "all was looked over")
+  assert.match(read(problem), /status: in-progress[^]*- \[ \] Change to: dollars/)
+
+  await page.evaluate(() => { location.hash = "01-idea/problem" })
+  await button(page, "Mark as done").click()
+  await until(async () => /status: done[^]*- \[x\] Change to/.test(read(problem)), "the person closes a step")
+  await button(page, "Something is wrong").click()
+  await page.getByLabel("What is wrong").fill("It was yen")
+  await violations(page, "what is wrong with a done step")
+  await page.keyboard.press("Enter")
+  await until(async () => /status: in-progress[^]*- \[ \] The user says this is wrong: It was yen/.test(read(problem)), "a done step is opened again")
+}
+
 /** A step shows which skill an agent opened for it and what it says that did; a switch has the last word. */
 async function skills() {
   const dir = project("skills"), skill = join(dir, ".agents/skills/ponytail"), head = () => readFileSync(join(dir, "map/MAP.md"), "utf8")
@@ -902,7 +974,7 @@ async function inviting() {
 }
 
 const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
-  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, skills, inviting }
+  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, deciding, skills, inviting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))
 let failed = 0

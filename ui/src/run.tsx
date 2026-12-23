@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Check, Square } from "lucide-react"
-import { Bot, CircleAlert, PencilLine, Play } from "@/icons"
+import { Auto, Bot, CircleAlert, Cpu, PencilLine, Play } from "@/icons"
 import { Button } from "@/components/ui/button"
-import { AgentStar, activity, followAgents, isBusy, nameOf, stepName, useActivity, type Run } from "@/agents"
+import { AgentStar, AutoButton, activity, followAgents, isBusy, nameOf, setAuto, stepName, useActivity, type Run } from "@/agents"
 import { Ask, Body, Card, Choices, Field, Foot, ROW, Wrong } from "@/ask"
 import { reveal } from "@/canvas"
 import { fades, smooth, swaps } from "@/motion"
 import { StatusIcon } from "@/status"
-import { cn, plural } from "@/lib/utils"
-import { DATA, OPEN, P, STATUS, canWrite, derive, key, num, phaseById, phaseOf, nowOf, stage, stepById, steps, write, type Step } from "@/data"
+import { Switch } from "@/settings"
+import { later } from "@/later"
+import { cn, plural, tokens } from "@/lib/utils"
+import { DATA, OPEN, P, STATUS, canWrite, derive, isAuto, key, num, phaseById, phaseOf, nowOf, stage, stepById, steps, useMap, write, type Step } from "@/data"
 
 /** A step an agent can do something about: open, or decided and no longer sure to hold. */
 const canStart = (s: Step) => canWrite && !!P && !s.local && (OPEN.has(nowOf(s)) || (!!s.project && !!(s.stale || s.changed)))
@@ -24,6 +26,15 @@ function forPhase(id: string): Offer {
   return { title: `All of phase ${Math.floor(num)}`, hint: plural(open.length, "open step"), steps: open.map((s) => s.id) }
 }
 
+/** The steps after this one that an agent can do something about: not those that wait for a fact only the person knows. */
+const rest = (from?: Step) => inOrder.filter((s) => {
+  const left = s.tasks?.filter((t) => !t.done) ?? []
+  return s !== from && nowOf(s) !== "blocked" && !(left.length && left.every((t) => /^ask the user/i.test(t.text)))
+})
+
+/** Of those, the ones this run was not on yet. */
+const fresh = (from?: Step) => { const run = activity().run; return rest(from).filter((s) => s.id !== run?.step && !run?.before.some(([id]) => id === s.id)) }
+
 /** What an agent could do for this map, the best first. */
 export let offers: Offer[] = []
 let inOrder: Step[], next: Step | undefined
@@ -32,7 +43,7 @@ let isNew: boolean
 derive(() => {
   // What check says comes first, else the first open step of the phase the work is in, then of any.
   const named = stepById.get(DATA.next ?? "")
-  inOrder = [...(named ? [named] : []), ...(stage?.items ?? []), ...steps].filter(canStart)
+  inOrder = [...new Set([...(named ? [named] : []), ...(stage?.items ?? []), ...steps])].filter(canStart)
   next = inOrder[0]
   isNew = !!DATA.scope && !DATA.scope.asked
   if (!canWrite || !P) return
@@ -45,15 +56,18 @@ derive(() => {
   const map: Offer[] = behind ? [{ title: "The whole map", hint: `${plural(behind, "step")} behind`, job: "map" }] : []
   offers = [
     ...(untouched > 5 ? map : []),
-    ...(next ? [forStep(next)] : []),
+    ...(next ? [isAuto() ? { ...forStep(next), title: "Every open step", hint: `from ${label(next)}` } : forStep(next)] : []),
     ...(phase && phase.steps!.length > 1 ? [phase] : []),
     ...(untouched > 5 ? [] : map),
-    ...(waitForYou ? [{ title: "Your open questions", hint: String(waitForYou), job: "questions" as const }] : []),
+    // It stops only for a question. On auto a single step goes on like this by itself.
+    ...(!isAuto() && rest(next).length > (phase ? phase.steps!.length : 0) ? [{ title: "Every open step", hint: String(rest(next).length + 1), steps: [next!, ...rest(next)].map((s) => s.id) }] : []),
+    ...(waitForYou ? [{ title: isAuto() ? "Close what waits for you" : "Your open questions", hint: String(waitForYou), job: "questions" as const }] : []),
   ]
 })
 
 /** The same work for an agent the person runs elsewhere, which asks them there. */
-const prompt = ({ steps: ids = [], job }: Offer) => job === "questions" ? "Ask me the questions that wait for me in this project's nomiss map (`grep -rnE '(Ask|Confirm with) the user' map/`), one at a time with likely answers to pick from, and write each answer into its step."
+const prompt = (offer: Offer) => task(offer) + (isAuto() ? " Ask me nothing: `nomiss working` prints how to decide by yourself." : "")
+const task = ({ steps: ids = [], job }: Offer) => job === "questions" ? "Ask me the questions that wait for me in this project's nomiss map (`grep -rnE '(Ask|Confirm with) the user' map/`), one at a time with likely answers to pick from, and write each answer into its step."
   : isNew ? "Fill this project's nomiss map: run `nomiss skill fill` and follow what it prints."
   : job ? "Bring this project's nomiss map up to date: run `nomiss check` and work through what it lists."
   : ids.length === 1 ? `Finish the step ${ids[0]} of this project's nomiss map: run \`nomiss working ${ids[0]} "finish this step" --as <your name>\` and do what is open in it, in the code as well as on the map.`
@@ -61,8 +75,8 @@ const prompt = ({ steps: ids = [], job }: Offer) => job === "questions" ? "Ask m
 
 // Which agent the work goes to, as the person said: one is suggested, none is assumed. The card is what they are asked now,
 // and the offer what a start waits with until they have said which agent.
-const AGENT = "nomiss-agent", COPY = "copy", MORE = "more"
-interface Starting { agent: string | null; card: "start" | "agent" | null; offer: Offer | null; note: string; wrong: boolean }
+const AGENT = "nomiss-agent", MODEL = "nomiss-model", COPY = "copy", MORE = "more", LOOK = "Look over what was decided"
+interface Starting { agent: string | null; card: "start" | "agent" | "model" | "look" | null; offer: Offer | null; note: string; wrong: boolean }
 let starting: Starting = { agent: localStorage.getItem(AGENT), card: null, offer: null, note: "", wrong: false }
 const watching = new Set<() => void>()
 const set = (now: Partial<Starting>) => { starting = { ...starting, ...now }; watching.forEach((l) => l()) }
@@ -102,7 +116,8 @@ async function go(offer: Offer) {
       setTimeout(() => starting.note === copied && set({ note: "" }), 6000)
       return show()
     }
-    await write("run", { key: key(), agent, steps: offer.steps, job: offer.job })
+    const only = offer.steps?.length === 1 ? stepById.get(offer.steps[0]) : undefined
+    await write("run", { key: key(), agent, steps: offer.steps, job: offer.job, then: only && fresh(only).map((s) => s.id), models: modelsOf(programOf(agent)) })
     followAgents()
     show(offer.steps?.[0])
   } catch (error) {
@@ -110,12 +125,46 @@ async function go(offer: Offer) {
   }
 }
 
+// The model each agent works on, as the person chose it: a name, FIT for the ones its maker has for words and for code, or
+// nothing for what is set in the agent itself.
+const FIT = "fit"
+type Program = ReturnType<typeof programOf>
+const chosen = (): Record<string, string> => JSON.parse(localStorage.getItem(MODEL) ?? "{}")
+const modelOf = (p: Program) => (p && chosen()[p.id]) ?? (p?.fits ? FIT : "")
+const modelsOf = (p: Program) => { const model = modelOf(p); return model === FIT && p?.fits ? p.fits : [model, model] }
+const big = (name: string) => name[0].toUpperCase() + name.slice(1)
+const modelName = (p: Program, model = modelOf(p)) => model === FIT && p?.fits ? `${big(p.fits[0])}, ${big(p.fits[1])} for code` : p?.fits?.includes(model) ? big(model) : model || `As set in ${p?.name}`
+
+function ModelCard({ program: p }: { program: Program }) {
+  const [text, setText] = useState<string | null>(null)
+  const now = modelOf(p), pick = (model: string) => { localStorage.setItem(MODEL, JSON.stringify({ ...chosen(), [p!.id]: model })); set({ card: "start" }) }
+  const list = [...new Set([...(p?.fits ? [FIT, p.fits[1], p.fits[0]] : []), "", now])]
+  return (
+    <Card escape label="Which model" icon={<Cpu />} title={p?.name} onClose={() => set({ card: "start" })}>
+      <Body>
+        <Ask>Which model should it work on?</Ask>
+        <Choices focus list={list.map((id) => ({ id, label: modelName(p, id) }))} picked={[now]} onPick={pick} />
+        {text === null ? <button type="button" onClick={() => setText("")} className={ROW}><span className="grid size-6 shrink-0 place-items-center text-muted-foreground"><PencilLine className="size-4" /></span>Another model</button>
+          : <Field label="Its name" action="Use" value={text} onChange={setText} onSend={() => pick(text.trim())} onAway={() => setText(null)} />}
+      </Body>
+    </Card>
+  )
+}
+
+/** In the cards where an agent is started: whether it will ask. */
+function AutoRow() {
+  useMap()
+  return <div className={cn(ROW, "items-center hover:bg-transparent")}><span className="grid size-6 shrink-0 place-items-center text-muted-foreground"><Auto className="size-4" /></span><span className="min-w-0 flex-1">Auto, decides and goes on</span><Switch label="Auto, decides and goes on" on={isAuto()} onChange={setAuto} /></div>
+}
+
 /** What to start an agent on, and which one: the second is asked once in a project, since one that starts works as the person. */
 export function StartCard() {
   const { card, offer, agent } = useStarting(), { programs, recommended } = useActivity()
   const [all, setAll] = useState(false)
-  const other = another(), mine = programOf(agent)
+  useMap()
+  const other = another(), mine = programOf(agent), likely = mine ?? (agent ? undefined : programOf(recommended))
   const pick = (id: string) => { localStorage.setItem(AGENT, id); set({ agent: id }); if (offer) go(offer); else set({ card: "start" }) }
+  if (card === "model") return <ModelCard program={likely} />
   if (card === "agent") {
     // The likely one alone, and the others when asked for. Who came to change it sees them all.
     const first = offer && (mine ?? programOf(recommended)), rest = programs.filter((p) => p !== first), fold = !!first && rest.length > 0 && !all
@@ -125,7 +174,8 @@ export function StartCard() {
       <Body>
         <Ask>Which agent should do it?</Ask>
         <Choices key={String(fold)} focus list={[...list, fold ? { id: MORE, label: "Another agent" } : { id: COPY, label: "Another one", note: "copies the prompt" }]} onPick={(id) => (id === MORE ? setAll(true) : pick(id))} />
-        {other && <p className="px-2 pt-1.5 pb-2 text-[13px] leading-5 text-pretty text-warning">{nameOf(other.name)} is at work on {stepName(other.step)}. Two agents can write over each other.</p>}
+        {offer && <AutoRow />}
+        {other && <p title={stepName(other.step)} className="truncate px-2 pt-1.5 pb-2 text-[13px] leading-5 text-warning">{other.name === "agent" ? "Another agent" : nameOf(other.name)} is at work on {stepName(other.step)}</p>}
       </Body>
     </Card>
     )
@@ -133,10 +183,16 @@ export function StartCard() {
   return (
     <Card escape label="Start an agent" icon={<Play />} title="Start an agent" onClose={closeStart}>
       <Body>
-        <Choices focus list={offers.map((o) => ({ id: o.title, label: o.title, note: o.hint }))} onPick={(id) => start(offers.find((o) => o.title === id)!)} />
+        <Choices focus list={[...offers.map((o) => ({ id: o.title, label: o.title, note: o.hint })), ...(later.length ? [{ id: LOOK, label: LOOK, note: String(later.length) }] : [])]} onPick={(id) => (id === LOOK ? set({ card: "look" }) : start(offers.find((o) => o.title === id)!))} />
+        <AutoRow />
         {agent && (
           <button type="button" onClick={() => set({ card: "agent", offer: null })} className={cn(ROW, "text-muted-foreground")}>
             <span className="grid size-6 shrink-0 place-items-center"><Bot className="size-4" /></span>With {mine?.name ?? "another agent"}<span className="ms-auto">Change</span>
+          </button>
+        )}
+        {likely && (
+          <button type="button" onClick={() => set({ card: "model" })} className={cn(ROW, "text-muted-foreground")}>
+            <span className="grid size-6 shrink-0 place-items-center"><Cpu className="size-4" /></span><span className="min-w-0 wrap-anywhere">{modelName(likely)}</span><span className="ms-auto">Change</span>
           </button>
         )}
       </Body>
@@ -149,7 +205,7 @@ export function StartButton({ quiet }: { quiet: boolean }) {
   const { run } = useActivity(), { card } = useStarting()
   const look = "overflow-clip px-4 max-sm:ms-auto max-sm:px-3"
   if (isBusy(run)) return <Button ref={smooth} variant="secondary" onClick={halt} className={look}><Square className="fill-current" /><span>Stop<span className="max-lg:hidden"> {run!.name}</span></span></Button>
-  if (!offers.length) return null
+  if (!offers.length && !later.length) return null
   return (
     <Button ref={smooth} id="start" variant={quiet || card || run ? "secondary" : "default"} aria-expanded={isNew ? undefined : !!card} onClick={() => (card ? closeStart() : isNew ? start(offers[0]) : ask({ card: "start" }))} className={look}>
       <Play />{isNew ? offers[0].title : "Start an agent"}
@@ -212,10 +268,11 @@ function Finished({ run, at }: { run: Run; at: React.ReactNode }) {
   const [writing, setWriting] = useState(false)
   const [why, setWhy] = useState("")
   const failed = run.state === "failed", step = run.step ? stepById.get(run.step) : undefined
-  const then = failed ? step : inOrder.find((s) => s.id !== run.step)
+  const then = failed ? step : fresh()[0]
   const left = step?.tasks?.filter((t) => !t.done).length ?? 0
+  useMap()
   return (
-    <Card label={`What ${run.name} did`} onClose={halt}
+    <Card label={`What ${run.name} did`} onClose={halt} aside={<>{run.tokens > 0 && <span title={run.again ? `and ${tokens(run.again)} read again from its cache` : undefined} className="me-1 tabular-nums max-sm:hidden">{tokens(run.tokens)}</span>}{then && !failed && <AutoButton named then={() => start(forStep(then))} />}</>}
       icon={failed ? <CircleAlert className="text-warning" /> : step ? <StatusIcon status={nowOf(step)} /> : <AgentStar state="done" />}
       title={failed ? <>{run.name} stopped{at && <> at {at}</>}</> : step ? <>{at} <span className="ms-1">{STATUS[nowOf(step)]}{left > 0 && `, ${plural(left, "task")} left`}</span></> : <span className="font-medium text-foreground">{run.name} is done</span>}>
       <Body>
@@ -223,15 +280,16 @@ function Finished({ run, at }: { run: Run; at: React.ReactNode }) {
         {run.before.length > 0 && (
           <details className="px-2 pb-2">
             <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">{plural(run.before.length, "step")} before this</summary>
-            <dl className="mt-2 grid gap-2">{run.before.map(([id, words]) => <div key={id}><dt className="font-medium">{stepName(id)}</dt><dd className="-mx-2"><Prose html={words} /></dd></div>)}</dl>
+            <dl className="mt-2 grid gap-2">{run.before.map(([id, words, used]) => <div key={id}><dt className="font-medium">{stepName(id)}{used > 0 && <span className="font-normal text-muted-foreground"> {tokens(used)}</span>}</dt><dd className="-mx-2"><Prose html={words} /></dd></div>)}</dl>
           </details>
         )}
       </Body>
       <Wrong>{why}</Wrong>
-      {writing ? <Field label="Your reply" value={text} onChange={setText} onSend={() => say(text.trim()).catch((e: Error) => setWhy(e.message))} onAway={() => setWriting(false)} /> : (run.talks || then) && (
+      {writing ? <Field label="Your reply" value={text} onChange={setText} onSend={() => say(text.trim()).catch((e: Error) => setWhy(e.message))} onAway={() => setWriting(false)} /> : (run.talks || then || later.length > 0) && (
         <Foot>
           {run.talks && <Button variant="ghost" size="lg" onClick={() => setWriting(true)} className="-ms-1.5 text-muted-foreground">Reply</Button>}
-          {then && <Button size="lg" onClick={() => start(forStep(then))} className="ms-auto h-auto min-h-9 min-w-0 shrink px-3.5 py-1.5 text-start whitespace-normal"><Play />{failed ? "Try again" : `Next: ${label(then)}`}</Button>}
+          {later.length > 0 && <Button variant="secondary" size="lg" onClick={() => set({ card: "look" })} className="ms-auto">Look over {later.length}</Button>}
+          {then && <Button size="lg" onClick={() => start(forStep(then))} className={cn("h-auto min-h-9 min-w-0 shrink px-3.5 py-1.5 text-start whitespace-normal", !later.length && "ms-auto")}><Play />{failed ? "Try again" : `Next: ${label(then)}`}</Button>}
         </Foot>
       )}
     </Card>
@@ -260,7 +318,7 @@ function Questions({ run, about }: { run: Run; about: React.ReactNode }) {
   const send = (text: string) => say(text).then(() => sessionStorage.removeItem(KEPT), (e: Error) => setWhy(e.message))
 
   // It asked in its own words.
-  if (!run.asks.length) return <Card {...card}><Body><Prose html={run.said} /></Body><Wrong>{why}</Wrong><Field label="Your answer" focus={false} value={reply} onChange={setReply} onSend={() => send(reply.trim())} /></Card>
+  if (!run.asks.length) return <Card {...card} aside={<AutoButton named />}><Body><Prose html={run.said} /></Body><Wrong>{why}</Wrong><Field label="Your answer" focus={false} value={reply} onChange={setReply} onSend={() => send(reply.trim())} /></Card>
 
   const question = run.asks[at], mine = given[at], last = at === run.asks.length - 1, open = !question.answers.length
   const keep = (answer: Given) => { const all = given.map((g, i) => (i === at ? answer : g)); setGiven(all); return all }
@@ -278,7 +336,7 @@ function Questions({ run, about }: { run: Run; about: React.ReactNode }) {
   }
   const field = open || writing || !!mine.text, forward = last ? "Send" : "Next"
   return (
-    <Card {...card} at={at} of={run.asks.length} onBack={at ? () => go(at - 1) : undefined}>
+    <Card {...card} aside={<AutoButton named />} at={at} of={run.asks.length} onBack={at ? () => go(at - 1) : undefined}>
       <Body key={at}>
         {!at && <Prose html={run.said} />}
         <Ask many={question.many && !/more than one/i.test(question.ask)}>{question.ask}</Ask>

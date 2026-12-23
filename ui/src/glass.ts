@@ -3,7 +3,7 @@
 // ponytail: only Chromium draws an SVG filter as a backdrop (navigator.userAgentData tells it); elsewhere the plain blur
 // in index.css stays. One map per panel, drawn again when it changes size.
 
-const PANELS = '[data-glass] :is(aside, header, section, #minimap, #above > *, [role="dialog"], [role="menu"]):is(.bg-sidebar, .bg-popover, .bg-card)'
+const PANELS = '[data-glass] :is(aside, header, section, #minimap, #above > *, .behind, [role="dialog"], [role="menu"]):is(.bg-sidebar, .bg-popover, .bg-card, .agent-strip)'
 const RIM = 28 // how far in from the edge the glass bends, px
 const PUSH = 22 // how far it moves what is behind at the very edge, px
 const BLUR = "blur(10px) saturate(1.7)" // lighter than index.css, so the bent rim shows

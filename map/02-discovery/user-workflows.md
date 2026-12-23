@@ -51,3 +51,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Still holds: the docs gained what a reviewer catches, measured.
 - Still holds: the flows are the same. `check` no longer lets a review that fails wait, a watched path out of the project hide the others, or a map head that is a link pass for one; an update keeps files a person added beside nomiss's own.
 - Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.
+- The person may leave the deciding to the agent: Auto goes from step to step, lists what it decided under For now, and they go over it after. A done step can be opened again with what is wrong in it, and one can be closed on their word (docs/usage.md).

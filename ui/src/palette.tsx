@@ -55,9 +55,9 @@ const recent = (): string[] => { try { return JSON.parse(localStorage.getItem(RE
 const remember = (id: string) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recent().filter((x) => x !== id)].slice(0, 4))) } catch {  } }
 
 const changed = (s: Step) => { const d = s.history.find((v) => v.date)?.date; return d ? Date.parse(d) : 0 }
-const TONE: Partial<Record<Status, string>> = { done: "bg-success", "in-progress": "bg-info", missed: "bg-warning", blocked: "bg-destructive" }
-const WORD: Partial<Record<Status, string>> = { done: "text-success", "in-progress": "text-info", missed: "text-warning", blocked: "text-destructive" }
-const BY_STATUS: Partial<Record<Status, number>> = { done: 4, "in-progress": 2, missed: 0, blocked: 0, "not-started": 0 }
+const TONE: Partial<Record<Status, string>> = { done: "bg-success", "for-now": "bg-success", "in-progress": "bg-info", missed: "bg-warning", blocked: "bg-destructive" }
+const WORD: Partial<Record<Status, string>> = { done: "text-success", "for-now": "text-success", "in-progress": "text-info", missed: "text-warning", blocked: "text-destructive" }
+const BY_STATUS: Partial<Record<Status, number>> = { done: 4, "for-now": 4, "in-progress": 2, missed: 0, blocked: 0, "not-started": 0 }
 
 const barsOf = (s: Step): Bars | undefined => {
   const st = statusOf(s)

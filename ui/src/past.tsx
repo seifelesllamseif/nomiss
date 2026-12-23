@@ -7,14 +7,14 @@ import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DATA, canWrite, phaseById, stepById, steps, useMap, waiting, write, type Step } from "@/data"
 import { Empty, Row, StepLink } from "@/dialogs"
-import { cn, plural } from "@/lib/utils"
+import { cn, plural, tokens } from "@/lib/utils"
 import { tell } from "@/run"
 import { Switch } from "@/settings"
 
 /** What the page did to the map, or an agent said it does: a line of the server's history. */
-type AgentEntry = { at: number; step: string | null; agent: string; state: "working" | "done" | "stopped"; task?: string; used?: string; said?: true; helped?: boolean; why?: string; off?: true }
+type AgentEntry = { at: number; step: string | null; agent: string; state: "working" | "done" | "stopped"; task?: string; used?: string; tokens?: number; said?: true; helped?: boolean; why?: string; off?: true }
 type Entry = { at: number; step: string | null; what: string; by?: string | null; taken?: "back" | "again"; agent?: undefined } | AgentEntry
-interface Deed { at: number; who: string; icon: React.ReactNode; words: string; about: string[]; times: number }
+interface Deed { at: number; who: string; icon: React.ReactNode; words: string; about: string[]; times: number; tokens?: number }
 
 const titled = (id: string) => phaseById.get(id)?.title ?? stepById.get(id)?.title ?? id
 const means = (word: string) => DATA.situations.find(([w]) => w === word)?.[1] ?? word
@@ -23,6 +23,12 @@ const WORDS: Record<string, [does: string, did: string, name: (at: string) => st
   tick: ["Tick a task of", "Ticked a task of", titled],
   untick: ["Open a task of", "Opened a task of", titled],
   note: ["Add a note to", "Added a note to", titled],
+  keep: ["Keep what was decided in", "Kept what was decided in", titled],
+  change: ["Change what was decided in", "Changed what was decided in", titled],
+  close: ["Mark as done:", "Marked as done:", titled],
+  reopen: ["Say what is wrong in", "Said what is wrong in", titled],
+  auto: ["Let agents decide", "Let agents decide", () => ""],
+  ask: ["Have agents ask", "Had agents ask", () => ""],
   skip: ["Skip", "Skipped", titled],
   unskip: ["Bring back", "Brought back", titled],
   add: ["Add", "Added", titled],
@@ -39,6 +45,7 @@ export function said([what, at]: [what: string, at: string], past = false) {
 }
 
 function deeds(log: Entry[]): Deed[] {
+  const job: Record<string, Deed> = {}
   const all: Deed[] = log.flatMap((e): Deed[] => {
     const about = e.step && (stepById.has(e.step) || phaseById.has(e.step)) ? [e.step] : []
     if (e.agent === undefined) {
@@ -46,9 +53,13 @@ function deeds(log: Entry[]): Deed[] {
       const face = e.by ?? DATA.me
       return [{ at: e.at, who: e.by ?? "You", icon: face ? <Face name={face} /> : <UserRound />, words: e.taken ? `${e.taken === "back" ? "Undid" : "Did again"}: ${words}` : words, about, times: 1 }]
     }
-    if (e.state !== "working") return []
+    if (e.state !== "working") {
+      // What it used is said as it ends: it goes with what it was on.
+      if (e.tokens && job[e.agent]) job[e.agent].tokens = (job[e.agent].tokens ?? 0) + e.tokens
+      return []
+    }
     if (e.used) return [{ at: e.at, who: nameOf(e.agent), icon: <Zap />, words: e.helped === undefined ? `${e.said ? "Says it follows" : "Opened the skill"} ${e.used}` : `${e.off ? "Turned off" : e.helped ? "Was helped by" : "Got no help from"} ${e.used}: ${e.why}`, about, times: 1 }]
-    return [{ at: e.at, who: nameOf(e.agent), icon: <AgentStar state="idle" />, words: e.task || `Worked on ${e.step ? titled(e.step) : "the map"}`, about, times: 1 }]
+    return [job[e.agent] = { at: e.at, who: nameOf(e.agent), icon: <AgentStar state="idle" />, words: e.task || `Worked on ${e.step ? titled(e.step) : "the map"}`, about, times: 1 }]
   })
   const commits = new Map<string, Deed>()
   for (const s of [...steps, ...waiting]) for (const v of s.history) if (v.rev) {
@@ -59,7 +70,10 @@ function deeds(log: Entry[]): Deed[] {
   // The same thing over and over is one line.
   return [...all, ...commits.values()].sort((a, b) => b.at - a.at).reduce<Deed[]>((list, d) => {
     const last = list.at(-1)
-    if (last && last.who === d.who && last.words === d.words && day(last.at) === day(d.at)) last.times++
+    if (last && last.who === d.who && last.words === d.words && day(last.at) === day(d.at)) {
+      last.times++
+      if (d.tokens) last.tokens = (last.tokens ?? 0) + d.tokens
+    }
     else list.push(d)
     return list
   }, [])
@@ -151,7 +165,7 @@ export function Past({ onOpen }: { onOpen: (id: string) => void }) {
 const LINE = "flex w-full items-start gap-3 rounded-md px-2 py-2 text-left text-sm leading-5 [&>svg]:mt-0.5 [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-muted-foreground [&>img]:mt-0.5 [&>img]:size-5 [&>img]:shrink-0"
 const PRESS = "outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
 
-function Line({ at, who, icon, words, about, times, onOpen }: Deed & { onOpen: (id: string) => void }) {
+function Line({ at, who, icon, words, about, times, tokens: used, onOpen }: Deed & { onOpen: (id: string) => void }) {
   const many = about.length > 1
   const time = new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
   const named = about.length === 1 && !words.includes(titled(about[0])) && titled(about[0])
@@ -159,7 +173,7 @@ function Line({ at, who, icon, words, about, times, onOpen }: Deed & { onOpen: (
     {icon}
     <span className="min-w-0 flex-1">
       <span className="line-clamp-2 wrap-anywhere first-letter:uppercase group-data-panel-open/line:line-clamp-none">{words}</span>
-      <span className="block text-xs leading-5 text-muted-foreground">{[who, named, many && plural(about.length, "step"), times > 1 && `${times} times`].filter(Boolean).join(" / ")}</span>
+      <span className="block text-xs leading-5 text-muted-foreground">{[who, named, many && plural(about.length, "step"), times > 1 && `${times} times`, used && tokens(used)].filter(Boolean).join(" / ")}</span>
     </span>
     <time dateTime={new Date(at).toISOString()} className="shrink-0 text-xs leading-5 text-muted-foreground tabular-nums">{time}</time>
   </>
