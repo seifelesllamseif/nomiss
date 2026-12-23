@@ -1,25 +1,38 @@
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const MAX_HEAD: usize = 64 << 10;
 pub const MAX_BODY: usize = 64 << 10;
+/// For a whole request to come, and for each piece of its answer to go: whoever sends a byte now and then, or reads
+/// none, holds a place for nothing.
+const PATIENCE: Duration = Duration::from_secs(10);
 
 pub struct Request {
     pub method: String,
     pub url: String,
     headers: HashMap<String, String>,
     body_start: Vec<u8>,
+    until: Instant,
+}
+
+/// The next piece of a request, or nothing once its time is up.
+fn some(stream: &mut TcpStream, until: Instant, chunk: &mut [u8]) -> io::Result<usize> {
+    let left = until.saturating_duration_since(Instant::now());
+    if left.is_zero() { return Ok(0) }
+    stream.set_read_timeout(Some(left))?;
+    stream.read(chunk)
 }
 
 impl Request {
     pub fn read(stream: &mut TcpStream) -> io::Result<Option<Request>> {
-        stream.set_read_timeout(Some(Duration::from_secs(10)))?;
+        stream.set_write_timeout(Some(PATIENCE))?;
+        let until = Instant::now() + PATIENCE;
         let mut buffer = vec![];
         let mut chunk = [0u8; 4096];
         let end = loop {
-            let n = stream.read(&mut chunk)?;
+            let n = some(stream, until, &mut chunk)?;
             if n == 0 || buffer.len() > MAX_HEAD {
                 return Ok(None);
             }
@@ -34,7 +47,7 @@ impl Request {
         let method = first.next().unwrap_or("").to_string();
         let url = first.next().unwrap_or("").to_string();
         let headers = lines.filter_map(|l| l.split_once(':')).map(|(k, v)| (k.trim().to_ascii_lowercase(), v.trim().to_string())).collect();
-        Ok(Some(Request { method, url, headers, body_start: buffer[end + 4..].to_vec() }))
+        Ok(Some(Request { method, url, headers, body_start: buffer[end + 4..].to_vec(), until }))
     }
 
     pub fn header(&self, name: &str) -> Option<&str> {
@@ -49,7 +62,7 @@ impl Request {
         let mut body = self.body_start.clone();
         let mut chunk = [0u8; 4096];
         while body.len() < length {
-            let n = stream.read(&mut chunk)?;
+            let n = some(stream, self.until, &mut chunk)?;
             if n == 0 {
                 break;
             }

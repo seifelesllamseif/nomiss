@@ -716,3 +716,44 @@ fn what_can_be_taken_back_and_what_a_guest_adds_to_a_step_has_an_end() {
     assert!(left.contains("Note 9\n") && !left.contains("Note 10\n"), "{left}");
 }
 
+
+/// Connections that never finish a request are someone holding the door: the oldest of them gives way.
+#[cfg(unix)]
+#[test]
+fn whoever_only_holds_the_door_keeps_no_guest_out() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8\nsituation: [users]", "\n# shop\n"))]);
+    let (door, word) = Door::open(&dir, json!({ "name": "Sara", "phases": null }));
+    let sara = door.join(&word, "").unwrap();
+    let hold = |address: &str, sent: &str| { let mut stream = TcpStream::connect(address).unwrap(); stream.write_all(sent.as_bytes()).unwrap(); stream };
+    // Half a request, and a body that never comes from someone without an invitation.
+    let half = format!("GET /data HTTP/1.1\r\nHost: {AWAY}\r\n");
+    let slow = format!("POST /api/note HTTP/1.1\r\nHost: {AWAY}\r\nOrigin: https://{AWAY}\r\nContent-Type: application/json\r\nContent-Length: 60000\r\n\r\n{{");
+    let held: Vec<TcpStream> = (0..80).map(|n| hold(&door.guest.address, if n % 8 == 0 { &slow } else { &half })).collect();
+    sleep(Duration::from_millis(300));
+    for _ in 0..3 {
+        assert_eq!(code(&door.get("/data", &sara)), 200);
+    }
+    // No body is waited for before it is known who sends it.
+    let mut refused = String::new();
+    let mut slow = hold(&door.guest.address, &slow);
+    slow.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    let _ = slow.read_to_string(&mut refused);
+    assert_eq!(code(&refused), 403, "{refused}");
+    drop(held);
+
+    // A request that comes a byte at a time has ten seconds in all, at the person's own page too.
+    let mut drip = hold(&door.server.address, "GET /data HTTP/1.1\r\n");
+    drip.set_read_timeout(Some(Duration::from_millis(900))).unwrap();
+    let since = Instant::now();
+    let closed = loop {
+        match drip.read(&mut [0; 8]) {
+            Ok(0) => break true,
+            Err(error) if !matches!(error.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => break true,
+            _ => {}
+        }
+        if since.elapsed() > Duration::from_secs(14) { break false }
+        if drip.write_all(b"X").is_err() { break true }
+    };
+    assert!(closed && since.elapsed() > Duration::from_secs(8), "{:?}", since.elapsed());
+}
+

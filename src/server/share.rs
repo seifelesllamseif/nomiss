@@ -15,10 +15,10 @@ use serde_json::{Value, json};
 use std::fs;
 use std::hash::{BuildHasher, RandomState};
 use std::io::{self, BufRead, BufReader, Write};
-use std::net::{TcpListener, TcpStream, UdpSocket};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::channel;
 use std::sync::{Mutex, OnceLock};
 use std::thread;
@@ -50,7 +50,8 @@ static GUESTS: Mutex<Vec<Guest>> = Mutex::new(vec![]);
 static ANYONE: Mutex<Option<String>> = Mutex::new(None);
 static TUNNEL: Mutex<Option<Tunnel>> = Mutex::new(None);
 static DOOR: OnceLock<u16> = OnceLock::new();
-static INSIDE: AtomicUsize = AtomicUsize::new(0);
+/// Who is at the door: where they come from, their connection, and whether they showed a cookie that works.
+static INSIDE: Mutex<Vec<(SocketAddr, TcpStream, bool)>> = Mutex::new(vec![]);
 
 /// A page asks every few seconds: with this many at once someone is only holding the door.
 const AT_ONCE: usize = 64;
@@ -278,15 +279,21 @@ fn door(project: &Path) -> io::Result<u16> {
     let port = listener.local_addr()?.port();
     let project: PathBuf = project.into();
     thread::spawn(move || {
-        for stream in listener.incoming().flatten() {
-            if INSIDE.fetch_add(1, Ordering::SeqCst) >= AT_ONCE {
-                INSIDE.fetch_sub(1, Ordering::SeqCst);
-                continue;
+        for (stream, from) in std::iter::repeat_with(|| listener.accept()).flatten() {
+            let Ok(held) = stream.try_clone() else { continue };
+            let mut inside = INSIDE.lock().unwrap();
+            if inside.len() >= AT_ONCE {
+                // A page sends its request at once, with its cookie. Whoever showed none yet only holds the door: the one
+                // who has done so longest gives way. With none of those, the guests' own pages have every place.
+                let Some(at) = inside.iter().position(|(_, _, known)| !known) else { continue };
+                let _ = inside.remove(at).1.shutdown(Shutdown::Both);
             }
+            inside.push((from, held, false));
+            drop(inside);
             let project = project.clone();
             thread::spawn(move || {
-                let _ = std::panic::catch_unwind(|| handle(stream, &project));
-                INSIDE.fetch_sub(1, Ordering::SeqCst);
+                let _ = std::panic::catch_unwind(|| handle(stream, &project, from));
+                INSIDE.lock().unwrap().retain(|(other, ..)| *other != from);
             });
         }
     });
@@ -316,11 +323,14 @@ token ? join() : p.textContent = no
 
 /// Everything a guest can ask for. What is not here does not exist for them: no agents, no settings, no undo, no other
 /// project, no path on this computer.
-fn handle(mut stream: TcpStream, project: &Path) -> io::Result<()> {
+fn handle(mut stream: TcpStream, project: &Path, from: SocketAddr) -> io::Result<()> {
     let Some(request) = Request::read(&mut stream)? else { return Ok(()) };
     let (path, query) = request.url.split_once('?').unwrap_or((&request.url, ""));
     if request.method == "POST" {
         if !request.is_from_this_page() { return respond(&mut stream, 403, None, "") }
+        // Who sends it comes first: nobody waits for what a stranger has to say, but for the word of a link.
+        let known = guest(&request, None, from);
+        if known.is_none() && path != "/join" { return respond(&mut stream, 403, Some("text/plain"), "This invitation does not work any more.") }
         let Some(body) = request.body(&mut stream)? else { return Ok(()) };
         let body: Value = serde_json::from_slice(&body).unwrap_or_default();
         if path == "/join" {
@@ -331,7 +341,7 @@ fn handle(mut stream: TcpStream, project: &Path) -> io::Result<()> {
             // Lax: a link in a chat is another site's, and has to open the map the second time too.
             return write!(stream, "HTTP/1.1 204 No Content\r\nSet-Cookie: {COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Lax\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
         }
-        let Some((name, works)) = guest(&request, None) else { return respond(&mut stream, 403, Some("text/plain"), "This invitation does not work any more.") };
+        let Some((name, works)) = known else { return Ok(()) };
         if path == "/api/face" {
             let Some(face) = face(&body) else { return respond(&mut stream, 400, Some("text/plain"), "Choose a picture.") };
             GUESTS.lock().unwrap().iter_mut().filter(|guest| guest.name == name).for_each(|guest| guest.face = Some(face.clone()));
@@ -344,7 +354,7 @@ fn handle(mut stream: TcpStream, project: &Path) -> io::Result<()> {
         };
     }
     let at = query.strip_prefix("at=").filter(|at| re!(r"^[A-Za-z0-9._/-]{1,120}$").is_match(at));
-    let Some((name, works)) = guest(&request, (path == "/activity").then_some(at)) else {
+    let Some((name, works)) = guest(&request, (path == "/activity").then_some(at), from) else {
         return if path == "/" { respond(&mut stream, 200, Some("text/html; charset=utf-8"), JOIN) } else { respond(&mut stream, 403, None, "") };
     };
     if gone(project).is_some() && ["/", "/data"].contains(&path) {
@@ -387,11 +397,13 @@ fn join(project: &Path, body: &Value) -> Result<String, (u16, &'static str)> {
     Ok(token)
 }
 
-/// Who sent this, by the cookie their link got them, and whether they may work. A page that says what it shows marks them as here.
-fn guest(request: &Request, at: Option<Option<&str>>) -> Option<(String, bool)> {
+/// Who sent this, by the cookie their link got them, and whether they may work. A page that says what it shows marks them as
+/// here. Their connection keeps its place at the door from now on.
+fn guest(request: &Request, at: Option<Option<&str>>, from: SocketAddr) -> Option<(String, bool)> {
     let token = request.header("cookie")?.split(';').find_map(|pair| pair.trim().strip_prefix(COOKIE)?.strip_prefix('='))?;
     let mut guests = GUESTS.lock().unwrap();
     let guest = guests.iter_mut().find(|guest| guest.token == token)?;
+    INSIDE.lock().unwrap().iter_mut().filter(|(other, ..)| *other == from).for_each(|place| place.2 = true);
     if let Some(at) = at {
         guest.seen = now_ms();
         guest.at = at.map(String::from);
