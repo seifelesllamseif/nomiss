@@ -58,3 +58,4 @@ Tests run the commands against map folders and small git repositories built on d
 - Sharing is tested through its own door with a stand-in for the tunnel program (tests/server.rs, `inviting` in ui/check.mjs); the real tunnels were tried by hand from the internet.
 - The lookup of authors is tested with a stand-in `curl` and `gh`, and pictures in `inviting` with GitHub's addresses answered by the check itself.
 - Still holds: the program gained `forgot` and `prove`, the docs a section on each and on what nomiss catches.
+- Still holds: ui/check.mjs now also checks that a spoken note closes its dialog once saved, and that a note is saved with its day and shows it.

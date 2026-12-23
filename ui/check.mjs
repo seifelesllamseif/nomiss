@@ -215,9 +215,12 @@ async function writing() {
   await dictate()
   await button(page, "Add note").click()
   await page.getByText("Note added").waitFor()
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click()
+  // It closes by itself once the note is saved, and the note shows the day it was taken.
+  await page.getByRole("group").getByRole("button", { name: "Dictate a note" }).waitFor({ state: "detached" })
   await page.getByRole("dialog").getByText("Not decided yet").waitFor()
-  assert.equal(readFileSync(join(dir, "map/08-implementation/error-handling.md"), "utf8"), "---\nstatus: not-started\n---\n\n## Notes\n\n- Ask about refunds\n")
+  const day = new Date().toLocaleDateString("sv")
+  await page.getByRole("dialog").locator(`time[datetime='${day}']`).waitFor()
+  assert.equal(readFileSync(join(dir, "map/08-implementation/error-handling.md"), "utf8"), `---\nstatus: not-started\n---\n\n## Notes\n\n- ${day}: Ask about refunds\n`)
   await page.keyboard.press("Escape")
   await page.locator(CARD).focus()
   await page.keyboard.press("Enter")
@@ -794,7 +797,7 @@ async function inviting() {
   await violations(theirs, "a guest writes a note")
   await button(theirs, "Save note").click()
   await theirs.getByLabel("Your note").waitFor({ state: "detached" })
-  assert.match(readFileSync(step, "utf8"), /- Two carts at once \(Sara\)/)
+  assert.match(readFileSync(step, "utf8"), /- \d{4}-\d\d-\d\d: Two carts at once \(Sara\)/)
   // What changes here is there a moment later.
   appendFileSync(step, "- [ ] Written meanwhile.\n")
   await theirs.getByText("Written meanwhile.").first().waitFor()

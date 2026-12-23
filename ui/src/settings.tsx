@@ -102,6 +102,11 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           <Line name="Moving arrows"><Segmented label="Moving arrows" value={prefs.animate} onChange={pref("animate")} options={[["off", "Off"], ["here", "Near you"], ["all", "All"]]} /></Line>
           <Line name="Phase arrows"><Swatches label="Phase arrow colour" value={prefs.flow} onChange={pref("flow")} /></Line>
           <Line name="Step connections"><Swatches label="Connection colour" value={prefs.links} onChange={pref("links")} /></Line>
+          <Line name="Glass"><Switch label="Glass" on={prefs.glass} onChange={pref("glass")} /></Line>
+          {/* Opens below Glass, pushing the rest down, and closes the same way. */}
+          <div inert={!prefs.glass} className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-spring motion-reduce:transition-none", prefs.glass ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0")}>
+            <div className="min-h-0 overflow-hidden"><Line name="Opacity"><input type="range" aria-label="Opacity" min={30} max={90} step={5} value={prefs.solid} onChange={(e) => setPref("solid", +e.target.value)} style={{ "--p": (prefs.solid - 30) / 60 } as React.CSSProperties} className="range w-40" /></Line></div>
+          </div>
           <Line name="Minimap"><Switch label="Minimap" on={prefs.minimap} onChange={pref("minimap")} /></Line>
         </div>
       </PopoverContent>

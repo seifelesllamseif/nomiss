@@ -22,6 +22,7 @@ import banner from "@/banner.webp"
 import { Separator } from "@/components/ui/separator"
 import { Tip } from "@/tip"
 import { fades, smooth, still } from "@/motion"
+import { Pill } from "@/pill"
 import { cn, plural } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { AddInline, Canvas, Minimap, World, autoLayout, showIdle, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
@@ -317,19 +318,15 @@ export function App() {
             {canFit && !fitting && <FitHint onOpen={() => setFitting(true)} />}
           </div>
         )}
-        <DropdownMenu>
-          <Tip label={tool === "move" ? "Move" : "Hand tool"} keys={[tool === "move" ? "V" : "H"]}>
-            <DropdownMenuTrigger render={<Button aria-label={`Tool, ${tool === "move" ? "Move" : "Hand tool"}`} className="gap-1 px-2 max-sm:hidden" />}>
-              <Swap on={tool === "hand"} from={<MousePointer2 />} to={<Hand />} /><ChevronDown className="size-3.5" />
-            </DropdownMenuTrigger>
-          </Tip>
-          <DropdownMenuContent side="top" align="start" sideOffset={14} alignOffset={-8} className="w-52">
-            <DropdownMenuRadioGroup value={tool} onValueChange={setTool}>
-              <DropdownMenuRadioItem value="move" closeOnClick><MousePointer2 />Move<DropdownMenuShortcut>V</DropdownMenuShortcut></DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="hand" closeOnClick><Hand />Hand tool<DropdownMenuShortcut>H</DropdownMenuShortcut></DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {/* The two tools in one track, as the choices in Settings, the one in use on a pill that slides. */}
+        <div role="group" aria-label="Tool" className="relative isolate inline-flex rounded-full bg-muted p-0.5 max-sm:hidden">
+          <Pill className="rounded-full bg-background shadow-sm dark:bg-input" />
+          {([["move", "Move", MousePointer2, "V"], ["hand", "Hand tool", Hand, "H"]] as const).map(([which, word, Icon, press]) => (
+            <Tip key={which} label={word} keys={[press]}>
+              <button type="button" aria-label={word} aria-pressed={tool === which} onClick={() => setTool(which)} className={cn("relative grid size-8 place-items-center rounded-full outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 [&_svg]:size-4", tool === which ? "text-foreground" : "text-muted-foreground")}><Icon /></button>
+            </Tip>
+          ))}
+        </div>
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
         <GoButton />
         {canWrite && <StartButton quiet={fitting} />}

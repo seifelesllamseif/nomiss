@@ -69,6 +69,8 @@ export interface Data {
   redo?: [what: string, at: string] | null
   /** Someone the person who serves the map let in: their name, and the phases they may write in. */
   guest?: { name: string; phases: string[]; face: string | null }
+  /** Who serves the map, as git names them. */
+  me?: string | null
   version: string
 }
 

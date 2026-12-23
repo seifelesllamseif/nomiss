@@ -9,6 +9,9 @@ export interface Prefs {
   flow: Tone
   links: Tone
   animate: "off" | "here" | "all"
+  /** Bars, panels and menus let the map show through, as much as `solid` leaves. */
+  glass: boolean
+  solid: number
   minimap: boolean
   /** Phases with nothing but steps that wait are on the map too. */
   idle: boolean
@@ -22,7 +25,7 @@ export const TONES: Record<Tone, string> = {
 }
 
 const KEY = "nomiss-prefs"
-const DEFAULTS: Prefs = { corners: "round", background: "dots", flow: "gray", links: "blue", animate: "here", minimap: true, idle: true, legend: true }
+const DEFAULTS: Prefs = { corners: "round", background: "dots", flow: "gray", links: "blue", animate: "here", glass: true, solid: 30, minimap: true, idle: true, legend: true }
 const listeners = new Set<() => void>()
 let prefs: Prefs = (() => {
   try {
@@ -31,7 +34,12 @@ let prefs: Prefs = (() => {
     return p
   } catch { return DEFAULTS }
 })()
-const shape = () => { document.documentElement.dataset.corners = prefs.corners }
+const shape = () => {
+  const root = document.documentElement
+  root.dataset.corners = prefs.corners
+  root.toggleAttribute("data-glass", prefs.glass)
+  root.style.setProperty("--solid", `${prefs.solid}%`)
+}
 shape()
 
 export function setPref<K extends keyof Prefs>(k: K, v: Prefs[K]) {

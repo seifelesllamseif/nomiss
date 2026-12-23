@@ -395,6 +395,7 @@ fn data(project: &Path, name: &str, works: bool) -> Value {
     let map = Project::load(project);
     let mut data = build(&Blueprint::installed(), Some(&map));
     let face = GUESTS.lock().unwrap().iter().find(|guest| guest.name == name).and_then(|guest| guest.face.clone());
+    data["me"] = Value::Null;
     data["guest"] = json!({ "name": name, "phases": phases(&map, name, works), "face": face });
     if !data["project"].is_null() { data["project"]["github"] = Value::Null }
     for phase in data["phases"].as_array_mut().into_iter().flatten() {

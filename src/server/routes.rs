@@ -68,6 +68,8 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
 fn data(project: &Path) -> Value {
     let mut data = build(&Blueprint::installed(), Some(&Project::load(project)));
     [data["undo"], data["redo"]] = undo::next();
+    // Who serves the map, so what they did shows with their picture.
+    data["me"] = crate::helpers::git::output(project, &["config", "user.name"]).map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).into();
     data
 }
 
