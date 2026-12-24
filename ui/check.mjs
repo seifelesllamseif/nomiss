@@ -1,6 +1,7 @@
 // Opens the page in Chrome the way `nomiss serve` shows it: no accessibility failures, usable from the keyboard, and
 // nothing someone is writing gets lost. `cargo build` first, then `npm run check` here.
 import assert from "node:assert/strict"
+import { AsyncLocalStorage } from "node:async_hooks"
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
 import { existsSync, appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -14,7 +15,9 @@ import { blocks, bullets, hasWords, languageOf, sayEach, sections } from "./src/
 const nomiss = resolve(import.meta.dirname, process.argv[2] ?? "../target/debug/nomiss")
 const axe = join(import.meta.dirname, "node_modules/axe-core/axe.min.js")
 const temp = mkdtempSync(join(tmpdir(), "nomiss-page-"))
-const browser = await chromium.launch({ channel: "chrome" })
+const browser = await chromium.launch({ channel: "chrome" }), pagesOf = new AsyncLocalStorage()
+/** A page of the check that asks for it, and closed with it. */
+const newPage = async (options) => { const page = await browser.newPage(options); pagesOf.getStore().push(page); return page }
 const running = new Set()
 
 // Stands in for Claude Code, whose name it has: asks twice, and once it is answered keeps the answer and says it is done.
@@ -79,7 +82,7 @@ const still = (page) => page.waitForFunction(() => document.getAnimations().ever
 async function open(name, options) {
   const dir = project(name), step = join(dir, STEP)
   const { run, url } = await start(dir)
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...options })
+  const page = await newPage({ viewport: { width: 1440, height: 900 }, ...options })
   page.setDefaultTimeout(15000) // only a busy computer needs it
   await page.addInitScript(hearing)
   await page.goto(url)
@@ -726,7 +729,7 @@ async function asking() {
   const dir = project("asking")
   writeFileSync(join(dir, "map/MAP.md"), "---\nstage: 8\ntypes: [web]\nfeatures: []\nsituation: [users]\n---\n\n# خبز الزاوية\n\nموقع يطلب منه أهل الحي خبز الصباح.\n")
   writeFileSync(join(dir, STEP), "---\nstatus: done\nguidance: 1\n---\n\n## Decision\n\nالصفحة تفتح على خبز الغد مباشرة، والزر الكبير في الأسفل.\n\n```sh\nmake release\n\ngit push\n```\n")
-  const { url } = await start(dir), page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...FOR_AXE })
+  const { url } = await start(dir), page = await newPage({ viewport: { width: 1440, height: 900 }, ...FOR_AXE })
   page.setDefaultTimeout(15000)
   await page.goto(url)
   await page.locator(CARD).waitFor()
@@ -922,7 +925,7 @@ async function scripts() {
   // A copy is for someone else: the map as it is, and nothing of what it said before.
   assert((await page.evaluate(() => fetch("/data").then((r) => r.text()))).includes('"subject":"Not committed yet"'), "the page itself has the map's past")
   assert(!readFileSync(file, "utf8").includes('"subject":'), "a downloaded copy has the map's past")
-  const copy = await browser.newPage()
+  const copy = await newPage()
   await copy.goto(pathToFileURL(file).href)
   await copy.locator("[data-hit]").first().waitFor({ timeout: 15000 })
   await foreign(copy, "a downloaded copy")
@@ -1168,7 +1171,7 @@ async function skills() {
   const dir = project("skills"), skill = join(dir, ".agents/skills/ponytail"), head = () => readFileSync(join(dir, "map/MAP.md"), "utf8")
   mkdirSync(skill, { recursive: true })
   writeFileSync(join(skill, "SKILL.md"), "Write less.")
-  const { url } = await start(dir), page = await browser.newPage({ viewport: { width: 390, height: 780 }, ...FOR_AXE })
+  const { url } = await start(dir), page = await newPage({ viewport: { width: 390, height: 780 }, ...FOR_AXE })
   page.setDefaultTimeout(15000)
   await page.goto(`${url.split("/#")[0]}/#08-implementation/frontend`)
   const row = (name) => page.locator("[role=dialog] li").filter({ hasText: name }), agent = (...words) => spawnSync(nomiss, [...words, "--as", "claude"], { env, cwd: dir })
@@ -1202,7 +1205,7 @@ async function fitting() {
   mkdirSync(dir)
   spawnSync(nomiss, ["init", dir], { env })
   assert.match(head(), /^steps: all\b/m)
-  const { url } = await start(dir), page = await browser.newPage({ viewport: { width: 390, height: 780 }, ...FOR_AXE })
+  const { url } = await start(dir), page = await newPage({ viewport: { width: 390, height: 780 }, ...FOR_AXE })
   page.setDefaultTimeout(15000) // only a busy computer needs it
   await page.goto(url)
   const where = () => page.evaluate(() => document.querySelector("[data-hit]").getBoundingClientRect().toJSON())
@@ -1372,7 +1375,7 @@ async function inviting() {
   await page.route(/avatars\.githubusercontent\.com|gravatar\.com/, github)
   /** Someone elsewhere, on a phone of their own, at what the link leads to. */
   const guest = async (link, options) => {
-    const theirs = await browser.newPage({ viewport: { width: 390, height: 800 }, ...FOR_AXE, ...options })
+    const theirs = await newPage({ viewport: { width: 390, height: 800 }, ...FOR_AXE, ...options })
     theirs.setDefaultTimeout(15000)
     await theirs.route(/avatars\.githubusercontent\.com|gravatar\.com/, github)
     await theirs.goto(`http://${readFileSync(join(temp, "bin/asked"), "utf8").match(/ 0:(\S+)/)[1]}/${link.split("/").at(-1)}`)
@@ -1554,8 +1557,9 @@ const left = Object.entries(checks).filter(([name]) => name.includes(process.arg
 let failed = 0
 await Promise.all(Array.from({ length: 6 }, async () => {
   for (let next; (next = left.shift());) {
-    const [name, check] = next
-    try { await check(); console.log("ok  ", name) } catch (error) { failed++; console.log("FAIL", name, "\n", (error.message ?? String(error)).split("\n").slice(0, 12).join("\n"), /check\.mjs:\d+/.exec(error.stack)?.[0] ?? "") }
+    const [name, check] = next, pages = []
+    try { await pagesOf.run(pages, check); console.log("ok  ", name) } catch (error) { failed++; console.log("FAIL", name, "\n", (error.message ?? String(error)).split("\n").slice(0, 12).join("\n"), /check\.mjs:\d+/.exec(error.stack)?.[0] ?? "") }
+    await Promise.all(pages.map((page) => page.close())) // what still moves in them would slow the next ones down
   }
 }))
 await browser.close()

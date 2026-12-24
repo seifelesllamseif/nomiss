@@ -19,6 +19,7 @@ jobs:
           - { os: macos-latest, target: aarch64-apple-darwin }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - run: rustup component add clippy
@@ -38,6 +39,7 @@ jobs:
 
   page:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: ui
@@ -52,6 +54,7 @@ jobs:
 
   windows-installer:
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: install.ps1 under PowerShell 7
@@ -67,6 +70,7 @@ jobs:
 
   action:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: a fresh map, which check must fail

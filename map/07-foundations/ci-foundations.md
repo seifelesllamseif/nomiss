@@ -5,7 +5,7 @@ guidance: 2
 
 ## Decision
 
-On every push to `next`, before `main` moves to it (next.yml), and on every PR: clippy and tests on Linux, macOS and Windows, the program people download (packaging/build.sh: it runs on this repository and stays under 2.35 MB), the page (its types, its build, which must give the committed file, and `npm run check` in Chrome), the PowerShell installer under PowerShell 7 and 5.1, and the GitHub Action on a fresh map that must fail. A release runs all of it again before it builds. CI can read the repository and write nothing, so a pull request from a stranger runs with no secret and no cache a release uses.
+On every push to `next`, before `main` moves to it (next.yml), and on every PR: clippy and tests on Linux, macOS and Windows, the program people download (packaging/build.sh: it runs on this repository and stays under 2.35 MB), the page (its types, its build, which must give the committed file, and `npm run check` in Chrome), the PowerShell installer under PowerShell 7 and 5.1, and the GitHub Action on a fresh map that must fail. A release runs all of it again before it builds. A job that hangs ends after 20 minutes. CI can read the repository and write nothing, so a pull request from a stranger runs with no secret and no cache a release uses.
 
 ## Tasks
 
@@ -19,3 +19,7 @@ On every push to `next`, before `main` moves to it (next.yml), and on every PR: 
 - packaging/build.sh
 - ui/check.mjs
 - Holds: No CI script ends in a command that forces success. Checked: ci.yml, release.yml and action.yml have no `|| true` or `exit 0`; ci.yml's `continue-on-error` on the action step is followed by `test "${{ steps.check.outcome }}" = failure`, action.yml's `set +e` step ends `exit $code`, the `page` job's steps are plain commands and ui/check.mjs exits 1 on any failure, the PowerShell steps end `exit $LASTEXITCODE`, and release.yml's npx retry loop ends `exit 1`.
+
+## For the blueprint
+
+- Give every job a time limit: one that hangs says nothing, and holds the next change back for hours.

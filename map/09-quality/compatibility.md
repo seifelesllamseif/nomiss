@@ -19,3 +19,11 @@ Five targets: macOS on ARM and Intel, Linux on x86_64 and ARM (musl, static), Wi
 - .github/workflows/release.yml
 - Holds: The support matrix exists and the build config matches it. Checked: the Decision's five targets match .github/workflows/release.yml:16-20 (aarch64/x86_64-apple-darwin, x86_64/aarch64-unknown-linux-musl, x86_64-pc-windows-msvc), packaging/npm/publish.sh:12-16, packaging/homebrew/formula.sh:18-34 and packaging/install.sh:13-18; ci.yml tests on Linux, macOS and Windows and installs under PowerShell 7 and 5.1 (lines 21-34).
 - Holds: Right-to-left layouts have been checked on each platform, if any locale needs them. Checked: the page itself is in English (map/08-implementation/localization.md); an export can be read right to left, alone or beside one read left to right. `speaking` in ui/check.mjs looks at both in Chrome on every push; by hand on macOS on 2026-12-24 it passed in Firefox 162 and Playwright's WebKit 27.2 as well, a document in English and Arabic was laid out for print alike in all three, and the one Chrome printed was read on A4 and Letter.
+
+## For the blueprint
+
+- Where something is dragged or zoomed by hand, try two fingers at once, and a touch the phone cuts short: a narrow window shows neither.
+
+## From experience
+
+- On a phone nobody could zoom my map, and two fingers threw it aside, up to 0.3.2. Every check I had at phone width put one finger down, and the menu that zooms is left out there for want of room. `pinching` in ui/check.mjs puts down two now, one of them on a title, and takes one away.

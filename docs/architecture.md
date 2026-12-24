@@ -211,7 +211,7 @@ the Nix flake are read from `main`, so they ship when `main` moves.
 
 | Run | Driven by | Stopped halfway | Finish or undo |
 |---|---|---|---|
-| A push | `next.yml` | `main` stays where it was. | Push the fix, or run the failed job again. |
+| A push | `next.yml` | `main` stays where it was. A job that hangs ends after 20 minutes. | Push the fix, or run the failed job again. |
 | A release, before `release` | `release.yml` | Nothing is published, but the tag is there, so `nomiss update` names a version it cannot get yet. It says so, and the old one stays. Only Cargo and Nix build from the repository, so they can have it already. | Run the failed jobs again, or fix it and move the tag to the fixed commit. |
 | A release, from `release` on | `release.yml` | Some places have the new version and others the one before. Each place works by itself. | **Re-run failed jobs**, never all jobs: `release` makes a release only once. `npm` skips the packages that are there, the launcher goes last, so nobody gets one without its program; `bottle` replaces its file; the tap gets a commit only for what changed. |
 | A release that is bad | the maintainer | | [A bad release](../CONTRIBUTING.md#a-bad-release). |
