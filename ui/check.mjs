@@ -319,7 +319,9 @@ async function gone() {
 /** An icon moves when its button is pressed, and stands as it did after; not for who asked for less motion. */
 async function icons() {
   const { page } = await open("icons"), gear = page.locator("button:has-text('Settings') [data-m=turn]").first()
-  const moves = () => gear.evaluate((e) => e.getAnimations().length)
+  // Counted from the start of each: on a busy computer it is over before the first look.
+  await gear.evaluate((e) => { window.moved = 0; const animate = e.animate; e.animate = (...how) => { window.moved++; return animate.apply(e, how) } })
+  const moves = () => page.evaluate(() => [window.moved, window.moved = 0][0])
   await button(page, "Settings").click()
   assert.equal(await moves(), 1)
   await still(page)
@@ -644,7 +646,11 @@ async function reading() {
   await page.getByRole("tab", { name: "Guidance" }).click()
   const marked = async () => {
     await still(page)
-    return page.evaluate(() => { const box = ({ left, right, top, bottom }) => [left, right, (top + bottom) / 2]; return [[...document.querySelector("mark").getClientRects()].map(box), [...document.querySelectorAll(".strokes path")].map((e) => box(e.getBoundingClientRect()))] })
+    // Where the words begin and end, and how high they stand; and the same of the strokes.
+    return page.evaluate(() => [[...document.querySelector("mark").getClientRects()].map((r) => [r.left, r.right, (r.top + r.bottom) / 2]), [...document.querySelectorAll(".strokes path")].map((e) => {
+      const [a, b] = [0, e.getTotalLength()].map((n) => e.getPointAtLength(n).matrixTransform(e.getScreenCTM()))
+      return [Math.min(a.x, b.x), Math.max(a.x, b.x), (a.y + b.y) / 2]
+    })])
   }
   for (const width of [1100, 640]) { // on one line, then on two
     await page.setViewportSize({ width, height: 900 })

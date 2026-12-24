@@ -86,6 +86,9 @@ It sends no telemetry. It goes online only for these:
 - Someone who signs as `@name` or with an email address: GitHub or Gravatar, for their picture,
   from the pages that show it. Gravatar gets a fingerprint of the address (SHA-256). The address
   itself goes nowhere: what stands before the `@` is their name.
+- An export in another language: Claude Code or Codex, the one you picked, gets the lines that go
+  out and sends them to the company behind its model, as it does with all its work. It runs in
+  an empty folder, with no tools and none of your settings, once you picked a language.
 - A skill an agent opens that this computer does not have: its repository on GitHub,
   with git, at the one commit `catalog/skills.md` names. The files at that commit were
   looked through first, and a later change to the repository does not reach you. It

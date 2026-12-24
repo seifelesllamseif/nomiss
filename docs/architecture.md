@@ -74,6 +74,7 @@ flowchart LR
   serve -. reads reports .-> temp
   serve -- a line per change --> log
   serve -. "starts it: task on stdin, events on stdout" .-> agent
+  serve -- "lines to translate" --> agent
   serve --- door
   serve -- starts it --> tunnel
   tunnel -- HTTP --> door
@@ -107,7 +108,8 @@ Paths that are easy to miss:
 - Before `nomiss serve` starts an agent it fetches the skills of the step that are not
   on this computer.
 - `nomiss serve` looks at the map's files several times a second while a page is open.
-- npm, pnpm, bun and Yarn put a small Node launcher in front of the program.
+- npm, pnpm, bun and Yarn put a small Node launcher in front of the program. It hands its
+  place over to the program, except on Windows and in a Node too old for that, where it waits.
 
 ### When the other end is slow, down or answers twice
 
@@ -116,6 +118,7 @@ Paths that are easy to miss:
 | Page to `nomiss serve` | the person | A change that is not saved says why, and the words stay in the field. A page without its server says so, asks again, and takes in the map once the same project answers. | A task ticked twice is ticked once, and a phase or step added twice is refused. A note sent twice is there twice: Undo takes one back. |
 | `nomiss serve` to the page | nobody | A page that takes nothing for a second is dropped, and connects again. | The page loads the map again and draws nothing new. |
 | `nomiss serve` to an agent | nobody | It has no time limit: the bar shows what it does and Stop ends it. One that fails shows its own words. When nomiss ends, the agent ends too. | A second one is refused while the first works. |
+| The same, for an export in another language | the person | The window shows how far it is, and Stop or closing it ends the agent. One that fails shows its own words. Where a line did not come back it says so and makes no file. | What came is kept, so another try asks only for the lines that are missing. |
 | Guest to the second listener | the guest | Their page says that the map does not answer and goes on by itself. A request has ten seconds, and with every place taken the one who only holds the door gives way. | As for the page. |
 | `nomiss serve` to a tunnel | the person | 20 seconds for `cloudflared`, then `ssh` is tried, then the page names what to install. A new Cloudflare name is waited for 40 seconds at most. A tunnel that ends later gets a new address with the next link, and the old one stops: whoever was in comes in anew, under the name they had. | One tunnel, however many guests. |
 | `git` to GitHub, for tags | the person, in `update` and `self check` | A transfer that stalls ends after ten seconds; a network that is not there takes as long as the system's own limit, a minute or more. `update` ends with an error, `self check` says that it does not know. | Reads only. |
@@ -209,6 +212,7 @@ the Nix flake are read from `main`, so they ship when `main` moves.
 | `nomiss update` | the command | The package manager's own rules hold. The install script puts the new program beside the old one and swaps them at the end, so one of the two is there. On Windows the script moves it in place at once. | Run it again. |
 | Update, from the page | `nomiss serve` | Before the swap, the old one goes on. After it, the old one still runs until it starts again as the new one. | Press Update again: it finds the new one there and starts it. If none comes back, the page says to run `nomiss serve`. |
 | A step an agent works on | `nomiss serve` | The step stays open, and what the agent changed is in the project, not committed. | Start it again on that step, or take the files back with git. |
+| An export in another language | the page | No file is made, and what was said so far is kept. | Press the file again: it goes on with the lines that are missing. |
 | Sharing the map | `nomiss serve` | The way in is opened first and the link is made after, so a tunnel that fails leaves neither. Phases are given to someone who is in: when they cannot be written, that guest still only looks. | Copy the link again. When nomiss ends, it does too; `map/MAP.md` keeps whose phases are whose. |
 
 ## Where each kind of data lives
@@ -218,6 +222,7 @@ the Nix flake are read from `main`, so they ship when `main` moves.
 | What the project decided | `map/`, in the project's git repository | The page: under a second behind while it is open, and at once after the reader's own change. A guest's page: a few seconds. An exported page: as old as the export. |
 | Guidance, catalog and skill | This repository | In the program, and from there in `~/.nomiss`: as old as the installed version. What someone edits there is kept in `~/.nomiss/edits` on an update. |
 | What was done on the map | `.git/nomiss`, on this computer only; without git, the temp folder | The temp folder has agents' latest reports, and the history takes over what it lacks. |
+| How a line of the map is said in another language | Beside that history | None. A line that changed is said anew. |
 | What can be undone, who is a guest | `nomiss serve`, in memory | None: it ends with the server. |
 | How the page looks for this reader | The browser | None. |
 | Which version is the newest | The `v*` tags | `~/.nomiss/.latest`: a day. The page's check: an hour. GitHub releases, npm and the tap: until the release has run. |

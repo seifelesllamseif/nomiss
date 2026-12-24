@@ -373,6 +373,22 @@ lasts as long as the map is open. Without it, nomiss uses `ssh` and Pinggy: at o
 stops after an hour, shows a page of theirs first and has your internet address in it.
 The company that carries it can read what passes.
 
+### Saving it as a PDF or a picture
+
+**Export**, the arrow at the top right, saves what is open: the whole map, a phase or a step,
+as a PDF, a picture or Markdown. **More options** shows it first, and lets you pick an older
+version, or two to compare.
+
+An export can speak another language, or two of them side by side. Pick it beside **Language**.
+A map that is not written in English asks which one you want the first time, and your browser
+remembers it for that map. Claude Code or Codex on this computer says it: it gets the lines
+that go out, and none of your files, tools or settings. Each line is asked for once and kept in
+`.git/nomiss`, so after a change only the new ones are, and **Stop** keeps what came so far. The
+page saved as HTML stays as the map is written.
+
+Measured on a map of 107 steps, with Claude Code: its names, which are the picture and the first
+page, took 13 seconds and 5,500 tokens. All that is written in it takes about 200,000.
+
 ### Two people, each on their own phases
 
 With the same repository you need no link. Open a phase and press **Assign**, or give it to

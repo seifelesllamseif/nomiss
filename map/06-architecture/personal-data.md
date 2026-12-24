@@ -5,7 +5,7 @@ guidance: 2
 
 ## Decision
 
-nomiss stores and sends no personal data of its own; names typed into `nomiss name` go to the registries, stores and social sites being checked, and the map page asks GitHub for the pictures of commit authors by their username, never an email: `serve` learns the usernames from GitHub's own list of the map's commits (src/server/faces.rs), and commit addresses stay on this computer. An email a guest signs with stays in their browser: it goes to Gravatar as a fingerprint, for their picture, and what stands before the `@` is their name. A guest's name and picture are kept in memory until the map stops.
+nomiss stores and sends no personal data of its own; names typed into `nomiss name` go to the registries, stores and social sites being checked, and the map page asks GitHub for the pictures of commit authors by their username, never an email: `serve` learns the usernames from GitHub's own list of the map's commits (src/server/faces.rs), and commit addresses stay on this computer. An email a guest signs with stays in their browser: it goes to Gravatar as a fingerprint, for their picture, and what stands before the `@` is their name. A guest's name and picture are kept in memory until the map stops. What an export says in another language goes to the agent program the person picked, as their other work with it does.
 
 ## Rationale
 

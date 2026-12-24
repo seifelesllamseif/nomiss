@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-One static binary per platform (macOS, Linux, Windows; Intel and ARM where the OS has both); no telemetry; the live page listens on 127.0.0.1 only; a file nomiss edits keeps its encoding, line endings and every line it does not own, and one it cannot read is left alone. ==The program stays under 2.35 MB== on every platform, map page included, and needs only git; CI fails above that. ==What an agent reads of it stays small==: about 300 tokens in every session, nothing more for a typo, one answer of two to three thousand before work that decides something, and never at the price of a map kept less well. English only.
+One static binary per platform (macOS, Linux, Windows; Intel and ARM where the OS has both); no telemetry; the live page listens on 127.0.0.1 only; a file nomiss edits keeps its encoding, line endings and every line it does not own, and one it cannot read is left alone. ==The program stays under 2.35 MB== on every platform, map page included, and needs only git; CI fails above that. ==What an agent reads of it stays small==: about 300 tokens in every session, nothing more for a typo, one answer of two to three thousand before work that decides something, and never at the price of a map kept less well. The program, its page and its guidance are in English; an export speaks the language the person picks (08-implementation/localization).
 
 ## Rationale
 
@@ -18,14 +18,14 @@ Turned down:
 - Telemetry, even anonymous: it would tell what people use, and cost the promise that nothing leaves the computer (weighed later).
 - A live page other computers can open: it has no login. Guests come in by a second listener that knows nothing of agents or settings (src/server/share.rs).
 - Making the map shorter to save tokens: a map left wrong costs more than it saves.
-- More languages: the guidance would have to be kept true in each (weighed later).
+- Guidance in more languages: it would have to be kept true in each (weighed later).
 
 What would reopen this: a feature that does not fit the size, or users who cannot work in English.
 
 ## Tasks
 
 - What a piece of work costs an agent (docs/usage.md, What it costs your agent) was measured by hand, with Claude models, on one small app: agents on GPT and Gemini models are not measured, and nothing measures it again before a release, so it can creep up unseen.
-- Languages, accessibility level, performance, availability, supported devices, privacy obligations and scale each have a written target or "not required": languages (English only), devices (five targets, .github/workflows/release.yml:16-20) and privacy (SECURITY.md:29) are written; accessibility level for the page, performance has a target for size only (2.35 MB, .github/workflows/ci.yml) and availability none, and scale only a deferral (map/06-architecture/scalability.md).
+- Languages, accessibility level, performance, availability, supported devices, privacy obligations and scale each have a written target or "not required": languages (English, and any for an export), devices (five targets, .github/workflows/release.yml:16-20) and privacy (SECURITY.md:29) are written; accessibility level for the page, performance has a target for size only (2.35 MB, .github/workflows/ci.yml) and availability none, and scale only a deferral (map/06-architecture/scalability.md).
 - Every performance and availability target names how it is measured: size is measured in ci.yml on three systems; no speed or availability target is written.
 - Each target is linked to the architecture decision or test that checks it: platforms link to .github/workflows/ci.yml and release.yml and file preservation to tests/init.rs:13 and :35, but 127.0.0.1-only and no telemetry are linked to no test or decision record.
 

@@ -13,7 +13,10 @@ try {
   process.exit(1)
 }
 
-const result = spawnSync(path, process.argv.slice(2), { stdio: "inherit" })
+const args = process.argv.slice(2)
+// The program takes the place of this process, so no Node stays beside it. Windows and an older Node cannot do that, and wait.
+if (process.platform !== "win32") process.execve?.(path, [path, ...args], process.env)
+const result = spawnSync(path, args, { stdio: "inherit" })
 if (result.error) {
   console.error(result.error.message)
   process.exit(1)

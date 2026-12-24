@@ -11,7 +11,6 @@ Rust for the program and a React page built into it, shipped as one file with no
 
 ## For now
 
-- The drawn highlighter stays on a library with no release since 2020, because it works and nothing else depends on it. Could be: draw the highlight with our own SVG; a plain CSS highlight
 - The project follows the newest stable Rust and lets Dependabot propose the rest every week, with no version held back. Could be: pin one Rust version and move it by hand; name the oldest Rust it builds with
 
 ## Rationale
@@ -38,7 +37,6 @@ Support, looked up on 2026-12-23:
 - Rust supports only its newest stable, so CI builds with that. packaging/build.sh uses two flags Cargo calls unstable; CI builds with them on each push, so a Rust that drops them shows there before a release. The way back is a plain `cargo build --release`, a fifth larger, which would then break the size limit on Windows.
 - Node only builds and tests the page and publishes to npm; of the people who use nomiss, those who install it through npm have it already. Node 24, named in release.yml, ends on 2028-04-30: move to the next long-supported one before then.
 - React 19 has no end date. The other parts move by Dependabot (.github/dependabot.yml: cargo, actions and npm, weekly).
-- `rough-notation` had its last release in 2020 and is used in one file (ui/src/dialogs.tsx); if a browser breaks it, our own SVG takes its place.
 
 What would reopen this: the Windows program passing its size limit (2,328,576 of 2,350,000 bytes on 2026-12-23), or a feature that needs a server of ours.
 
@@ -51,7 +49,7 @@ What would reopen this: the Windows program passing its size limit (2,328,576 of
 - .github/dependabot.yml
 - src/server/share.rs
 - Holds: Every non-functional requirement has a named part of the stack that meets it. Checked: each line of map/03-product-definition/non-functional-requirements.md. One static binary per platform: Rust, five targets in .github/workflows/release.yml (musl on Linux, the C runtime built in on Windows). Under 2.35 MB: packaging/build.sh with regex-lite and lzma-rust2; CI run 51420863843 measured 1,586,112 bytes on macOS, 2,085,640 on Linux, 2,328,576 on Windows. Needs only git: `cargo tree -e normal` shows three crates and what serde_json brings, no system library. 127.0.0.1 only: the standard library's listener, in src/server/mod.rs and for guests in src/server/share.rs, each bound to that address. No telemetry: every web address in src/ was read, and each is a release, name, picture or sharing lookup, none a report of use. Files kept as they were: Rust code tested by `cargo test --locked --test init`. What an agent reads stays small: `cargo test --locked --test skill`. English only: no translation library.
-- Holds: The dependency manifests match the written stack, with no second framework doing the same job. Checked: Cargo.toml has lzma-rust2, regex-lite and serde_json, nothing else. Every package in ui/package.json was looked for in ui/src, ui/vite.config.ts and ui/check.mjs: React, Tailwind, Vite, TypeScript, Base UI and shadcn (with its `cn` and class-variance-authority for class names), then small parts for one job each: rough-notation for the highlighter, diff for changes, simple-icons and lucide-react for pictures, svgpath to round their outlines, vite-plugin-singlefile for the one file, playwright-core and axe-core for ui/check.mjs. One UI framework, one bundler, one component library, and no animation library: `motion` is in neither ui/package.json nor ui/package-lock.json.
+- Holds: The dependency manifests match the written stack, with no second framework doing the same job. Checked: Cargo.toml has lzma-rust2, regex-lite and serde_json, nothing else. Every package in ui/package.json was looked for in ui/src, ui/vite.config.ts and ui/check.mjs: React, Tailwind, Vite, TypeScript, Base UI and shadcn (with its `cn` and class-variance-authority for class names), then small parts for one job each: simple-icons and lucide-react for pictures, svgpath to round their outlines, vite-plugin-singlefile for the one file, playwright-core and axe-core for ui/check.mjs. One UI framework, one bundler, one component library, and no animation library: `motion` is in neither ui/package.json nor ui/package-lock.json.
 
 ## Notes
 
@@ -103,3 +101,5 @@ What would reopen this: the Windows program passing its size limit (2,328,576 of
 - Until 2026-12-23 the proof here still said the page imports `motion`, which had left with the 80 KB; the hook's test now also passes for an agent the map started.
 - Still holds: only where the map stops when an agent starts, and its page check, changed.
 - Still holds: read again when Auto became the default in new maps; it adds no key, no setting from outside, no service and nothing about a person.
+- The highlighter over a phrase is an SVG of our own (`highlight` in ui/src/dialogs.tsx) in place of rough-notation, and two versions are compared by a function of our own (`compare` in ui/src/lib/utils.ts) in place of diff, which knew only Latin letters as words: 6 KB less in the program, which made room for exports in other languages. On 355 pairs of versions of this map it marks what diff marked, give or take 0.3%.
+- The languages of an export added no library: the agent program the person has says them, and the browser names languages and days.

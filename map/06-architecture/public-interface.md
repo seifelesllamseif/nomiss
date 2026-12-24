@@ -49,3 +49,4 @@ What would reopen this: a release after which nothing public had to change for a
 - New commands `forgot` and `prove`, with `--run`: public like the others, in the help, the docs and the names test (tests/cli.rs).
 - Still holds: `auto` in map/MAP.md means the same as before; `nomiss init` writes it into new maps, and with no such line agents ask.
 - Still holds: docs/usage.md gained lines on sharing, sounds and ties; no command, option, exit code, name in `--json` or line of a map changed.
+- Still holds: exports in other languages are of the page, which is private; no command, option, exit code, name in `--json` or line of a map changed.

@@ -13,7 +13,12 @@ export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" :
 
 /** Two texts word by word: what both say (0), what only the old one says (-1) and what only the new one does (1). */
 export function compare(old: string, now: string) {
-  const cut = (text: string) => (text.match(/([\p{L}\p{M}\p{N}_]+|[^])\s*/gu) ?? []).map((text) => ({ text, word: text.trim() }))
+  const cut = (text: string) => {
+    const words: { text: string; word: string }[] = []
+    // The space after a word goes with it.
+    for (const { segment } of new Intl.Segmenter(undefined, { granularity: "word" }).segment(text)) if (words.length && !segment.trim()) words.at(-1)!.text += segment; else words.push({ text: segment, word: segment.trim() })
+    return words
+  }
   const a = cut(old), b = cut(now), least = Math.min(a.length, b.length), parts: { sign: number; text: string }[] = []
   const put = (sign: number, { text }: { text: string }) => { const last = parts.at(-1); if (last?.sign === sign) last.text += text; else parts.push({ sign, text }) }
   let head = 0, tail = 0, i = 0, j = 0

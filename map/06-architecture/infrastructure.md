@@ -59,3 +59,7 @@ Nothing to run means nothing to pay for, patch or wake up for. A handful of sett
 - Holds: The table, the deploy workflows, the server config and the docs all name the same hosts. Checked: the table was compared with the jobs of release.yml and next.yml, packaging/, docs/install.md and docs/architecture.md, and with the hosts: release v0.3.1 has the five programs, checksums and two bottles, the six npm packages and the tap's formula say 0.3.1. `cargo test --test architecture` fails when the code or a workflow names a host docs/architecture.md lacks. There is no server config.
 - Holds: No production setting that matters exists only in a dashboard, or each one that must is listed. Checked: each command in the second table was run on 2026-12-23 and showed what the table says, but for the environment, which is for the owner to make. npm's settings page needs a sign-in and was not opened: the signed record of each package's 0.3.1 (`https://registry.npmjs.org/-/npm/v1/attestations/<package>@0.3.1`) names this repository and release.yml.
 - The limits are from GitHub's own pages, Actions limits, About releases and Repository limits, read on 2026-12-23.
+
+## Notes
+
+- Still holds: the launcher npm installs hands its process over to the program now (packaging/npm/nomiss/bin/nomiss.js); what is published, where and by what is the same.

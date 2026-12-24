@@ -40,3 +40,4 @@ Text in the repository changes in the same commit as the code, and GitHub draws 
 - Run on macOS and Linux: the tests, and the install script against the real release. The changes to release.yml are run by the next release.
 - Still holds: Auto is on in every new map now, and an agent on it is told to leave what cannot be undone and what reaches other people to the person; a way in that closed is told apart from the new one by its process, not its address.
 - Still holds: everyone invited shares one link and writes their own name; the door is the same second listener (docs/architecture.md, Sharing the map).
+- An export in another language is a new line in docs/architecture.md, in the drawing and in three of its tables: someone waits for it, Stop ends it, and what came is kept.
