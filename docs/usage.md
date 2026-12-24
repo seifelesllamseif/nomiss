@@ -324,8 +324,13 @@ tokens were used.
 opens a done one again. **Mark as done** closes one on your word; `nomiss check` still
 asks your agent for the proof.
 
+**Sounds**, in Settings, are for what you do yourself: something opens or closes, a switch
+turns, a button you hold fills up, a step is done. They are short and quiet, and nothing is
+said by sound alone. **Kind** picks what they are played on.
+
 **Alerts**, in Settings, tell you with a notification, a sound or both that an agent is
-done, asks you or stopped on an error. The map has to be open in a tab for it.
+done, asks you or stopped on an error, also while Sounds are off. The map has to be open in
+a tab for it.
 
 It runs the Claude Code, Codex, Gemini CLI or OpenCode you have installed, signed
 in as you: nomiss reads no key of theirs, and it counts on your plan like any other session.
@@ -346,25 +351,23 @@ asks you there.
 
 ### Sharing it
 
-**Share**, at the top right, lets one person in at a time: type a name, `@` and a GitHub
-username, or an email (the last two bring their picture), choose what they may do, press **Invite**, and send the link it copied. They open it on any phone or
-computer and install nothing.
+Press **Share**, at the top right, then the ticket that says **Copy link**, and send it.
+Whoever opens it, on any phone or computer, signs with a name and sees the map as it
+changes. They install nothing. A name written as `@` and a GitHub username brings its picture,
+and so does an email address. Guests press their own picture to choose another.
 
-- **Can view**: they see the map as it changes.
-- **Phases**: on those you tick they can also tick tasks, write notes and add steps.
+Under the link is who came, who is here and what they have open. Press what someone can do
+to give them phases: there they can also tick tasks, write notes and add steps. A name is
+only what they wrote, so give phases to someone you know came just now. Take a phase back, or
+**Remove** someone, and it works at once. Removing someone ends the link too, or they would be
+back by it: the others stay, and the next link you copy is a new one. Fifty people fit.
 
-For more people at once, switch on **Anyone with the link** and
-press **Copy link**. Whoever opens it says a name, one nobody on the map has, and can view; give them phases from the
-list. Switch it off, and those who came that way are out. Guests press their own picture
-to choose another.
-
-You see who is here and what they have open. Take a phase back, or **Remove** someone,
-and it works at once. Guests never reach your agents, settings, files, older versions or
+Guests never reach your agents, settings, files, older versions or
 linked maps: they are sent the map as it is now, and which step an agent is on, not what you
 asked it. A note of theirs starts with their name and `, a guest:`, and your agent takes it as
-theirs, never as your answer. Every link ends when you stop `nomiss serve`.
+theirs, never as your answer. The link ends when you stop `nomiss serve`.
 
-The link goes through a free tunnel to your computer, opened only when you invite. With
+The link goes through a free tunnel to your computer, opened only when you copy it. With
 `cloudflared` installed it is Cloudflare's: about twenty seconds for the first link, and it
 lasts as long as the map is open. Without it, nomiss uses `ssh` and Pinggy: at once, but it
 stops after an hour, shows a page of theirs first and has your internet address in it.
@@ -372,8 +375,8 @@ The company that carries it can read what passes.
 
 ### Two people, each on their own phases
 
-With the same repository you need no link. Open a phase and press **Assign**, or tick the
-phase when you invite. It goes in `map/MAP.md` as `who`: your agent then leaves that phase
+With the same repository you need no link. Open a phase and press **Assign**, or give it to
+whoever came by your link. It goes in `map/MAP.md` as `who`: your agent then leaves that phase
 to them, theirs leaves yours to you, and `nomiss check` gives each of you your own next
 step. Use the name git has for that person (`git config user.name`), or its first word.
 
@@ -410,12 +413,16 @@ It is laid out like a Figma file:
   around, pinch or ⌘ + scroll to zoom, `⇧1` to fit everything.
 - **Layers** (left): the phases and their steps as a list. Click one to zoom
   to it.
-- **Inspector** (right): with nothing selected, the project's progress bar and
-  its key steps. Select a step to see the project's decision and evidence,
-  then its guidance, folded. A step the catalog has tools for lists them under
-  **Tools and websites**, the ones that suit the project's `types`: in the open
-  step and in its Guidance tab. Lines on the canvas show what the step depends on
-  (solid) and where its findings feed back (dashed).
+- **A step, opened**: click its card for the project's decision, its tasks and its
+  evidence, with the guidance, what it is connected to and its history in tabs of their
+  own. A step the catalog has tools for lists them under **Tools and websites**, the
+  ones that suit the project's `types`. The project's name at the top left opens its
+  overview, with the key steps.
+- **Lines**: from the step you picked to what it depends on (solid) and to where its
+  findings feed back (dashed). Lines that leave the same side of a card run through a
+  tie. Drag it where it suits you: the lines come along. Hold Shift and draw across some
+  lines to tie those too, and double-click a tie to take it off. Your browser keeps them
+  the way you left them, until **Reset layout** puts everything back.
 
 A step is key when skipping it hurts users, their data or the money: `key: true`
 in the blueprint, or `key: first` when it lets someone in or loses data for

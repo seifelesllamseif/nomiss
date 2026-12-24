@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import { smooth } from "@/motion"
+import { play } from "@/sound"
 
 /** The one card above the toolbar: what an agent asks or did, or which steps fit. */
 export function Card({ label, icon, title, at = 0, of = 1, escape, aside, onBack, onClose, children, ...rest }: {
@@ -70,7 +71,7 @@ export function Choices({ list, picked = [], columns, focus, onPick }: { list: C
   // One tap can start an agent: the second click of a double one, however slow (its `detail` is 2), or a key held down,
   // is no answer to what has just come up.
   const [since] = useState(() => performance.now())
-  const pick = (id: string) => { if (performance.now() - since > 300) onPick(id) }
+  const pick = (id: string) => { if (performance.now() - since < 300) return; play("pick", list.findIndex((c) => c.id === id)); onPick(id) }
   useEffect(() => {
     if (columns) return
     const key = (e: KeyboardEvent) => {

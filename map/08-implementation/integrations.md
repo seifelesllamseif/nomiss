@@ -13,7 +13,7 @@ guidance: 1
 
 ## Evidence
 
-- Holds: Every integration that receives personal data is on the processor list. Checked: SECURITY.md, What nomiss contacts, is that list: GitHub gets the username of a commit's author for their picture, Gravatar the fingerprint of an email typed to invite someone (ui/src/avatar.tsx, ui/src/invite.tsx, never the email itself), and the sites `nomiss name` asks get the name typed. The daily look for a release sends neither (src/install/release.rs).
+- Holds: Every integration that receives personal data is on the processor list. Checked: SECURITY.md, What nomiss contacts, is that list: GitHub gets the username of a commit's author for their picture, and of a guest who signs with one, Gravatar the fingerprint of an email a guest signs with (ui/src/avatar.tsx, src/server/join.html, never the email itself), and the sites `nomiss name` asks get the name typed. The daily look for a release sends neither (src/install/release.rs).
 - src/cli/name.rs
 - src/install/release.rs
 - Holds: No non-production environment holds a live key for a provider that sends, charges or writes to real accounts. Checked: .github/workflows/ci.yml uses no secrets (the only env is NOMISS_INSTALL_DIR, lines 28 and 33); the only secret, HOMEBREW_TAP_KEY, is used in release.yml's homebrew and bottle-formula jobs, which run only on a pushed `v*` tag (production release); npm publishes with OIDC (`id-token: write`); `ls -a` shows no .env file in the repository and tests/*.rs name no key.

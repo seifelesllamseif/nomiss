@@ -18,8 +18,11 @@ export interface Prefs {
   idle: boolean
   /** What the marks mean, under an exported picture. */
   legend: boolean
-  /** How the person hears that an agent is done, asks or stopped, and in which sounds. */
+  /** What the hand does can be heard. */
+  hand: boolean
+  /** How the person hears that an agent is done, asks or stopped. */
   alerts: "none" | "notification" | "sound" | "both"
+  /** What all of it is played on. */
   sounds: Sounds
 }
 
@@ -29,7 +32,7 @@ export const TONES: Record<Tone, string> = {
 }
 
 const KEY = "nomiss-prefs"
-const DEFAULTS: Prefs = { corners: "round", background: "dots", flow: "gray", links: "blue", animate: "here", glass: true, solid: 30, minimap: true, idle: true, legend: true, alerts: "none", sounds: "classic" }
+const DEFAULTS: Prefs = { corners: "round", background: "dots", flow: "gray", links: "blue", animate: "here", glass: true, solid: 30, minimap: true, idle: true, legend: true, hand: true, alerts: "none", sounds: "classic" }
 const listeners = new Set<() => void>()
 let prefs: Prefs = (() => {
   try {

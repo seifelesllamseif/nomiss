@@ -34,10 +34,12 @@ import { said } from "@/past"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
 import { CURRENT, DATA, OPEN, P, canWrite, guest, changedIn, derive, differsNow, idle, linkTo, load, server, stopServer, write, num, outOfScope, phaseById, phaseOf, reached, stage, stepById, statusOf, versionsOf, steps, useMap, useViewing, viewAt } from "@/data"
+import { play } from "@/sound"
 import { toggleTheme, useDark } from "@/theme"
 
 const MOD = /Mac|iP/.test(navigator.platform) ? "⌘" : "Ctrl"
 const SHIFT = MOD === "⌘" ? "⇧" : "Shift+"
+const REDO = MOD === "⌘" ? [SHIFT, MOD, "Z"] : [MOD, "Y"]
 const OPEN_KEY = "nomiss-open:" + location.pathname
 const MIN_KEY = "nomiss-min"
 const known = (id: string) => stepById.has(id) || isPhase(id)
@@ -74,6 +76,7 @@ function phaseInView() {
 /** Takes back what the page last changed in the map, or does it again. */
 async function takeBack(which: "undo" | "redo") {
   if (!DATA[which]) return
+  play(which === "undo" ? "down" : "up")
   try { await write(which, {}) } catch (error) { tell((error as Error).message); await load() }
 }
 /** The step or phase the link names. */
@@ -247,7 +250,7 @@ export function App() {
     ...(guest ? [] : [{ id: "a:link", label: "Copy link", icon: Link, keys: "url", run: copy }]),
     { id: "a:md", label: "Copy as Markdown", icon: Copy, keys: "export", run: () => void quickExport("md", scope ?? "").then(() => flash("Copied")) },
     { id: "a:min", label: min ? "Expand UI" : "Minimize UI", icon: Minimize2, shortcut: `${MOD}B`, run: toggleMin },
-    ...(moved ? [{ id: "a:layout", label: "Reset layout", icon: LayoutDashboard, keys: "reset moved phases", run: autoLayout }] : []),
+    ...(moved ? [{ id: "a:layout", label: "Reset layout", icon: LayoutDashboard, keys: "reset moved phases ties", run: autoLayout }] : []),
     { id: "a:all", label: "Show all steps", icon: LayoutGrid, keys: "filter clear", run: () => setFilter("all") },
     ...(canWrite ? [{ id: "a:stop", label: "Stop the server", icon: Power, keys: "shut down quit close serve", run: stop }] : []),
   ]
@@ -330,7 +333,7 @@ export function App() {
         <GoButton />
         {canWrite && <StartButton quiet={fitting} />}
         <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
-        {canWrite && ([["undo", "Undo", Undo2, [MOD, "Z"]], ["redo", "Redo", Redo2, [SHIFT, MOD, "Z"]]] as const).map(([which, word, Icon, keys]) => (
+        {canWrite && ([["undo", "Undo", Undo2, [MOD, "Z"]], ["redo", "Redo", Redo2, REDO]] as const).map(([which, word, Icon, keys]) => (
           <Slide key={which} on={!!DATA[which]} className={cn(!DATA[which] && "-ms-2 max-sm:-ms-1")}>
             <Tip label={DATA[which] ? `${word}: ${said(DATA[which])}` : word} keys={[...keys]}>
               <Button variant="ghost" size="icon" aria-label={word} onClick={() => takeBack(which)} className="text-muted-foreground"><Icon /></Button>
@@ -367,7 +370,7 @@ export function App() {
         <Slide on={moved} className={cn("max-lg:hidden", !moved && "-ms-2")}>
           <span className="flex items-center gap-2">
             <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
-            <Tip label="Put the phases you moved back in place">
+            <Tip label="Put back what you moved">
               <Button variant="ghost" size="icon" aria-label="Reset layout" onClick={autoLayout}><LayoutDashboard /></Button>
             </Tip>
           </span>
@@ -547,7 +550,7 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
       <header className={cn("flex h-12 shrink-0 items-center gap-1 border-b px-2", min && "border-transparent")}>
         {/* First, so that it stays under the pointer when the panel opens and closes. */}
         <Tip label={label} keys={[MOD, "B"]} side="bottom">
-          <Button variant="ghost" size="icon" aria-label={label} onClick={onToggle} className="text-muted-foreground"><PanelLeft /></Button>
+          <Button variant="ghost" size="icon" aria-label={label} aria-expanded={!min} onClick={onToggle} className="text-muted-foreground"><PanelLeft /></Button>
         </Tip>
         <Button variant="ghost" onClick={onOverview} aria-label={`${P?.name ?? "nomiss"}, project overview`} className="min-w-0 shrink justify-start gap-2 px-2 text-sm font-semibold">
           <Logo className="max-[359px]:hidden" /><span dir="auto" className="truncate">{P?.name ?? "nomiss"}</span>
@@ -639,11 +642,12 @@ const HOLD_MS = 1200
 function HoldButton({ onDone, label, children }: { onDone: () => void; label: string; children: React.ReactNode }) {
   const [held, setHeld] = useState(false)
   const timer = useRef(0)
-  const start = () => { setHeld(true); timer.current = window.setTimeout(onDone, HOLD_MS) }
-  const stop = () => { setHeld(false); clearTimeout(timer.current) }
+  const stop = (sound: "go" | "down" = "down") => { setHeld(false); if (timer.current) play(sound); clearInterval(timer.current); timer.current = 0 }
+  // It clicks as it fills, a notch at a time.
+  const start = () => { let notch = 0; setHeld(true); play("tick"); timer.current = window.setInterval(() => { if (++notch < 12) play("tick", notch); else { stop("go"); onDone() } }, HOLD_MS / 12) }
   const key = (e: React.KeyboardEvent) => e.key === " " || e.key === "Enter"
   return (
-    <Button onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
+    <Button onPointerDown={start} onPointerUp={() => stop()} onPointerLeave={() => stop()} onPointerCancel={() => stop()}
       onKeyDown={(e) => { if (key(e)) { e.preventDefault(); if (!e.repeat) start() } }} onKeyUp={(e) => key(e) && stop()}
       aria-label={label} className="relative overflow-hidden select-none">
       <span aria-hidden className={cn("absolute inset-y-0 start-0 bg-primary-foreground/25", held ? "w-full transition-[width] ease-linear" : "w-0 transition-[width] duration-200")} style={held ? { transitionDuration: `${HOLD_MS}ms` } : undefined} />
@@ -745,6 +749,8 @@ function Help() {
     ["Move tool", [["V"]]],
     ["Hand tool", [["H"], ["Space"]]],
     ["Pan", [["Scroll"], ["Drag"]]],
+    ["Tie wires", [[SHIFT, "Drag"]]],
+    ["Untie them", [["Double-click"]]],
     ["Zoom", [[MOD, "Scroll"]]],
     ["Zoom in, out", [["+"], ["−"]]],
     ["Zoom to fit", [[SHIFT, "1"]]],
@@ -752,14 +758,14 @@ function Help() {
     ["Zoom to 100%", [[SHIFT, "0"]]],
     ["Deselect, close", [["Esc"]]],
     ["Sidebar", [[MOD, "B"]]],
-    ...(canWrite ? [["Undo, redo", [[MOD, "Z"], [SHIFT, MOD, "Z"]]] as [string, string[][]]] : []),
+    ...(canWrite ? [["Undo, redo", [[MOD, "Z"], REDO]] as [string, string[][]]] : []),
   ]
   return (
     <Popover>
       <Tip label="What the icons mean, and shortcuts" side="top">
         <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Help" className="text-muted-foreground" />}><CircleHelp /></PopoverTrigger>
       </Tip>
-      <PopoverContent {...beside()} aria-label="Help" className="w-[25rem] max-w-[calc(100vw-1.5rem)] rounded-xl p-3">
+      <PopoverContent {...beside()} aria-label="Help" className="max-h-(--available-height) w-[25rem] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl p-3">
         <Tabs defaultValue="marks" className="gap-3">
         <TabsList className="relative isolate h-9 w-full">
           <TabsTrigger value="marks" className={HELP_TAB}>Marks</TabsTrigger>

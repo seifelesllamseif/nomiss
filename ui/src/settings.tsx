@@ -1,10 +1,11 @@
 import { useState } from "react"
 import { Check } from "lucide-react"
 import { Popover, PopoverContent } from "@/components/ui/popover"
-import { isBlocked, play, type News } from "@/alerts"
+import { isBlocked, type News } from "@/alerts"
 import { Button } from "@/components/ui/button"
 import { canWrite } from "@/data"
 import { setPref, TONES, usePrefs, type Background, type Prefs, type Tone } from "@/prefs"
+import { play } from "@/sound"
 import { setTheme, useTheme, type Mode } from "@/theme"
 import { Pill } from "@/pill"
 import { Tip } from "@/tip"
@@ -46,7 +47,7 @@ export function Segmented<T extends string>({ label, value, onChange, options, c
       {options.map(([v, name, Icon, keys]) => {
         const button = (
           <button key={v} type="button" role="radio" aria-checked={value === v} aria-label={Icon && name} onClick={() => onChange(v)}
-            className={cn("relative rounded-full text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", Icon ? "grid size-8 place-items-center [&_svg]:size-4" : "px-3 py-1", value === v && "text-foreground")}>
+            className={cn("relative rounded-full text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", Icon ? "grid size-8 place-items-center [&_svg]:size-4" : "px-3 py-1 max-sm:px-2.5 max-[22rem]:px-1.5", value === v && "text-foreground")}>
             {Icon ? <Icon /> : name}
           </button>
         )
@@ -58,7 +59,7 @@ export function Segmented<T extends string>({ label, value, onChange, options, c
 
 function Swatches({ label, value, onChange }: { label: string; value: Tone; onChange: (t: Tone) => void }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-2">
+    <div role="radiogroup" aria-label={label} className="flex gap-2 max-[22rem]:gap-1">
       {(Object.keys(TONES) as Tone[]).map((t) => (
         <Tip key={t} label={t[0].toUpperCase() + t.slice(1)} offset={6}>
           <button type="button" role="radio" aria-checked={value === t} aria-label={t} onClick={() => onChange(t)}
@@ -82,7 +83,7 @@ export function Switch({ label, on, onChange, disabled }: { label: string; on: b
 }
 
 const Line = ({ name, children }: { name: string; children: React.ReactNode }) => (
-  <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-6 gap-y-1"><span>{name}</span>{children}</div>
+  <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 max-[22rem]:gap-x-2"><span>{name}</span>{children}</div>
 )
 
 /** Opens below the row before it, pushing the rest down, and closes the same way. */
@@ -93,20 +94,21 @@ const Fold = ({ open, children }: { open: boolean; children: React.ReactNode }) 
 )
 
 const HEARD: [News, string][] = [["done", "Done"], ["asks", "Asks you"], ["failed", "Error"]]
-/** How the page says that an agent is done, waits for an answer or stopped, to someone who looks elsewhere. */
-function Alerts() {
-  const { alerts, sounds } = usePrefs(), [, asked] = useState(0)
+/** What can be heard here, and how the page says to someone who looks elsewhere that an agent is done, waits for an answer or stopped. */
+function Heard() {
+  const { hand, alerts, sounds } = usePrefs(), [, asked] = useState(0), hears = (news: News) => play(news, 0, true)
   const pick = (v: Prefs["alerts"]) => {
     setPref("alerts", v)
-    if (v === "sound" || v === "both") void play("done")
+    if (v === "sound" || v === "both") hears("done")
     if ((v === "notification" || v === "both") && "Notification" in window) void Notification.requestPermission().then(() => asked((n) => n + 1))
   }
   return <>
-    <Line name="Alerts"><Segmented label="Alerts" value={alerts} onChange={pick} options={[["none", "None"], ["notification", "Notification"], ["sound", "Sound"], ["both", "Both"]]} /></Line>
-    <Fold open={isBlocked()}><p role="alert" className="pb-2 text-sm text-pretty text-warning">Your browser blocks notifications here. Allow them in its settings for this page.</p></Fold>
-    <Fold open={alerts === "sound" || alerts === "both"}>
-      <Line name="Sounds"><Segmented label="Sounds" value={sounds} onChange={(v) => { setPref("sounds", v); void play("done") }} options={[["classic", "Classic"], ["soft", "Soft"], ["retro", "Retro"], ["wood", "Wood"]]} /></Line>
-      <Line name="Listen"><span className="flex gap-1">{HEARD.map(([news, name]) => <Button key={news} variant="outline" size="sm" onClick={() => void play(news)}>{name}</Button>)}</span></Line>
+    <Line name="Sounds"><Switch label="Sounds" on={hand} onChange={(on) => { setPref("hand", on); play(on ? "on" : "off", 0, true) }} /></Line>
+    {canWrite && <Line name="Alerts"><Segmented label="Alerts" value={alerts} onChange={pick} options={[["none", "None"], ["notification", "Notification"], ["sound", "Sound"], ["both", "Both"]]} /></Line>}
+    <Fold open={canWrite && isBlocked()}><p role="alert" className="pb-2 text-sm text-pretty text-warning">Your browser blocks notifications here. Allow them in its settings for this page.</p></Fold>
+    <Fold open={hand || canWrite && (alerts === "sound" || alerts === "both")}>
+      <Line name="Kind"><Segmented label="Kind" value={sounds} onChange={(v) => { setPref("sounds", v); hears("done") }} options={[["classic", "Classic"], ["soft", "Soft"], ["retro", "Retro"], ["wood", "Wood"]]} /></Line>
+      {canWrite && <Line name="Listen"><span className="flex gap-1">{HEARD.map(([news, name]) => <Button key={news} variant="outline" size="sm" onClick={() => hears(news)}>{name}</Button>)}</span></Line>}
     </Fold>
   </>
 }
@@ -117,6 +119,9 @@ export const beside = () => {
   return { side: phone ? "top" : "right", align: "end", sideOffset: 8, anchor: () => document.querySelector(phone ? "aside footer" : "aside") ?? document.querySelector("aside") } as const
 }
 
+/** What gets the focus as the panel closes: its button, unless the person is in something else by then. */
+const back = () => { const at = document.activeElement; return !at || at === document.body || at.closest("[aria-label=Settings]") ? document.getElementById("settings") : false }
+
 /** Beside the map and not over it, so what is picked shows at once where it counts. */
 export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const prefs = usePrefs()
@@ -125,7 +130,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
   return (
     // The button that opened it closes it by itself.
     <Popover open={open} onOpenChange={(o, { event }) => !o && !(event.target as Element | null)?.closest?.("#settings") && onClose()}>
-      <PopoverContent {...beside()} aria-label="Settings" finalFocus={() => document.getElementById("settings")} className="w-96 max-w-[calc(100vw-1.5rem)] gap-4 rounded-xl p-4">
+      <PopoverContent {...beside()} aria-label="Settings" finalFocus={back} className="max-h-(--available-height) w-96 max-w-[calc(100vw-1.5rem)] gap-4 overflow-y-auto overscroll-contain rounded-xl p-4">
         <Tiles<Mode> label="Theme" value={mode} onChange={(m) => setTheme(m)} options={[
           ["light", "Light", <Mini key="l" />], ["dark", "Dark", <Mini key="d" dark />],
           ["system", "System", <span key="s" className="absolute inset-0 grid grid-cols-2"><Mini /><Mini dark /></span>],
@@ -139,7 +144,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           <Line name="Glass"><Switch label="Glass" on={prefs.glass} onChange={pref("glass")} /></Line>
           <Fold open={prefs.glass}><Line name="Opacity"><input type="range" aria-label="Opacity" min={30} max={90} step={5} value={prefs.solid} onChange={(e) => setPref("solid", +e.target.value)} style={{ "--p": (prefs.solid - 30) / 60 } as React.CSSProperties} className="range w-40" /></Line></Fold>
           <Line name="Minimap"><Switch label="Minimap" on={prefs.minimap} onChange={pref("minimap")} /></Line>
-          {canWrite && <Alerts />}
+          <Heard />
         </div>
       </PopoverContent>
     </Popover>

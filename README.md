@@ -123,8 +123,8 @@ only what the code cannot answer, one question at a time. Finish with `nomiss ch
 
 ## Working with someone
 
-Press **Share** on the map and send the link: they view it, or work on the phases you
-give them, from any browser. [How it works](docs/usage.md#sharing-it).
+Press **Share** on the map and send the link. They sign with their own name and view it, or
+work on the phases you give them, from any browser. [How it works](docs/usage.md#sharing-it).
 
 ## Docs
 

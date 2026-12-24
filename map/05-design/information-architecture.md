@@ -7,6 +7,8 @@ guidance: 1
 
 The map page is a canvas of the 14 phases with a card per step, a sidebar, and dialogs with tabs for a step, a phase and the project.
 
+Lines join a step only while it is picked, to the steps it is connected to. They run through a tie where they leave the card, which the reader can move, add and cut; that stays in their browser, like the phases they moved.
+
 ## Rationale
 
 The steps depend on each other across phases, and a canvas shows that together with how far the project is; what one step says needs room of its own.

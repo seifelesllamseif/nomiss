@@ -15,7 +15,7 @@ function avatar(name: string) {
 // Where each person's picture is, by every name they go by here: who they are in git, its first word while nobody else
 // has it, and their GitHub username. The page has that username, never an address.
 const readers = new Set<() => void>()
-let known = new Map<string, string>(), here: { name: string; face?: string | null }[] = []
+let known = new Map<string, string>(), here: { name: string; face?: string | null; works: boolean }[] = []
 const low = (name: string) => name.toLowerCase()
 function gather() {
   known = new Map()
@@ -26,17 +26,18 @@ function gather() {
     first.set(word, (first.get(word) ?? new Set()).add(at))
   }
   for (const [word, all] of first) if (all.size === 1 && !known.has(word)) known.set(word, [...all][0])
-  for (const p of here) if (p.face) known.set(low(p.name), p.face)
-  if (guest && DATA.guest?.face) known.set(low(guest), DATA.guest.face)
+  // Who comes by the link says any name. It is taken for that person's once they were given a phase.
+  for (const p of here) if (p.face && p.works) known.set(low(p.name), p.face)
+  if (guest && DATA.guest?.face && DATA.guest.phases.length) known.set(low(guest), DATA.guest.face)
   readers.forEach((l) => l())
 }
 derive(gather)
 /** The people let in, with the pictures they came with or chose. */
 export function faces(people: typeof here) { here = people; gather() }
 
-/** A person's picture, or their initials where there is none, or it does not load. */
-export function Face({ name, className }: { name: string; className?: string }) {
-  const at = useSyncExternalStore((l) => (readers.add(l), () => { readers.delete(l) }), () => known.get(low(name)))
+/** A person's picture, or their initials where there is none, or it does not load. `face`: only what they brought, whoever else has their name. */
+export function Face({ name, face, className }: { name: string; face?: string | null; className?: string }) {
+  const at = useSyncExternalStore((l) => (readers.add(l), () => { readers.delete(l) }), () => face === undefined ? known.get(low(name)) : face)
   const [missing, setMissing] = useState("")
   return <img src={at && at !== missing ? at : avatar(name)} alt="" referrerPolicy="no-referrer" onError={() => at && setMissing(at)} className={cn("size-6 shrink-0 rounded-full bg-muted object-cover", className)} />
 }

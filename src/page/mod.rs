@@ -5,5 +5,5 @@ pub mod markdown;
 mod render;
 mod step;
 
-pub use data::{build, for_others};
+pub use data::{build, called, for_others};
 pub use render::render;

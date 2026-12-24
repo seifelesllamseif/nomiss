@@ -26,7 +26,7 @@ What would reopen this: a second program that needs some of the parts, or a feat
 - CONTRIBUTING.md
 - src/lib.rs
 - src/assets.rs
-- Holds: The folder structure and the deployables list match the named pattern. Checked: Cargo.toml is one [package] with no workspace; src/main.rs only calls `nomiss::cli::run` and keeps a closed pipe from ending in a panic; src/lib.rs declares exactly the areas named (helpers, activity, assets, check, cli, install, model, page, scan, server, store); build.rs packs blueprint/, catalog/, skills/ and ui/dist/view.html into the program, and src/assets.rs unpacks them. Every deployable in map/10-deployment/deployables.md ships that one binary: packaging/npm/nomiss/bin/nomiss.js only spawns it, action.yml installs it with packaging/install.sh, packaging/homebrew/formula.sh points at the release archives.
+- Holds: The folder structure and the deployables list match the named pattern. Checked: Cargo.toml is one [package] with no workspace; src/main.rs only calls `nomiss::cli::run` and keeps a closed pipe from ending in a panic; src/lib.rs declares exactly the areas named (helpers, activity, assets, check, cli, install, model, page, scan, server, store); build.rs packs blueprint/, catalog/, skills/, ui/dist/view.html and src/server/join.html into the program, and src/assets.rs unpacks them. Every deployable in map/10-deployment/deployables.md ships that one binary: packaging/npm/nomiss/bin/nomiss.js only spawns it, action.yml installs it with packaging/install.sh, packaging/homebrew/formula.sh points at the release archives.
 - Holds: Anyone on the project can say which deployable a given feature runs in. Checked: there is one deployable; CONTRIBUTING.md "Code" maps every area, the page included (ui/ built into ui/dist/view.html, served by src/server), to its folder in it, and the PR check is the same binary run by action.yml.
 
 ## Notes
@@ -81,3 +81,4 @@ What would reopen this: a second program that needs some of the parts, or a feat
 - Still holds: a test in tests/hook.rs no longer depends on who runs it, and the view lands on the step it goes to; no file or part moved.
 - Still holds: the page shows a decision as a sentence and points, and takes more than one thing that is wrong with a step.
 - Still holds: read again when Auto became the default in new maps; it adds no key, no setting from outside, no service and nothing about a person.
+- Still holds: the page a guest comes to is packed like the map page (build.rs, src/assets.rs); no new part.

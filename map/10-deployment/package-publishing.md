@@ -38,3 +38,4 @@ What would reopen this: npm changing how it picks a package for a system, or how
 - Still holds for 0.3.1: the new version number, the README opening with `npx nomiss forgot` and the measured answer, and a page test that waits better.
 - The size limit went from 2.3 to 2.35 MB: Auto, alerts and the choice of a model took the Windows program to 2.32.
 - Still holds: the README's new link to docs/architecture.md is a relative one like the others, rewritten when the package is made; the npm job is the same.
+- Still holds: the README says that guests write their own name; its links did not change.

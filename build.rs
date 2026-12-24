@@ -1,5 +1,5 @@
-//! Packs what nomiss ships beside its code into two compressed files: what it unpacks next to itself (the blueprint, the
-//! catalog, the skills and the documents) and the map page. As plain text they are most of the program's size.
+//! Packs what nomiss ships beside its code into three compressed files: what it unpacks next to itself (the blueprint, the
+//! catalog, the skills and the documents), the map page and the page a guest comes to. As plain text they are most of the program's size.
 use lzma_rust2::{LzmaOptions, LzmaWriter};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -32,6 +32,7 @@ fn main() {
     println!("cargo:rustc-env=NOMISS_FILES={hash:016x}");
     fs::write(out.join("files"), packed(&pack)).unwrap();
     fs::write(out.join("page"), packed(&read("ui/dist/view.html"))).unwrap();
+    fs::write(out.join("door"), packed(&read("src/server/join.html"))).unwrap();
 }
 
 fn packed(bytes: &[u8]) -> Vec<u8> {

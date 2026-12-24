@@ -99,6 +99,7 @@ What would reopen this: the Windows program passing its size limit (2,328,576 of
 - Still holds: a page test in ui/check.mjs waits better; nothing else changed.
 - Still holds: alerts are made with the browser's own sound and notifications, so no new package.
 - Still holds: the page check no longer needs a sound card, which CI does not have, and says at which of its lines it failed.
+- Still holds: what the hand does is heard now too, made in ui/src/sound.ts with the browser's own Web Audio, after the instruments of an open source collection named in THIRD-PARTY.md. No library added, and no sound file.
 - Until 2026-12-23 the proof here still said the page imports `motion`, which had left with the 80 KB; the hook's test now also passes for an agent the map started.
 - Still holds: only where the map stops when an agent starts, and its page check, changed.
 - Still holds: read again when Auto became the default in new maps; it adds no key, no setting from outside, no service and nothing about a person.

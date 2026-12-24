@@ -98,16 +98,16 @@ pub fn run(mut stream: TcpStream) -> io::Result<()> {
 #[cfg(unix)]
 fn restart() {
     use std::os::unix::process::CommandExt;
-    println!("updated from the page; restarting");
+    super::say("updated from the page; restarting");
     // The listening socket closes on exec, so the new nomiss can take the same port.
     let error = Command::new("nomiss").args(env::args_os().skip(1)).exec();
-    eprintln!("nomiss: could not restart ({error}); run nomiss serve again");
+    super::say(&format!("nomiss: could not restart ({error}); run nomiss serve again"));
     std::process::exit(1)
 }
 
 #[cfg(not(unix))]
 fn restart() {
-    println!("updated from the page; run nomiss serve again to use it");
+    super::say("updated from the page; run nomiss serve again to use it");
     std::process::exit(0)
 }
 

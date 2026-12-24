@@ -8,6 +8,7 @@ import { reveal } from "@/canvas"
 import { fades, smooth, swaps } from "@/motion"
 import { StatusIcon } from "@/status"
 import { Switch } from "@/settings"
+import { play } from "@/sound"
 import { later } from "@/later"
 import { cn, plural, tokens } from "@/lib/utils"
 import { DATA, OPEN, P, STATUS, canWrite, derive, isAuto, key, num, phaseById, phaseOf, nowOf, stage, stepById, steps, useMap, write, type Step } from "@/data"
@@ -118,6 +119,7 @@ async function go(offer: Offer) {
     }
     const only = offer.steps?.length === 1 ? stepById.get(offer.steps[0]) : undefined
     await write("run", { key: key(), agent, steps: offer.steps, job: offer.job, then: only && fresh(only).map((s) => s.id), models: modelsOf(programOf(agent)) })
+    play("go")
     followAgents()
     show(offer.steps?.[0])
   } catch (error) {

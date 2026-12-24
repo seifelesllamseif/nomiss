@@ -10,6 +10,8 @@ import { Plus, Star, Undo2 } from "@/icons"
 import { Face } from "@/avatar"
 import { DATA, OPEN, idle, type Phase, type Step, P, STATUS, addStep, canEdit, canWrite, guest, derive, outOfScope, write, differsNow, links, nowOf, num, phaseById, settled, stage, stepById, statusOf, steps, type Status } from "@/data"
 import { TONES, setPref, usePrefs } from "@/prefs"
+import { play } from "@/sound"
+import { ties, type Ends, type Kept } from "@/ties"
 import { flushSync } from "react-dom"
 import { leave, placesIn, settle, type Places } from "@/motion"
 
@@ -24,6 +26,7 @@ derive(() => {
   const seen: Record<string, Status> = JSON.parse(sessionStorage.getItem(SEEN) ?? "{}")
   turned = new Set(steps.filter((s) => seen[s.id] && seen[s.id] !== nowOf(s)).map((s) => s.id))
   sessionStorage.setItem(SEEN, JSON.stringify(Object.fromEntries(steps.map((s) => [s.id, nowOf(s)]))))
+  if (steps.some((s) => turned.has(s.id) && nowOf(s) === "done")) play("right")
 })
 const TURNED: Partial<Record<Status, string>> = { done: "success", "in-progress": "info", missed: "warning", blocked: "destructive" }
 
@@ -176,7 +179,8 @@ export function restoreView() {
   return true
 }
 
-type Offsets = Record<string, { x: number; y: number }>
+/** Where each phase was moved to, and the ties of the wires someone moved, made or took off (ties.ts). */
+type Offsets = Record<string, Kept>
 const LAYOUT = "nomiss-layout:" + location.pathname
 const layoutListeners = new Set<() => void>()
 let offsets: Offsets = JSON.parse(localStorage.getItem(LAYOUT) ?? "{}")
@@ -187,6 +191,7 @@ const setOffsets = (o: Offsets) => {
 }
 export const useLayout = () => useSyncExternalStore((l) => (layoutListeners.add(l), () => { layoutListeners.delete(l) }), () => offsets)
 export const autoLayout = () => setOffsets({})
+const tie = (key: string, as?: Kept) => { const { [key]: _, ...rest } = offsets; setOffsets(as ? { ...rest, [key]: as } : rest) }
 
 export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackground: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -239,7 +244,8 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
     const typing = (e: KeyboardEvent) => e.target instanceof Element && e.target.closest("input, textarea, [role=dialog]")
     // Space pans from the canvas or a focused card too (focus returns to the card when its dialog closes): it must not press the card.
     const onCanvas = (e: KeyboardEvent) => e.target === document.body || (e.target instanceof Element && !!e.target.closest("[data-hit]"))
-    const kd = (e: KeyboardEvent) => { if (e.code === "Space" && !typing(e) && onCanvas(e)) { e.preventDefault(); if (!e.repeat) setSpace(true) } }
+    // Only the click that ends a drag is none: Enter on a card is one again.
+    const kd = (e: KeyboardEvent) => { viewport.moved = false; if (e.code === "Space" && !typing(e) && onCanvas(e)) { e.preventDefault(); if (!e.repeat) setSpace(true) } }
     const ku = (e: KeyboardEvent) => { if (e.code === "Space") { if (onCanvas(e)) e.preventDefault(); setSpace(false) } }
     // Tab reaches cards that are out of view or under a panel: move the view to them.
     const focus = (e: FocusEvent) => { if (e.target instanceof Element && e.target.matches(":focus-visible")) show(e.target) }
@@ -285,7 +291,7 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
   )
 }
 
-type Wire = { d: string; feed?: boolean; here?: boolean }
+type Wire = { d: string; here?: boolean }
 
 function phaseWires(): Wire[] {
   const ps = drawn(), bs = ps.map((p) => box(col(p.id)!)), out: Wire[] = []
@@ -301,6 +307,14 @@ function phaseWires(): Wire[] {
     }
   }
   return out
+}
+
+/** From the side of a step that looks at the other one. In one phase it goes around, on the right. */
+function ends(line: SVGPathElement): Ends | undefined {
+  const from = card(line.dataset.from!), to = card(line.dataset.to!)
+  if (!from || !to) { line.removeAttribute("d"); return } // a step that does not count yet has no card
+  const a = box(from), b = box(to), out = b.x + b.w < a.x ? -1 : 1, into = b.x > a.x + a.w ? 1 : -1
+  return { a: [out > 0 ? a.x + a.w : a.x, a.y + a.h / 2], b: [into > 0 ? b.x : b.x + b.w, b.y + b.h / 2], out, into }
 }
 
 export const World = memo(function World({ selected, filter, onStep, onPhase, fits, version, turn }: {
@@ -319,7 +333,8 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
   const prefs = usePrefs()
   const layout = useLayout()
   const [flow, setFlow] = useState<Wire[]>([])
-  const [rels, setRels] = useState<Wire[]>([])
+  const wires = useRef<ReturnType<typeof ties>>(undefined)
+  const [layer] = useState(() => (e: SVGGElement) => { wires.current = ties(e, { ends, cards: () => [...ref.current!.querySelectorAll("section")].map(box), kept: () => offsets, keep: tie, play }); return wires.current.stop })
   const sel = selected ? stepById.get(selected) : undefined
 
   const drag = (id: string) => (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -330,6 +345,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
       frame = 0
       const ws = phaseWires()
       lines.current?.querySelectorAll<SVGPathElement>("path.flow-line").forEach((p, i) => ws[i] && p.setAttribute("d", ws[i].d))
+      wires.current?.draw()
     }
     const move = (m: PointerEvent) => {
       const dx = (m.clientX - start.x) / viewport.z, dy = (m.clientY - start.y) / viewport.z
@@ -351,45 +367,30 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
     addEventListener("pointermove", move)
     addEventListener("pointerup", up)
   }
-  const related = new Set(sel ? links(sel).flatMap(([, ids]) => ids) : [])
+  // Each with whether it is only sent to: the line is dashed then.
+  const related = new Map(sel ? links(sel).flatMap(([, ids, feed]) => ids.map((id) => [id, feed] as const)).sort((a, b) => +b[1] - +a[1]) : [])
 
   const [unfolded, setUnfolded] = useState<string[]>([])
   const now = `${turn} ${prefs.idle} ${fits && [...fits]} ${unfolded}`, before = useRef(now), places = useRef<Places>(new Map())
   useLayoutEffect(() => {
     viewport.world = ref.current
-    const draw = () => { const wires = phaseWires(); setFlow(wires); places.current = placesIn(ref.current!); return wires }
-    const was = places.current, svg = lines.current!, old = svg.cloneNode(true) as SVGElement, wires = draw()
+    const draw = () => { const ws = phaseWires(); setFlow(ws); places.current = placesIn(ref.current!); wires.current!.draw(); return ws }
+    const was = places.current, svg = lines.current!, old = svg.cloneNode(true) as SVGElement, ws = draw()
     if (before.current !== now) {
       settle(was, places.current)
-      if (wires.length !== old.querySelectorAll("path.flow-line").length) {
+      if (ws.length !== old.querySelectorAll("path.flow-line").length) {
         old.querySelector("defs")!.remove()
         leave(old, ref.current!, { left: "0", top: "0" })
         svg.animate({ opacity: [0, 0, 1] }, 400)
       }
       // A line whose ends moved comes back once they are there.
-      svg.querySelectorAll("path.flow-line").forEach((p, i) => p.getAttribute("d") !== wires[i]?.d && p.animate({ opacity: [0, 0, 1] }, 400))
+      svg.querySelectorAll("path.flow-line").forEach((p, i) => p.getAttribute("d") !== ws[i]?.d && p.animate({ opacity: [0, 0, 1] }, 400))
     }
     document.fonts.ready.then(draw)
   }, [layout, now])
+  useLayoutEffect(() => wires.current!.draw(), [sel])
   // The view stays; the overview draws the steps left. Not at first: where the view starts is not known yet.
   useEffect(() => { if (before.current !== now) apply(); before.current = now }, [now])
-
-  useLayoutEffect(() => {
-    // A step that does not count yet has no card.
-    const from = sel && card(sel.id)
-    if (!from) return setRels([])
-    const a = box(from), ay = a.y + a.h / 2, out: Wire[] = []
-    for (const [, ids, feed] of links(sel)) for (const t of ids) {
-      const el = card(t)
-      if (!el) continue
-      const b = box(el), by = b.y + b.h / 2
-      const d = b.x > a.x + a.w ? `M${a.x + a.w},${ay} C${a.x + a.w + 80},${ay} ${b.x - 80},${by} ${b.x},${by}`
-        : b.x + b.w < a.x ? `M${a.x},${ay} C${a.x - 80},${ay} ${b.x + b.w + 80},${by} ${b.x + b.w},${by}`
-        : `M${a.x + a.w},${ay} C${a.x + a.w + 60},${ay} ${b.x + b.w + 60},${by} ${b.x + b.w},${by}`
-      out.push({ d, feed })
-    }
-    setRels(out)
-  }, [sel, layout, now])
 
   return (
     <div
@@ -410,9 +411,10 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
         {flow.map((w, i) => (
           <path key={i} d={w.d} data-here={w.here || undefined} markerEnd="url(#flow-head)" vectorEffect="non-scaling-stroke" className="flow-line fill-none stroke-(--flow) stroke-[1.5]" />
         ))}
-        {rels.map((w, i) => (
-          <path key={i} d={w.d} markerEnd="url(#rel-head)" vectorEffect="non-scaling-stroke" strokeDasharray={w.feed ? "6 5" : undefined} className="animate-in fade-in-0 fill-none stroke-(--links) stroke-2" />
+        {[...related].map(([id, feed]) => (
+          <path key={`${selected}>${id}`} data-from={selected!} data-to={id} markerEnd="url(#rel-head)" vectorEffect="non-scaling-stroke" strokeDasharray={feed ? "6 5" : undefined} className="animate-in fade-in-0 fill-none stroke-(--links) stroke-2" />
         ))}
+        <g ref={layer} />
       </svg>
       {DATA.phases.map((phase) => {
         if (!prefs.idle && !fits && idle.includes(phase)) return null

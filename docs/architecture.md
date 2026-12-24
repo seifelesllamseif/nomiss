@@ -117,7 +117,7 @@ Paths that are easy to miss:
 | `nomiss serve` to the page | nobody | A page that takes nothing for a second is dropped, and connects again. | The page loads the map again and draws nothing new. |
 | `nomiss serve` to an agent | nobody | It has no time limit: the bar shows what it does and Stop ends it. One that fails shows its own words. When nomiss ends, the agent ends too. | A second one is refused while the first works. |
 | Guest to the second listener | the guest | Their page says that the map does not answer and goes on by itself. A request has ten seconds, and with every place taken the one who only holds the door gives way. | As for the page. |
-| `nomiss serve` to a tunnel | the person | 20 seconds for `cloudflared`, then `ssh` is tried, then the page names what to install. A new Cloudflare name is waited for 40 seconds at most. A tunnel that ends later gets a new address with the next link, and the old links stop. | One tunnel, however many guests. |
+| `nomiss serve` to a tunnel | the person | 20 seconds for `cloudflared`, then `ssh` is tried, then the page names what to install. A new Cloudflare name is waited for 40 seconds at most. A tunnel that ends later gets a new address with the next link, and the old one stops: whoever was in comes in anew, under the name they had. | One tunnel, however many guests. |
 | `git` to GitHub, for tags | the person, in `update` and `self check` | A transfer that stalls ends after ten seconds; a network that is not there takes as long as the system's own limit, a minute or more. `update` ends with an error, `self check` says that it does not know. | Reads only. |
 | `nomiss update`, to what nomiss was installed with | the person | brew, npm, Cargo and the like have limits of their own and nomiss adds none, so the page waits as long as they do. The install script is fetched in a minute at most. | The newest version is there already, and it says so. |
 | The same look for tags, once a day | nobody | Nothing is said, and it looks again a day later. | Reads only. |
@@ -209,7 +209,7 @@ the Nix flake are read from `main`, so they ship when `main` moves.
 | `nomiss update` | the command | The package manager's own rules hold. The install script puts the new program beside the old one and swaps them at the end, so one of the two is there. On Windows the script moves it in place at once. | Run it again. |
 | Update, from the page | `nomiss serve` | Before the swap, the old one goes on. After it, the old one still runs until it starts again as the new one. | Press Update again: it finds the new one there and starts it. If none comes back, the page says to run `nomiss serve`. |
 | A step an agent works on | `nomiss serve` | The step stays open, and what the agent changed is in the project, not committed. | Start it again on that step, or take the files back with git. |
-| An invitation | `nomiss serve` | The way in is opened first and the phases are written after, so a tunnel that fails writes nothing. When the phases cannot be written, the way in closes. | Invite again. When nomiss ends, every link does; `map/MAP.md` keeps whose phases are whose. |
+| Sharing the map | `nomiss serve` | The way in is opened first and the link is made after, so a tunnel that fails leaves neither. Phases are given to someone who is in: when they cannot be written, that guest still only looks. | Copy the link again. When nomiss ends, it does too; `map/MAP.md` keeps whose phases are whose. |
 
 ## Where each kind of data lives
 

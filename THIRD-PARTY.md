@@ -28,7 +28,9 @@ In the map page:
 - Tailwind CSS: Copyright (c) Tailwind Labs, Inc.
 - tw-animate-css: Copyright (c) 2025 Wombosvideo
 - shadcn/ui, the components in `ui/src/components/ui`: Copyright (c) 2023 shadcn
-- Pin UI (https://www.pinui.xyz), the dictation button in `ui/src/components/pinui`: by Rachit Thakur
+- Pin UI (https://www.pinui.xyz): by Rachit Thakur. The dictation button in `ui/src/components/pinui`, and, written again
+  for the page a guest comes to, the cord of its Lamp Switch in `src/server/join.html`
+- procedural-sounds (https://github.com/m1ckc3s/procedural-sounds): Copyright (c) 2026 Mick Cesanek. The instruments and figures in `ui/src/sound.ts` are made after its own
 
 ```text
 Permission is hereby granted, free of charge, to any person obtaining a copy

@@ -12,6 +12,7 @@ const FOLDERS: [&str; 3] = ["blueprint", "catalog", "skills"];
 /// Packed by build.rs, each a compressed stream.
 static FILES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/files"));
 static PAGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/page"));
+static DOOR: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/door"));
 const FONT: &[u8] = include_bytes!("../ui/fonts/inter-latin-wght-normal.woff2");
 
 fn unpacked(stream: &[u8]) -> io::Result<Vec<u8>> {
@@ -41,6 +42,12 @@ pub fn page() -> io::Result<String> {
         Some(repo) => fs::read_to_string(repo.join("ui/dist/view.html")),
         None => unpacked(PAGE).and_then(|page| String::from_utf8(page).map_err(io::Error::other)),
     }
+}
+
+/// All anyone sees who was not let in yet. Strangers can ask for it again and again, so it is unpacked once.
+pub fn door() -> &'static str {
+    static DOOR_PAGE: OnceLock<String> = OnceLock::new();
+    DOOR_PAGE.get_or_init(|| unpacked(DOOR).map_or_else(|error| error.to_string(), |page| String::from_utf8_lossy(&page).into_owned()))
 }
 
 pub fn font() -> io::Result<Cow<'static, [u8]>> {

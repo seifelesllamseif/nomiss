@@ -83,7 +83,7 @@ const RECENT_MS: u64 = 10 * 60 * 1000;
 /// started from the page.
 fn activity(mut stream: TcpStream, project: &Path) -> io::Result<()> {
     let programs: Vec<Value> = programs::found().map(|p| json!({ "id": p.command, "name": p.name, "fits": p.fits })).collect();
-    let body = live(project, json!({ "run": run::current(), "programs": programs, "recommended": programs::recommended(project), "people": share::people(), "anyone": share::anyone() }));
+    let body = live(project, json!({ "run": run::current(), "programs": programs, "recommended": programs::recommended(project), "people": share::people(), "link": share::link() }));
     respond(&mut stream, 200, Some("application/json"), &body.to_string())
 }
 
@@ -118,7 +118,7 @@ fn api_kind(request: &Request) -> Option<String> {
     if request.method != "POST" {
         return None;
     }
-    re!(r"^/api/(task|note|settle|close|reopen|skip|phase|step|situation|skill|scope|who|fit|undo|redo|key|run|auto|reply|halt|invite|uninvite|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
+    re!(r"^/api/(task|note|settle|close|reopen|skip|phase|step|situation|skill|scope|who|fit|undo|redo|key|run|auto|reply|halt|invite|allow|uninvite|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
 }
 
 fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, clients: &Clients) -> io::Result<()> {
@@ -151,13 +151,14 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
         return respond(&mut stream, if fit.is_some() { 200 } else { 400 }, Some("application/json"), &json!(fit).to_string());
     }
     if kind == "invite" {
-        return match json.and_then(|json| share::invite(project, &json)) {
+        return match share::invite(project) {
             Ok(link) => respond(&mut stream, 200, Some("text/plain"), &link),
             Err(why) => respond(&mut stream, 400, Some("text/plain"), &why),
         };
     }
     let result = json.and_then(|json| match kind {
         "key" | "run" | "reply" | "halt" => command(kind, &json, project, clients),
+        "allow" => share::allow(project, &json),
         "uninvite" => share::remove(project, &json),
         "undo" | "redo" => undo::back(&target.map, kind == "redo"),
         _ => {
@@ -215,7 +216,7 @@ fn command(kind: &str, body: &Value, project: &Path, clients: &Clients) -> Resul
 fn stop(mut stream: TcpStream) -> io::Result<()> {
     respond(&mut stream, 204, None, "")?;
     stream.flush()?;
-    println!("stopped from the page");
+    super::say("stopped from the page");
     std::process::exit(0)
 }
 

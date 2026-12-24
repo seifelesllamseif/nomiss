@@ -21,6 +21,7 @@ import { Switch } from "@/settings"
 import { Past, Skills } from "@/past"
 import { Who } from "@/invite"
 import { StartHere } from "@/run"
+import { play } from "@/sound"
 import { StatusIcon } from "@/status"
 import { fades, grows, still, swaps } from "@/motion"
 import { DATA, LOOK_BACK, OPEN, P, STATUS, canEdit, canWrite, guest, write, linkTo, links, isLocal, removeLocal, nowOf, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Phase, type Status, type Step, type Version } from "@/data"
@@ -266,6 +267,7 @@ function Tasks({ step }: { step: Step }) {
   }
   const toggle = async (i: number, d: boolean) => {
     set(i, d)
+    if (d) play("right")
     if (!(await save("task", { id: step.id, index: i, text: step.tasks![i].text, done: d }))) set(i, !d)
   }
   return (
@@ -512,11 +514,11 @@ function Skyline({ onOpen }: { onOpen: (id: string) => void }) {
     <section className="grid gap-6 py-6">
       <p className="flex items-baseline gap-2"><span className="text-5xl font-semibold tracking-tight tabular-nums"><Count to={written.length - open} /></span><span className="text-[15px] text-muted-foreground">of {written.length} settled</span></p>
       <div className="grid grid-cols-7 items-end gap-x-1 gap-y-3 sm:grid-cols-[repeat(auto-fit,minmax(0,1fr))]">
-        {DATA.phases.map((ph) => {
+        {DATA.phases.map((ph, i) => {
           const blocks = [...ph.items, ...(ph.skipped == null ? ph.waiting ?? [] : [])].sort((a, b) => partOf(a) - partOf(b))
           return (
             <Tip key={ph.id} label={`${ph.title}, ${stands(ph).toLowerCase()}`} offset={6}>
-              <button type="button" onClick={() => onOpen(ph.id)} aria-label={`${num(ph.num)} ${ph.title}, ${stands(ph).toLowerCase()}`} className="group/tower grid gap-2 self-end rounded-lg p-1 outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+              <button type="button" onPointerEnter={(e) => { if (e.pointerType !== "touch") play("pluck", i - 5) }} onClick={() => { play("pick", i - 4); onOpen(ph.id) }} aria-label={`${num(ph.num)} ${ph.title}, ${stands(ph).toLowerCase()}`} className="group/tower grid gap-2 self-end rounded-lg p-1 outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
                 <span className="grid grid-cols-3 gap-0.5 [direction:rtl] rotate-180">
                   {blocks.map((s) => { const [label, , , tone] = PARTS[partOf(s)]; return <span key={s.id} className={cn("aspect-square rounded-[2px] transition-opacity duration-200", tone, ph.skipped != null && "opacity-40", lit && lit !== label && "opacity-15")} /> })}
                 </span>

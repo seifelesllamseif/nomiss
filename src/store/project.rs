@@ -105,14 +105,10 @@ impl Project {
         who.into_iter().filter(|(_, name)| !is_me(name)).collect()
     }
 
-    fn is_me(&self) -> impl Fn(&str) -> bool {
+    /// Whether a name reads as the person at this clone.
+    pub fn is_me(&self) -> impl Fn(&str) -> bool {
         let me = git::output(&self.dir, &["config", "user.name"]).unwrap_or_default().trim().to_lowercase();
         move |name| { let name = name.to_lowercase(); name == me || !name.contains(' ') && me.split(' ').next() == Some(&name) || !me.contains(' ') && name.split(' ').next() == Some(&me) }
-    }
-
-    /// Whether this name is someone's already: a phase is theirs, or it reads as the person at this clone.
-    pub fn knows(&self, name: &str) -> bool {
-        self.is_me()(name) || self.who().iter().any(|(_, who)| who.to_lowercase() == name.to_lowercase())
     }
 
     pub fn is_skipped(&self, phase: &str) -> bool {

@@ -23,19 +23,19 @@ export interface Run {
   tokens: number; again: number
 }
 interface Started { run: Run | null; programs: { id: string; name: string; /** Its models for a step that is words and for one that is code. */ fits: [string, string] | null }[]; recommended: string | null }
-/** Someone let in from elsewhere: whether they may work, when their page last asked, what they have open, and whether the way in is. */
-export interface Person { name: string; face?: string | null; works: boolean; seen: number; here: boolean; at: string | null; open: boolean }
-/** The link for anyone, and whether it still leads here. */
-type Anyone = { open: boolean } | null
-interface Snap extends Started { anyone: Anyone; people: Person[]; agents: Agent[]; written: Record<string, number>; now: number }
+/** Someone who came in by the link: whether they may work, when their page last asked, and what they have open. */
+export interface Person { name: string; face?: string | null; works: boolean; seen: number; here: boolean; at: string | null }
+/** The link to this map: whether it leads here, and whether it is one nobody was given yet. */
+type Link = { open: boolean; fresh: boolean } | null
+interface Snap extends Started { link: Link; people: Person[]; agents: Agent[]; written: Record<string, number>; now: number }
 
 const DONE_FOR = 8e3, WRITING_FOR = 8e3, UNREPORTED_FOR = 2 * 60e3, EDITED_FOR = 10 * 60e3, IDLE_AFTER = 15 * 60e3, GONE_AFTER = 2 * 3600e3
 /** Who an edit no agent reported is shown as. */
 const SOMEONE = "someone"
 // What was so before the page reloaded, until the server answers: the map would look still for a moment.
 const RAW = "nomiss-activity"
-let raw: Started & { anyone: Anyone; people: Person[]; reports: Report[]; written: Record<string, number>; skew: number } = { anyone: null, people: [], reports: [], written: {}, skew: 0, run: null, programs: [], recommended: null, ...(canWrite && JSON.parse(sessionStorage.getItem(RAW) ?? "{}")) }
-let snap: Snap = { anyone: null, people: [], agents: [], written: {}, now: Date.now(), run: null, programs: [], recommended: null }
+let raw: Started & { link: Link; people: Person[]; reports: Report[]; written: Record<string, number>; skew: number } = { link: null, people: [], reports: [], written: {}, skew: 0, run: null, programs: [], recommended: null, ...(canWrite && JSON.parse(sessionStorage.getItem(RAW) ?? "{}")) }
+let snap: Snap = { link: null, people: [], agents: [], written: {}, now: Date.now(), run: null, programs: [], recommended: null }
 const listeners = new Set<() => void>()
 
 function derive() {
@@ -64,7 +64,7 @@ function derive() {
     if (busy.length === 1 && busy[0].at <= loose[1]) agents[agents.indexOf(busy[0])] = { ...moved, name: busy[0].name }
     else agents.push(moved)
   }
-  snap = { anyone: raw.anyone, people: raw.people, agents, written: Object.fromEntries(Object.entries(raw.written).filter(([, at]) => now - at < EDITED_FOR)), now, run: raw.run, programs: raw.programs, recommended: raw.recommended }
+  snap = { link: raw.link, people: raw.people, agents, written: Object.fromEntries(Object.entries(raw.written).filter(([, at]) => now - at < EDITED_FOR)), now, run: raw.run, programs: raw.programs, recommended: raw.recommended }
   listeners.forEach((l) => l())
 }
 
@@ -85,21 +85,21 @@ async function load() {
       if (map !== null && map !== j.map) void loadMap()
       map = j.map
     }
-    raw = { anyone: j.anyone ?? null, people: j.people ?? [], reports: j.agents, written: j.written, skew: j.now - Date.now(), run: j.run ?? null, programs: j.programs ?? [], recommended: j.recommended ?? null }
+    raw = { link: j.link ?? null, people: j.people ?? [], reports: j.agents, written: j.written, skew: j.now - Date.now(), run: j.run ?? null, programs: j.programs ?? [], recommended: j.recommended ?? null }
     sessionStorage.setItem(RAW, JSON.stringify(raw))
     faces(raw.people)
     derive()
     if (canWrite) hear(raw.run, raw.reports)
   } catch {
     // The server stopped, and its own page says so. A guest's cannot tell that from a bad connection, and goes on asking.
-    if (guest && ++silent === 3) dispatchEvent(new CustomEvent("nomiss-gone", { detail: { title: "The map does not answer", why: "This page goes on by itself once it does. If it does not come back, ask for a new invitation." } }))
+    if (guest && ++silent === 3) dispatchEvent(new CustomEvent("nomiss-gone", { detail: { title: "The map does not answer", why: "This page goes on by itself once it does. If it does not come back, ask for a new link." } }))
   }
 }
 
 // A guest's page has no line to the server: it asks, less often while nobody looks at it.
 if (guest) setInterval(() => { if (!document.hidden || Date.now() % 12e3 < 3e3) void load() }, 3000)
 // Who is here changes without a word from the server.
-if (canWrite) setInterval(() => { if ((raw.people.length || raw.anyone) && !document.hidden) void load() }, 5000)
+if (canWrite) setInterval(() => { if (raw.link && !document.hidden) void load() }, 5000)
 if (canWrite || guest) {
   faces(raw.people)
   derive()

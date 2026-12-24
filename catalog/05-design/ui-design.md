@@ -7,6 +7,10 @@
 
 - **Pin UI** (web): animated React components whose source you copy into the project and change: reactions, editing in place, text that streams in, a timeline of what an agent is doing, pickers and cards, each in a light and a dark look. Fits when: a moment in the product deserves motion people remember, and you want working code to start from instead of a package. https://www.pinui.xyz
 
+## Sounds
+
+- **procedural-sounds** (web): short interface sounds the browser makes as they play, from a recipe and with no audio files. You generate until one fits, hear it on a sample interface, and take it along as a few lines of JavaScript or a WAV; it is an early beta, and there is no package yet. Fits when: what people do in the product should be heard, softly and in one style. https://procedural-sounds.vercel.app
+
 ## Design tools
 
 - **Figma**: the most used interface design tool, in the browser, with shared libraries, prototypes, and Dev Mode for handing specs and code to developers. Fits when: designers and developers work in one shared file. https://www.figma.com

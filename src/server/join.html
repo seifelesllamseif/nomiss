@@ -1,0 +1,286 @@
+<!doctype html>
+<!-- All anyone sees who was not let in yet. Before the link's word is known to be right it says nothing of the map (share.rs). -->
+<html lang="en">
+<meta charset="utf-8">
+<title>nomiss</title>
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__NONCE__'; style-src 'nonce-__NONCE__'; img-src https://avatars.githubusercontent.com https://gravatar.com data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<style nonce="__NONCE__">
+@property --swing { syntax: "<number>"; inherits: true; initial-value: 0 }
+@property --pull { syntax: "<number>"; inherits: true; initial-value: 0 }
+@property --lean { syntax: "<number>"; inherits: true; initial-value: 0 }
+:root { --back: #f5f5f5; --dot: rgb(0 0 0 / .14); --cord: #8a8a8a; --tag: #0a0a0a; --ink: #fafafa; --quiet: #a1a1a1; --wrong: #ff6467; --spring: cubic-bezier(.2, .1, .3, 1) }
+@media (prefers-color-scheme: dark) { :root { --back: #0a0a0a; --dot: rgb(255 255 255 / .14); --cord: #7d7d7d; --tag: #171717 } }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+body { height: 100dvh; overflow: clip; background: radial-gradient(circle, var(--dot) 1px, transparent 1.3px) 0 0 / 22px 22px var(--back); color: var(--ink); font: 15px/1.6 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+/* It hangs from the top of the window, about which it swings, and light goes over it as it does. */
+#hung { --down: clamp(3.5rem, 50dvh - 15rem, 13rem); position: absolute; inset: 0 0 auto; width: 300px; margin: 0 auto; transform-origin: top; rotate: calc(var(--swing) * 1deg - var(--lean) * 3deg); translate: 0 calc(var(--fall, 0) * 1px) }
+#cord { position: absolute; z-index: 1; top: -60rem; left: calc(50% - .75px); width: 1.5px; height: calc(60rem + var(--down) + 1.375rem); border-radius: 1px; background: var(--cord) }
+#tag { position: relative; margin-top: var(--down); padding: 2.5rem 1.5rem 1.5rem; border: 1px solid rgb(255 255 255 / .1); border-radius: 1.75rem; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / .09) 48%, transparent 66%) calc(50% + var(--swing) * 9%) 0 / 300% 100% var(--tag);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), 0 32px 64px -24px rgb(0 0 0 / .55), 0 6px 16px -6px rgb(0 0 0 / .3) }
+#tag:active:not(:has(:is(input, button):active)) { cursor: grabbing }
+#tag::before { content: ""; position: absolute; top: .875rem; left: calc(50% - .5rem); width: 1rem; height: 1rem; border-radius: 50%; background: var(--back); box-shadow: inset 0 1.5px 3px rgb(0 0 0 / .35), 0 0 0 1px rgb(255 255 255 / .12) }
+#map { height: 20px; padding: 0 1.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 13px; line-height: 20px; color: var(--quiet) }
+#flower { position: relative; width: 240px; height: 240px; margin: 0 auto .5rem }
+#flower canvas { display: block; width: 100%; height: 100% }
+#flower img { position: absolute; inset: 0; width: 44px; height: 44px; margin: auto; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 4px var(--tag) }
+input { display: block; width: 100%; height: 3rem; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: 600 34px/1.2 Inter, system-ui, sans-serif; letter-spacing: -.025em; outline: none; user-select: text; -webkit-user-select: text; transition: font-size .2s var(--spring) }
+input::placeholder { color: var(--quiet); opacity: 1 }
+/* What one signs on: dashed until there is a name. */
+#line { display: block; height: 1.5px; background: linear-gradient(var(--ink), var(--ink)) 0 0 / 0 100% no-repeat, linear-gradient(90deg, #7d7d7d 50%, transparent 0) 0 0 / 10px 100%; transition: background-size .35s var(--spring) }
+#line[data-on] { background-size: 100% 100%, 10px 100% }
+#line[data-wrong] { background-image: linear-gradient(var(--wrong), var(--wrong)), none }
+#why { height: 2.25rem; padding-top: .375rem; font-size: 13px; line-height: 20px; white-space: nowrap; color: var(--wrong) }
+/* A handle to pull along its way. The further, the harder it pulls back, and the tag leans on its cord. */
+#go { --tall: 44px; --room: 252px; --x: calc(max(0, var(--pull)) * (var(--room) - var(--tall))); position: relative; height: var(--tall); padding: 0 .375rem 0 calc(var(--tall) + .5rem); border: 0; border-radius: .5rem; background: none; color: inherit; font: 500 15px/1 Inter, system-ui, sans-serif; white-space: nowrap; cursor: pointer; touch-action: pan-y; outline: none }
+#go:focus-visible { box-shadow: 0 0 0 3px rgb(255 255 255 / .3) }
+#go:disabled { opacity: .5; cursor: not-allowed }
+#go[data-held] { cursor: grabbing }
+#go > span { position: absolute; top: 0; left: 0; height: 100%; pointer-events: none }
+#go .road { left: calc(100% + .25rem); width: calc(var(--room) - 100% - .25rem); padding-inline-end: calc(var(--tall) + .375rem); background: linear-gradient(90deg, #6b6b6b 50%, transparent 0) 0 50% / 10px 1.5px repeat-x content-box; clip-path: inset(0 100% 0 0); transition: clip-path .35s var(--spring) }
+#go .road::after { content: ""; position: absolute; inset: 0 0 0 auto; width: var(--tall); border: 1px dashed #737373; border-radius: .5rem }
+#go:enabled .road { clip-path: inset(0) }
+#go .ink { width: var(--room); padding-left: calc(var(--tall) + .5rem); border-radius: .5rem; background: #e5e5e5; color: #171717; line-height: var(--tall); text-align: start; clip-path: inset(0 calc(100% - var(--tall) - var(--x)) 0 0 round .5rem); scale: calc(1 + min(0, var(--pull)) * .6) 1; transform-origin: left }
+#go .ink::before { content: attr(data-says) }
+#go svg { position: absolute; top: 0; left: -1rem; width: calc(var(--tall) + 1rem); height: 100%; padding: 13px 13px 13px calc(13px + 1rem); translate: var(--x); background: linear-gradient(90deg, transparent, #e5e5e5 1rem) }
+#says h1 { font-size: 26px; line-height: 2rem; font-weight: 600; letter-spacing: -.025em; white-space: nowrap }
+#says p { margin: .25rem 0 .5rem; line-height: 1.5rem; color: var(--quiet) }
+@media (prefers-reduced-motion: reduce) { input, #line, #go .road { transition: none } }
+</style>
+<main>
+  <div id="hung" hidden>
+    <span id="cord"></span>
+    <form id="tag">
+      <p id="map" dir="auto">A map</p>
+      <div id="flower"><canvas aria-hidden="true"></canvas><img alt="" referrerpolicy="no-referrer" hidden></div>
+      <div id="sign" hidden>
+        <h1 class="sr">What is your name?</h1>
+        <input aria-label="Your name" placeholder="Your name" maxlength="80" dir="auto" autocomplete="name" spellcheck="false" enterkeyhint="go">
+        <span id="line"></span>
+        <p id="why" role="alert"></p>
+        <button id="go" type="button" dir="ltr" disabled>Open the map<span class="road"></span><span class="ink" data-says="Open the map" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span></button>
+      </div>
+      <div id="says" role="status" hidden><h1></h1><p></p></div>
+    </form>
+  </div>
+</main>
+<script type="module" nonce="__NONCE__">
+const [hung, tag, map, sign, line, why, go, says] = ["hung", "tag", "map", "sign", "line", "why", "go", "says"].map((id) => document.getElementById(id))
+const canvas = document.querySelector("canvas"), img = document.querySelector("img"), me = document.querySelector("input")
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches, word = location.hash.match(/^#i=([0-9a-f]+)$/)?.[1]
+/** Whether they can sign, the link leads nowhere any more, or nobody answers. */
+let door = ""
+
+/** How it falls and swings, and what a hand does to it. */
+const FALLS = 0.55, KEEPS = 0.22
+let from = 0, y = 0, down = 0, turn = 0, side = 0, fell = 0, last = 0, held = null
+function swing(time) {
+  if (fell < FALLS) {
+    fell += time
+    const t = Math.min(1, fell / FALLS)
+    y = from * (1 - t * t)
+    if (t === 1) { down = (-2 * from / FALLS) * KEEPS; side = -13 }
+  } else if (held === null) for (let i = 0, n = Math.ceil(time * 240), s = time / n; i < n; i++) {
+    down += (-230 * y - 7 * down) * s; y += down * s
+    side += (-9 * turn - 1.7 * side) * s; turn += side * s
+  }
+  hung.style.setProperty("--fall", y.toFixed(2))
+  hung.style.setProperty("--swing", turn.toFixed(3))
+}
+tag.onpointerdown = (e) => { if (!e.button && !still && !e.target.closest("input, button")) { held = e.clientX; side = 0; tag.setPointerCapture(e.pointerId) } }
+tag.onpointermove = (e) => {
+  if (held === null) return
+  const to = -14 * Math.tanh(Math.atan2(e.clientX - held, e.clientY) * (180 / Math.PI) / 14)
+  side = side * 0.6 + ((to - turn) / Math.max(0.004, (performance.now() - last) / 1000)) * 0.4
+  turn = to
+}
+tag.onpointerup = tag.onpointercancel = () => { held = null; side = Math.max(-60, Math.min(60, side)) }
+
+/** The project's flower, dot for dot the one on its exports (bloom.tsx). It opens with every letter of the name one signs with. */
+const DITHER = Array.from({ length: 64 }, (_, i) => {
+  let x = i % 8, y = (i >> 3) ^ x, n = 0
+  for (let bit = 0; bit < 3; bit++, x >>= 1, y >>= 1) n = (n << 2) | ((y & 1) << 1) | (x & 1)
+  return (n + 0.5) / 64
+})
+const CELLS = 120, dot = Math.max(1, Math.round(2 * devicePixelRatio))
+let open = 0, drawn = -1
+function paint() {
+  const seed = [...map.textContent].reduce((n, c) => n + c.codePointAt(0), 0), petals = 5 + ((seed + 2) % 8), first = (seed % 7) / 7, g = canvas.getContext("2d")
+  const all = Array.from({ length: petals }, (_, i) => { const a = ((i + first) / petals) * Math.PI * 2 - Math.PI / 2; return { i, cos: Math.cos(a), sin: Math.sin(a), long: petals % 2 || i % 2 === 0 ? 0.96 : 0.7 } })
+  canvas.width = canvas.height = CELLS * dot
+  g.fillStyle = "#fafafa"
+  for (let row = 0; row < CELLS; row++) for (let col = 0; col < CELLS; col++) {
+    const x = (col + 0.5) / CELLS * 2 - 1, y = (row + 0.5) / CELLS * 2 - 1, r = Math.hypot(x, y)
+    let light = 0.16 * Math.exp(-r * r * 3.2)
+    for (const { i, cos, sin, long } of all) {
+      const along = (x * cos + y * sin) / long
+      if (along < 0.12 || along > 1) continue
+      const width = (0.85 / petals) * Math.sin(Math.PI * along ** 0.85), t = Math.abs(y * cos - x * sin) / width
+      if (t < 1) light = Math.max(light, (along < open * petals - i ? 1 : 0.2) * (0.5 + 0.55 * along) * (1 - 0.6 * Math.exp(-((t / 0.16) ** 2)) - 0.45 * t ** 3))
+    }
+    if (r < 0.12) light = r < 0.045 || r > 0.095 ? 0 : 0.9
+    if (light > DITHER[(row % 8) * 8 + (col % 8)]) g.fillRect(col * dot, row * dot, dot, dot)
+  }
+}
+const pulled = (what) => Number(getComputedStyle(hung).getPropertyValue(what))
+function tick(now) {
+  const time = Math.min(0.1, (now - last) / 1000 || 1 / 60), to = door === "over" ? 0 : door === "away" ? (still ? 0.5 : 0.5 - 0.5 * Math.cos(now / 700)) : Math.max(1 - 0.62 ** me.value.trim().length, pulled("--pull"))
+  last = now
+  if (!still) swing(time)
+  open = still ? to : open + (to - open) * (1 - Math.exp(-7 * time))
+  if (Math.abs(open - drawn) > 0.002) { drawn = open; paint() }
+  requestAnimationFrame(tick)
+}
+
+/** What was typed, as a name and where their picture is: `@name` is GitHub's, an address may have one at Gravatar, which gets a fingerprint of it and never the address. */
+async function person(typed) {
+  const at = typed.match(/^@([A-Za-z0-9-]{1,39})$/)?.[1]
+  if (at) return { name: at, face: `https://avatars.githubusercontent.com/${at}?s=64` }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(typed)) return { name: typed }
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(typed.toLowerCase()))
+  return { name: typed.split("@")[0], face: `https://gravatar.com/avatar/${[...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("")}?s=64&d=404` }
+}
+/** Their initials, as the map draws them (avatar.tsx). */
+function initials(name) {
+  const letters = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => [...w][0]).join("").toUpperCase(), hue = [210, 260, 330, 20, 45, 150, 185][[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 0) % 7]
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="hsl(${hue} 70% 82%)"/><text x="32" y="41" text-anchor="middle" font-family="system-ui,sans-serif" font-size="24" font-weight="600" fill="hsl(${hue} 45% 28%)">${letters.replace(/[<&]/g, "")}</text></svg>`)
+}
+let stops = 0
+async function show() {
+  const typed = me.value.trim()
+  if (!typed) return img.hidden = true
+  const { name, face } = await person(typed)
+  if (typed !== me.value.trim()) return
+  img.onerror = () => { img.onerror = null; img.src = initials(name) }
+  img.src = face ?? initials(name)
+  if (img.hidden && !still) img.animate({ scale: ["0.4", "1"], opacity: [0, 1] }, { duration: 420, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" })
+  img.hidden = false
+}
+function wrong(text) {
+  why.textContent = text
+  line.toggleAttribute("data-wrong", !!text)
+}
+me.oninput = () => {
+  const { length } = me.value, signed = !!me.value.trim()
+  wrong("")
+  me.style.fontSize = Math.max(18, Math.min(34, (34 * 13) / Math.max(1, length))) + "px"
+  line.toggleAttribute("data-on", signed)
+  go.disabled = !signed
+  side += length % 2 ? 2.4 : -2.4
+  clearTimeout(stops)
+  stops = setTimeout(show, 350)
+}
+
+/** Asks with the link's word, and a name once there is one. The first answer says what the map is called. */
+const ask = async (who) => {
+  const r = await fetch("/join", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: word, ...who }) })
+  if (![200, 204, 400, 403].includes(r.status)) throw r.status // the way here has an end, and nothing behind it
+  return [r.status, await r.text()]
+}
+function stand(at, title, line) {
+  if (door === at) return
+  door = at
+  sign.hidden = at !== "name"
+  says.hidden = at === "name"
+  if (title) says.querySelector("h1").textContent = title, says.querySelector("p").textContent = line
+  if (at !== "name") img.hidden = true
+  if (hung.hidden) {
+    hung.hidden = false
+    from = y = still ? 0 : -hung.offsetHeight - 60
+    if (!still) swing(0)
+    requestAnimationFrame(tick)
+  }
+  if (at === "name") me.focus({ preventScroll: true })
+}
+const over = () => stand("over", "This link is over", "Ask for a new one")
+async function start() {
+  if (!word) return over()
+  try {
+    const [code, name] = await ask()
+    if (code !== 200) return over()
+    map.textContent = name
+    drawn = -1
+    stand("name")
+  } catch {
+    stand("away", "No answer yet", "Trying again")
+    setTimeout(start, 3000)
+  }
+}
+async function enter() {
+  const [code, text] = await person(me.value.trim()).then(ask).catch(() => [0, "No answer yet. Try again"])
+  if (code === 403) { over(); return false }
+  if (code !== 204) { wrong(text); side += 24; return false }
+  // The tag goes up on its cord, and the map is behind it.
+  if (!still) await hung.animate({ transform: ["none", `translateY(${-innerHeight}px)`] }, { duration: 420, easing: "cubic-bezier(0.5, 0, 0.75, 0)", fill: "forwards" }).finished
+  location.replace("/")
+  return true
+}
+
+/** Where it lets go: the hand is at the end of the way by then, and the handle jumps to it. */
+const GIVES = 0.75
+let hand = null, moved = false
+/** A spring's way home, from the speed it was let go with. */
+function spring(speed, stiff, damp, duration) {
+  let at = 0
+  const steps = Array.from({ length: Math.round(duration * 0.06) }, () => {
+    for (let i = 0; i < 4; i++) { speed += (stiff * (1 - at) - damp * speed) / 240; at += speed / 240 }
+    return at.toFixed(3)
+  })
+  return { duration, easing: `linear(0, ${steps}, 1)` }
+}
+/** The handle and the tag go to `to` from where they are, each in its own time. With no time given the handle is just there, and the tag comes after. */
+function move(to, pull, lean = pull ?? { duration: 120, easing: "ease-out" }, then) {
+  const was = { "--pull": pulled("--pull"), "--lean": pulled("--lean") }
+  for (const a of hung.getAnimations()) a.cancel()
+  for (const [what, at] of Object.entries(was)) {
+    hung.style.setProperty(what, to)
+    const time = what === "--pull" ? pull : lean
+    if (time && !still) hung.animate({ [what]: [at, to] }, time).onfinish = () => what === "--pull" && then?.()
+  }
+  if (still) then?.()
+}
+const home = (speed = 0) => {
+  const at = pulled("--pull"), fast = at > 0.02 ? Math.max(-20, Math.min(20, -speed / at)) : 0
+  move(0, spring(fast, 170, 11, 950), spring(fast, 70, 3.4, 1900))
+}
+function end() {
+  if (go.disabled || go.dataset.went) return
+  go.dataset.went = "true"
+  move(1, { duration: 150 + 330 * (1 - pulled("--pull")), easing: "cubic-bezier(0.45, 0, 0.2, 1)" }, undefined, async () => { if (!await enter()) { delete go.dataset.went; home() } })
+}
+tag.onsubmit = (e) => { e.preventDefault(); end() }
+go.onclick = () => { if (!moved) end() }
+go.onpointerdown = (e) => {
+  if (e.button || go.dataset.went) return
+  go.setPointerCapture(e.pointerId)
+  go.dataset.held = ""
+  hand = { from: e.clientX - Math.atanh(Math.max(0, pulled("--pull"))) * 208, x: e.clientX, at: performance.now(), speed: 0 }
+}
+go.onpointermove = (e) => {
+  if (!hand || !moved && Math.abs(e.clientX - hand.x) <= 3) return
+  const to = Math.tanh(Math.max(0, (e.clientX - hand.from) / 208)), at = performance.now()
+  hand.speed = hand.speed * 0.5 + (to - pulled("--pull")) / Math.max(1, at - hand.at) * 500
+  hand.at = at
+  moved = true
+  move(to)
+  if (to > GIVES) { hand = null; end() }
+}
+go.onpointerup = go.onpointercancel = (e) => {
+  const h = hand
+  hand = null
+  delete go.dataset.held
+  if (h && moved) {
+    // A hand that stopped first throws nothing, and neither does one that scrolls.
+    const speed = e.type === "pointerup" && performance.now() - h.at < 80 ? h.speed : 0
+    if (speed > 2.5 && pulled("--pull") > 0.3) end(); else home(speed)
+  }
+  setTimeout(() => { moved = false }) // by then the click that comes with it has passed
+}
+start()
+</script>

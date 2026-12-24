@@ -26,7 +26,7 @@ fn built(blueprint: &Blueprint, project: Option<&Project>, others: bool) -> Valu
     let own = project.filter(|_| !others);
     let linked = own.map(|p| p.linked().iter().map(|rel| p.dir.join(rel)).filter(|dir| Project::has_map(dir)).map(|dir| {
         let other = Project::load(&dir);
-        (name(&other), other)
+        (called(&other), other)
     }).collect()).unwrap_or_default();
     let github = own.and_then(|p| crate::helpers::git::github(&p.dir));
     let steps = Steps::new(blueprint, project, report.as_ref(), own.map(history).unwrap_or_default(), linked, github.clone());
@@ -62,7 +62,8 @@ fn scope(blueprint: &Blueprint, project: &Project) -> Value {
     json!({ "all": project.holds_all() || project.is_unanswered(), "asked": !project.is_unanswered(), "total": blueprint.ids().count(), "fit": project.situation().map(|_| fitting(blueprint, project).len()) })
 }
 
-fn name(project: &Project) -> String {
+/// What a project is called: the heading of its MAP.md, or its folder.
+pub fn called(project: &Project) -> String {
     name_in(&body(&read(&project.map_dir().join("MAP.md"))), project)
 }
 

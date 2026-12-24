@@ -69,3 +69,4 @@ Tests run the commands against map folders and small git repositories built on d
 - Still holds: only where the map stops when an agent starts, and its page check, changed.
 - The install script is tested with a curl and an mv of the test's own that stops halfway (tests/install.rs), an unpacking that ends halfway keeps the edits (tests/unpack.rs), and tests/architecture.rs holds docs/architecture.md to the hosts and release jobs in the code.
 - New: a test that a new map has Auto on and asks until it says what the project is; the page check waits until the page has heard that a step closed, and the drawing test reads Windows line endings.
+- New: the page checks `sounding` and `tying`, and `inviting` plays one link for everyone; tests/server.rs has a name that is taken, a link taken back while someone writes, and a server whose terminal closed.

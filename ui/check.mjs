@@ -156,6 +156,14 @@ async function keyboard() {
     assert.ok(!card.over.length && card.ring, `focus is hidden on ${JSON.stringify(card)}`)
   }
   for (const name of ["Search", "Settings", "Add phase", "shop, project overview"]) await opened(page, name)
+  // What closes leaves the focus in what was opened since.
+  await button(page, "Settings").click()
+  await button(page, "Help").click()
+  await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" })
+  await sleep(200)
+  assert.ok(await page.evaluate(() => document.querySelector("[role=dialog][aria-label=Help]").contains(document.activeElement)), "the focus went back to Settings")
+  await page.keyboard.press("Escape")
+  await page.getByRole("dialog").waitFor({ state: "detached" })
   await page.locator(CARD).focus()
   await page.keyboard.press("Enter")
   await opened(page, "Dictate a note")
@@ -712,6 +720,7 @@ async function deciding() {
   // An alert is asked for, and then it is heard once for each thing. A computer with no sound card, as in CI, never starts the audio.
   await page.evaluate(() => { window.tones = 0; AudioContext.prototype.resume = async () => {}; const make = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { window.tones++; return make.call(this) } })
   await button(page, "Settings").click()
+  await page.getByRole("switch", { name: "Sounds" }).click() // of the hand: an alert is heard without them
   await page.getByRole("radio", { name: "Sound", exact: true }).click()
   await violations(page, "alerts")
   await page.keyboard.press("Escape")
@@ -782,6 +791,73 @@ async function deciding() {
   await until(async () => read(problem).includes("wrong: No refunds"), "another thing is wrong")
   await sleep(300)
   assert.equal(read(problem).split("wrong: No refunds").length, 2)
+}
+
+/** What the hand does is heard: one sound for each press, the same backwards for what closes, and none before a hand was there or where the person wants none. */
+async function sounding() {
+  const { page } = await open("sounding")
+  // Each sound with the height of everything in it, in half tones from its C. What is played together was called for together.
+  await page.addInitScript(() => {
+    window.heard = []
+    // Looking at the page from here counts as a hand for Chrome.
+    let hasBeenActive = false
+    addEventListener("pointerdown", () => { hasBeenActive = true }, true)
+    Object.defineProperty(navigator, "userActivation", { get: () => ({ hasBeenActive }) })
+    AudioContext.prototype.resume = async () => {} // a computer with no sound card, as in CI, never starts the audio
+    for (const how of ["setValueAtTime", "exponentialRampToValueAtTime"]) {
+      const does = AudioParam.prototype[how]
+      AudioParam.prototype[how] = function (value, at) {
+        if (value > 20) { const now = performance.now(); if (!(now - window.heard.at(-1)?.at < 8)) window.heard.push({ at: now, notes: [] }); window.heard.at(-1).notes.push(Math.round(12 * Math.log2(value / 523.25))) }
+        return does.call(this, value, at)
+      }
+    }
+  })
+  await page.reload()
+  await page.locator(CARD).waitFor()
+  await still(page)
+  // So many have to come, however slow the computer is; then none may follow.
+  const heard = async (what, many = 0) => { await page.evaluate(() => { window.heard = [] }); await what(); await page.waitForFunction((n) => window.heard.length >= n, many).catch(() => {}); await sleep(150); return page.evaluate(() => window.heard.map((h) => h.notes)) }
+  const once = async (says, what) => { const all = await heard(what, 1); assert.equal(all.length, 1, `${says}: ${JSON.stringify(all)}`); return all[0] }
+  assert.deepEqual(await heard(async () => { await page.locator(CARD).focus(); await page.keyboard.press("Enter"); await page.getByRole("dialog").waitFor(); await page.keyboard.press("Escape"); await page.getByRole("dialog").waitFor({ state: "detached" }) }), [], "it sounds before anything was pressed")
+  // A step, a menu, a panel and a list: up, and the same way down.
+  const escape = () => page.keyboard.press("Escape"), box = page.locator("[role=dialog], [role=menu]")
+  for (const [name, opens, closes] of [
+    ["a step", () => page.locator(CARD).click(), () => box.getByRole("button", { name: "Close" }).click()], ["a menu", () => button(page, "Zoom").click(), escape],
+    ["a panel", () => button(page, "Settings").click(), () => button(page, "Settings").click()], ["a dialog", () => button(page, "Add phase").click(), null], ["a list", () => page.getByRole("combobox", { name: "Comes after" }).click(), escape],
+  ]) {
+    const up = await once(`${name} opens`, opens)
+    await sleep(250)
+    assert.ok(up[0] < up.at(-1), `${name} does not go up`)
+    if (closes) assert.deepEqual((await once(`${name} closes`, closes)).toReversed(), up, `${name} does not close as it opens`)
+    await sleep(250)
+  }
+  await escape()
+  await box.first().waitFor({ state: "detached" })
+  // A task that is done is heard as that, and one that is taken back is not.
+  await page.locator(CARD).click()
+  await page.getByRole("dialog").getByText("Split the cart.").first().waitFor()
+  await sleep(400)
+  const task = page.getByRole("checkbox").first(), ticked = await once("a task is done", () => task.click({ force: true }))
+  assert.notDeepEqual(await once("a task is open again", () => task.click({ force: true })), ticked)
+  await escape()
+  await box.first().waitFor({ state: "detached" })
+  // Which sounds, and none.
+  await button(page, "Settings").click()
+  await sleep(300)
+  const panel = page.getByRole("dialog", { name: "Settings" }), glass = () => panel.getByRole("switch", { name: "Glass" }).click()
+  const [off, on] = [await once("a switch goes off", glass), await once("a switch goes on", glass)]
+  assert.ok(off[0] > Math.min(...off) && on[0] === Math.min(...on), "a switch sounds the same both ways")
+  const kits = new Set()
+  for (const kit of ["Classic", "Soft", "Retro", "Wood"]) {
+    await once(kit, () => panel.getByRole("radio", { name: kit, exact: true }).click())
+    const all = []
+    for (const name of ["Done", "Asks you", "Error"]) all.push(await once(name, () => panel.getByRole("button", { name }).click()))
+    kits.add(JSON.stringify(all))
+  }
+  assert.equal(kits.size, 4, "two of them sound the same")
+  await shot(page, "settings-sounds")
+  await once("the last one", () => panel.getByRole("switch", { name: "Sounds" }).click())
+  assert.deepEqual(await heard(async () => { await glass(); await escape(); await page.locator(CARD).click(); await box.first().waitFor(); await escape() }), [], "it sounds where the person wants none")
 }
 
 /** A step shows which skill an agent opened for it and what it says that did; a switch has the last word. */
@@ -866,134 +942,240 @@ async function fitting() {
   await page.getByText("as it is now").waitFor()
 }
 
-/** One lets a friend in, who works on one phase from a small phone, and shuts them out again. */
+/** The wires of a step run through a cable tie on each side. It goes where the hand puts it, and back with the rest of the layout. */
+async function tying() {
+  const id = "06-architecture/technology-selection", { page } = await open("tying"), card = page.locator(`[id='n:${id}']`), ties = page.locator(".tie:not(.off) .band"), reset = page.getByRole("button", { name: "Reset layout" })
+  const middle = async (what) => { const { x, y, width, height } = await what.boundingBox(); return [x + width / 2, y + height / 2] }
+  const rest = () => page.evaluate(async () => { const all = () => [...document.querySelectorAll("[data-to], .tie")].map((e) => e.getAttribute("d") ?? e.getAttribute("transform")).join(); for (let had; had !== all();) { had = all(); for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame) } })
+  const drag = async ([x, y], dx, dy) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }) }
+  const near = (a, b, what) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 2), `${what}: ${a} and ${b}`)
+  const pick = async () => { await page.evaluate((id) => { history.replaceState(null, "", location.pathname); location.hash = id }, id); await page.getByRole("dialog").waitFor(); await page.keyboard.press("Escape"); await page.getByRole("dialog").waitFor({ state: "detached" }); await page.mouse.move(5, 895); await still(page); await rest() }
+  const tying = () => page.evaluate(() => document.querySelector("main").hasAttribute("data-tying"))
+  // Nothing is tied where no wire is: with Shift held the hand moves the map as ever. After that Enter opens a card again.
+  const before = await card.boundingBox(), ground = await page.evaluate(() => { for (let y = 120; y < 800; y += 20) for (let x = 520; x < 1200; x += 20) if ([0, 20, 40].every((d) => document.elementFromPoint(x + d, y - d)?.matches("main"))) return [x, y] })
+  await page.mouse.move(...ground)
+  await page.keyboard.down("Shift")
+  assert.equal(await tying(), false)
+  await drag(ground, 30, -20)
+  await page.mouse.up()
+  await page.keyboard.up("Shift")
+  near(Object.values(await card.boundingBox()), [before.x + 30, before.y - 20, before.width, before.height], "the map did not come along")
+  await card.focus()
+  await page.keyboard.press("Enter")
+  await page.getByRole("dialog").waitFor()
+  await page.keyboard.press("Escape")
+  await page.getByRole("dialog").waitFor({ state: "detached" })
+  await pick()
+  // Every wire goes from the side that looks at the other step, or around to one of the same phase, and through the tie of that side.
+  const seen = await page.evaluate(() => [...document.querySelectorAll("[data-to]")].filter((e) => e.getAttribute("d")).map((e) => {
+    const at = (n) => e.getPointAtLength(n).matrixTransform(e.getScreenCTM()), long = e.getTotalLength(), a = at(0), b = at(long), [from, to] = [e.dataset.from, e.dataset.to].map((id) => document.getElementById("n:" + id).getBoundingClientRect())
+    const out = a.x < from.left + 2 ? "left" : "right", into = b.x < to.left + 2 ? "left" : "right", through = [...document.querySelectorAll(".tie .band")].map((t) => t.getBoundingClientRect()).filter((r) => Array.from({ length: 400 }, (_, i) => at((long * i) / 399)).some((p) => p.x > r.left && p.x < r.right && p.y > r.top && p.y < r.bottom)).map((r) => (r.left < from.left ? "left" : "right"))
+    return { to: e.dataset.to, out, into, should: to.left > from.right ? "right left" : to.right < from.left ? "left right" : "right right", ends: Math.abs(a.y - from.top - from.height / 2) < 1.5 && Math.abs(b.y - to.top - to.height / 2) < 1.5 && Math.abs(a.x - from[out]) < 1.5 && Math.abs(b.x - to[into]) < 1.5, through }
+  }))
+  assert.ok(seen.length > 3 && new Set(seen.map((w) => w.out)).size === 2, `too few wires to look at: ${JSON.stringify(seen)}`)
+  for (const w of seen) assert.ok(w.ends && `${w.out} ${w.into}` === w.should && (w.through.includes(w.out) || seen.filter((o) => o.out === w.out).length < 2), JSON.stringify(w))
+  const sides = ["left", "right"].filter((side) => seen.filter((w) => w.out === side).length > 1)
+  assert.equal(await ties.count(), sides.length)
+  // It is where the hand is, with its wires, while the map stays, and it is there for whoever comes back.
+  const tie = ties.last(), was = await middle(tie), at = await card.boundingBox(), z = at.width / await card.evaluate((e) => e.offsetWidth)
+  const beside = async () => { const [x, y] = await middle(ties.last()), b = await card.boundingBox(); return [(x - b.x) / z, (y - b.y) / z] }
+  await drag(was, 6, 70)
+  near(await middle(tie), [was[0] + 6, was[1] + 70], "it is not where the hand is")
+  await shot(page, "tie-held")
+  await page.mouse.up()
+  await rest()
+  near(Object.values(await card.boundingBox()), Object.values(at), "the map comes along")
+  const left = await beside()
+  assert.equal(await reset.count(), 1)
+  await page.reload()
+  await still(page)
+  await pick()
+  near(await beside(), left, "it is not where it was left")
+  // It goes with its phase, and the hand tool moves the map through it.
+  const title = page.locator("[id='f:06-architecture'] > [data-title]")
+  await drag(await middle(title), 0, 40)
+  await rest()
+  near(await beside(), left, "it stays behind")
+  await page.mouse.up()
+  await page.keyboard.press("h")
+  const [map, on] = [await card.boundingBox(), await middle(ties.last())]
+  await drag(on, 20, 10)
+  await page.mouse.up()
+  near([(await card.boundingBox()).x, (await card.boundingBox()).y], [map.x + 20, map.y + 10], "the hand takes the tie")
+  await page.keyboard.press("v")
+  await pick()
+  // A line across some wires ties them too, a double click takes a tie off, and all of it goes back with the layout.
+  const [x, y] = await middle(ties.last()), tall = (await ties.last().boundingBox()).height
+  await page.keyboard.down("Shift")
+  await page.mouse.move(x - 10, y - tall)
+  assert.equal(await tying(), true)
+  await drag([x - 12, y - tall], 0, 2 * tall)
+  assert.match(await page.locator(".tying text").textContent(), /^\d+ wires$/)
+  await shot(page, "tie-line")
+  await page.mouse.up()
+  await page.keyboard.up("Shift")
+  await rest()
+  assert.equal(await ties.count(), sides.length + 1)
+  await page.mouse.dblclick(...await middle(ties.last()))
+  await rest()
+  assert.equal(await ties.count(), sides.length)
+  await reset.click()
+  await still(page)
+  await rest()
+  assert.equal(await reset.count(), 0)
+  assert.equal(await ties.count(), sides.length)
+  assert.equal(await page.evaluate(() => localStorage.getItem("nomiss-layout:/")), "{}")
+}
+
+/** One lets others in by a link. They say themselves who they are, one of them works on a phase from a small phone, and all are shut out again. */
 async function inviting() {
-  // Stands in for the way in from the internet: the guest goes to our own door, which is what it would lead to.
+  // Stands in for the way in from the internet: a guest goes to our own door, which is what it would lead to.
   const { page, dir, step } = await open("inviting", { ...FOR_AXE, permissions: ["clipboard-read", "clipboard-write"] })
+  const people = page.getByRole("list", { name: "Who has access" }), panel = page.getByRole("dialog", { name: "Share" }), out = (on) => on.getByText("This link is over").waitFor()
   // GitHub has Omar and nobody else; a picture that does not load leaves the initials.
   const picture = await page.screenshot({ clip: { x: 0, y: 0, width: 96, height: 64 } })
   const github = (route) => route.request().url().includes("/omar?") ? route.fulfill({ contentType: "image/png", body: picture }) : route.fulfill({ status: 404 })
   await page.route(/avatars\.githubusercontent\.com|gravatar\.com/, github)
+  /** Someone elsewhere, on a phone of their own, at what the link leads to. */
+  const guest = async (link, options) => {
+    const theirs = await browser.newPage({ viewport: { width: 390, height: 800 }, ...FOR_AXE, ...options })
+    theirs.setDefaultTimeout(15000)
+    await theirs.route(/avatars\.githubusercontent\.com|gravatar\.com/, github)
+    await theirs.goto(`http://${readFileSync(join(temp, "bin/asked"), "utf8").match(/ 0:(\S+)/)[1]}/${link.split("/").at(-1)}`)
+    return theirs
+  }
+  const says = async (theirs, name) => { await theirs.getByRole("textbox", { name: "Your name" }).fill(name); await button(theirs, "Open the map").click() }
+  const inside = async (theirs) => { await theirs.locator(CARD).waitFor(); await still(theirs) }
+  /** Presses the ticket, and has what it copied. */
+  const copied = async (name) => {
+    await panel.getByRole("button", { name }).click()
+    await panel.getByRole("status").getByText("Copied").waitFor({ state: "attached" })
+    const link = await page.evaluate(() => navigator.clipboard.readText())
+    assert.match(link, /^https:\/\/quiet-river\.free\.pinggy\.net\/#i=[0-9a-f]{32}$/)
+    return link
+  }
+
   await button(page, "Share").click()
-  await page.getByLabel("Name", { exact: true }).fill("Lina.K@example.com")
-  await button(page, "Invite").click()
-  const pictureOf = (name) => page.getByRole("list", { name: "People" }).getByRole("listitem").filter({ hasText: name }).locator("img")
-  await until(async () => (await pictureOf("Lina.K").getAttribute("src"))?.startsWith("data:image/svg"), "initials for who has no picture")
-  await button(page, "Lina.K Can view").click()
-  await page.getByRole("button", { name: "Remove" }).click()
-  await page.getByLabel("Name", { exact: true }).fill("Sara")
-  await button(page, "Sara Can view").click()
+  assert.equal(await panel.locator("input").count(), 0, "the person has to write down who they let in")
+  assert.equal(await people.count(), 0)
+  const link = await copied(/Copy link$/)
+  await button(page, "Anyone with the link: Can view").waitFor()
+  await violations(page, "share, a link")
+  await shot(page, "share")
+
+  // Without its word nobody is even told what the map is called.
+  for (const one of ["", `#i=${"0".repeat(32)}`]) {
+    const lost = await guest(one)
+    await out(lost)
+    assert.doesNotMatch(await lost.evaluate(() => document.body.innerText), /shop/)
+    await lost.close()
+  }
+  const sara = await guest(link)
+  await sara.getByText("shop").waitFor()
+  assert(await button(sara, "Open the map").isDisabled(), "it opens for nobody")
+  await violations(sara, "the door, without a name")
+  await sara.getByRole("textbox", { name: "Your name" }).fill("Sara")
+  await violations(sara, "the door, with a name")
+  await shot(sara, "share-door")
+  await says(sara, "Sara")
+  await inside(sara)
+  assert.equal(new URL(sara.url()).hash, "")
+  await sara.reload()
+  await inside(sara)
+  // The next one cannot be Sara too. Their picture comes from where they say.
+  assert.equal(await copied(/Copy link$/), link)
+  const omar = await guest(link, { viewport: { width: 320, height: 640 }, colorScheme: "dark" })
+  await says(omar, "sara")
+  await omar.getByRole("alert").getByText("Someone here has that name").waitFor()
+  await violations(omar, "the door, a name that is taken")
+  await shot(omar, "share-door-taken")
+  await says(omar, "@omar")
+  await inside(omar)
+  await omar.getByText("View only").waitFor({ state: "attached" })
+  const pictureOf = (name) => people.getByRole("listitem").filter({ hasText: name }).locator("img")
+  await until(async () => await pictureOf("omar").evaluate((img) => img.src.includes("/omar?") && img.naturalWidth > 0), "a picture from GitHub")
+  await until(async () => (await pictureOf("Sara").getAttribute("src"))?.startsWith("data:image/svg"), "initials for who has no picture")
+  // One long name leaves every row its buttons.
+  const long = "M".repeat(40), third = await guest(link)
+  await says(third, long)
+  await people.getByText(long).waitFor()
+  assert(await people.evaluate((list) => { const panel = list.closest("[aria-label=Share]").getBoundingClientRect(); return [...list.querySelectorAll("button")].every((b) => b.getBoundingClientRect().right <= panel.right) }), "a long name pushes no button out of the panel")
+
+  // Sara gets a phase to work on.
+  await button(page, "Sara: Can view").click()
   await page.getByRole("group", { name: "What Sara may do" }).getByRole("button", { name: /Implementation/ }).click()
+  await button(page, "Sara: Phase 08").waitFor()
   assert.equal(await page.getByRole("menu").count(), 0, "nothing opens over the panel")
-  assert(await page.getByText("Who has access").isVisible() && await page.getByText("Who has access").evaluate((el) => { const at = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(at.x + 4, at.y + at.height / 2)) }), "who has access stays in sight")
+  for (const row of await people.getByRole("listitem").all()) assert(await row.evaluate((el) => { const at = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(at.x + 60, at.y + 20)) }), "who has access stays in sight")
   await violations(page, "share, what they may do")
   await shot(page, "share-may")
-  await button(page, "Invite").click()
-  await page.getByRole("list", { name: "People" }).getByText("Sara").waitFor()
-  await page.getByRole("list", { name: "People" }).getByRole("button", { name: "Sara Phase 08" }).waitFor()
-  await sleep(300) // it copies the link by itself
-  const link = await page.evaluate(() => navigator.clipboard.readText())
-  assert.match(link, /^https:\/\/quiet-river\.free\.pinggy\.net\/#i=[0-9a-f]{32}$/)
-  const door = readFileSync(join(temp, "bin/asked"), "utf8").match(/ 0:(\S+)/)[1]
-  // Another address that starts the same is not Sara: her link and what she may do stay hers.
-  await page.getByLabel("Name", { exact: true }).fill("sara@example.org")
-  await button(page, "Invite").click()
-  await page.getByRole("alert").getByText("Someone here has that name").waitFor()
-  assert.equal(await page.getByRole("list", { name: "People" }).getByRole("button", { name: "Sara Phase 08" }).count(), 1)
-  // One long name leaves every row its buttons.
-  const long = "M".repeat(40)
-  await page.getByLabel("Name", { exact: true }).fill(long)
-  await button(page, "Invite").click()
-  await page.getByRole("list", { name: "People" }).getByText(long).waitFor()
-  await until(async () => (await page.getByLabel("Name", { exact: true }).inputValue()) === "", "the invitation is through")
-  assert(await page.getByRole("list", { name: "People" }).evaluate((list) => { const panel = list.closest("[aria-label=Share]").getBoundingClientRect(); return [...list.querySelectorAll("button")].every((b) => b.getBoundingClientRect().right <= panel.right) }), "a long name pushes no button out of the panel")
-  await button(page, `${long} Can view`).click()
-  await page.getByRole("button", { name: "Remove" }).click()
-  await page.getByRole("list", { name: "People" }).getByText(long).waitFor({ state: "detached" })
-
-  const theirs = await browser.newPage({ viewport: { width: 390, height: 800 }, ...FOR_AXE })
-  theirs.setDefaultTimeout(15000)
-  await theirs.goto(`http://${door}/`)
-  await theirs.getByText("This invitation does not work any more").waitFor()
-  await theirs.goto(`http://${door}/${link.split("/").at(-1)}`)
-  await theirs.reload()
-  await theirs.locator("[data-anim]").waitFor()
-  assert.equal(new URL(theirs.url()).hash, "")
-  await still(theirs)
-  for (const gone of ["Share", "Stop the server", "No agent working", "Undo"]) assert.equal(await theirs.getByRole("button", { name: gone }).count(), 0, gone)
-  await violations(theirs, "a guest's map")
-  await theirs.locator(CARD).click()
-  await theirs.getByRole("dialog").getByText("Split the cart.").first().waitFor()
-  await violations(theirs, "a guest's step")
-  await shot(theirs, "guest-step")
-  const task = theirs.getByRole("checkbox")
-  if (!(await task.count())) await theirs.getByRole("tab", { name: /Tasks/ }).click()
+  assert.match(readFileSync(join(dir, "map/MAP.md"), "utf8"), /\nwho: \[08-implementation Sara\]\n/)
+  await sara.getByText("08", { exact: true }).first().waitFor({ state: "attached" })
+  for (const gone of ["Share", "Stop the server", "No agent working", "Undo"]) assert.equal(await sara.getByRole("button", { name: gone }).count(), 0, gone)
+  await violations(sara, "a guest's map")
+  await sara.locator(CARD).click()
+  await sara.getByRole("dialog").getByText("Split the cart.").first().waitFor()
+  await violations(sara, "a guest's step")
+  await shot(sara, "guest-step")
+  const task = sara.getByRole("checkbox")
+  if (!(await task.count())) await sara.getByRole("tab", { name: /Tasks/ }).click()
   await task.first().click({ force: true })
-  for (const since = Date.now(); !readFileSync(step, "utf8").includes("[x] Split the cart."); await sleep(100)) assert(Date.now() - since < 5000, "a guest's tick is written")
-  await theirs.getByRole("tab", { name: "Decision" }).click()
-  await button(theirs, "Write a note").click()
-  await theirs.getByLabel("Your note").fill("Two carts at once")
-  await violations(theirs, "a guest writes a note")
-  await button(theirs, "Save note").click()
-  await theirs.getByLabel("Your note").waitFor({ state: "detached" })
+  await until(async () => readFileSync(step, "utf8").includes("[x] Split the cart."), "a guest's tick is written")
+  await sara.getByRole("tab", { name: "Decision" }).click()
+  await button(sara, "Write a note").click()
+  await sara.getByLabel("Your note").fill("Two carts at once")
+  await violations(sara, "a guest writes a note")
+  await button(sara, "Save note").click()
+  await sara.getByLabel("Your note").waitFor({ state: "detached" })
   assert.match(readFileSync(step, "utf8"), /- \d{4}-\d\d-\d\d: Sara, a guest: Two carts at once/)
-  // What changes here is there a moment later.
+  // What changes here is there a moment later, and the other way around: where she is, and the picture she gives herself.
   appendFileSync(step, "- [ ] Written meanwhile.\n")
-  await theirs.getByText("Written meanwhile.").first().waitFor()
-
-  const people = page.getByRole("list", { name: "People" })
+  await sara.getByText("Written meanwhile.").first().waitFor()
   await people.getByText("Frontend").waitFor()
-
-  // The link for anyone asks who comes, lets them look, and takes them along when it ends.
-  await page.getByRole("switch", { name: "Anyone with the link" }).click()
-  await button(page, "Copy link").click()
-  await sleep(300)
-  const all = await page.evaluate(() => navigator.clipboard.readText())
-  assert(all !== link && /#i=[0-9a-f]{32}$/.test(all), all)
-  const passer = await browser.newPage({ viewport: { width: 390, height: 800 }, ...FOR_AXE })
-  passer.setDefaultTimeout(15000)
-  await passer.goto(`http://${door}/${all.split("/").at(-1)}`)
-  const asked = passer.getByRole("textbox", { name: "Your name" })
-  await asked.fill("sara")
-  await passer.keyboard.press("Enter")
-  await passer.getByText("Someone here has that name").waitFor()
-  await violations(passer, "who comes by the link")
-  await shot(passer, "share-name")
-  await asked.fill("@omar")
-  await button(passer, "Open the map").click()
-  await passer.locator("[data-anim]").waitFor()
-  await passer.getByText("View only").waitFor({ state: "attached" })
-  await until(async () => await pictureOf("omar").evaluate((img) => img.src.includes("/omar?") && img.naturalWidth > 0), "a picture from GitHub")
-  await theirs.getByLabel("Your picture").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: picture })
+  await sara.getByLabel("Your picture").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: picture })
   await until(async () => (await pictureOf("Sara").getAttribute("src")).startsWith("data:image/jpeg"), "a picture of their own")
-  await violations(page, "share, people")
+  await button(page, "Sara: Phase 08").click()
+  await page.getByRole("group", { name: "What Sara may do" }).waitFor({ state: "detached" })
+  await violations(page, "share, who is here")
   await shot(page, "share-people")
   await page.keyboard.press("Escape")
   await page.locator(CARD).locator("..").getByText("Sara").waitFor()
   await still(page)
   await shot(page, "host-map")
+
+  // The person has a phone too. Who is put out is out at once, and the link with them; the others stay.
   await page.keyboard.press("ControlOrMeta+B") // as a phone has the sidebar
   await page.setViewportSize({ width: 390, height: 800 })
   await button(page, "Share").click()
   await people.getByText("Frontend").waitFor()
   await violations(page, "share, on a phone")
   await shot(page, "share-phone")
-  await button(page, "Sara Phase 08").click()
+  await button(page, "Sara: Phase 08").click()
   await still(page)
   await violations(page, "share, what one may do on a phone")
   await shot(page, "share-may-phone")
-  await page.getByRole("button", { name: "Remove" }).click()
-  await theirs.getByText("This invitation does not work any more").waitFor()
+  await button(page, "Remove").click()
+  await out(sara)
+  await violations(sara, "the door, a link that is over")
+  await shot(sara, "share-door-over")
   await people.getByText("Sara").waitFor({ state: "detached" })
   assert.match(readFileSync(join(dir, "map/MAP.md"), "utf8"), /\nwho: \[\]\n/)
-  await page.getByRole("switch", { name: "Anyone with the link" }).click()
+  const next = await copied(/Copy new link$/)
+  assert.notEqual(next, link)
+  await out(await guest(link))
+  const lena = await guest(next)
+  await says(lena, "Lena")
+  await inside(lena)
+  assert.equal(await omar.locator(CARD).count(), 1, "one who stays is put out as well")
+  await button(page, "Anyone with the link: Can view").click()
+  await button(page, "Remove").click()
   await people.waitFor({ state: "detached" })
-  await passer.getByText("This invitation does not work any more").waitFor()
+  for (const one of [omar, lena, third]) await out(one)
+  await panel.getByRole("button", { name: /Copy link$/ }).waitFor()
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.keyboard.press("Escape")
 
   // Whose a phase is can be said without any link.
-  await page.keyboard.press("Escape")
   await page.locator("[id='f:03-product-definition'] [data-title]").click()
   await page.getByRole("button", { name: "Assign" }).click()
   await page.getByLabel("Assign to").fill("Omar")
@@ -1002,10 +1184,20 @@ async function inviting() {
   await violations(page, "a phase of someone")
   await shot(page, "phase-who")
   assert.match(readFileSync(join(dir, "map/MAP.md"), "utf8"), /\nwho: \[03-product-definition Omar\]\n/)
+  // Omar came by a link and only looks. With a phase given to them they have those that had their name, too.
+  await page.keyboard.press("Escape")
+  await button(page, "Share").click()
+  const again = await guest(await copied(/Copy link$/))
+  await says(again, "Omar")
+  await inside(again)
+  await again.getByText("View only").waitFor({ state: "attached" })
+  await button(page, "Omar: Can view").click()
+  await page.getByRole("group", { name: "What Omar may do" }).getByRole("button", { name: /Implementation/ }).click()
+  await button(page, "Omar: 2 phases").waitFor()
 }
 
 const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
-  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, landing, deciding, skills, inviting }
+  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, landing, deciding, sounding, tying, skills, inviting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))
 let failed = 0

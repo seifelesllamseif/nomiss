@@ -41,19 +41,19 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
   that: start one only in a project you trust.
   With Auto on, as in every new map, it goes on from step to step without you; it is told
   to leave to you what cannot be undone and what reaches other people.
-- Inviting someone opens a way in from the internet, for as long as `nomiss serve` runs or
-  until the last guest is removed. Guests come in by a listener of their own, which answers
-  nothing without an invitation and has no way to an agent, a setting or a file outside the
+- Sharing opens a way in from the internet, for as long as `nomiss serve` runs or
+  until the last guest is removed. Guests come in by a listener of their own, which says
+  nothing of the map without the link and has no way to an agent, a setting or a file outside the
   map; their phases are checked at every write. They are sent the map as it is now and which
   step each agent is on: not what the map said before, where your code is, or what an agent
   was asked to do. What a guest writes in a step starts with their name, and agents are told
   to take it as theirs, never as yours. A task they tick or a step they add carries no name
   in the file: History on the page says who did it. Give phases only to people you would let
-  write in the repository. Whoever has a link is that guest, so send
-  it only to them. The link for anyone, off until you switch it on, lets in whoever has it,
-  to view only, under a name they give that nobody on the map has. It holds a limited number
-  of people, and one visitor can take every place under different names: switch it off and on
-  for a new link. The company whose tunnel carries it (Cloudflare or Pinggy) can read what
+  write in the repository. Whoever has the link can sign as anyone but you and those who are
+  here: a name is what they wrote, and nobody checked it. They only look until you give them
+  phases. It holds a limited number
+  of people, and one visitor can take every place under different names: remove one for a new
+  link. The company whose tunnel carries it (Cloudflare or Pinggy) can read what
   passes, and the address of a link can show your internet address to whoever has it.
 - `checksums.txt` is part of the release it describes. It catches a damaged
   download, not a release someone replaced. The programs are not signed.
@@ -80,10 +80,12 @@ It sends no telemetry. It goes online only for these:
   commits. `nomiss serve` asks once, as it starts, whose account each commit of the map is
   by: with the repository's name alone, or through your own `gh` when the repository is
   private. The page then loads each picture by username. No email is sent, or reaches the page.
-- An email you type under **Share**: Gravatar, for the picture that goes with it. It gets a
-  fingerprint of the address (SHA-256), from your browser, while that person has access.
-- An invitation to the map: Cloudflare, through your own `cloudflared`, or Pinggy, through
+- Sharing the map: Cloudflare, through your own `cloudflared`, or Pinggy, through
   `ssh`, from the moment you ask for a link. nomiss gives them no name of yours, account or key.
+  It asks Cloudflare's own name server when the new address is there.
+- Someone who signs as `@name` or with an email address: GitHub or Gravatar, for their picture,
+  from the pages that show it. Gravatar gets a fingerprint of the address (SHA-256). The address
+  itself goes nowhere: what stands before the `@` is their name.
 - A skill an agent opens that this computer does not have: its repository on GitHub,
   with git, at the one commit `catalog/skills.md` names. The files at that commit were
   looked through first, and a later change to the repository does not reach you. It
