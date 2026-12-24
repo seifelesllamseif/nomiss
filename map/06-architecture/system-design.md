@@ -41,3 +41,4 @@ Text in the repository changes in the same commit as the code, and GitHub draws 
 - Still holds: Auto is on in every new map now, and an agent on it is told to leave what cannot be undone and what reaches other people to the person; a way in that closed is told apart from the new one by its process, not its address.
 - Still holds: everyone invited shares one link and writes their own name; the door is the same second listener (docs/architecture.md, Sharing the map).
 - An export in another language is a new line in docs/architecture.md, in the drawing and in three of its tables: someone waits for it, Stop ends it, and what came is kept.
+- Still holds: the lines of an export come back one by one over the request that asked; who waits, what ends it and what is kept are as docs/architecture.md says.

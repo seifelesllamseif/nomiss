@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/seifelesllamseif/nomiss/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/seifelesllamseif/nomiss/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="https://github.com/seifelesllamseif/nomiss/actions/workflows/next.yml"><img alt="CI" src="https://github.com/seifelesllamseif/nomiss/actions/workflows/next.yml/badge.svg?branch=next" /></a>
   <a href="https://www.npmjs.com/package/nomiss"><img alt="npm version" src="https://img.shields.io/npm/v/nomiss?style=flat-square" /></a>
   <a href="https://github.com/seifelesllamseif/nomiss/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/seifelesllamseif/nomiss?style=flat-square" /></a>
   <a href="https://www.npmjs.com/package/nomiss"><img alt="npm downloads a month" src="https://img.shields.io/npm/dm/nomiss?style=flat-square" /></a>

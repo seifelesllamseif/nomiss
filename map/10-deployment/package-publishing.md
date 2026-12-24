@@ -39,3 +39,4 @@ What would reopen this: npm changing how it picks a package for a system, or how
 - The size limit went from 2.3 to 2.35 MB: Auto, alerts and the choice of a model took the Windows program to 2.32.
 - Still holds: the README's new link to docs/architecture.md is a relative one like the others, rewritten when the package is made; the npm job is the same.
 - Still holds: the README says that guests write their own name; its links did not change.
+- Still holds: only the address of the README's CI badge changed.

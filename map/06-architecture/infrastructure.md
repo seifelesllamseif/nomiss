@@ -63,3 +63,4 @@ Nothing to run means nothing to pay for, patch or wake up for. A handful of sett
 ## Notes
 
 - Still holds: the launcher npm installs hands its process over to the program now (packaging/npm/nomiss/bin/nomiss.js); what is published, where and by what is the same.
+- Still holds: that launcher looks first whether the file may be run; what is published, where and by what is the same.

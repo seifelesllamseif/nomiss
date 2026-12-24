@@ -38,7 +38,7 @@ Support, looked up on 2026-12-23:
 - Node only builds and tests the page and publishes to npm; of the people who use nomiss, those who install it through npm have it already. Node 24, named in release.yml, ends on 2028-04-30: move to the next long-supported one before then.
 - React 19 has no end date. The other parts move by Dependabot (.github/dependabot.yml: cargo, actions and npm, weekly).
 
-What would reopen this: the Windows program passing its size limit (2,328,576 of 2,350,000 bytes on 2026-12-23), or a feature that needs a server of ours.
+What would reopen this: the Windows program passing its size limit (2,324,992 of 2,350,000 bytes on 2026-12-24), or a feature that needs a server of ours.
 
 ## Evidence
 
@@ -103,3 +103,4 @@ What would reopen this: the Windows program passing its size limit (2,328,576 of
 - Still holds: read again when Auto became the default in new maps; it adds no key, no setting from outside, no service and nothing about a person.
 - The highlighter over a phrase is an SVG of our own (`highlight` in ui/src/dialogs.tsx) in place of rough-notation, and two versions are compared by a function of our own (`compare` in ui/src/lib/utils.ts) in place of diff, which knew only Latin letters as words: 6 KB less in the program, which made room for exports in other languages. On 355 pairs of versions of this map it marks what diff marked, give or take 0.3%.
 - The languages of an export added no library: the agent program the person has says them, and the browser names languages and days.
+- Still holds: a file of our own takes the text of an export apart (ui/src/lib/text.ts), without a library, and a number in a map is a whole one, so the program leaves out Rust's reader and printer of decimals and is 28 KB smaller.

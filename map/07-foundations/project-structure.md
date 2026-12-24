@@ -65,3 +65,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds: read again when Auto became the default in new maps; it adds no key, no setting from outside, no service and nothing about a person.
 - Still holds: ui/src gained sound.ts, ties.ts and bloom.tsx, src/server the page a guest comes to (join.html); no folder was added.
 - Still holds: src/server gained words.rs and ui/src words.ts, for exports in other languages; no folder was added.
+- Still holds: ui/src/lib gained text.ts, what a text is made of; no folder was added.
