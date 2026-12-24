@@ -1,15 +1,32 @@
 ---
-status: in-progress
+status: done
 guidance: 1
+by: claude
 ---
 
 ## Decision
 
-Software projects ship with whole areas nobody decided (a restore never tested, an alert nobody gets, a rollback nobody planned), because nothing records what each step of the lifecycle decided.
+People who build and run software with a coding agent ship it with whole areas nobody decided (a restore never tested, an alert nobody gets, a rollback nobody planned) and find out when that area is first needed, because they and the agent each see only the task at hand.
+
+It is not for software built without a coding agent.
+
+Solved, for a project, when each release goes out with `nomiss check --release` reporting nothing missed and nothing unfinished.
+
+## For now
+
+- The problem is the one of people who build and run software with a coding agent. Could be: indie developers and small teams only; anyone who ships software, with an agent or not.
+- It is not for software built without a coding agent; this stays in the map, out of the README and the docs. Could be: not for teams that already run a heavy process standard; not for a throwaway weekend project; no limit at all.
+- The sign it is solved is a release that goes out with `nomiss check --release` passing. Could be: outside users who keep their map current, which nomiss cannot count without asking them; fewer planted holes missed in the measured test.
 
 ## Rationale
 
-The gap is what no change brings up, so a person and an agent both miss it: each only sees the task at hand.
+The gap is what no change brings up, so a person and an agent both miss it.
+
+- **What is lost:** data that cannot be restored, one user reading another's data, a bad release with no way back, an outage nobody hears of.
+- **How often:** not measured on real projects. Each time it can cost the data, the users or the money.
+- **When it bites:** at the launch, the first restore, the bad release or the incident. The system has to have asked before then: as work starts and before a release.
+- **Against what nomiss claims:** its flows (`forgot`, `check`, the map) find and record what nobody decided. "Nothing gets missed" (README.md) says more: `check` sees that proof is written, not that it is true, and a step the blueprint lacks is not asked about.
+- **The sign's limit:** each project can read it, but nomiss sends no telemetry (SECURITY.md), so it cannot be counted across users.
 
 Turned down:
 
@@ -19,14 +36,10 @@ Turned down:
 
 What would reopen this: a tool that keeps such a record for the whole life of a project, or people saying that they knew what was open and lacked something else.
 
-## Tasks
-
-- The problem fits in one sentence and names a specific group of people: the Decision's sentence names "software projects", not a group of people; README.md:16 says "anyone building with Claude Code, Codex or any agent", which is not specific, and map/01-idea/target-audience.md is still in-progress.
-- The success sign is something the system could detect or count: no success sign is written in this step, README.md or docs/; nomiss sends no telemetry (SECURITY.md:29), so a sign it could count (e.g. steps moved from missed to decided) has to be chosen and written.
-- Someone outside the project can read it and say who it is not for: nothing written says who it is not for; map/01-idea/target-audience.md has this as an open question for the owner.
-- Confirm with the user: the specific group the problem is for, and who it is not for.
-
 ## Evidence
 
 - README.md
-- Holds: It describes today's situation without naming the product or a feature. Checked: the Decision sentence in this file (areas nobody decided, a restore never tested, an alert nobody gets) names neither nomiss nor a feature.
+- Holds: The problem fits in one sentence and names a specific group of people. Checked: the first sentence of the Decision in this file, which names people who build and run software with a coding agent.
+- Holds: It describes today's situation without naming the product or a feature. Checked: the same sentence names neither nomiss nor a feature.
+- Holds: The success sign is something the system could detect or count. Checked: `nomiss check --release` run in this repository exits 1 and lists the unfinished steps, so passing or not is detected.
+- Holds: Someone outside the project can read it and say who it is not for. Checked: the second paragraph of the Decision in this file.

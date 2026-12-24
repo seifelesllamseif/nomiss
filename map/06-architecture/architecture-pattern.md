@@ -85,3 +85,4 @@ What would reopen this: a second program that needs some of the parts, or a feat
 - Still holds: what an export says in another language is asked of an agent program, started as the others are (src/server/words.rs), and npm's launcher hands its process over to the program; no new part.
 - Still holds: npm's launcher looks first whether the file may be run, and says so when it may not; no new part.
 - Still holds: the page a guest comes to reads the word of its link from either form of the address; no new part.
+- Still holds for 0.3.2: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.

@@ -36,3 +36,7 @@ What would reopen this: several people deciding at once, who need to see a decis
 - Cargo.toml
 - tests/records.rs
 - Holds: Every step marked `changeability: hard` that the project has decided has a record, or a Decision and Rationale in the map, naming the options rejected. Checked: of the hard steps in blueprint/, the 15 with a Decision in map/ were read one by one. 14 name what was turned down; the last, 04-planning/delivery-agreement, is n/a and says there was nothing to choose. `cargo test --locked --test records` fails when one has no Rationale; that it names options is for the reviewer to see. Traced in git: the Node version (68299a7, 53635c8), the npm token (a7357c7, 1911688), pictures by email (feb93b0, 5ac536d), the README's audience (bf36664, d78a9e3) and the size limit (d1d0f6d, 3f32c14, 471d371, c31a713).
+
+## Notes
+
+- Still holds for 0.3.2: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.

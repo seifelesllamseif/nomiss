@@ -688,7 +688,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: seifelesllamseif/nomiss@v0.3.1
+      - uses: seifelesllamseif/nomiss@v0.3.2
 ```
 
 The tag pins the nomiss version too, and so does a commit (from v0.3.0); use a
