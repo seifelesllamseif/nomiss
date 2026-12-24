@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { bare, cn, plural, stored, tokens } from "@/lib/utils"
 import { fades, smooth } from "@/motion"
-import { STATUS, isAuto, canWrite, guest, load as loadMap, num, phaseById, nowOf, stepById, useMap, write } from "@/data"
+import { DATA, STATUS, isAuto, canWrite, guest, load as loadMap, num, phaseById, nowOf, stepById, useMap, write } from "@/data"
 import { faces } from "@/avatar"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -68,7 +68,7 @@ function derive() {
   listeners.forEach((l) => l())
 }
 
-let at: string | null = null, map: number | null = null, silent = 0
+let at: string | null = null, map = DATA.guest?.map, since = 0, silent = 0
 const ask = () => fetch(guest && at ? `/activity?at=${at}` : "/activity")
 /** What a guest has open, for the person who let them in to see. */
 export const lookAt = (id: string | null) => { if (guest && at !== id) { at = id; void load() } }
@@ -82,8 +82,11 @@ async function load() {
     if (guest) {
       if (silent > 2) dispatchEvent(new CustomEvent("nomiss-gone", { detail: null }))
       silent = 0
-      if (map !== null && map !== j.map) void loadMap()
-      map = j.map
+      // A map that was lost on its way is asked for again, but not on top of one a slow line still brings.
+      if (map !== j.map && Date.now() - since > 15e3) {
+        since = Date.now()
+        void loadMap().then((got) => { if (got) map = j.map }).finally(() => { since = 0 })
+      }
     }
     raw = { link: j.link ?? null, people: j.people ?? [], reports: j.agents, written: j.written, skew: j.now - Date.now(), run: j.run ?? null, programs: j.programs ?? [], recommended: j.recommended ?? null }
     sessionStorage.setItem(RAW, JSON.stringify(raw))

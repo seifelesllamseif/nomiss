@@ -38,7 +38,7 @@ console.log(JSON.stringify({ type: "result", session_id: "s-1", is_error: false,
 writeFileSync(join(temp, "bin/codex"), "", { mode: 0o755 })
 // No way in from the internet is opened by a check: the first program for it fails, the other only says an address.
 writeFileSync(join(temp, "bin/cloudflared"), "#!/bin/sh\nexit 1\n", { mode: 0o755 })
-writeFileSync(join(temp, "bin/ssh"), "#!/bin/sh\necho \"$@\" > \"$(dirname \"$0\")/asked\"\necho Your tunnel will expire in 60 minutes. Upgrade\necho https://quiet-river.free.pinggy.net\nexec sleep 100\n", { mode: 0o755 })
+writeFileSync(join(temp, "bin/ssh"), "#!/bin/sh\necho \"$@\" > \"$(dirname \"$0\")/asked\"\necho Your tunnel will expire in 60 minutes. Upgrade\necho https://quiet-river.free.pinggy.net\nexec cat\n", { mode: 0o755 })
 // Claude Code runs `nomiss serve` here, so it is the one the page suggests.
 const env = { ...process.env, CLAUDECODE: "1", HOME: temp, PATH: join(temp, "bin") + delimiter + process.env.PATH }
 
@@ -1409,8 +1409,9 @@ async function inviting() {
   await sara.getByLabel("Your note").waitFor({ state: "detached" })
   assert.match(readFileSync(step, "utf8"), /- \d{4}-\d\d-\d\d: Sara, a guest: Two carts at once/)
   // What changes here is there a moment later, and the other way around: where she is, and the picture she gives herself.
+  await sara.route("**/data", (route) => route.abort(), { times: 2 }) // and is asked for again when the line drops
   appendFileSync(step, "- [ ] Written meanwhile.\n")
-  await sara.getByText("Written meanwhile.").first().waitFor()
+  await sara.getByText("Written meanwhile.").first().waitFor({ timeout: 30000 })
   await people.getByText("Frontend").waitFor()
   await sara.getByLabel("Your picture").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: picture })
   await until(async () => (await pictureOf("Sara").getAttribute("src")).startsWith("data:image/jpeg"), "a picture of their own")

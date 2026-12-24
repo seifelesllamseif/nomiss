@@ -108,3 +108,4 @@ What would reopen this: the Windows program passing its size limit (2,324,992 of
 - Still holds: the two tunnels are the same. The name server is asked with a plain question over UDP, as before, without a library.
 - Still holds for 0.3.2: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
 - Still holds: the flower and its dot are drawn and moved with what the browser has; no crate or library was added, and the page grew by 8 KB as it is sent.
+- Still holds: nothing was added to what the program or the page is built from.

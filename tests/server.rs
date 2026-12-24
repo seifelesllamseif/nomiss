@@ -914,12 +914,9 @@ fn a_guest_is_sent_the_map_as_it_is_and_nothing_else() {
     // Built once for each change, without asking git for what the map said before.
     let asked = git_asked()[before.len()..].to_string();
     assert!(!asked.contains("cat-file --batch") && !asked.contains("%x00%aI"), "{asked}");
-    // On a slow computer one look can take longer than what was built is kept: then the next one is the second.
-    assert!((0..20).any(|_| {
-        let before = git_asked();
-        assert_eq!(code(&door.get("/data", &sara)), 200);
-        git_asked() == before
-    }), "a second look at an unchanged map asks git again");
+    let before = git_asked();
+    assert_eq!(code(&door.get("/data", &sara)), 200);
+    assert_eq!(git_asked(), before, "a second look at an unchanged map asks git again");
 
     // A map that is gone says so without saying where it was.
     fs::rename(dir.join("map/MAP.md"), dir.join("MAP.away")).unwrap();
@@ -927,6 +924,53 @@ fn a_guest_is_sent_the_map_as_it_is_and_nothing_else() {
         let sent = door.get(path, &sara);
         assert!(code(&sent) == 404 && !sent.contains(dir.to_str().unwrap()) && !sent.contains("git "), "{sent}");
     }
+}
+
+
+/// After a change the pages of all guests ask for the map at once, and on a slow computer one look at it takes seconds:
+/// they wait for the same one, and nobody is given the old map in the place of the new one, which no page would ask for again.
+#[cfg(unix)]
+#[test]
+fn guests_who_ask_at_once_wait_for_one_look_at_the_map() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8\nsituation: [users]", "\n# shop\n")), ("map/03-product-definition/scope-boundaries.md", STEP)]);
+    let (door, word) = Door::open(&dir);
+    let [sara, omar, lina] = ["Sara", "Omar", "Lina"].map(|name| door.join(&word, name).unwrap());
+    // git takes as long as it is told to.
+    fs::write(door.bin.join("git"), "#!/bin/sh\ncd \"$(dirname \"$0\")\"\necho >> asked-git\nsleep \"$(cat takes)\"\nexit 1\n").unwrap();
+    fs::set_permissions(door.bin.join("git"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let asked = || fs::read_to_string(door.bin.join("asked-git")).unwrap_or_default().len();
+    let look = |guest: &str| door.get("/data", guest);
+    // Written, and counted: a guest's page asks for the map when the number goes up.
+    let count = || door.get("/activity", &sara).split("\"map\":").nth(1).unwrap().split([',', '}']).next().unwrap().parse::<u64>().unwrap();
+    let write = |note: &str| {
+        let (before, since) = (count(), Instant::now());
+        assert_eq!(door.server.post("note", json!({ "id": "03-product-definition/scope-boundaries", "note": note })).0, 204);
+        while count() == before { assert!(since.elapsed() < Duration::from_secs(20)); sleep(Duration::from_millis(50)) }
+        sleep(Duration::from_millis(400));
+    };
+    let git_takes = |seconds: f32| fs::write(door.bin.join("takes"), seconds.to_string()).unwrap();
+
+    git_takes(0.0);
+    look(&sara);
+    let one = asked() as f32;
+    // Longer than what was built is kept.
+    git_takes(2.5 / one);
+    write("the first");
+    let before = asked();
+    std::thread::scope(|scope| for guest in [&sara, &omar, &lina] { scope.spawn(|| assert!(look(guest).contains("the first"))); });
+    assert_eq!((asked() - before) as f32, one, "each builds it again");
+
+    // Omar waits for what Sara began when it changes. Whoever asks after that gets the change.
+    git_takes(1.0 / one);
+    write("the second");
+    std::thread::scope(|scope| {
+        for guest in [&sara, &omar] {
+            scope.spawn(|| look(guest));
+            sleep(Duration::from_millis(300));
+        }
+        write("the third");
+        assert!(look(&lina).contains("the third"), "an old map in the place of the new one");
+    });
 }
 
 

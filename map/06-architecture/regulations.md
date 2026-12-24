@@ -77,3 +77,4 @@ What would reopen this: earning money with nomiss, holding data of its users, or
 - Still holds: the page shows a decision as a sentence and points, and takes more than one thing that is wrong with a step.
 - Still holds: read again when Auto became the default in new maps; it adds no key, no setting from outside, no service and nothing about a person.
 - Still holds: noguess is started on this computer with the folder of the project, and nothing more leaves the computer for it.
+- Still holds: a guest's page also says how many changes the map has had since nomiss started, which it asked for anyway, and nothing else leaves the computer.

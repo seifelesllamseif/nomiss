@@ -181,7 +181,8 @@ function graphSvg(scope: string, v: Snap, changed: Set<string> | null, on: Tongu
     out += key
     height = end + 10
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 ${width + 40} ${height + 40}" width="${width + 40}" height="${height + 40}" font-family="${FONT}">` +
+  // Shown small, Safari and Firefox set the letters wider than they were measured, and a long name ran to the edge of its card.
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 ${width + 40} ${height + 40}" width="${width + 40}" height="${height + 40}" font-family="${FONT}" text-rendering="geometricPrecision">` +
     `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${C.line}"/></marker></defs>` +
     `<rect x="-20" y="-20" width="${width + 40}" height="${height + 40}" fill="${C.bg}"/>${back ? `<g transform="translate(${width} 0) scale(-1 1)">${out}</g>` : out}</svg>`
 }

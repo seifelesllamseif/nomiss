@@ -392,10 +392,16 @@ fn handle(mut stream: TcpStream, project: &Path, from: usize) -> io::Result<()> 
         return respond(&mut stream, 404, Some("text/plain"), GONE);
     }
     match path {
-        "/" => match render(&data(project, &me), "") {
-            Ok(html) => respond(&mut stream, 200, Some("text/html; charset=utf-8"), &html),
-            Err(_) => respond(&mut stream, 500, Some("text/plain"), "The map could not be shown."),
-        },
+        "/" => {
+            // The change this page has the map of: it asks for those after it.
+            let changes = watch::CHANGES.load(Ordering::SeqCst);
+            let mut data = data(project, &me);
+            data["guest"]["map"] = changes.into();
+            match render(&data, "") {
+                Ok(html) => respond(&mut stream, 200, Some("text/html; charset=utf-8"), &html),
+                Err(_) => respond(&mut stream, 500, Some("text/plain"), "The map could not be shown."),
+            }
+        }
         "/data" => respond(&mut stream, 200, Some("application/json"), &data(project, &me).to_string()),
         "/activity" => {
             let mut live = live(project, json!({ "map": watch::CHANGES.load(Ordering::SeqCst) }));
@@ -457,12 +463,15 @@ static BUILT: Mutex<(u64, u64, Value)> = Mutex::new((0, 0, Value::Null));
 
 /// The map as a guest gets it: as it is now, without its past, the code's address or what other maps decided.
 fn data(project: &Path, guest: &Guest) -> Value {
+    // Counted before it is read: a map is never older than the change it is kept under.
+    let changes = watch::CHANGES.load(Ordering::SeqCst);
     let map = Project::load(project);
     let mut built = BUILT.lock().unwrap();
-    // A second or two at most, since nothing counts the changes while nobody has the map open.
-    let (now, changes) = (now_ms(), watch::CHANGES.load(Ordering::SeqCst) + 1);
-    if built.0 != changes || now.saturating_sub(built.1) > 2000 {
-        *built = (changes, now, for_others(&Blueprint::installed(), Some(&map)));
+    // Two seconds at most, since nothing counts the changes while nobody has the map open. They begin once it is built:
+    // whoever waited for it takes it too.
+    if built.0 < changes || now_ms().saturating_sub(built.1) > 2000 {
+        let whole = for_others(&Blueprint::installed(), Some(&map));
+        *built = (changes, now_ms(), whole);
     }
     let mut data = built.2.clone();
     drop(built);

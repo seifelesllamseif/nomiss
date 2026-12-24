@@ -45,3 +45,4 @@ Text in the repository changes in the same commit as the code, and GitHub draws 
 - Still holds: the guests' door tells the browser to come back by https only (`SAFE` in src/server/share.rs); the parts and what goes between them are the same.
 - How long a new link waits, and what takes over when it does not come, is in docs/architecture.md; the parts and what goes between them are the same.
 - noguess is a new part in docs/architecture.md, in the drawing and in the table of what is slow or down: `serve` starts it, waits ten seconds for its address and does not end it.
+- Still holds: a guest's page asks again for a map that was lost on its way, and guests who ask at once wait for the same one, as docs/architecture.md says; the parts and what goes between them are the same.

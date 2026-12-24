@@ -9,6 +9,8 @@ checks for updates, and each release on GitHub carries its section.
 - **What was decided, in plain words.** Where one line says what a step decided, in the overview and in a phase, it showed the marks of a list, a table or a link along with the words. It says the words now.
 - **Large text on a phone.** With large text set in the browser, the bar at the bottom squeezed its small buttons to nothing. It takes a second row now.
 - **The agents bar in Firefox.** The dots at the end of a long step were drawn over its last letters. It is cut off cleanly now.
+- **A shared map keeps up.** Someone you let in could go on seeing the map from before a change, when their line dropped at that moment or two of them asked at once. Their page asks again now until it has it. On a slow computer they also waited for the map one after the other; now they get it together.
+- **The picture of the map in Safari and Firefox.** Shown small, its longest names ran to the edge of their card. They keep their place now.
 
 ## 0.3.2 (2026-12-24)
 

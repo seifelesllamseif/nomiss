@@ -70,8 +70,8 @@ export interface Data {
   /** What the page can take back of what it changed, and do again: what it was, and the step or phase. */
   undo?: [what: string, at: string] | null
   redo?: [what: string, at: string] | null
-  /** Someone the person who serves the map let in: their name, and the phases they may write in. */
-  guest?: { name: string; phases: string[]; face: string | null }
+  /** Someone the person who serves the map let in: their name, the phases they may write in, and the change of the map their page came with. */
+  guest?: { name: string; phases: string[]; face: string | null; map?: number }
   /** Who serves the map, as git names them. */
   me?: string | null
   version: string
@@ -167,19 +167,20 @@ function take(next: Data) {
 }
 
 let asked = 0, shown = 0, last = JSON.stringify(sent)
-/** Takes in the map as it is now. What someone is writing stays: nothing on the page is thrown away. */
+/** Takes in the map as it is now, and says whether it got here. What someone is writing stays: nothing on the page is thrown away. */
 export async function load() {
-  const mine = ++asked, r = await fetch("/data").catch(() => null), answer = await r?.text() ?? "", text = r?.ok ? answer : ""
+  const mine = ++asked, r = await fetch("/data").catch(() => null), answer = await r?.text().catch(() => "") ?? "", text = r?.ok ? answer : ""
   // Someone deleted, moved or broke the map: what is on the page stays, under what brings the map back.
   if (r) dispatchEvent(new CustomEvent("nomiss-gone", { detail: r.ok ? null : { title: r.status === 404 ? "The map is gone" : "The map cannot be read", why: answer } }))
-  if (!text || mine < shown) return
+  if (!text || mine < shown) return !!text
   shown = mine // the same map too: an older answer still on its way must not win over it
-  if (text === last) return
+  if (text === last) return true
   const next: Data = JSON.parse(text)
   // Another nomiss answers now: its page is another one too.
-  if (next.version !== DATA.version) return reload()
+  if (next.version !== DATA.version) { reload(); return true }
   last = text
   take(next)
+  return true
 }
 
 export const statusOf = (s: Step): Status => (P || s.status === "unwritten" ? s.status : "not-started")
