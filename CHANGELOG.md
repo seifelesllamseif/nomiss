@@ -26,6 +26,8 @@ checks for updates, and each release on GitHub carries its section.
 - **Settings and Help fit a small phone.** They scroll there now, where their top was out of reach.
 - **An update cut short leaves the old nomiss.** The install script puts the new program beside the old one and swaps them at the end, and gives up on a connection that stalls. On Linux, Update on the map works too when nomiss was updated elsewhere while the map was open. And what you changed in nomiss's own files in `~/.nomiss` stays kept when an update ends halfway.
 - **Two versions, told apart by words.** A step's history compared Arabic, Russian or Chinese letter by letter. It compares whole words now, in any language.
+- **A PDF keeps the shape of a step.** Code, small headings and quotes in a step came out of an export as one line of text. They look like what they are now.
+- **Windows line endings are no change.** A step whose file ends its lines as Windows does was listed as not committed, though nothing in it had changed.
 - **The highlighter goes over code too.** A phrase with code in it was only underlined.
 - **Installed with npm, it runs alone.** A Node process of some 40 MB stayed beside `nomiss serve`. The program takes its place now, except on Windows.
 - **What you can build on.** CONTRIBUTING.md says which parts of nomiss a script can count on, what counts as breaking one, and that a release that does raises the second number of the version and says so first.

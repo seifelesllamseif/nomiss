@@ -9,6 +9,7 @@ import { delimiter, join, resolve } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
 import { chromium } from "playwright-core"
+import { blocks, bullets, hasWords, languageOf, sayEach, sections } from "./src/lib/text.ts"
 
 const nomiss = resolve(import.meta.dirname, process.argv[2] ?? "../target/debug/nomiss")
 const axe = join(import.meta.dirname, "node_modules/axe-core/axe.min.js")
@@ -488,7 +489,8 @@ async function choosing() {
 
 /** What goes out speaks the language one picks, or two. Each line is asked for once, only what is shown before a file is wanted, and Stop ends it. */
 async function speaking() {
-  const { page } = await open("speaking", FOR_AXE), bin = (name) => join(temp, "bin", name)
+  const { page } = await open("speaking", FOR_AXE), bin = (name) => join(temp, "bin", name), calls = []
+  page.on("request", (request) => request.url().endsWith("/api/translate") && calls.push(request))
   const asked = (lang) => existsSync(bin(lang + ".asked")) ? readFileSync(bin(lang + ".asked"), "utf8").trim().split("\n").map((line) => line.replace(/^\d+: /, "")) : []
   await page.evaluate(() => { window.print = () => { window.paper = document.querySelector("#paper .paper").outerHTML } })
   const printed = async () => { const paper = await (await page.waitForFunction(() => window.paper)).jsonValue(); await page.evaluate(() => { window.paper = undefined; dispatchEvent(new Event("afterprint")) }); return paper }
@@ -505,6 +507,7 @@ async function speaking() {
   await into("français")
   await until(async () => asked("French").includes("Idea and opportunity"), "the names of what one sees are asked for")
   assert.ok(await pdf.isDisabled() && !asked("French").includes("Split the cart."), "the document waits until it is wanted")
+  assert.equal(calls.length, 1, "a browser has six connections for all pages of a map")
   await box.getByRole("button", { name: "Stop" }).click()
   rmSync(bin("French.hold"))
   await box.getByRole("button", { name: "Translate" }).first().click()
@@ -551,11 +554,26 @@ async function speaking() {
   await box.waitFor({ state: "detached" })
 }
 
+/** What a text is made of, which needs no page: only its words are said in another language, each in its place, and a language is told from its neighbours. */
+async function telling() {
+  const code = "```sh\n# a comment\nmake release now\n\n## no heading\n```", heard = []
+  const text = `Run:\n\n${code}\n### Why\nIt is cheap\nand quick.\n\n| a | b |\n|---|---|\n| one | \`two\` |\nAfter it.\n> quoted\n+ [ ] first\n+ second\n\nAs here:\n\n    let total = price\n\nmap/MAP.md\n\n- item\n\n    more of it\n<!-- not\n\nthis -->\n\n价格是3.5美元。`
+  assert.equal(sayEach(text, (line) => hasWords(line) ? (heard.push(line), `(${heard.length})`) : line), `(1)\n\n${code}\n### (2)\n(3)\n\n(4)\n|---|---|\n(5)\n(6)\n> (7)\n+ [ ] (8)\n+ (9)\n\n(10)\n\n    let total = price\n\nmap/MAP.md\n\n- (11)\n\n    (12)\n<!-- not\n\nthis -->\n\n(13)`)
+  assert.deepEqual([heard[2], heard[4], heard[12]], ["It is cheap and quick.", "| one | `two` |", "价格是3.5美元。"])
+  assert.deepEqual(blocks(`Text\n${code}\n### Why\nCheap.\n| a |\n|---|\nEnd:\n- one\n  goes on\n- two`).flatMap(bullets), ["Text", code, "### Why", "Cheap.", "| a |\n|---|", "End:", "- one\n  goes on", "- two"])
+  assert.deepEqual(sections(`Before\n## Decision\n${code}\n## Notes\nx`), ["Before\n", "Decision", `\n${code}\n`, "Notes", "\nx"])
+  for (const [lang, said] of Object.entries({
+    en: "Deploy to prod. Do a dry run, to check. Add to CI. Back up to S3, do not skip.", da: "Vi gemmer ordrerne på en server, og kunden betaler hver måned.", sv: "Vi sparar beställningarna på en server och kunden betalar varje månad.",
+    pt: "Usamos um servidor para guardar os pedidos. A equipa paga por mês e não há reembolso para o cliente.", es: "Usamos un servidor para guardar los pedidos. El equipo paga por mes y no hay reembolso para el cliente.",
+    nl: "Wij bewaren de bestellingen op een server en de klant betaalt per maand.", de: "Wir speichern die Bestellungen auf einem Server und zahlen monatlich.", zh: "我们使用Node.js来部署服务器。价格是3.5美元，每月付款。", ja: "データはSQLite3.45に保存します。",
+  })) assert.equal(languageOf(said), lang, said)
+}
+
 /** A map in another language than ours: the person is asked first, whichever way they want something out of it. */
 async function asking() {
   const dir = project("asking")
   writeFileSync(join(dir, "map/MAP.md"), "---\nstage: 8\ntypes: [web]\nfeatures: []\nsituation: [users]\n---\n\n# خبز الزاوية\n\nموقع يطلب منه أهل الحي خبز الصباح.\n")
-  writeFileSync(join(dir, STEP), "---\nstatus: done\nguidance: 1\n---\n\n## Decision\n\nالصفحة تفتح على خبز الغد مباشرة، والزر الكبير في الأسفل.\n")
+  writeFileSync(join(dir, STEP), "---\nstatus: done\nguidance: 1\n---\n\n## Decision\n\nالصفحة تفتح على خبز الغد مباشرة، والزر الكبير في الأسفل.\n\n```sh\nmake release\n\ngit push\n```\n")
   const { url } = await start(dir), page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...FOR_AXE })
   page.setDefaultTimeout(15000)
   await page.goto(url)
@@ -571,7 +589,7 @@ async function asking() {
   await violations(page, "export, asking")
   await shot(page, "export-asks")
   await box.getByRole("radio", { name: "English" }).click()
-  assert.match(await copied(), /^# خبز الزاوية map\n[^]*### Frontend \(Done\)\n## Decision\n\nEnglish الصفحة/m)
+  assert.match(await copied(), /^# خبز الزاوية map\n[^]*### Frontend \(Done\)\n## Decision\n\nEnglish الصفحة.*\n\n```sh\nmake release\n\ngit push\n```\n/m)
   await box.waitFor({ state: "detached" })
   await menu() // not again
   assert.match(await copied(), /English الصفحة/)
@@ -1334,7 +1352,7 @@ async function inviting() {
   await button(page, "Omar: 2 phases").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, telling, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, landing, deciding, sounding, tying, skills, inviting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))

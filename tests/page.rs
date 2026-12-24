@@ -89,6 +89,12 @@ fn history_never_carries_an_email_only_a_github_username() {
     let page = build(&Blueprint::installed(), Some(&Project::load(&dir))).to_string();
     assert!(!page.contains("example.com") && !page.contains("noreply"), "an email reached the page");
     assert!(page.contains(r#""login":"mona-l""#) && page.contains(r#""login":null"#));
+
+    // Git ends the lines of a file as Windows does where it is told to, and that is no change.
+    let versions = || build(&Blueprint::installed(), Some(&Project::load(&dir)))["phases"].as_array().unwrap().iter().flat_map(|phase| phase["items"].as_array().unwrap()).find(|step| step["id"] == "08-implementation/auth").unwrap()["history"].clone();
+    let before = versions();
+    std::fs::write(dir.join("map/08-implementation/auth.md"), fm("status: done", "## Decision\ny\n").replace('\n', "\r\n")).unwrap();
+    assert_eq!((before.as_array().unwrap().len(), &before), (2, &versions()));
 }
 
 #[test]

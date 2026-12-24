@@ -53,8 +53,12 @@ impl Server {
     }
 
     fn get(&self, path: &str) -> Value {
-        let reply = self.reply(&format!("GET {path} HTTP/1.1"), &[&format!("Host: {}", self.address)], "");
-        serde_json::from_str(reply.split_once("\r\n\r\n").unwrap().1).unwrap_or_else(|_| panic!("{reply}"))
+        let reply = self.text(path);
+        serde_json::from_str(&reply).unwrap_or_else(|_| panic!("{reply}"))
+    }
+
+    fn text(&self, path: &str) -> String {
+        self.reply(&format!("GET {path} HTTP/1.1"), &[&format!("Host: {}", self.address)], "").split_once("\r\n\r\n").unwrap().1.into()
     }
 
     /// What the page sends, and what comes back: the code and the text.
@@ -394,25 +398,53 @@ fn translator(says: &str, then: &str) -> std::path::PathBuf {
 /// What an export says in another language comes from an agent program of the person's own, a line once.
 #[test]
 fn a_line_is_put_into_another_language_once_and_kept() {
-    let program = translator("Here they are:\n1: Décision\n3: `nomiss` : un outil\n0: rien\n9: rien\n4:", "");
+    let program = translator("Here they are:\n1: Décision\n3: `nomiss` :\n  un outil\n0: rien\n9: rien\n4:\n\nDone.", "");
     let dir = tree(&[("map/MAP.md", MAP)]);
     let server = Server::start(&dir, &program);
     let can = |id: &str| server.get("/activity")["programs"].as_array().unwrap().iter().find(|p| p["id"] == id).map(|p| p["translates"].clone());
-    assert!(can("claude").unwrap()[0].is_u64());
+    assert_eq!(can("claude"), Some(true.into()));
 
-    let body = json!({ "key": server.key, "agent": "claude", "model": "sonnet", "lang": "fr", "into": "French\n1: English", "lines": ["Decision", "Risks", "`nomiss`:\n2: a tool", "Notes"] });
+    let todo = json!([{ "lang": "fr", "into": "French\n1: English", "lines": ["Decision", "Risks", "`nomiss`:\n2: a tool", "Notes"] }]);
+    let body = json!({ "key": server.key, "agent": "claude", "model": "sonnet", "todo": todo });
     let but = |key: &str, value: Value| { let mut body = body.clone(); body[key] = value; server.post("translate", body) };
     assert!(but("key", "0".into()).1.contains("nomiss serve"));
     // Neither a program that would have its tools, nor words of a page on its command line.
-    for (key, value) in [("agent", json!("opencode")), ("agent", json!("nobody")), ("model", json!("--settings=x")), ("lang", json!("")), ("lines", json!([]))] { assert_eq!(but(key, value.clone()).0, 400, "{key} {value}") }
-    assert_eq!(server.get("/words"), json!({}));
+    for (key, value) in [("agent", json!("opencode")), ("agent", json!("nobody")), ("model", json!("--settings=x")), ("todo", json!([])), ("todo", json!([{ "lang": "", "into": "French", "lines": ["Decision"] }])), ("todo", json!([{ "lang": "fr", "into": "French", "lines": [] }]))] { assert_eq!(but(key, value.clone()).0, 400, "{key} {value}") }
+    assert_eq!(server.text("/words"), "");
 
-    // What did not come is said to be missing, and the rest is kept.
-    assert_eq!(server.post("translate", body.clone()), (200, r#"["Décision",null,"`nomiss` : un outil",null]"#.into()));
+    // What did not come is missing, and the rest is kept as the page hears it.
+    let said = "[\"fr\",\"Decision\",\"Décision\"]\n[\"fr\",\"`nomiss`:\\n2: a tool\",\"`nomiss` : un outil\"]\n";
+    assert_eq!(server.post("translate", body.clone()), (200, said.into()));
     let heard = fs::read_to_string(program.join("heard.txt")).unwrap();
     assert!(heard.contains("INTO: French 1: English\n") && heard.contains("\n1: Decision\n2: Risks\n3: `nomiss`: 2: a tool\n4: Notes\n"), "{heard}");
-    assert_eq!(server.get("/words"), json!({ "fr": { "Decision": "Décision", "`nomiss`:\n2: a tool": "`nomiss` : un outil" } }));
+    assert_eq!(server.text("/words"), said);
     assert_eq!(server.get("/history"), json!([]), "beside the history, and no part of it");
+}
+
+/// All of it goes over one connection, however much it is: a browser has six for all pages of a map.
+#[test]
+fn a_whole_map_is_put_into_two_languages_at_once() {
+    let (program, line) = (translator("1: dit", ""), "a word ".repeat(1500)); // a run of the program each
+    let server = Server::start(&tree(&[("map/MAP.md", MAP)]), &program);
+    let lines: Vec<String> = (0..4).map(|n| format!("{n} {line}")).collect();
+    let (code, said) = server.post("translate", json!({ "key": server.key, "agent": "claude", "todo": [{ "lang": "fr", "into": "French", "lines": lines }, { "lang": "nl", "into": "Dutch", "lines": lines }] }));
+    let mut said: Vec<Value> = said.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
+    said.sort_by_key(Value::to_string);
+    let all: Vec<Value> = ["fr", "nl"].iter().flat_map(|lang| lines.iter().map(move |line| json!([lang, line, "dit"]))).collect();
+    assert_eq!((code, &said), (200, &all));
+    assert_eq!(server.text("/words").lines().count(), 8, "and none is written into another");
+}
+
+/// An agent that cannot go on is asked nothing more, and the page hears why.
+#[test]
+fn a_translation_that_fails_says_why() {
+    let dir = agent(&(json!({ "type": "result", "is_error": true, "result": "You have hit your limit" }).to_string() + "\n"), "", "");
+    let end = if cfg!(windows) { ".cmd" } else { "" };
+    fs::rename(dir.join(format!("opencode{end}")), dir.join(format!("claude{end}"))).unwrap();
+    let server = Server::start(&tree(&[("map/MAP.md", MAP)]), &dir);
+    let (code, said) = server.post("translate", json!({ "key": server.key, "agent": "claude", "todo": [{ "lang": "fr", "into": "French", "lines": ["Decision"] }] }));
+    assert_eq!((code, said.trim()), (200, r#""You have hit your limit""#));
+    assert_eq!(server.text("/words"), "");
 }
 
 /// Whoever asked for a language closed the page, or pressed Stop: what they asked for ends with that.
@@ -420,7 +452,7 @@ fn a_line_is_put_into_another_language_once_and_kept() {
 fn a_translation_nobody_waits_for_ends() {
     let program = translator("1: Décision", if cfg!(windows) { "ping -n 4 127.0.0.1 > nul\r\necho x > \"%~dp0went-on.txt\"" } else { "sleep 3\ntouch \"$here/went-on.txt\"" });
     let server = Server::start(&tree(&[("map/MAP.md", MAP)]), &program);
-    let body = json!({ "key": server.key, "agent": "claude", "lang": "fr", "into": "French", "lines": ["Decision"] }).to_string();
+    let body = json!({ "key": server.key, "agent": "claude", "todo": [{ "lang": "fr", "into": "French", "lines": ["Decision"] }] }).to_string();
     let mut page = TcpStream::connect(&server.address).unwrap();
     write!(page, "POST /api/translate HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", server.address, body.len()).unwrap();
     let since = Instant::now();

@@ -1,5 +1,5 @@
 use super::actions::{Action, Answers, Target};
-use super::http::{Request, open_event_stream, respond};
+use super::http::{MAX_BODY, MAX_WORDS, Request, open_event_stream, respond};
 use super::watch::Clients;
 use super::programs;
 use super::run::{self, Job};
@@ -57,7 +57,7 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
         return respond(&mut stream, 200, Some("application/json"), &json!(log::all(project)).to_string());
     }
     if request.url == "/words" {
-        return respond(&mut stream, 200, Some("application/json"), &words::all(project).to_string());
+        return respond(&mut stream, 200, Some("text/plain"), &words::all(project));
     }
     if request.url == "/scan" {
         return respond(&mut stream, 200, Some("application/json"), &questions(project).to_string());
@@ -85,7 +85,7 @@ const RECENT_MS: u64 = 10 * 60 * 1000;
 /// The agents' last reports and the step files changed lately, with the server's clock to compare against, and the agent
 /// started from the page.
 fn activity(mut stream: TcpStream, project: &Path) -> io::Result<()> {
-    let programs: Vec<Value> = programs::found().map(|p| json!({ "id": p.command, "name": p.name, "fits": p.fits, "translates": p.translates.map(|(_, letters)| letters) })).collect();
+    let programs: Vec<Value> = programs::found().map(|p| json!({ "id": p.command, "name": p.name, "fits": p.fits, "translates": p.translates.is_some() })).collect();
     let body = live(project, json!({ "run": run::current(), "programs": programs, "recommended": programs::recommended(project), "people": share::people(), "link": share::link() }));
     respond(&mut stream, 200, Some("application/json"), &body.to_string())
 }
@@ -128,7 +128,7 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
     if !request.is_from_this_page() {
         return respond(&mut stream, 403, None, "");
     }
-    let Some(body) = request.body(&mut stream)? else { return Ok(()) };
+    let Some(body) = request.body(&mut stream, if kind == "translate" { MAX_WORDS } else { MAX_BODY })? else { return Ok(()) };
     let json = serde_json::from_slice::<Value>(&body).map_err(|e| e.to_string());
     // Any program on this computer can ask, and only the person's own page has the key. Without it: what changes a step
     // of the map, which a page left open from an earlier `serve` still does and Undo or git takes back, and what only
@@ -153,13 +153,14 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
         let fit = json.and_then(|json| Answers::parse(&json, &blueprint, &target.map)).ok().and_then(|answers| answers.fitting(&blueprint, project));
         return respond(&mut stream, if fit.is_some() { 200 } else { 400 }, Some("application/json"), &json!(fit).to_string());
     }
-    let answer = match kind {
-        "invite" => Some(share::invite(project)),
-        "translate" => Some(json.as_ref().map_err(Clone::clone).and_then(|json| words::translate(project, json, &stream))),
-        _ => None,
-    };
-    if let Some(answer) = answer {
-        let (code, said) = answer.map_or_else(|why| (400, why), |said| (200, said));
+    if kind == "translate" {
+        return match json.and_then(|json| words::Asked::parse(&json)) {
+            Ok(asked) => asked.say(project, &mut stream),
+            Err(why) => respond(&mut stream, 400, Some("text/plain"), &why),
+        };
+    }
+    if kind == "invite" {
+        let (code, said) = share::invite(project).map_or_else(|why| (400, why), |said| (200, said));
         return respond(&mut stream, code, Some("text/plain"), &said);
     }
     let result = json.and_then(|json| match kind {

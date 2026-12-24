@@ -5,6 +5,8 @@ use std::time::{Duration, Instant};
 
 const MAX_HEAD: usize = 64 << 10;
 pub const MAX_BODY: usize = 64 << 10;
+/// All that a map says, to be put into another language.
+pub const MAX_WORDS: usize = 16 << 20;
 /// For a whole request to come, and for each piece of its answer to go: whoever sends a byte now and then, or reads
 /// none, holds a place for nothing.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -54,9 +56,9 @@ impl Request {
         self.headers.get(name).map(String::as_str)
     }
 
-    pub fn body(&self, stream: &mut TcpStream) -> io::Result<Option<Vec<u8>>> {
+    pub fn body(&self, stream: &mut TcpStream, most: usize) -> io::Result<Option<Vec<u8>>> {
         let length: usize = self.header("content-length").and_then(|l| l.parse().ok()).unwrap_or(0);
-        if length > MAX_BODY {
+        if length > most {
             return Ok(None);
         }
         let mut body = self.body_start.clone();
@@ -87,6 +89,15 @@ impl Request {
 const FRAMED_BY: &str = "frame-ancestors 'self' http://localhost:* http://127.0.0.1:* vscode-file: vscode-webview:";
 
 pub fn respond(stream: &mut TcpStream, code: u16, content_type: Option<&str>, body: &str) -> io::Result<()> {
+    write!(stream, "{}Content-Length: {}\r\n\r\n{body}", head(code, content_type), body.len())
+}
+
+/// The start of an answer that comes bit by bit, and is over when the connection is.
+pub fn begin(stream: &mut TcpStream) -> io::Result<()> {
+    write!(stream, "{}\r\n", head(200, Some("text/plain")))
+}
+
+fn head(code: u16, content_type: Option<&str>) -> String {
     let reason = match code {
         200 => "OK",
         204 => "No Content",
@@ -98,7 +109,7 @@ pub fn respond(stream: &mut TcpStream, code: u16, content_type: Option<&str>, bo
     };
     // It is what it says it is, and no other site loads it as a picture or a script of its own.
     let typed = content_type.map_or(String::new(), |t| format!("Content-Type: {t}\r\nX-Content-Type-Options: nosniff\r\nCross-Origin-Resource-Policy: same-origin\r\nCache-Control: no-store\r\nContent-Security-Policy: {FRAMED_BY}\r\n"));
-    write!(stream, "HTTP/1.1 {code} {reason}\r\n{typed}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+    format!("HTTP/1.1 {code} {reason}\r\n{typed}Connection: close\r\n")
 }
 
 pub fn open_event_stream(stream: &mut TcpStream) -> io::Result<()> {

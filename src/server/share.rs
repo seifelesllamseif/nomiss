@@ -3,7 +3,7 @@
 //! a second listener that only a tunnel leads to, so nothing a guest sends can pass for the person at this computer. The
 //! link ends with the server.
 use super::actions::{Action, Target};
-use super::http::{Request, respond};
+use super::http::{MAX_BODY, Request, respond};
 use super::programs::{find, leash};
 use super::routes::{gone, live};
 use super::{undo, watch};
@@ -346,7 +346,7 @@ fn handle(mut stream: TcpStream, project: &Path, from: usize) -> io::Result<()> 
         // Who sends it comes first: nobody waits for what a stranger has to say, but for the word of a link.
         let known = guest(&request, None, from);
         if known.is_none() && path != "/join" { return respond(&mut stream, 403, Some("text/plain"), "This link is over.") }
-        let Some(body) = request.body(&mut stream)? else { return Ok(()) };
+        let Some(body) = request.body(&mut stream, MAX_BODY)? else { return Ok(()) };
         let body: Value = serde_json::from_slice(&body).unwrap_or_default();
         if path == "/join" {
             let token = match join(project, &body) {

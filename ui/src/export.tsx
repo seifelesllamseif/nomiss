@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react"
+import { Fragment, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { Check, Square } from "lucide-react"
@@ -10,6 +10,7 @@ import { useActivity } from "@/agents"
 import { Wrong } from "@/ask"
 import { bloom as flower } from "@/bloom"
 import { StatusIcon } from "@/status"
+import { blocks, bullets, isCode, sections } from "@/lib/text"
 import { cn, compare } from "@/lib/utils"
 import { swaps } from "@/motion"
 import { Swap } from "@/swap"
@@ -257,34 +258,37 @@ const clean = (t: string, on: Tongue) => t.replace(/\s*\n\s*/g, " ").split(/(\*\
   x.startsWith("`") ? <code key={i}>{x.slice(1, -1)}</code> : i % 2 ? <b key={i}>{x.slice(2, -2)}</b> : x.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/(?<![\w/])\d\d-[a-z-]+\/[a-z0-9-]+(?![\w/-]|\.\w)/g, (id) => { const step = stepById.get(id); return step ? on.name(step) : id }))
 
 function Md({ text, on }: { text: string; on: Tongue }) {
-  const blocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)
   return (
     <>
-      {blocks.map((b, i) => {
+      {blocks(text).map((b, i) => {
+        if (isCode(b)) return <pre key={i} dir="ltr">{b.replace(/^.*\n|\n?[ \t]*(?:```|~~~)$/g, "")}</pre>
         if (/^\|.*\|\n\|[-:| ]+\|/.test(b)) {
           const [head, , ...rows] = b.split("\n").map((l) => l.replace(/^\||\|\s*$/g, "").split("|"))
           return <table key={i}><thead><tr>{head.map((c, j) => <th key={j}>{clean(c, on)}</th>)}</tr></thead><tbody>{rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}>{clean(c, on)}</td>)}</tr>)}</tbody></table>
         }
-        if (ITEM.test(b))
-          return <ul key={i}>{b.split(/\n(?=[-*] |\d+\. )/).map((l, j) => {
-            const [, tick, line] = /^(?:[-*]|\d+\.) (?:\[([ xX])\] )?([\s\S]*)$/.exec(l)!
-            return <li key={j} data-tick={tick && (tick === " " ? "open" : "done")}>{clean(line, on)}</li>
-          })}</ul>
-        return <p key={i}>{clean(b.replace(/^#+ /, ""), on)}</p>
+        const all = bullets(b), list = all.filter((l) => ITEM.test(l)), above = clean(all[0].replace(/^#+ |^(?:> ?)+/gm, ""), on)
+        return (
+          <Fragment key={i}>
+            {list.length < all.length && <p>{b.startsWith("#") ? <b>{above}</b> : above}</p>}
+            {list.length > 0 && <ul>{list.map((l, j) => {
+              const [, tick, line] = ITEM.exec(l)!
+              return <li key={j} data-tick={tick && (tick === " " ? "open" : "done")}>{clean(line, on)}</li>
+            })}</ul>}
+          </Fragment>
+        )
       })}
     </>
   )
 }
-const ITEM = /^[-*] |^\d+\. /
+const ITEM = /^(?:[-*+]|\d+[.)]) (?:\[([ xX])\] )?([\s\S]*)$/
 
 /** A step's text as the page has it: what each part is called, and what it says. Parts with nothing in them are left out. */
-const parts = (text: string) => text.replace(/<!--[\s\S]*?-->/g, "").split(/^## /m).slice(1)
-  .map((t) => [t.split("\n", 1)[0].trim(), t.slice(t.indexOf("\n") + 1).trim()] as const).filter(([title, t]) => t && t !== title)
+const parts = (text: string) => sections(text.replace(/<!--[\s\S]*?-->/g, "")).flatMap((title, i, all) => i % 2 && all[i + 1].trim() ? [[title, all[i + 1].trim()] as const] : [])
 /** The headings that are the same in every map: the others are the project's own. */
 const OURS = ["Decision", "For now", "Rationale", "Tasks", "Evidence", "Notes", "From experience", "For the blueprint"]
 const headed = (title: string, on: Tongue) => (OURS.includes(title) ? on.t : on.say)(title)
 /** All of a step's text, its headings too. */
-const whole = (text: string, on: Tongue) => text.split(/^## (.+)$/m).map((bit, i) => (i % 2 ? `## ${headed(bit.trim(), on)}` : on.say(bit))).join("")
+const whole = (text: string, on: Tongue) => sections(text).map((bit, i) => (i % 2 ? `## ${headed(bit, on)}` : on.say(bit))).join("")
 
 /** The first paragraph of what a phase, or the project, is for. In another language it is plain words: what an agent answered is never read as a page. */
 function Lead({ html, on, say = on.say }: { html: string; on: Tongue; say?: (line: string) => string }) {
@@ -366,7 +370,7 @@ function Doc({ scope, v, base, says, first }: { scope: string; v: Snap; base: Sn
                 {(!one || base) && row((on) => <h3><StatusIcon status={statusAt(s, newer)} />{on.name(s)}<span>{change(s, on)}</span></h3>)}
                 {base ? row((on) => <div className="diff" dir={on.dir(text(s, newer).replace(/^## .*/gm, ""))}>{compare(whole(text(s, older), on), whole(text(s, newer), on)).map((d, i) => <span key={i} className={["del", undefined, "add"][d.sign + 1]}>{d.text}</span>)}</div>)
                   // Beside each other, item by item: a long part would run apart.
-                  : P ? parts(text(s, newer)).flatMap(([title, t]) => (two ? t.split(/\n\s*\n|\n(?=[-*] |\d+\. )/) : [t]).map((bit, i) => row((on) => <><h4>{!i && headed(title, on)}</h4><div dir={on.dir(bit)}><Md text={on.say(bit)} on={on} /></div></>, "part", title + i)))
+                  : P ? parts(text(s, newer)).flatMap(([title, t]) => (two ? blocks(t).flatMap(bullets) : [t]).map((bit, i) => row((on) => <><h4>{!i && headed(title, on)}</h4><div dir={on.dir(bit)}><Md text={on.say(bit)} on={on} /></div></>, "part", title + i)))
                   : s.guide.map(([title, html]) => row(() => <><h4>{title}</h4><div dangerouslySetInnerHTML={{ __html: html }} /></>, "part", title))}
               </div>
             ))}

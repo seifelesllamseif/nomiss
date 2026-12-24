@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const { spawnSync } = require("node:child_process")
+const { accessSync, constants } = require("node:fs")
 const { dirname, join } = require("node:path")
 
 const platform = `nomiss-${process.platform}-${process.arch}`
@@ -14,8 +15,12 @@ try {
 }
 
 const args = process.argv.slice(2)
-// The program takes the place of this process, so no Node stays beside it. Windows and an older Node cannot do that, and wait.
-if (process.platform !== "win32") process.execve?.(path, [path, ...args], process.env)
+// The program takes the place of this process, so no Node stays beside it. Windows and an older Node cannot do that, and
+// wait. Neither does a file that is no program: Node would fall over it, where the lines below say what is wrong.
+if (process.platform !== "win32") try {
+  accessSync(path, constants.X_OK)
+  process.execve?.(path, [path, ...args], process.env)
+} catch {}
 const result = spawnSync(path, args, { stdio: "inherit" })
 if (result.error) {
   console.error(result.error.message)

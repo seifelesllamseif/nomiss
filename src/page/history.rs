@@ -25,13 +25,18 @@ pub fn history(project: &Project) -> History {
     fill_texts(project, &mut versions);
     let mut out: History = versions.into_iter().map(|(id, list)| (id, list.into_iter().filter_map(to_json).collect())).collect();
     for id in project.steps.keys() {
-        let current = read(&project.map_dir().join(format!("{id}.md")));
+        let current = lines(&read(&project.map_dir().join(format!("{id}.md"))));
         let list = out.entry(id.clone()).or_default();
         if list.first().and_then(|v| v["text"].as_str()) != Some(current.as_str()) {
             list.insert(0, json!({ "rev": null, "date": null, "subject": "Not committed yet", "text": current }));
         }
     }
     out
+}
+
+/// Its lines as git keeps them: on Windows a file can end them in its own way, and is no other version for that.
+fn lines(text: &str) -> String {
+    text.replace("\r\n", "\n")
 }
 
 fn committed(project: &Project) -> BTreeMap<String, Vec<Version>> {
@@ -68,7 +73,7 @@ fn fill_texts(project: &Project, versions: &mut BTreeMap<String, Vec<Version>>) 
         }
         let size: usize = fields.get(2).and_then(|s| s.parse().ok()).unwrap_or(0);
         let end = (at + size).min(out.len());
-        version.text = Some(String::from_utf8_lossy(&out[at..end]).into_owned());
+        version.text = Some(lines(&String::from_utf8_lossy(&out[at..end])));
         at = end + 1;
     }
 }
