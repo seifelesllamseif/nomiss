@@ -8,6 +8,7 @@ mod share;
 mod undo;
 mod update;
 mod watch;
+mod words;
 
 pub use programs::{FROM_THE_MAP, find, run_by_an_agent};
 

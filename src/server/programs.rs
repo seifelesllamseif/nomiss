@@ -22,6 +22,10 @@ pub struct Program {
     pub resume: &'static str,
     /// The models that suit a step that is words, and one that is code. Only its maker's names that follow the newest.
     pub fits: Option<[&'static str; 2]>,
+    /// The words that start it for an answer alone, with no tools and nothing of the person's set-up. And how many letters
+    /// of a map are put to it at once, of what someone waits to see and of the rest: one that reads much of its own before
+    /// each answer gets more of them.
+    pub translates: Option<(&'static str, [usize; 2])>,
     /// What it sets for the commands it runs.
     sign: &'static str,
     /// What only it reads in a project. Several read AGENTS.md, so that one tells nothing.
@@ -35,6 +39,7 @@ const PROGRAMS: [Program; 4] = [
         start: "-p --output-format stream-json --verbose --permission-mode auto --permission-prompts none",
         resume: "-p --output-format stream-json --verbose --permission-mode auto --permission-prompts none --resume SESSION",
         fits: Some(["sonnet", "opus"]),
+        translates: Some(("-p --output-format stream-json --verbose --strict-mcp-config --setting-sources= --no-session-persistence --tools= --system-prompt=Translator", [2_000, 8_000])),
         sign: "CLAUDECODE",
         own: &["CLAUDE.md", ".claude"],
     },
@@ -44,6 +49,7 @@ const PROGRAMS: [Program; 4] = [
         start: "exec --json --skip-git-repo-check --sandbox workspace-write -",
         resume: "exec --skip-git-repo-check --sandbox workspace-write resume --json SESSION -",
         fits: None,
+        translates: Some(("exec --json --skip-git-repo-check --sandbox read-only --ephemeral --ignore-user-config --disable shell_tool -c model_reasoning_effort=low -", [12_000, 12_000])),
         sign: "CODEX_THREAD_ID",
         own: &[".codex"],
     },
@@ -54,6 +60,7 @@ const PROGRAMS: [Program; 4] = [
         start: "--output-format stream-json --skip-trust --approval-mode yolo",
         resume: "--output-format stream-json --skip-trust --approval-mode yolo --resume SESSION",
         fits: None,
+        translates: None,
         sign: "GEMINI_CLI",
         own: &["GEMINI.md", ".gemini"],
     },
@@ -64,6 +71,7 @@ const PROGRAMS: [Program; 4] = [
         start: "run --format json --print-logs --log-level ERROR",
         resume: "run --format json --print-logs --log-level ERROR --session SESSION",
         fits: None,
+        translates: None,
         sign: "OPENCODE",
         own: &["opencode.json", "opencode.jsonc", ".opencode"],
     },
@@ -89,6 +97,12 @@ pub fn recommended(project: &Path) -> Option<&'static str> {
         those.next().filter(|_| those.next().is_none())
     };
     ran().or_else(worked).or_else(at_home).map(|p| p.command)
+}
+
+/// The name of a model, or none where the person set it in the program: it goes on a command line.
+pub fn model(name: &Value) -> Result<String, String> {
+    let name = name.as_str().unwrap_or("");
+    re!(r"^([A-Za-z0-9][\w.:/@\[\]-]{0,99})?$").is_match(name).then(|| name.into()).ok_or("this is no name of a model".into())
 }
 
 /// Whether an agent runs this command: some give it a terminal, and a question there would hang.

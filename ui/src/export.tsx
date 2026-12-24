@@ -1,35 +1,40 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
 import { diffWords } from "diff"
-import { Check } from "lucide-react"
+import { Check, Square } from "lucide-react"
 import { Download, FileDown, ImageDown } from "@/icons"
+import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useActivity } from "@/agents"
+import { Wrong } from "@/ask"
 import { bloom as flower } from "@/bloom"
 import { StatusIcon } from "@/status"
 import { cn } from "@/lib/utils"
 import { swaps } from "@/motion"
 import { Swap } from "@/swap"
-import { Switch } from "@/settings"
+import { setAgent, useStarting } from "@/run"
+import { Fold, Segmented, Switch } from "@/settings"
 import { readPrefs, setPref, usePrefs } from "@/prefs"
-import { CURRENT, DATA, OPEN, P, STATUS, at, fedBy, neededBy, num, phaseById, phaseOf, statusAt, stepById, steps, versionsOf, sentMap, server, type Phase, type Snap, type Status, type Step } from "@/data"
+import { called, codeOf, lacks, loadWords, outOf, own, setOut, spoken, tongues, translate, translator, translators, type Tongue } from "@/words"
+import { CURRENT, DATA, OPEN, P, STATUS, at, fedBy, neededBy, num, phaseById, phaseOf, statusAt, stepById, steps, useMap, versionsOf, sentMap, server, type Phase, type Snap, type Status, type Step } from "@/data"
 
 const scopeSteps = (scope: string) => (!scope ? steps : stepById.has(scope) ? [stepById.get(scope)!] : phaseById.get(scope)!.items)
-const scopeName = (scope: string) => {
-  if (!scope) return P ? `${P.name} map` : "Blueprint"
+const scopeName = (scope: string, on: Tongue) => {
+  if (!scope) return P ? on.t("{0} map", P.name) : "Blueprint"
   const s = stepById.get(scope)
-  if (s) return s.title
+  if (s) return on.name(s)
   const ph = phaseById.get(scope)!
-  return `${num(ph.num)} ${ph.title}`
+  return `${num(ph.num)} ${on.name(ph)}`
 }
 const brand = () => P?.name ?? "Blueprint"
 const open = (s: Step, v: Snap) => OPEN.has(statusAt(s, v)) || statusAt(s, v) === "unwritten"
-const settledText = (phases: Phase[], v: Snap) => { const all = phases.flatMap((ph) => ph.items); return `${all.filter((s) => !open(s, v)).length} of ${all.length} settled` }
-const countText = (ph: Phase, v: Snap) =>
-  ph.skipped != null ? "Skipped" : !P ? `${ph.items.length} steps` : ph.items.length || !ph.waiting?.length ? ph.items.length ? settledText([ph], v) : "No steps yet" : "Not yet"
-const when = (v: Snap) => (v.date ? new Date(v.date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "")
-const label = (v: Snap) => (v.rev ? `${when(v)} / ${v.subject}` : "Current")
+const settledText = (list: Step[], v: Snap, on: Tongue) => on.t("{0} of {1} settled", list.filter((s) => !open(s, v)).length, list.length)
+const countText = (ph: Phase, v: Snap, on: Tongue) =>
+  ph.skipped != null ? on.t("Skipped") : !P ? `${ph.items.length} steps` : ph.items.length ? settledText(ph.items, v, on) : on.t(ph.waiting?.length ? "Not yet" : "No steps yet")
+const when = (v: Snap, on: Tongue) => (v.date ? on.day(v.date) : "")
+const label = (v: Snap, on: Tongue) => (v.rev ? `${when(v, on)} / ${v.subject}` : on.t("Current"))
 
 const body = (text: string) => text.replace(/^---\n[\s\S]*?\n---\n/, "").trim()
 
@@ -48,14 +53,35 @@ const TONE: Record<Status, string> = {
 }
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-function lines(t: string, max: number) {
-  if (t.length <= max) return [t]
-  const space = t.lastIndexOf(" ", max)
-  const cut = space > 0 ? space : max
-  const rest = t.slice(space > 0 ? cut + 1 : cut)
-  return [t.slice(0, cut), rest.length > max ? rest.slice(0, max - 1) + "…" : rest]
+const W = 220, GAP = 48, ROW = 8, FONT = "system-ui, -apple-system, Segoe UI, sans-serif"
+/** What the picture says it in. It is drawn the other way round for a language that is read from the right. */
+let says: Tongue[], back = false
+let pen: CanvasRenderingContext2D | undefined
+function wide(text: string, size: number, weight = 400) {
+  pen ??= document.createElement("canvas").getContext("2d")!
+  pen.font = `${weight} ${size}px ${FONT}`
+  return pen.measureText(text).width
 }
-const W = 220, GAP = 48, ROW = 8, FONT = `font-family="system-ui, -apple-system, Segoe UI, sans-serif"`
+/** In lines no wider than `max`: cut between two words, or inside one that is wider than that. */
+function wrap(text: string, max: number, size: number, weight?: number) {
+  const lines = [""]
+  const add = (bit: string) => { const next = lines.at(-1) + bit; if (next === bit || wide(next.trimEnd(), size, weight) <= max) lines[lines.length - 1] = next; else lines.push(bit) }
+  for (const word of text.split(/(?<=\s)/)) if (wide(word.trimEnd(), size, weight) > max) [...word].forEach(add); else add(word)
+  return lines
+}
+/** One line from `x` on, or, where it is read from the other side than the picture, from the far end of its `room`. */
+function write(line: string, x: number, y: number, size: number, { fill = C.ink, weight = 400, rtl = back, room = 0 } = {}) {
+  if (rtl !== back) x += room
+  return `<text x="${back ? -x : x}" y="${y}"${back ? ` transform="scale(-1 1)"` : ""}${rtl ? ` direction="rtl"` : ""} font-size="${size}"${weight === 400 ? "" : ` font-weight="${weight}"`} fill="${fill}">${esc(line)}</text>`
+}
+/** The same in each language, once where they say it alike: in one line, and in lines under each other. */
+const both = (of: (on: Tongue) => string) => [...new Set(says.map(of))].join(" / ")
+type Line = [text: string, size: number, look: Parameters<typeof write>[4]]
+const lines = (of: (on: Tongue) => string, room: number, size: number, look: { weight?: number; fill?: string } = {}) => says.flatMap((on, i): Line[] => {
+  const said = of(on)
+  return i && said === of(says[0]) ? [] : wrap(said, room, size, look.weight).map((line) => [line, size, { ...(i && { fill: C.muted }), ...look, rtl: on.dir(said) === "rtl", room }])
+})
+const stack = (all: Line[], x: number, y: number) => all.map(([line, size, look], i) => write(line, x, y + i * 16, size, look)).join("")
 
 let drawn: Record<string, string> | undefined
 /** The map's own status icons, as plain SVG. */
@@ -66,40 +92,34 @@ const icons = () => drawn ??= Object.fromEntries((Object.keys(STATUS) as Status[
   root.unmount()
   return [s, s === "in-progress" ? svg.replace("<path", '<path fill="currentColor"') : svg]
 }))
-const mark = (x: number, y: number, s: Status) => icons()[s].replace("<svg", `<svg x="${x}" y="${y}"`)
+const mark = (x: number, y: number, s: Status) => { const svg = icons()[s].replace("<svg", `<svg x="${x}" y="${y}"`); return back ? `<g transform="translate(${2 * x + 16} 0) scale(-1 1)">${svg}</g>` : svg }
 
 type Box = { id: string; x: number; y: number; h: number }
 function box(s: Step, x: number, y: number, status: Status, changed: boolean): [string, Box] {
-  const ls = lines(s.title, 30)
-  const h = ls.length === 1 ? 30 : 46
-  const text = ls.map((l, i) => `<text x="${x + 32}" y="${y + 19 + i * 16}" font-size="12" fill="${C.ink}">${esc(l)}</text>`).join("")
+  const names = lines((on) => on.name(s), W - 42, 12), h = 14 + names.length * 16
   return [
-    `<rect x="${x}" y="${y}" width="${W}" height="${h}" rx="6" fill="${C.card}" stroke="${changed ? "#2563eb" : C.box}" stroke-width="${changed ? 2 : 1}"/>` +
-      mark(x + 8, y + 7, status) + text,
+    `<rect x="${x}" y="${y}" width="${W}" height="${h}" rx="6" fill="${C.card}" stroke="${changed ? "#2563eb" : C.box}" stroke-width="${changed ? 2 : 1}"/>` + mark(x + 8, y + 7, status) + stack(names, x + 32, y + 19),
     { id: s.id, x, y, h },
   ]
-}
-function heading(t: string, x: number, y: number, sub: string) {
-  const ls = lines(t, 32)
-  return ls.map((l, i) => `<text x="${x}" y="${y + i * 16}" font-size="13" font-weight="600" fill="${C.ink}">${esc(l)}</text>`).join("") +
-    `<text x="${x}" y="${y + ls.length * 16 + 2}" font-size="11" fill="${C.muted}">${esc(sub)}</text>`
 }
 /** In as many lines as it takes to stay as wide as the picture. */
 function legend(used: Set<Status>, y: number, extra: string[], max: number): [string, number] {
   let x = 0, out = ""
-  const room = (w: number) => { if (x && x + w > max) { x = 0; y += 20 } }
-  for (const s of Object.keys(STATUS) as Status[]) {
-    if (!used.has(s)) continue
-    room(22 + STATUS[s].length * 6)
-    out += mark(x, y - 12, s) + `<text x="${x + 22}" y="${y}" font-size="11" fill="${C.muted}">${STATUS[s]}</text>`
-    x += 40 + STATUS[s].length * 6
+  const put = (name: string, s?: Status) => {
+    const label = both((on) => on.t(name)), sized = s ? 22 : 0, w = sized + wide(label, 11)
+    if (x && x + w > max) { x = 0; y += 20 }
+    out += (s ? mark(x, y - 12, s) : "") + write(label, x + sized, y, 11, { fill: C.muted })
+    x += w + 20
   }
-  for (const e of extra) { room(e.length * 6.2); out += `<text x="${x}" y="${y}" font-size="11" fill="${C.muted}">${esc(e)}</text>`; x += 24 + e.length * 6.2 }
+  for (const s of Object.keys(STATUS) as Status[]) if (used.has(s)) put(STATUS[s], s)
+  extra.forEach((name) => put(name))
   return [out, y]
 }
 
-export function graphSvg(scope: string, v: Snap, changed: Set<string> | null, dark = false) {
+function graphSvg(scope: string, v: Snap, changed: Set<string> | null, on: Tongue[], dark = false) {
   C = dark ? NIGHT : PAPER
+  says = on
+  back = on[0].rtl
   const used = new Set<Status>()
   const st = (s: Step) => { const x = statusAt(s, v); used.add(x); return x }
   let out = "", width = 0, height = 0
@@ -114,7 +134,7 @@ export function graphSvg(scope: string, v: Snap, changed: Set<string> | null, da
       let y = 40
       return ids.map((id) => { const [svg, b] = box(stepById.get(id)!, x, y, st(stepById.get(id)!), !!changed?.has(id)); y += b.h + ROW; out += svg; return b })
     }
-    const caption = (t: string, x: number) => `<text x="${x}" y="14" font-size="11" fill="${C.muted}">${t}</text>`
+    const caption = (t: string, x: number) => write(both((on) => on.t(t)), x, 14, 11, { fill: C.muted })
     out += caption("Comes before it", 0) + caption("Comes after it", 2 * (W + GAP * 2))
     const L = col(left, 0), R = col(right, 2 * (W + GAP * 2))
     const tallest = Math.max(L.reduce((n, b) => b.y + b.h, 40), R.reduce((n, b) => b.y + b.h, 40))
@@ -134,18 +154,19 @@ export function graphSvg(scope: string, v: Snap, changed: Set<string> | null, da
     const across = phases.length > 7 ? Math.ceil(phases.length / 2) : phases.length
     let top = 0
     if (!scope) {
-      out += `<text x="0" y="22" font-size="26" font-weight="600" fill="${C.ink}">${esc(brand())}</text>`
-      if (P) out += `<text x="0" y="46" font-size="14" fill="${C.muted}">${settledText(phases, v)}</text>`
+      out += write(brand(), 0, 22, 26, { weight: 600 })
+      if (P) out += write(both((on) => settledText(steps, v, on)), 0, 46, 14, { fill: C.muted })
       top = height = 84
     }
+    const heads = phases.map((ph) => [...lines((on) => `${num(ph.num)} ${on.name(ph)}`, W, 13, { weight: 600 }), ...lines((on) => countText(ph, v, on), W, 11, { fill: C.muted })])
     phases.forEach((ph, i) => {
-      const x = (i % across) * (W + GAP), later = ph.skipped == null ? ph.waiting?.length ?? 0 : 0
-      if (i && i % across === 0) top = height + 40
-      out += heading(`${num(ph.num)} ${ph.title}`, x, top + 14, countText(ph, v))
-      let y = top + 64
+      const x = (i % across) * (W + GAP), later = ph.skipped == null ? ph.waiting?.length ?? 0 : 0, first = i - (i % across)
+      if (i && i === first) top = height + 40
+      out += stack(heads[i], x, top + 14)
+      let y = top + 16 + 16 * Math.max(3, ...heads.slice(first, first + across).map((h) => h.length))
       for (const s of ph.items) { const [svg, b] = box(s, x, y, st(s), !!changed?.has(s.id)); out += svg; y += b.h + ROW }
       if (later) {
-        out += `<rect x="${x}" y="${y}" width="${W}" height="30" rx="6" fill="none" stroke="${C.line}" stroke-dasharray="4 4"/><text x="${x + 14}" y="${y + 19}" font-size="12" fill="${C.muted}">${later} not yet</text>`
+        out += `<rect x="${x}" y="${y}" width="${W}" height="30" rx="6" fill="none" stroke="${C.line}" stroke-dasharray="4 4"/>` + write(both((on) => on.t("{0} not yet", later)), x + 14, y + 19, 12, { fill: C.muted })
         y += 30 + ROW
       }
       height = Math.max(height, y)
@@ -158,9 +179,13 @@ export function graphSvg(scope: string, v: Snap, changed: Set<string> | null, da
     out += key
     height = end + 10
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 ${width + 40} ${height + 40}" width="${width + 40}" height="${height + 40}" ${FONT}>` +
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 ${width + 40} ${height + 40}" width="${width + 40}" height="${height + 40}" font-family="${FONT}">` +
     `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="${C.line}"/></marker></defs>` +
-    `<rect x="-20" y="-20" width="${width + 40}" height="${height + 40}" fill="${C.bg}"/>${out}</svg>`
+    `<rect x="-20" y="-20" width="${width + 40}" height="${height + 40}" fill="${C.bg}"/>${back ? `<g transform="translate(${width} 0) scale(-1 1)">${out}</g>` : out}</svg>`
+}
+function picture(scope: string, v: Snap, base: Snap | null, on: Tongue[]) {
+  const [older, newer] = order(v, base)
+  return graphSvg(scope, newer, base && changedIn(scopeSteps(scope), older, newer), on, pageDark())
 }
 
 function save(href: string, file: string) {
@@ -182,24 +207,40 @@ async function downloadPng(svg: string, name: string) {
   save(c.toDataURL("image/png"), name + ".png")
 }
 
-function markdown(scope: string) {
-  const out = [`# ${scopeName(scope)}`]
+const markdown = (scope: string, says: Tongue[]) => says.map((on) => {
+  const out = [`# ${scopeName(scope, on)}`], state = (s: Step) => on.t(STATUS[statusAt(s, CURRENT)])
   for (const ph of stepById.has(scope) ? [] : scope ? [phaseById.get(scope)!] : DATA.phases) {
-    if (!scope) out.push(`\n## ${num(ph.num)} ${ph.title}`)
-    for (const s of ph.items) out.push(`\n### ${s.title} (${STATUS[statusAt(s, CURRENT)]})`, body(at(s, CURRENT)?.text ?? ""))
+    if (!scope) out.push(`\n## ${num(ph.num)} ${on.name(ph)}`)
+    for (const s of ph.items) out.push(`\n### ${on.name(s)} (${state(s)})`, whole(body(at(s, CURRENT)?.text ?? ""), on))
   }
   const one = stepById.get(scope)
-  if (one) out.push(`\n${STATUS[statusAt(one, CURRENT)]}\n`, body(at(one, CURRENT)?.text ?? one.guide.map(([h]) => h).join("\n")))
+  if (one) out.push(`\n${state(one)}\n`, at(one, CURRENT) ? whole(body(at(one, CURRENT)!.text), on) : one.guide.map(([h]) => on.t(h)).join("\n"))
   return out.filter((l) => l.trim()).join("\n") + "\n"
+}).join("\n---\n\n")
+
+/** What it goes out as, and how the menus call that. */
+export const AS = { md: "Copy as Markdown", pdf: "Save as PDF", png: "Download as PNG", svg: "Download as SVG" }
+export type Kind = keyof typeof AS
+/** Makes one of them, unless some of it was never said in its languages: `lack` holds that then. */
+async function make(kind: Kind, scope: string, v: Snap, base: Snap | null, on: Tongue[]) {
+  const put = kind === "pdf" ? lay(scope, v, base, on) : undefined, made = put ? "" : kind === "md" ? markdown(scope, on) : picture(scope, v, base, on), name = scopeName(scope, on[0])
+  if (lacks(on)) { put?.(false); return false }
+  // It may have taken a while: a browser prints and copies for someone who is there.
+  while (!document.hasFocus()) await new Promise((back) => addEventListener("focus", back, { once: true }))
+  if (put) put(true)
+  else if (kind === "md") await navigator.clipboard.writeText(made)
+  else if (kind === "png") await downloadPng(made, name)
+  else save(URL.createObjectURL(new Blob([made], { type: "image/svg+xml" })), name + ".svg")
+  return true
 }
-export async function quickExport(kind: "md" | "png" | "svg" | "pdf" | "html", scope: string) {
-  const name = scopeName(scope)
-  if (kind === "html") return downloadHtml(scopeName(""))
-  if (kind === "md") return navigator.clipboard.writeText(markdown(scope))
-  if (kind === "pdf") return printDoc(scope, CURRENT, null)
-  const svg = graphSvg(scope, CURRENT, null, pageDark())
-  if (kind === "svg") return save(URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })), name + ".svg")
-  return downloadPng(svg, name)
+/** In a map that is not in English, the person is asked which language they want before the first one goes out. */
+const asksFirst = () => translators().length > 0 && !outOf() && own() !== "en"
+/** One of them right away, in the languages of the last one; false where something has to be asked or said first. */
+export async function quickExport(kind: Kind, scope: string) {
+  if (asksFirst()) return false
+  const out = translators().length ? outOf() : undefined
+  if (out?.length) await loadWords()
+  return make(kind, scope, CURRENT, null, tongues(out))
 }
 /** What a scope covers, for a label: "the Frontend step", "phase 10, Deployment and release", "the whole map". */
 const scopeKind = (scope: string) => {
@@ -211,39 +252,48 @@ const scopeKind = (scope: string) => {
 }
 export { scopeKind }
 
-const clean = (t: string) => t.replace(/\s*\n\s*/g, " ").split(/(\*\*.+?\*\*|==.+?==|`[^`]+`)/).map((x, i) =>
-  x.startsWith("`") ? <code key={i}>{x.slice(1, -1)}</code> : i % 2 ? <b key={i}>{x.slice(2, -2)}</b> : x.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/(?<![\w/])\d\d-[a-z-]+\/[a-z0-9-]+(?![\w/-]|\.\w)/g, (id) => stepById.get(id)?.title ?? id))
+const clean = (t: string, on: Tongue) => t.replace(/\s*\n\s*/g, " ").split(/(\*\*.+?\*\*|==.+?==|`[^`]+`)/).map((x, i) =>
+  x.startsWith("`") ? <code key={i}>{x.slice(1, -1)}</code> : i % 2 ? <b key={i}>{x.slice(2, -2)}</b> : x.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/(?<![\w/])\d\d-[a-z-]+\/[a-z0-9-]+(?![\w/-]|\.\w)/g, (id) => { const step = stepById.get(id); return step ? on.name(step) : id }))
 
-function Md({ text }: { text: string }) {
+function Md({ text, on }: { text: string; on: Tongue }) {
   const blocks = text.split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)
   return (
     <>
       {blocks.map((b, i) => {
         if (/^\|.*\|\n\|[-:| ]+\|/.test(b)) {
           const [head, , ...rows] = b.split("\n").map((l) => l.replace(/^\||\|\s*$/g, "").split("|"))
-          return <table key={i}><thead><tr>{head.map((c, j) => <th key={j}>{clean(c)}</th>)}</tr></thead><tbody>{rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}>{clean(c)}</td>)}</tr>)}</tbody></table>
+          return <table key={i}><thead><tr>{head.map((c, j) => <th key={j}>{clean(c, on)}</th>)}</tr></thead><tbody>{rows.map((r, j) => <tr key={j}>{r.map((c, k) => <td key={k}>{clean(c, on)}</td>)}</tr>)}</tbody></table>
         }
-        if (/^[-*] |^\d+\. /.test(b))
+        if (ITEM.test(b))
           return <ul key={i}>{b.split(/\n(?=[-*] |\d+\. )/).map((l, j) => {
             const [, tick, line] = /^(?:[-*]|\d+\.) (?:\[([ xX])\] )?([\s\S]*)$/.exec(l)!
-            return <li key={j} data-tick={tick && (tick === " " ? "open" : "done")}>{clean(line)}</li>
+            return <li key={j} data-tick={tick && (tick === " " ? "open" : "done")}>{clean(line, on)}</li>
           })}</ul>
-        return <p key={i}>{clean(b.replace(/^#+ /, ""))}</p>
+        return <p key={i}>{clean(b.replace(/^#+ /, ""), on)}</p>
       })}
     </>
   )
 }
+const ITEM = /^[-*] |^\d+\. /
 
 /** A step's text as the page has it: what each part is called, and what it says. Parts with nothing in them are left out. */
 const parts = (text: string) => text.replace(/<!--[\s\S]*?-->/g, "").split(/^## /m).slice(1)
   .map((t) => [t.split("\n", 1)[0].trim(), t.slice(t.indexOf("\n") + 1).trim()] as const).filter(([title, t]) => t && t !== title)
+/** The headings that are the same in every map: the others are the project's own. */
+const OURS = ["Decision", "For now", "Rationale", "Tasks", "Evidence", "Notes", "From experience", "For the blueprint"]
+const headed = (title: string, on: Tongue) => (OURS.includes(title) ? on.t : on.say)(title)
+/** All of a step's text, its headings too. */
+const whole = (text: string, on: Tongue) => text.split(/^## (.+)$/m).map((bit, i) => (i % 2 ? `## ${headed(bit.trim(), on)}` : on.say(bit))).join("")
 
-/** The first paragraph of what a phase is for. */
-const lead = (html: string) => /<p>[\s\S]*?<\/p>/.exec(html)?.[0] ?? ""
+/** The first paragraph of what a phase, or the project, is for. In another language it is plain words: what an agent answered is never read as a page. */
+function Lead({ html, on, say = on.say }: { html: string; on: Tongue; say?: (line: string) => string }) {
+  const first = /<p>[\s\S]*?<\/p>/.exec(html)?.[0] ?? "", words = on.lang && new DOMParser().parseFromString(first, "text/html").body.textContent!.trim().replace(/\s+/g, " ")
+  return words ? <p className="about" dir={say === on.say ? on.dir(words) : undefined}>{say(words)}</p> : first && <div className="about" dir="auto" dangerouslySetInnerHTML={{ __html: first }} />
+}
 
 /** A project's document opens on its cover, and each phase on a page of its own; one step, or what changed, opens with its name. `first`: only as much as its first page can hold. */
-function Doc({ scope, v, base, first }: { scope: string; v: Snap; base: Snap | null; first?: boolean }) {
-  const list = scopeSteps(scope), one = stepById.has(scope), pages = !one && !base
+function Doc({ scope, v, base, says, first }: { scope: string; v: Snap; base: Snap | null; says: Tongue[]; first?: boolean }) {
+  const list = scopeSteps(scope), one = stepById.has(scope), pages = !one && !base, two = says.length > 1
   const [older, newer] = order(v, base)
   const text = (s: Step, x: Snap) => body(at(s, x)?.text ?? "")
   const changed = base ? changedIn(list, older, newer) : null
@@ -252,32 +302,40 @@ function Doc({ scope, v, base, first }: { scope: string; v: Snap; base: Snap | n
   const states = (Object.keys(STATUS) as Status[]).map((s) => [s, list.filter((x) => statusAt(x, newer) === s).length] as const).filter(([, n]) => n)
   /** Its project's flower, as far open as these steps are settled. */
   const bloom = (of: Step[], ink: string) => <img alt="" src={flower(brand(), ink, P ? of.filter((s) => !open(s, newer)).length / of.length : 1)} />
-  const day = when(v) || new Date().toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })
+  /** The same in each language, beside each other. */
+  const row = (each: (on: Tongue) => ReactNode, look?: string, key?: string) => <div key={key} className={cn("row", look)}>{says.map((on, i) => <div key={i} lang={on.lang} dir={on.lang && (on.rtl ? "rtl" : "ltr")}>{each(on)}</div>)}</div>
+  const day = (on: Tongue) => when(v, on) || on.day(Date.now())
+  const change = (s: Step, on: Tongue) => {
+    const [was, is] = [older, newer].map((x) => on.t(STATUS[statusAt(s, x)]))
+    return !base || was === is ? is : on.t("{0} to {1}", was, on.lang ? is : is.toLowerCase())
+  }
   return (
-    <article className="paper">
+    <article className={cn("paper", two && "two")} dir={says[0].rtl ? "rtl" : undefined}>
       {pages && !scope ? (
         <header className="cover">
           {bloom(list, "#fafafa")}
-          <p className="top">{day}</p>
-          <h1 dir="auto">{brand()}</h1>
-          {P?.about && <div className="about" dir="auto" dangerouslySetInnerHTML={{ __html: lead(P.about) }} />}
-          {P && (
-            <>
-              <p className="total"><strong>{list.filter((s) => !open(s, newer)).length}</strong> of {list.length} settled</p>
-              <div className="towers">
-                {phases.map((ph) => <span key={ph.id}><span>{ph.items.map((s) => { const x = statusAt(s, newer); return <i key={s.id} style={{ borderColor: TONE[x], background: x === "not-started" ? undefined : TONE[x] }} /> })}</span></span>)}
-              </div>
-              <p className="states">{states.map(([s, n]) => <span key={s}><StatusIcon status={s} />{STATUS[s]} <b>{n}</b></span>)}</p>
-            </>
-          )}
-          <ol>{phases.map((ph) => <li key={ph.id}><b>{num(ph.num)}</b>{ph.title}<span>{countText(ph, newer)}</span></li>)}</ol>
+          {row((on) => <>
+            <p className="top">{day(on)}</p>
+            <h1 dir="auto">{brand()}</h1>
+            {P?.about && <Lead html={P.about} on={on} />}
+          </>)}
+          {P && <>
+            {row((on) => { const [before, after] = on.t("{0} of {1} settled", "\n", list.length).split("\n"); return <p className="total">{before}<strong>{list.filter((s) => !open(s, newer)).length}</strong>{after}</p> }, "stands")}
+            <div className="towers">
+              {phases.map((ph) => <span key={ph.id}><span>{ph.items.map((s) => { const x = statusAt(s, newer); return <i key={s.id} style={{ borderColor: TONE[x], background: x === "not-started" ? undefined : TONE[x] }} /> })}</span></span>)}
+            </div>
+            {row((on) => <p className="states">{states.map(([s, n]) => <span key={s}><StatusIcon status={s} />{on.t(STATUS[s])} <b>{n}</b></span>)}</p>)}
+          </>}
+          {row((on) => <ol>{phases.map((ph) => <li key={ph.id}><b>{num(ph.num)}</b>{on.name(ph)}<span>{countText(ph, newer, on)}</span></li>)}</ol>)}
         </header>
       ) : !pages && (
         <header>
-          <p className="top">{scope ? `${brand()}, ` : ""}{day}{one && !base && <span><StatusIcon status={statusAt(list[0], newer)} />{STATUS[statusAt(list[0], newer)]}</span>}</p>
-          <h1 dir="auto">{scope ? scopeName(scope) : brand()}</h1>
-          {base && <p className="about">{changed!.size ? `${changed!.size} of ${list.length} steps changed` : "Nothing changed"}, from {label(older)} to {label(newer)}</p>}
-          {one && <figure dangerouslySetInnerHTML={{ __html: graphSvg(scope, newer, changed) }} />}
+          {row((on) => <>
+            <p className="top">{scope && `${brand()}${on.rtl ? "،" : ","} `}{day(on)}{one && !base && <span><StatusIcon status={statusAt(list[0], newer)} />{on.t(STATUS[statusAt(list[0], newer)])}</span>}</p>
+            <h1 dir={scope ? undefined : "auto"}>{scope ? scopeName(scope, on) : brand()}</h1>
+            {base && <p className="about">{changed!.size ? on.t("{0} of {1} steps changed, from {2} to {3}", changed!.size, list.length, label(older, on), label(newer, on)) : on.t("Nothing changed, from {0} to {1}", label(older, on), label(newer, on))}</p>}
+          </>)}
+          {one && <figure dangerouslySetInnerHTML={{ __html: graphSvg(scope, newer, changed, says) }} />}
         </header>
       )}
       {phases.map((ph) => {
@@ -290,20 +348,22 @@ function Doc({ scope, v, base, first }: { scope: string; v: Snap; base: Snap | n
               <div className="opener">
                 {bloom(items, "#171717")}
                 <p className="number">{num(ph.num)}</p>
-                <h2>{ph.title}</h2>
-                <div className="about" dir="auto" dangerouslySetInnerHTML={{ __html: lead(ph.body) }} />
-                <p className="count">{countText(ph, newer)}</p>
-                <ul>{items.map((s) => <li key={s.id}><StatusIcon status={statusAt(s, newer)} />{s.title}</li>)}</ul>
+                {row((on) => <>
+                  <h2>{on.name(ph)}</h2>
+                  <Lead html={ph.body} on={on} say={ph.mine ? on.say : on.t} />
+                  <p className="count">{countText(ph, newer, on)}</p>
+                  <ul>{items.map((s) => <li key={s.id}><StatusIcon status={statusAt(s, newer)} />{on.name(s)}</li>)}</ul>
+                </>)}
               </div>
             )}
-            {!pages && !one && <h2>{num(ph.num)} {ph.title}</h2>}
+            {!pages && !one && row((on) => <h2>{num(ph.num)} {on.name(ph)}</h2>)}
             {full.map((s) => (
               <div key={s.id} className="step">
-                {(!one || base) && <h3><StatusIcon status={statusAt(s, newer)} />{s.title}<span>{base && statusAt(s, older) !== statusAt(s, newer) ? `${STATUS[statusAt(s, older)]} to ${STATUS[statusAt(s, newer)].toLowerCase()}` : STATUS[statusAt(s, newer)]}</span></h3>}
-                {base ? (
-                  <div className="diff">{diffWords(text(s, older), text(s, newer)).map((d, i) => <span key={i} className={d.added ? "add" : d.removed ? "del" : undefined}>{d.value}</span>)}</div>
-                ) : P ? parts(text(s, newer)).map(([title, t]) => <div key={title} className="part"><h4>{title}</h4><div dir="auto"><Md text={t} /></div></div>)
-                  : s.guide.map(([title, html]) => <div key={title} className="part"><h4>{title}</h4><div dangerouslySetInnerHTML={{ __html: html }} /></div>)}
+                {(!one || base) && row((on) => <h3><StatusIcon status={statusAt(s, newer)} />{on.name(s)}<span>{change(s, on)}</span></h3>)}
+                {base ? row((on) => <div className="diff" dir={on.dir(text(s, newer).replace(/^## .*/gm, ""))}>{diffWords(whole(text(s, older), on), whole(text(s, newer), on)).map((d, i) => <span key={i} className={d.added ? "add" : d.removed ? "del" : undefined}>{d.value}</span>)}</div>)
+                  // Beside each other, item by item: a long part would run apart.
+                  : P ? parts(text(s, newer)).flatMap(([title, t]) => (two ? t.split(/\n\s*\n|\n(?=[-*] |\d+\. )/) : [t]).map((bit, i) => row((on) => <><h4>{!i && headed(title, on)}</h4><div dir={on.dir(bit)}><Md text={on.say(bit)} on={on} /></div></>, "part", title + i)))
+                  : s.guide.map(([title, html]) => row(() => <><h4>{title}</h4><div dangerouslySetInnerHTML={{ __html: html }} /></>, "part", title))}
               </div>
             ))}
           </section>
@@ -313,7 +373,7 @@ function Doc({ scope, v, base, first }: { scope: string; v: Snap; base: Snap | n
   )
 }
 
-async function downloadHtml(name: string) {
+export async function downloadHtml() {
   // The map as it is now, as the server gives it for someone else: without its past, the code's address or other maps.
   const map = { ...(server ? await (await fetch("/data?others")).json() : sentMap()), guest: undefined }
   const page = document.documentElement.cloneNode(true) as HTMLElement
@@ -327,124 +387,195 @@ async function downloadHtml(name: string) {
     else if (el.tagName !== "SCRIPT" || el.textContent?.includes("EventSource")) el.remove()
   }
   const url = URL.createObjectURL(new Blob(["<!DOCTYPE html>\n" + page.outerHTML], { type: "text/html" }))
-  save(url, name + ".html")
+  save(url, scopeName("", tongues()[0]) + ".html")
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-function printDoc(scope: string, v: Snap, base: Snap | null) {
+/** Lays the document out for printing, where nobody sees it. What it gives back prints it or not, and puts it away. */
+function lay(scope: string, v: Snap, base: Snap | null, says: Tongue[]) {
   icons() // before the document, which cannot draw while it is drawn itself
-  const el = document.createElement("div")
+  const el = document.createElement("div"), [on] = says, [start, end] = on.rtl ? ["right", "left"] : ["left", "right"]
   el.id = "paper"
   document.body.append(el)
   // The project's name and the page number under every page; a margin of its own also keeps the browser's address out.
   const foot = document.createElement("style")
-  foot.textContent = `@media print { @page { @bottom-left { content: ${JSON.stringify(brand()).replace(/</g, "\\3c ")}; } @bottom-right { content: counter(page); } }${scope || base ? "" : " @page :first { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }"} }`
+  foot.textContent = `@media print { @page { @bottom-${start} { content: ${JSON.stringify(brand()).replace(/</g, "\\3c ")}; } @bottom-${end} { content: counter(page); } }${scope || base ? "" : " @page :first { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }"} }`
   el.append(foot)
   const sheet = el.appendChild(document.createElement("div"))
   const root = createRoot(sheet)
-  flushSync(() => root.render(<Doc scope={scope} v={v} base={base} />))
-  const title = document.title
-  document.title = scope ? `${brand()}, ${scopeName(scope)}` : brand()
-  addEventListener("afterprint", () => { root.unmount(); el.remove(); document.title = title }, { once: true })
-  print()
+  flushSync(() => root.render(<Doc scope={scope} v={v} base={base} says={says} />))
+  const title = document.title, away = () => { root.unmount(); el.remove(); document.title = title }
+  return (go: boolean) => {
+    if (!go) return away()
+    document.title = scope ? `${brand()}, ${scopeName(scope, on)}` : brand()
+    addEventListener("afterprint", away, { once: true })
+    print()
+  }
 }
 
-export const ExportDialog = ({ open, onClose, initial }: { open: boolean; onClose: () => void; initial: string | null }) => (
-  <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-    <DialogContent className="rounded-2xl p-2 sm:max-w-3xl"><Export initial={initial ?? ""} /></DialogContent>
+/** `open` with one of the files: that one is wanted, and goes out as soon as the person said in which language. */
+export const ExportDialog = ({ open, onClose, onMade, initial }: { open: boolean | Kind; onClose: () => void; onMade: (kind: Kind) => void; initial: string | null }) => (
+  <Dialog open={!!open} onOpenChange={(o) => !o && onClose()}>
+    <DialogContent className="rounded-2xl p-2 sm:max-w-3xl"><Export initial={initial ?? ""} wants={typeof open === "string" ? open : undefined} onMade={onMade} /></DialogContent>
   </Dialog>
 )
 
 const PILL = "h-9! max-w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate data-placeholder:text-foreground border-transparent bg-muted ps-3 dark:bg-muted dark:hover:bg-accent"
 const LIST = "max-h-80 w-max max-w-[calc(100vw-2rem)] min-w-(--anchor-width)"
 
-/** One of the files there are to have: what it looks like, and all of it is the button that makes it. */
-function Tile({ id, label, icon, onClick, children }: { id: string; label: string; icon: React.ReactNode; onClick: () => void; children: React.ReactNode }) {
+/** One of the files there are to have: what it looks like, and all of it is the button that makes it, once all of it is said. */
+function Tile({ id, label, icon, off, dim, onClick, children }: { id?: string; label: string; icon: ReactNode; off: boolean; dim: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <div className="group relative grid min-w-0 rounded-xl bg-muted/50 transition-colors duration-150 hover:bg-muted">
-      <div aria-hidden inert className="relative h-60 overflow-hidden rounded-t-xl [--k:0.17] max-[22rem]:[--k:0.13] sm:h-88 sm:[--k:0.27]">
+    <div className={cn("group relative grid min-w-0 rounded-xl bg-muted/50 transition-colors duration-150", !off && "hover:bg-muted")}>
+      <div aria-hidden inert className={cn("relative h-60 overflow-hidden rounded-t-xl transition-opacity duration-300 [--k:0.17] max-[22rem]:[--k:0.13] sm:h-88 sm:[--k:0.27]", dim && "opacity-35")}>
         {children && <div key={id} ref={swaps} className="flex size-full animate-in fade-in-0 duration-300 items-center justify-center p-3 sm:p-5">{children}</div>}
       </div>
-      <button type="button" onClick={onClick} className="flex min-h-11 items-center justify-center gap-2 px-1 pb-1 text-sm font-medium text-balance outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50 [&_svg]:size-4 [&_svg]:shrink-0">{icon}{label}</button>
+      <button type="button" disabled={off} onClick={onClick} className="flex min-h-11 items-center justify-center gap-2 px-1 pb-1 text-sm font-medium text-balance outline-none transition-opacity after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50 disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0">{icon}{label}</button>
     </div>
   )
 }
 
-function Export({ initial }: { initial: string }) {
+function Export({ initial, wants, onMade }: { initial: string; wants?: Kind; onMade: (kind: Kind) => void }) {
   const [scope, setScope] = useState(initial)
   const [vi, setVi] = useState(0)
   const [bi, setBi] = useState(-1)
-  const { legend } = usePrefs()
+  const { legend } = usePrefs(), { agent } = useStarting(), map = useMap()
+  useActivity()
   const [saved, setSaved] = useState(false)
   const [ready, setReady] = useState(!!drawn)
-  useEffect(() => { const t = setTimeout(() => { icons(); setReady(true) }); return () => clearTimeout(t) }, []) // they cannot be drawn while this is
   const versions = useMemo(() => versionsOf(scopeSteps(scope)), [scope])
   const v = versions[vi] ?? CURRENT, base = versions[bi] ?? null
-  const picture = useMemo(() => {
-    if (!ready) return ""
-    const [older, newer] = order(v, base)
-    return graphSvg(scope, newer, base && changedIn(scopeSteps(scope), older, newer), pageDark())
-  }, [ready, scope, v, base, legend])
-  const page = useMemo(() => ready && <Doc scope={scope} v={v} base={base} first />, [ready, scope, v, base, legend])
 
+  // The languages it goes out in, what an agent is asked to say in them, and why that stopped: "" where the person did it.
+  const by = translator(agent), [out, putOut] = useState(outOf), [turn, again] = useReducer((n: number) => n + 1, 0)
+  const [far, setFar] = useState<number>(), [stuck, setStuck] = useState<string>(), job = useRef<AbortController>(null)
+  const asks = !!by && !out && own() !== "en"
+  const says = useMemo(() => tongues(by && out), [!by, out, turn, map])
+  // They cannot be drawn while this is; and what was said before is at hand before it asks for more.
+  useEffect(() => { const t = setTimeout(async () => { icons(); if (by) await loadWords().catch(() => {}); again(); setReady(true) }); return () => clearTimeout(t) }, [])
+  useEffect(() => () => job.current?.abort(), [])
+
+  // The sheets as they are once all on them was said. Until then the ones from before stay, dim.
+  const id = [scope, vi, bi, out].join(), key = id + legend
+  const sheets = useMemo(() => ready ? { id, key, picture: picture(scope, v, base, says), page: <Doc scope={scope} v={v} base={base} says={says} first /> } : undefined, [ready, scope, v, base, legend, says])
+  const [seen, setSeen] = useState(sheets), short = !!sheets && seen !== sheets, at = seen ?? sheets
+  useLayoutEffect(() => { if (!lacks(says)) setSeen(sheets) }, [sheets])
+
+  const work = async (what: (say: (on: Tongue[], soon?: boolean) => Promise<void>) => Promise<unknown>) => {
+    job.current?.abort()
+    const { signal } = job.current = new AbortController()
+    try { await what((on, soon = false) => { setFar(0); return translate(on, by, soon, signal, (share) => { if (!signal.aborted) setFar(share) }) }) } catch (e) { if (!signal.aborted) setStuck((e as Error).message) }
+    if (signal.aborted) return
+    job.current = null
+    setFar(undefined)
+    again()
+  }
+  const have = (kind: Kind) => work(async (say) => {
+    for (let on; !await make(kind, scope, v, base, on = tongues(by && out));) await say(on)
+    if (kind === "png") { setSaved(true); setTimeout(() => setSaved(false), 1200) }
+    if (wants) onMade(kind)
+  })
+  const stop = () => { job.current?.abort(); job.current = null; setFar(undefined); setStuck("") }
+  useEffect(() => setStuck(undefined), [id])
+  // By itself for what one sees, and for the one file that was asked for.
+  useEffect(() => {
+    if (!sheets || stuck !== undefined || asks) return
+    if (lacks(says)) void work((say) => say(says, true))
+    else if (wants && !job.current) queueMicrotask(() => void have(wants))
+  }, [sheets, stuck])
+
+  const [plain] = useMemo(() => tongues(), [])
   const scopes = [
     { value: "", label: P ? "Whole map" : "Whole blueprint" },
     ...DATA.phases.flatMap((ph) => [{ value: ph.id, label: `${num(ph.num)} ${ph.title}` }, ...ph.items.map((s) => ({ value: s.id, label: s.title }))]),
   ]
-  const vItems = versions.map((x, i) => ({ value: String(i), label: label(x) }))
+  const vItems = versions.map((x, i) => ({ value: String(i), label: label(x, plain) }))
   const bItems = [{ value: "-1", label: "Nothing" }, ...vItems.filter((x) => Number(x.value) !== vi)]
-  const day = (i: string) => (versions[+i] ? when(versions[+i]) || "Current" : "Nothing") // what it was called is in the list
-  const id = [scope, vi, bi].join(), key = id + legend
-  const png = async () => {
-    if (!picture) return
-    await downloadPng(picture, scopeName(scope))
-    setSaved(true)
-    setTimeout(() => setSaved(false), 1200)
-  }
+  const day = (i: string) => (versions[+i] ? when(versions[+i], plain) || "Current" : "Nothing") // what it was called is in the list
+  const tile = { off: short || far !== undefined, dim: short }
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-      <DialogTitle className="flex min-h-8 items-center gap-2 ps-3 pe-10 text-[13px] leading-5 font-normal text-muted-foreground"><Download aria-hidden className="size-4 shrink-0" />Export</DialogTitle>
+      <DialogTitle className="flex min-h-8 items-center gap-2 ps-3 pe-10 text-[13px] leading-5 font-normal text-muted-foreground"><Download aria-hidden className="size-4 shrink-0" />{wants ? AS[wants] : "Export"}</DialogTitle>
       <div className="grid grid-cols-2 gap-2">
-        <Tile id={stepById.has(scope) ? key : id} label="Save as PDF" icon={<FileDown />} onClick={() => printDoc(scope, v, base)}>
-          {page && (
+        <Tile {...tile} id={at && (stepById.has(scope) ? at.key : at.id)} label={AS.pdf} icon={<FileDown />} onClick={() => void have("pdf")}>
+          {at && (
             <div className="relative h-[calc(1123px*var(--k))] w-[calc(794px*var(--k))] shrink-0 overflow-hidden rounded-[3px] bg-white shadow-lg ring-1 ring-black/10 dark:ring-white/15">
-              <div className="sheet absolute top-0 left-0 h-[1123px] w-[794px] origin-top-left scale-(--k)">{page}</div>
+              <div className="sheet absolute top-0 left-0 h-[1123px] w-[794px] origin-top-left scale-(--k)">{at.page}</div>
             </div>
           )}
         </Tile>
-        <Tile id={key} label="Download as PNG" icon={<Swap on={saved} from={<ImageDown />} to={<Check />} />} onClick={png}>
-          {picture && <img alt="" src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(picture)} className="max-h-full max-w-full rounded-[3px] shadow-lg ring-1 ring-black/10 dark:ring-white/15" />}
+        <Tile {...tile} id={at?.key} label={AS.png} icon={<Swap on={saved} from={<ImageDown />} to={<Check />} />} onClick={() => void have("png")}>
+          {at && <img alt="" src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(at.picture)} className="max-h-full max-w-full rounded-[3px] shadow-lg ring-1 ring-black/10 dark:ring-white/15" />}
         </Tile>
       </div>
-      <div className="flex flex-wrap items-center gap-2 p-1 sm:flex-nowrap">
-        <Select items={scopes} value={scope} onValueChange={(x) => { setScope(x as string); setVi(0); setBi(-1) }}>
-          <SelectTrigger aria-label="What" className={PILL}><SelectValue /></SelectTrigger>
-          <SelectContent className={LIST}>
-            <SelectItem value="">{scopes[0].label}</SelectItem>
-            {DATA.phases.map((ph) => (
-              <SelectGroup key={ph.id}>
-                <SelectSeparator />
-                <SelectItem value={ph.id} className="font-medium">{num(ph.num)} {ph.title}</SelectItem>
-                {ph.items.map((s) => <SelectItem key={s.id} value={s.id} className="ps-6">{s.title}</SelectItem>)}
-              </SelectGroup>
-            ))}
-          </SelectContent>
-        </Select>
-        {versions.length > 1 && (
-          <>
-            <Select items={vItems} value={String(vi)} onValueChange={(x) => { setVi(Number(x)); if (Number(x) === bi) setBi(-1) }}>
-              <SelectTrigger aria-label="Version" className={cn(PILL, "sm:shrink-0")}><span className="text-muted-foreground">Version</span><SelectValue>{day}</SelectValue></SelectTrigger>
-              <SelectContent className={LIST}>{vItems.map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}</SelectContent>
+      {/* Drawn where nobody sees it: that is how it is known what it lacks. */}
+      {short && seen && <div hidden>{sheets.page}</div>}
+      <div className="grid grid-cols-[minmax(0,1fr)] p-1">
+        {by && <Speaks out={out} asks={asks} far={far} stuck={stuck} by={by.id} can={translators().map((p) => [p.id, p.name])} onPick={(to) => { setOut(to); putOut(to) }} onStop={stop} onGo={short || wants ? () => setStuck(undefined) : undefined} />}
+        <Fold open={!wants && !asks}>
+          <div className={cn("flex flex-wrap items-center gap-2 sm:flex-nowrap", by && "pt-2")}>
+            <Select items={scopes} value={scope} onValueChange={(x) => { setScope(x as string); setVi(0); setBi(-1) }}>
+              <SelectTrigger aria-label="What" className={PILL}><SelectValue /></SelectTrigger>
+              <SelectContent className={LIST}>
+                <SelectItem value="">{scopes[0].label}</SelectItem>
+                {DATA.phases.map((ph) => (
+                  <SelectGroup key={ph.id}>
+                    <SelectSeparator />
+                    <SelectItem value={ph.id} className="font-medium">{num(ph.num)} {ph.title}</SelectItem>
+                    {ph.items.map((s) => <SelectItem key={s.id} value={s.id} className="ps-6">{s.title}</SelectItem>)}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
             </Select>
-            <Select items={bItems} value={String(bi)} onValueChange={(x) => setBi(Number(x))}>
-              <SelectTrigger aria-label="Compare with" className={cn(PILL, "sm:shrink-0")}><span className="shrink-0 text-muted-foreground">Compare with</span><SelectValue>{day}</SelectValue></SelectTrigger>
-              <SelectContent className={LIST}>{bItems.map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}</SelectContent>
-            </Select>
-          </>
-        )}
-        <span className="ms-auto flex shrink-0 items-center gap-2 px-2 text-sm text-muted-foreground">Legend<Switch label="Legend" on={legend} onChange={(on) => setPref("legend", on)} /></span>
+            {versions.length > 1 && (
+              <>
+                <Select items={vItems} value={String(vi)} onValueChange={(x) => { setVi(Number(x)); if (Number(x) === bi) setBi(-1) }}>
+                  <SelectTrigger aria-label="Version" className={cn(PILL, "sm:shrink-0")}><span className="text-muted-foreground">Version</span><SelectValue>{day}</SelectValue></SelectTrigger>
+                  <SelectContent className={LIST}>{vItems.map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}</SelectContent>
+                </Select>
+                <Select items={bItems} value={String(bi)} onValueChange={(x) => setBi(Number(x))}>
+                  <SelectTrigger aria-label="Compare with" className={cn(PILL, "sm:shrink-0")}><span className="shrink-0 text-muted-foreground">Compare with</span><SelectValue>{day}</SelectValue></SelectTrigger>
+                  <SelectContent className={LIST}>{bItems.map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}</SelectContent>
+                </Select>
+              </>
+            )}
+            <span className="ms-auto flex shrink-0 items-center gap-2 px-2 text-sm text-muted-foreground">Legend<Switch label="Legend" on={legend} onChange={(on) => setPref("legend", on)} /></span>
+          </div>
+        </Fold>
       </div>
+    </div>
+  )
+}
+
+/** Which language it goes out in: as it is, in the map's own, in another one, or in both. Asked first where the map is not in ours. */
+function Speaks({ out, asks, far, stuck, by, can, onPick, onStop, onGo }: { out?: string[]; asks: boolean; far?: number; stuck?: string; by: string; can: [string, string][]; onPick: (out: string[]) => void; onStop: () => void; onGo?: () => void }) {
+  const [typing, setTyping] = useState(false), [name, setName] = useState(""), mine = own()
+  // The other one: what this map was put into before, or ours. No language is offered that they neither wrote it in nor picked for it.
+  const second = [...(out ?? []), ...spoken(), "en"].find((lang) => lang !== mine), known = (lang: string) => called(lang) ?? lang
+  const value = typing ? "more" : !out ? mine === "en" ? mine : "" : !out.length ? "as" : out.length > 1 ? "both" : out[0]
+  const pick = (to: string) => { setTyping(to === "more"); if (to !== "more") onPick(to === "as" ? [] : to === "both" ? [mine, second!] : [to]) }
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] ps-2 text-sm text-muted-foreground">
+      <Fold open={asks}><p className="pt-1 pb-3 text-[15px] leading-6 font-medium text-foreground">Which language do you want?</p></Fold>
+      <div className="flex min-h-9 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <span className="shrink-0">Language</span>
+        <Segmented label="Language" value={value} onChange={pick} className="max-w-full overflow-x-auto"
+          options={[...(mine === "en" ? [] : [["as", "As is"] as [string, string]]), [mine, known(mine)], ...(second ? [[second, known(second)], ["both", "Both"]] as [string, string][] : []), ["more", "Other…"]]} />
+        {far !== undefined
+          ? <span className="ms-auto flex animate-in items-center gap-2 duration-200 fade-in-0"><span role="status" className="shimmer">Translating</span>{far > 0 && <span className="tabular-nums">{Math.round(far * 100)}%</span>}<Button variant="ghost" size="sm" onClick={onStop}><Square className="size-3 fill-current" />Stop</Button></span>
+          : stuck !== undefined && onGo && <Button variant="secondary" size="sm" onClick={onGo} className="ms-auto animate-in duration-200 fade-in-0">Translate</Button>}
+      </div>
+      <Fold open={typing}>
+        <form className="flex gap-2 p-1 pt-2 ps-0" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { pick(codeOf(name.trim())); setName("") } }}>
+          <input aria-label="Which language?" placeholder="Which language?" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} ref={(el) => { if (typing) el?.focus() }} autoComplete="off" className="h-9 min-w-0 flex-1 rounded-lg border bg-transparent px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30" />
+          <Button type="submit" size="lg" disabled={!name.trim()} className="px-3.5">Translate</Button>
+        </form>
+      </Fold>
+      <Fold open={can.length > 1 && (asks || typing || !!out?.length && (mine !== "en" || out.some((lang) => lang !== "en")))}>
+        <div className="flex min-h-9 items-center gap-2.5 pt-1"><span className="shrink-0">With</span><Segmented label="With" value={by} onChange={setAgent} options={can} className="max-w-full overflow-x-auto" /></div>
+      </Fold>
+      <Wrong>{stuck}</Wrong>
     </div>
   )
 }

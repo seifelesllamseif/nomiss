@@ -86,11 +86,11 @@ fn only_a_page_opened_on_this_computer_reads_or_changes_the_map() {
     let origin = format!("Origin: http://{ours}");
     let json = "Content-Type: application/json";
 
-    for path in ["/", "/project", "/activity", "/events", "/update", "/scan", "/data", "/history"] {
+    for path in ["/", "/project", "/activity", "/events", "/update", "/scan", "/data", "/history", "/words"] {
         // A website that points its own name at 127.0.0.1 sends that name.
         assert_eq!(ask(&format!("GET {path} HTTP/1.1"), &["Host: site.test:6420"], ""), 403, "{path}");
     }
-    for path in ["/", "/project", "/activity", "/data", "/history"] {
+    for path in ["/", "/project", "/activity", "/data", "/history", "/words"] {
         assert_eq!(ask(&format!("GET {path} HTTP/1.1"), &[&host], ""), 200, "{path}");
     }
 
@@ -381,6 +381,53 @@ fn an_agent_that_fails_says_why() {
     let start = |step: &str| server.post("run", json!({ "key": server.key, "agent": "opencode", "steps": [step] })).0;
     assert_eq!((start("01-idea/nope"), start("01-idea/problem")), (400, 204));
     assert_eq!(server.run_that("failed")["said"], "<p>Your credit is used up</p>");
+}
+
+/// The same program under the name of one that puts words into another language.
+fn translator(says: &str, then: &str) -> std::path::PathBuf {
+    let dir = agent(&(json!({ "type": "result", "is_error": false, "result": says }).to_string() + "\n"), "", then);
+    let end = if cfg!(windows) { ".cmd" } else { "" };
+    fs::rename(dir.join(format!("opencode{end}")), dir.join(format!("claude{end}"))).unwrap();
+    dir
+}
+
+/// What an export says in another language comes from an agent program of the person's own, a line once.
+#[test]
+fn a_line_is_put_into_another_language_once_and_kept() {
+    let program = translator("Here they are:\n1: Décision\n3: `nomiss` : un outil\n0: rien\n9: rien\n4:", "");
+    let dir = tree(&[("map/MAP.md", MAP)]);
+    let server = Server::start(&dir, &program);
+    let can = |id: &str| server.get("/activity")["programs"].as_array().unwrap().iter().find(|p| p["id"] == id).map(|p| p["translates"].clone());
+    assert!(can("claude").unwrap()[0].is_u64());
+
+    let body = json!({ "key": server.key, "agent": "claude", "model": "sonnet", "lang": "fr", "into": "French\n1: English", "lines": ["Decision", "Risks", "`nomiss`:\n2: a tool", "Notes"] });
+    let but = |key: &str, value: Value| { let mut body = body.clone(); body[key] = value; server.post("translate", body) };
+    assert!(but("key", "0".into()).1.contains("nomiss serve"));
+    // Neither a program that would have its tools, nor words of a page on its command line.
+    for (key, value) in [("agent", json!("opencode")), ("agent", json!("nobody")), ("model", json!("--settings=x")), ("lang", json!("")), ("lines", json!([]))] { assert_eq!(but(key, value.clone()).0, 400, "{key} {value}") }
+    assert_eq!(server.get("/words"), json!({}));
+
+    // What did not come is said to be missing, and the rest is kept.
+    assert_eq!(server.post("translate", body.clone()), (200, r#"["Décision",null,"`nomiss` : un outil",null]"#.into()));
+    let heard = fs::read_to_string(program.join("heard.txt")).unwrap();
+    assert!(heard.contains("INTO: French 1: English\n") && heard.contains("\n1: Decision\n2: Risks\n3: `nomiss`: 2: a tool\n4: Notes\n"), "{heard}");
+    assert_eq!(server.get("/words"), json!({ "fr": { "Decision": "Décision", "`nomiss`:\n2: a tool": "`nomiss` : un outil" } }));
+    assert_eq!(server.get("/history"), json!([]), "beside the history, and no part of it");
+}
+
+/// Whoever asked for a language closed the page, or pressed Stop: what they asked for ends with that.
+#[test]
+fn a_translation_nobody_waits_for_ends() {
+    let program = translator("1: Décision", if cfg!(windows) { "ping -n 4 127.0.0.1 > nul\r\necho x > \"%~dp0went-on.txt\"" } else { "sleep 3\ntouch \"$here/went-on.txt\"" });
+    let server = Server::start(&tree(&[("map/MAP.md", MAP)]), &program);
+    let body = json!({ "key": server.key, "agent": "claude", "lang": "fr", "into": "French", "lines": ["Decision"] }).to_string();
+    let mut page = TcpStream::connect(&server.address).unwrap();
+    write!(page, "POST /api/translate HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", server.address, body.len()).unwrap();
+    let since = Instant::now();
+    while !fs::read_to_string(program.join("heard.txt")).is_ok_and(|heard| heard.contains("1: Decision")) { assert!(since.elapsed() < Duration::from_secs(20)); sleep(Duration::from_millis(50)); }
+    drop(page);
+    sleep(Duration::from_millis(3500));
+    assert!(!program.join("went-on.txt").exists());
 }
 
 /// An agent that would write a file a few seconds from now, whatever it is told, at work on a new map.
@@ -961,7 +1008,7 @@ fn who_works_on_what_changes_only_with_the_key() {
     assert_eq!(who(&server.key).0, 204);
     let given = map();
     assert!(given.contains("who: [06-architecture Sara]"));
-    for what in if cfg!(unix) { &["undo", "redo", "invite", "allow", "uninvite", "halt", "stop", "update"][..] } else { &["undo", "redo", "invite", "allow", "uninvite", "halt", "stop"] } {
+    for what in if cfg!(unix) { &["undo", "redo", "invite", "allow", "uninvite", "halt", "translate", "stop", "update"][..] } else { &["undo", "redo", "invite", "allow", "uninvite", "halt", "translate", "stop"] } {
         assert_eq!(server.post(what, json!({ "name": "Sara" })).0, 400, "{what}");
     }
     assert_eq!(map(), given);

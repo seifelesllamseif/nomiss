@@ -3,7 +3,7 @@ use super::http::{Request, open_event_stream, respond};
 use super::watch::Clients;
 use super::programs;
 use super::run::{self, Job};
-use super::{share, undo};
+use super::{share, undo, words};
 use crate::activity;
 use crate::assets;
 use crate::helpers::clock::now_ms;
@@ -56,6 +56,9 @@ pub fn handle(mut stream: TcpStream, project: &Path, clients: &Clients) -> io::R
     if request.url == "/history" {
         return respond(&mut stream, 200, Some("application/json"), &json!(log::all(project)).to_string());
     }
+    if request.url == "/words" {
+        return respond(&mut stream, 200, Some("application/json"), &words::all(project).to_string());
+    }
     if request.url == "/scan" {
         return respond(&mut stream, 200, Some("application/json"), &questions(project).to_string());
     }
@@ -82,7 +85,7 @@ const RECENT_MS: u64 = 10 * 60 * 1000;
 /// The agents' last reports and the step files changed lately, with the server's clock to compare against, and the agent
 /// started from the page.
 fn activity(mut stream: TcpStream, project: &Path) -> io::Result<()> {
-    let programs: Vec<Value> = programs::found().map(|p| json!({ "id": p.command, "name": p.name, "fits": p.fits })).collect();
+    let programs: Vec<Value> = programs::found().map(|p| json!({ "id": p.command, "name": p.name, "fits": p.fits, "translates": p.translates.map(|(_, letters)| letters) })).collect();
     let body = live(project, json!({ "run": run::current(), "programs": programs, "recommended": programs::recommended(project), "people": share::people(), "link": share::link() }));
     respond(&mut stream, 200, Some("application/json"), &body.to_string())
 }
@@ -118,7 +121,7 @@ fn api_kind(request: &Request) -> Option<String> {
     if request.method != "POST" {
         return None;
     }
-    re!(r"^/api/(task|note|settle|close|reopen|skip|phase|step|situation|skill|scope|who|fit|undo|redo|key|run|auto|reply|halt|invite|allow|uninvite|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
+    re!(r"^/api/(task|note|settle|close|reopen|skip|phase|step|situation|skill|scope|who|fit|undo|redo|key|run|auto|reply|halt|translate|invite|allow|uninvite|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
 }
 
 fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, clients: &Clients) -> io::Result<()> {
@@ -150,11 +153,14 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
         let fit = json.and_then(|json| Answers::parse(&json, &blueprint, &target.map)).ok().and_then(|answers| answers.fitting(&blueprint, project));
         return respond(&mut stream, if fit.is_some() { 200 } else { 400 }, Some("application/json"), &json!(fit).to_string());
     }
-    if kind == "invite" {
-        return match share::invite(project) {
-            Ok(link) => respond(&mut stream, 200, Some("text/plain"), &link),
-            Err(why) => respond(&mut stream, 400, Some("text/plain"), &why),
-        };
+    let answer = match kind {
+        "invite" => Some(share::invite(project)),
+        "translate" => Some(json.as_ref().map_err(Clone::clone).and_then(|json| words::translate(project, json, &stream))),
+        _ => None,
+    };
+    if let Some(answer) = answer {
+        let (code, said) = answer.map_or_else(|why| (400, why), |said| (200, said));
+        return respond(&mut stream, code, Some("text/plain"), &said);
     }
     let result = json.and_then(|json| match kind {
         "key" | "run" | "reply" | "halt" => command(kind, &json, project, clients),
@@ -205,11 +211,7 @@ fn command(kind: &str, body: &Value, project: &Path, clients: &Clients) -> Resul
             Job::Steps(steps, then)
         }
     };
-    // They go on a command line.
-    let models = [0, 1].map(|i| body["models"][i].as_str().unwrap_or("").to_string());
-    if models.iter().any(|model| !re!(r"^([A-Za-z0-9][\w.:/@\[\]-]{0,99})?$").is_match(model)) {
-        return Err("this is no name of a model".into());
-    }
+    let models = [programs::model(&body["models"][0])?, programs::model(&body["models"][1])?];
     run::start(project, clients, body["agent"].as_str().unwrap_or(""), models, job)
 }
 

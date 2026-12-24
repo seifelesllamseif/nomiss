@@ -47,7 +47,7 @@ export function Segmented<T extends string>({ label, value, onChange, options, c
       {options.map(([v, name, Icon, keys]) => {
         const button = (
           <button key={v} type="button" role="radio" aria-checked={value === v} aria-label={Icon && name} onClick={() => onChange(v)}
-            className={cn("relative rounded-full text-sm text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", Icon ? "grid size-8 place-items-center [&_svg]:size-4" : "px-3 py-1 max-sm:px-2.5 max-[22rem]:px-1.5", value === v && "text-foreground")}>
+            className={cn("relative rounded-full text-sm whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50", Icon ? "grid size-8 place-items-center [&_svg]:size-4" : "px-3 py-1 max-sm:px-2.5 max-[22rem]:px-1.5", value === v && "text-foreground")}>
             {Icon ? <Icon /> : name}
           </button>
         )
@@ -87,7 +87,7 @@ const Line = ({ name, children }: { name: string; children: React.ReactNode }) =
 )
 
 /** Opens below the row before it, pushing the rest down, and closes the same way. */
-const Fold = ({ open, children }: { open: boolean; children: React.ReactNode }) => (
+export const Fold = ({ open, children }: { open: boolean; children: React.ReactNode }) => (
   <div inert={!open} className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-spring motion-reduce:transition-none", open ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0")}>
     <div className="min-h-0 overflow-hidden">{children}</div>
   </div>

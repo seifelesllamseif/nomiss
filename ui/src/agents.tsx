@@ -22,7 +22,7 @@ export interface Run {
   /** What it used so far, and what it was given again out of its cache. */
   tokens: number; again: number
 }
-interface Started { run: Run | null; programs: { id: string; name: string; /** Its models for a step that is words and for one that is code. */ fits: [string, string] | null }[]; recommended: string | null }
+interface Started { run: Run | null; programs: { id: string; name: string; /** Its models for a step that is words and for one that is code. */ fits: [string, string] | null; /** How many letters of an export it puts into another language at once: of what someone waits to see, and of the rest. */ translates: [number, number] | null }[]; recommended: string | null }
 /** Someone who came in by the link: whether they may work, when their page last asked, and what they have open. */
 export interface Person { name: string; face?: string | null; works: boolean; seen: number; here: boolean; at: string | null }
 /** The link to this map: whether it leads here, and whether it is one nobody was given yet. */

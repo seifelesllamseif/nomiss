@@ -225,12 +225,12 @@ const reload = () => {
   else location.reload()
 }
 
-export async function write(what: "task" | "note" | "settle" | "close" | "reopen" | "auto" | "skip" | "phase" | "step" | "situation" | "skill" | "scope" | "who" | "undo" | "redo" | "key" | "run" | "reply" | "halt" | "invite" | "allow" | "uninvite" | "face" | "stop" | "update", body: Record<string, unknown>) {
+export async function write(what: "task" | "note" | "settle" | "close" | "reopen" | "auto" | "skip" | "phase" | "step" | "situation" | "skill" | "scope" | "who" | "undo" | "redo" | "key" | "run" | "reply" | "halt" | "translate" | "invite" | "allow" | "uninvite" | "face" | "stop" | "update", body: Record<string, unknown>, signal?: AbortSignal) {
   // The key says this is the person's own page: who may write, and taking a change back, need it too.
-  const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: key(), ...body }) })
+  const r = await fetch("/api/" + what, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: key(), ...body }), signal })
   const said = await r.text()
   if (!r.ok) throw new Error(said)
-  if (!["key", "run", "reply", "halt", "invite", "stop", "update"].includes(what)) await load()
+  if (!["key", "run", "reply", "halt", "translate", "invite", "stop", "update"].includes(what)) await load()
   return said
 }
 

@@ -28,7 +28,7 @@ import { StatusIcon } from "@/status"
 import { AddInline, Canvas, Minimap, World, autoLayout, showIdle, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
 import { Details, Logo, type Open } from "@/dialogs"
 import { Swap } from "@/swap"
-import { ExportDialog, quickExport, scopeKind } from "@/export"
+import { AS, ExportDialog, downloadHtml, quickExport, scopeKind, type Kind } from "@/export"
 import { beside, Segmented, SettingsPanel } from "@/settings"
 import { said } from "@/past"
 import { usePrefs } from "@/prefs"
@@ -97,7 +97,7 @@ export function App() {
   const [filter, setFilter] = useState<Filter>("all")
   const shown = filter === "all" ? fitNow() + steps.filter((s) => s.mine).length : steps.filter((s) => filter === "key" ? s.key : OPEN.has(s.status)).length
   const [copied, setCopied] = useState("")
-  const [exporting, setExporting] = useState(false)
+  const [exporting, setExporting] = useState<boolean | Kind>(false)
   const [settings, setSettings] = useState(false)
   const [adding, setAdding] = useState(false)
   const [inviting, setInviting] = useState(false)
@@ -178,6 +178,8 @@ export function App() {
   const overview = () => setOpen({ kind: "overview" })
   const toggleMin = () => setMin((m) => !m)
   const flash = (t: string) => { setCopied(t); setTimeout(() => setCopied(""), 1200) }
+  const made = (kind: Kind) => { setExporting(false); if (kind === "md") flash("Copied") }
+  const quick = (kind: Kind) => void quickExport(kind, scope ?? "").then((done) => done ? made(kind) : setExporting(kind))
   // What Copy link would copy right now: the selected or open step or phase, else the phase in view.
   const linkTarget = () => selected ?? (open && "id" in open ? open.id : null) ?? phaseInView() ?? ""
   const [linkFor, setLinkFor] = useState("")
@@ -248,7 +250,7 @@ export function App() {
     ...(["undo", "redo"] as const).filter((which) => canWrite && DATA[which]).map((which) => ({ id: `a:${which}`, label: `${which === "undo" ? "Undo" : "Redo"}: ${said(DATA[which]!)}`, icon: which === "undo" ? Undo2 : Redo2, keys: "back mistake revert", run: () => void takeBack(which) })),
     { id: "a:theme", label: dark ? "Light theme" : "Dark theme", icon: SunMoon, keys: "theme mode toggle", run: () => toggleTheme() },
     ...(guest ? [] : [{ id: "a:link", label: "Copy link", icon: Link, keys: "url", run: copy }]),
-    { id: "a:md", label: "Copy as Markdown", icon: Copy, keys: "export", run: () => void quickExport("md", scope ?? "").then(() => flash("Copied")) },
+    { id: "a:md", label: AS.md, icon: Copy, keys: "export", run: () => quick("md") },
     { id: "a:min", label: min ? "Expand UI" : "Minimize UI", icon: Minimize2, shortcut: `${MOD}B`, run: toggleMin },
     ...(moved ? [{ id: "a:layout", label: "Reset layout", icon: LayoutDashboard, keys: "reset moved phases ties", run: autoLayout }] : []),
     { id: "a:all", label: "Show all steps", icon: LayoutGrid, keys: "filter clear", run: () => setFilter("all") },
@@ -273,13 +275,13 @@ export function App() {
           <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuGroup>
               <DropdownMenuLabel className="truncate first-letter:uppercase">{scopeKind(scope ?? "")}</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => quickExport("md", scope ?? "").then(() => flash("Copied"))}><Copy />Copy as Markdown</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => quickExport("pdf", scope ?? "")}><FileDown />Save as PDF</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => quickExport("png", scope ?? "")}><ImageDown />Download as PNG</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => quickExport("svg", scope ?? "")}><ImageDown />Download as SVG</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => quick("md")}><Copy />{AS.md}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => quick("pdf")}><FileDown />{AS.pdf}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => quick("png")}><ImageDown />{AS.png}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => quick("svg")}><ImageDown />{AS.svg}</DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => quickExport("html", "")}><FileCode />Download the page as HTML</DropdownMenuItem>
+            <DropdownMenuItem onClick={downloadHtml}><FileCode />Download the page as HTML</DropdownMenuItem>
             <DropdownMenuItem onClick={() => setExporting(true)}><SlidersHorizontal />More options…</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -310,7 +312,7 @@ export function App() {
         {canWrite && <Share open={inviting} onOpen={setInviting} />}
       </header>
       <Viewing min={min} />
-      <ExportDialog open={exporting} onClose={() => setExporting(false)} initial={scope} />
+      <ExportDialog open={exporting} onClose={() => setExporting(false)} onMade={made} initial={scope} />
       <SettingsPanel open={settings} onClose={() => setSettings(false)} />
       {prefs.minimap && <Minimap />}
       {stopped

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 const LAST: usize = 1000;
 
 /// The folder it may write in, and the file. Two maps in one repository have their own.
-fn file(project: &Path) -> io::Result<(PathBuf, PathBuf)> {
+pub fn file(project: &Path) -> io::Result<(PathBuf, PathBuf)> {
     if let Some(said) = git::output(project, &["rev-parse", "--git-common-dir", "--show-prefix"]) {
         let mut lines = said.lines();
         let root = project.join(lines.next().unwrap_or(".git"));

@@ -82,6 +82,8 @@ let starting: Starting = { agent: localStorage.getItem(AGENT), card: null, offer
 const watching = new Set<() => void>()
 const set = (now: Partial<Starting>) => { starting = { ...starting, ...now }; watching.forEach((l) => l()) }
 export const useStarting = () => useSyncExternalStore((l) => (watching.add(l), () => { watching.delete(l) }), () => starting)
+/** The one the person picked works from now on. */
+export const setAgent = (agent: string) => { localStorage.setItem(AGENT, agent); set({ agent }) }
 export const closeStart = () => { if (starting.card) set({ card: null, offer: null }) }
 
 const programOf = (id: string | null) => activity().programs.find((p) => p.id === id)
@@ -130,14 +132,14 @@ async function go(offer: Offer) {
 // The model each agent works on, as the person chose it: a name, FIT for the ones its maker has for words and for code, or
 // nothing for what is set in the agent itself.
 const FIT = "fit"
-type Program = ReturnType<typeof programOf>
+export type Program = NonNullable<ReturnType<typeof programOf>>
 const chosen = (): Record<string, string> => stored(MODEL)
-const modelOf = (p: Program) => (p && chosen()[p.id]) ?? (p?.fits ? FIT : "")
-const modelsOf = (p: Program) => { const model = modelOf(p); return model === FIT && p?.fits ? p.fits : [model, model] }
+const modelOf = (p?: Program) => (p && chosen()[p.id]) ?? (p?.fits ? FIT : "")
+export const modelsOf = (p?: Program) => { const model = modelOf(p); return model === FIT && p?.fits ? p.fits : [model, model] }
 const big = (name: string) => name[0].toUpperCase() + name.slice(1)
-const modelName = (p: Program, model = modelOf(p)) => model === FIT && p?.fits ? `${big(p.fits[0])}, ${big(p.fits[1])} for code` : p?.fits?.includes(model) ? big(model) : model || `As set in ${p?.name}`
+const modelName = (p: Program | undefined, model = modelOf(p)) => model === FIT && p?.fits ? `${big(p.fits[0])}, ${big(p.fits[1])} for code` : p?.fits?.includes(model) ? big(model) : model || `As set in ${p?.name}`
 
-function ModelCard({ program: p }: { program: Program }) {
+function ModelCard({ program: p }: { program?: Program }) {
   const [text, setText] = useState<string | null>(null)
   const now = modelOf(p), pick = (model: string) => { localStorage.setItem(MODEL, JSON.stringify({ ...chosen(), [p!.id]: model })); set({ card: "start" }) }
   const list = [...new Set([...(p?.fits ? [FIT, p.fits[1], p.fits[0]] : []), "", now])]
@@ -165,7 +167,7 @@ export function StartCard() {
   const [all, setAll] = useState(false)
   useMap()
   const other = another(), mine = programOf(agent), likely = mine ?? (agent ? undefined : programOf(recommended))
-  const pick = (id: string) => { localStorage.setItem(AGENT, id); set({ agent: id }); if (offer) go(offer); else set({ card: "start" }) }
+  const pick = (id: string) => { setAgent(id); if (offer) go(offer); else set({ card: "start" }) }
   if (card === "model") return <ModelCard program={likely} />
   if (card === "agent") {
     // The likely one alone, and the others when asked for. Who came to change it sees them all.

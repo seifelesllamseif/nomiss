@@ -156,6 +156,9 @@
 .paper {
   --success: #16a34a; --info: #2563eb; --warning: #d97706; --destructive: #dc2626; --muted-foreground: #8f8f8f;
   color: #171717; font-size: 9.5pt; line-height: 1.5; orphans: 3; widows: 3; print-color-adjust: exact; -webkit-print-color-adjust: exact;
+  /* The same in each language, beside each other. */
+  & .row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 12mm; }
+  & .row:has(> div > :is(h2, h3):last-child) { break-after: avoid; }
   & h1 { font-size: 26pt; font-weight: 600; line-height: 1.1; letter-spacing: -0.03em; }
   & h2 { font-size: 18pt; font-weight: 600; line-height: 1.15; letter-spacing: -0.025em; break-after: avoid; }
   & h3 { display: flex; align-items: center; gap: 7pt; font-size: 12pt; font-weight: 600; break-after: avoid; }
@@ -176,7 +179,8 @@
   & .cover :is(h1, .about) { max-width: 112mm; overflow-wrap: anywhere; }
   & .cover h1 { font-size: 46pt; letter-spacing: -0.04em; }
   & .cover .top, & .cover .about { color: #a3a3a3; }
-  & .total { margin-top: auto; padding-top: 20pt; font-size: 12pt; color: #a3a3a3; }
+  & .stands { margin-top: auto; padding-top: 20pt; }
+  & .total { font-size: 12pt; color: #a3a3a3; }
   & .total strong { font-size: 40pt; line-height: 1; letter-spacing: -0.04em; color: #fafafa; }
   & .towers { display: flex; align-items: end; gap: 6pt; margin-top: 14pt; }
   & .towers > span { flex: 1; }
@@ -193,7 +197,7 @@
   & section:last-child .opener:last-child { break-after: auto; }
   & .cover + section .opener, & section:first-child .opener { break-before: auto; }
   & .opener > img { position: absolute; top: 0; inset-inline-end: 0; width: 52mm; }
-  & .number { margin: 0 0 18pt -0.06em; font-size: 150pt; font-weight: 700; line-height: 0.8; letter-spacing: -0.06em; color: #ebebeb; }
+  & .number { margin-block-end: 18pt; margin-inline-start: -0.06em; font-size: 150pt; font-weight: 700; line-height: 0.8; letter-spacing: -0.06em; color: #ebebeb; }
   & .opener h2 { font-size: 34pt; letter-spacing: -0.035em; text-wrap: balance; }
   & .count { margin-top: 34pt; padding-bottom: 7pt; border-bottom: 1.25pt solid #171717; font-weight: 600; }
   & .opener ul { columns: 2; column-gap: 12mm; }
@@ -202,19 +206,29 @@
   & .step { padding: 14pt 0; border-bottom: 0.75pt solid #e5e5e5; }
   & .step:last-child { border-bottom: 0; }
   & .opener + .step { padding-top: 0; }
-  & .part { display: grid; grid-template-columns: 28mm minmax(0, 1fr); gap: 5mm; margin-top: 6pt; overflow-wrap: anywhere; }
+  & .part { margin-top: 6pt; overflow-wrap: anywhere; }
+  & .part > div { display: grid; grid-template-columns: 28mm minmax(0, 1fr); gap: 5mm; }
   & .part :is(ul, ol) { padding-inline-start: 11pt; list-style: disc; }
   & .part ol { list-style: decimal; }
   & .part :is(p, ul, ol, li) + :is(p, ul, ol, li) { margin-top: 3pt; }
   & .part li[data-tick] { list-style: "\2610\00a0"; }
   & .part li[data-tick="done"] { list-style: "\2611\00a0"; }
   & table { margin-top: 5pt; font-size: 8.5pt; line-height: 1.4; }
-  & :is(th, td) { padding: 3pt 8pt 3pt 0; border-bottom: 0.75pt solid #e5e5e5; text-align: start; vertical-align: top; }
+  & :is(th, td) { padding-block: 3pt; padding-inline-end: 8pt; border-bottom: 0.75pt solid #e5e5e5; text-align: start; vertical-align: top; }
   & th { font-weight: 600; }
   & tr { break-inside: avoid; }
   & .diff { white-space: pre-wrap; margin-top: 6pt; }
   & .add { background: #dcfce7; }
   & .del { background: #fee2e2; color: #b91c1c; text-decoration: line-through; }
+  /* The joined letters of Arabic come apart. */
+  & [dir="rtl"] :is(h1, h2, strong) { letter-spacing: 0; }
+
+  /* Two languages have half a page each, and a name stands over what it names. */
+  &.two .cover h1 { font-size: 30pt; }
+  &.two .opener h2 { font-size: 22pt; }
+  &.two :is(.cover ol, .opener ul) { columns: 1; }
+  &.two .part > div { display: block; }
+  &.two .part:has(h4:empty) { margin-top: 3pt; }
 }
 .sheet { --page: 100%; }
 .sheet > .paper { height: 100%; }
