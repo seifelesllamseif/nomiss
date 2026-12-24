@@ -631,6 +631,35 @@ async function tabbing() {
   await fades("the overview")
 }
 
+/** The phrase not to miss is marked on each line it stands on, wherever that is; two versions are told apart by whole words. */
+async function reading() {
+  const { page, dir, step } = await open("reading"), git = (...args) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args])
+  git("init", "-q"); git("add", "."); git("commit", "-qm", "A shop")
+  writeFileSync(step, readFileSync(step, "utf8").replace("React, with", "نخبز كل صباح، React with"))
+  git("commit", "-qam", "Bread")
+  writeFileSync(step, readFileSync(step, "utf8").replace("نخبز", "نوصل"))
+  git("commit", "-qam", "Brought to the door")
+  await page.goto("about:blank"); await page.goBack()
+  await page.locator(CARD).click()
+  await page.getByRole("tab", { name: "Guidance" }).click()
+  const marked = async () => {
+    await still(page)
+    return page.evaluate(() => { const box = ({ left, right, top, bottom }) => [left, right, (top + bottom) / 2]; return [[...document.querySelector("mark").getClientRects()].map(box), [...document.querySelectorAll(".strokes path")].map((e) => box(e.getBoundingClientRect()))] })
+  }
+  for (const width of [1100, 640]) { // on one line, then on two
+    await page.setViewportSize({ width, height: 900 })
+    await page.locator("mark").scrollIntoViewIfNeeded()
+    let words, strokes
+    await until(async () => { [words, strokes] = await marked(); return words.length === (width > 1000 ? 1 : 2) && strokes.length === words.length * 2 }, "there and back on each line")
+    strokes.forEach((s, i) => s.forEach((at, k) => assert.ok(Math.abs(at - words[i >> 1][k]) < 6, `stroke ${i} at ${s}, the words at ${words[i >> 1]}`)))
+  }
+  await shot(page, "reading")
+  await page.getByRole("tab", { name: "History" }).click()
+  const said = (kind) => page.locator(`[role=tabpanel] span[class*="${kind}"]`).allInnerTexts()
+  await until(async () => (await said("bg-success")).join("|") === "نوصل ", "the new word")
+  assert.deepEqual(await said("line-through"), ["نخبز "])
+}
+
 /** A slip is taken back: with the arrow, the keys, or on the phase itself; what someone changed since stays theirs. */
 async function undoing() {
   const { page, dir } = await open("undoing"), skip = join(dir, "map/03-product-definition/_phase.md")
@@ -1299,7 +1328,7 @@ async function inviting() {
   await button(page, "Omar: 2 phases").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, speaking, asking, waiting, undoing, tabbing, going, moving, dragging,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, landing, deciding, sounding, tying, skills, inviting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))

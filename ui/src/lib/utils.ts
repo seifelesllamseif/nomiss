@@ -10,3 +10,26 @@ export const stamped = (note: string) => `${new Date().toLocaleDateString("sv")}
 /** 940, 184k or 1.2M tokens. */
 export const tokens = (n: number) => `${n < 1e3 ? n : n < 999_500 ? `${Math.round(n / 1e3)}k` : `${(n / 1e6).toFixed(1)}M`} tokens`
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
+
+/** Two texts word by word: what both say (0), what only the old one says (-1) and what only the new one does (1). */
+export function compare(old: string, now: string) {
+  const cut = (text: string) => (text.match(/([\p{L}\p{M}\p{N}_]+|[^])\s*/gu) ?? []).map((text) => ({ text, word: text.trim() }))
+  const a = cut(old), b = cut(now), least = Math.min(a.length, b.length), parts: { sign: number; text: string }[] = []
+  const put = (sign: number, { text }: { text: string }) => { const last = parts.at(-1); if (last?.sign === sign) last.text += text; else parts.push({ sign, text }) }
+  let head = 0, tail = 0, i = 0, j = 0
+  while (head < least && a[head].word === b[head].word) head++
+  while (tail < least - head && a.at(-1 - tail)!.word === b.at(-1 - tail)!.word) tail++
+  const p = a.slice(head, a.length - tail), q = b.slice(head, b.length - tail)
+  // How many words the two still have in common, from each place in the old one and each in the new one.
+  // ponytail: a cell for every pair of words, fine for the few pages a step is.
+  const both = Array.from({ length: p.length + 1 }, () => new Uint16Array(q.length + 1))
+  for (let i = p.length; i--;) for (let j = q.length; j--;) both[i][j] = p[i].word === q[j].word ? both[i + 1][j + 1] + 1 : Math.max(both[i + 1][j], both[i][j + 1])
+  b.slice(0, head).forEach((w) => put(0, w))
+  while (i < p.length || j < q.length) {
+    if (p[i]?.word === q[j]?.word) { put(0, q[j++]); i++ }
+    else if (j === q.length || (i < p.length && both[i + 1][j] >= both[i][j + 1])) put(-1, p[i++])
+    else put(1, q[j++])
+  }
+  b.slice(b.length - tail).forEach((w) => put(0, w))
+  return parts
+}

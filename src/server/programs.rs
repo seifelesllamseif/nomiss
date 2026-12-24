@@ -129,7 +129,7 @@ const LONGEST_LINE: u64 = 8 << 20;
 
 impl Program {
     /// Runs it once with these words, on `model` or, with none, as the person set it. `hear` gets what it printed so far, again and again, and ends it by saying no.
-    pub fn talk(&self, project: &Path, args: &str, model: &str, words: String, hear: impl Fn(&Heard) -> bool) -> io::Result<Heard> {
+    pub fn talk(&self, project: &Path, args: &str, model: &str, words: String, hear: &dyn Fn(&Heard) -> bool) -> io::Result<Heard> {
         let (reader, writer) = io::pipe()?;
         // The agent runs the nomiss that started it, whichever is installed.
         let own = env::current_exe()?.parent().map(Path::to_path_buf);

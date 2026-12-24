@@ -244,7 +244,7 @@ fn turn(project: &Path, clients: &Clients, id: u64, words: String) -> Option<Str
     let _ = activity::report(project, program.command, State::On(&first, "", &given));
     notify(clients, "activity");
     let shown = std::cell::Cell::new(0);
-    let heard = program.talk(project, &args, &model, words, |heard| with(id, |run| {
+    let heard = program.talk(project, &args, &model, words, &|heard| with(id, |run| {
         for skill in &heard.skills[shown.replace(heard.skills.len())..] { let _ = activity::report(project, program.command, State::Used(skill, Did::Opened)); }
         run.uses(heard);
         if (&run.now, &run.model) != (&heard.now, &heard.model) { (run.now, run.model) = (heard.now.clone(), heard.model.clone()); notify(clients, "activity") }

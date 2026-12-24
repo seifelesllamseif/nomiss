@@ -384,6 +384,9 @@
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .agent-strip, .agent-strip-text, .card-in, .shimmer { animation: none; } .shimmer { color: var(--muted-foreground); background: none; } }
 
+/* The highlighter in a step's guidance, under the words. */
+.strokes { position: absolute; inset: 0; z-index: -1; overflow: visible; pointer-events: none; fill: none; stroke: var(--mark); stroke-dasharray: 1; }
+
 /* Each part of an icon moves about its own middle; what turns, about the icon's. */
 .drawn [data-m] { transform-box: fill-box; transform-origin: center }
 .drawn :is([data-m="turn"], [data-m="half"], [data-m="back"]) { transform-box: view-box }

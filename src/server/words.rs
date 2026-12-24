@@ -47,7 +47,7 @@ pub fn translate(project: &Path, body: &Value, page: &TcpStream) -> Result<Strin
     let numbered: String = lines.iter().enumerate().map(|(n, line)| format!("{}: {}\n", n + 1, collapse(line))).collect();
     let words = format!("{HOW}\nINTO: {into}\n\n{numbered}");
     // In a folder with nothing in it: in the project it would read what stands there for agents first.
-    let heard = own_temp("nomiss-words").and_then(|empty| program.talk(&empty, args, &model, words, |_| waits(page))).map_err(|error| format!("{} did not start: {error}", program.name))?;
+    let heard = own_temp("nomiss-words").and_then(|empty| program.talk(&empty, args, &model, words, &|_| waits(page))).map_err(|error| format!("{} did not start: {error}", program.name))?;
     if heard.failed { return Err(heard.why()) }
     let mut said = vec![Value::Null; lines.len()];
     for line in heard.said.lines() {

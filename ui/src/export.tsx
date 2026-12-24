@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react"
 import { flushSync } from "react-dom"
 import { createRoot } from "react-dom/client"
-import { diffWords } from "diff"
 import { Check, Square } from "lucide-react"
 import { Download, FileDown, ImageDown } from "@/icons"
 import { Button } from "@/components/ui/button"
@@ -11,7 +10,7 @@ import { useActivity } from "@/agents"
 import { Wrong } from "@/ask"
 import { bloom as flower } from "@/bloom"
 import { StatusIcon } from "@/status"
-import { cn } from "@/lib/utils"
+import { cn, compare } from "@/lib/utils"
 import { swaps } from "@/motion"
 import { Swap } from "@/swap"
 import { setAgent, useStarting } from "@/run"
@@ -365,7 +364,7 @@ function Doc({ scope, v, base, says, first }: { scope: string; v: Snap; base: Sn
             {full.map((s) => (
               <div key={s.id} className="step">
                 {(!one || base) && row((on) => <h3><StatusIcon status={statusAt(s, newer)} />{on.name(s)}<span>{change(s, on)}</span></h3>)}
-                {base ? row((on) => <div className="diff" dir={on.dir(text(s, newer).replace(/^## .*/gm, ""))}>{diffWords(whole(text(s, older), on), whole(text(s, newer), on)).map((d, i) => <span key={i} className={d.added ? "add" : d.removed ? "del" : undefined}>{d.value}</span>)}</div>)
+                {base ? row((on) => <div className="diff" dir={on.dir(text(s, newer).replace(/^## .*/gm, ""))}>{compare(whole(text(s, older), on), whole(text(s, newer), on)).map((d, i) => <span key={i} className={["del", undefined, "add"][d.sign + 1]}>{d.text}</span>)}</div>)
                   // Beside each other, item by item: a long part would run apart.
                   : P ? parts(text(s, newer)).flatMap(([title, t]) => (two ? t.split(/\n\s*\n|\n(?=[-*] |\d+\. )/) : [t]).map((bit, i) => row((on) => <><h4>{!i && headed(title, on)}</h4><div dir={on.dir(bit)}><Md text={on.say(bit)} on={on} /></div></>, "part", title + i)))
                   : s.guide.map(([title, html]) => row(() => <><h4>{title}</h4><div dangerouslySetInnerHTML={{ __html: html }} /></>, "part", title))}

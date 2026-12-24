@@ -1,8 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { annotate } from "rough-notation"
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleEllipsis } from "lucide-react"
 import { BookOpen, CircleAlert, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, PencilLine, SkipForward, Smile, Star, Trash2, Undo2, Users, Zap } from "@/icons"
-import { diffWords } from "diff"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -14,7 +12,7 @@ import { Tip } from "@/tip"
 import { useDark } from "@/theme"
 import LiquidVoice from "@/components/pinui/LiquidVoice"
 import { Face } from "@/avatar"
-import { cn, plural, stamped } from "@/lib/utils"
+import { cn, compare, plural, stamped } from "@/lib/utils"
 import { Field } from "@/ask"
 import { ForNow } from "@/later"
 import { Switch } from "@/settings"
@@ -36,6 +34,38 @@ export type Open =
 const prose =
   "wrap-anywhere text-[15px] leading-7 text-foreground/90 *:[unicode-bidi:plaintext] [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:ps-6 [&_ol]:mb-3 [&_ol]:list-decimal [&_ol]:ps-6 [&_li]:my-1 [&_li]:ps-1 [&_b]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:font-semibold [&_code]:rounded-sm [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-sm [&_pre]:mb-3 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:font-mono [&_pre]:text-sm [&_a]:font-medium [&_a]:text-foreground [&_a]:underline [&_a]:decoration-foreground/40 [&_a:hover]:decoration-foreground [&_a]:underline-offset-4 [&_a:hover]:underline"
 
+/** Goes over each marked phrase like a highlighter in the hand, once it comes into view: there and back on every line, never quite straight. */
+function highlight(host: HTMLElement) {
+  const marks = host.querySelectorAll("mark"), seen = new Set<Element>()
+  if (!marks.length) return
+  const make = (tag: string, into: Element) => into.appendChild(document.createElementNS("http://www.w3.org/2000/svg", tag)) as SVGElement
+  const sheet = make("svg", host)
+  sheet.setAttribute("class", "strokes")
+  const draw = (mark: Element, ms = 0) => {
+    // The dialog may still be growing, and what is measured with it.
+    const box = host.getBoundingClientRect(), k = host.offsetWidth / box.width, n = mark.textContent!.length
+    const both = [...mark.getClientRects()].flatMap((r) => [{ r, from: r.left, to: r.right }, { r, from: r.right, to: r.left }])
+    both.forEach(({ r, from, to }, i) => {
+      // Crooked in the same way each time the same phrase is drawn, as when the window changes its size.
+      const off = (by: number) => Math.sin(n + i * 5 + by) * 2.5
+      const x = (at: number, by: number) => (at - box.left) * k + off(by), y = (by: number) => ((r.top + r.bottom) / 2 - box.top) * k + off(by)
+      const stroke = make("path", sheet)
+      stroke.setAttribute("d", `M${x(from, 1)} ${y(2)}Q${x((from + to) / 2, 0)} ${y(3) + off(3)} ${x(to, 4)} ${y(5)}`)
+      stroke.setAttribute("pathLength", "1")
+      stroke.style.strokeWidth = `${r.height * k * 0.95}px`
+      stroke.animate({ strokeDashoffset: [1, 0] }, { duration: ms / both.length, delay: (i * ms) / both.length, fill: "backwards" })
+    })
+  }
+  const looks = new IntersectionObserver((all) => all.forEach(({ isIntersecting, target }) => {
+    if (!isIntersecting || seen.has(target)) return
+    seen.add(target)
+    draw(target, still() ? 0 : 600)
+  }))
+  marks.forEach((m) => looks.observe(m))
+  const fits = new ResizeObserver(() => { sheet.replaceChildren(); seen.forEach((m) => draw(m)) })
+  fits.observe(host)
+  return () => { looks.disconnect(); fits.disconnect(); sheet.remove() }
+}
 function Html({ html, className }: { html: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   // A step id in the text reads as the step's title; one this map does not have stays plain text.
@@ -45,26 +75,8 @@ function Html({ html, className }: { html: string; className?: string }) {
       if (s) { a.textContent = s.title; a.title = `Open ${s.title}` } else a.replaceWith(a.dataset.step!)
     }
   }, [html])
-  useEffect(() => {
-    const marks = [...(ref.current?.querySelectorAll("mark") ?? [])]
-    if (!marks.length) return
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches
-    const color = getComputedStyle(ref.current!).getPropertyValue("--mark").trim()
-    const drawn: { remove(): void }[] = []
-    const io = new IntersectionObserver((seen) => {
-      for (const e of seen) if (e.isIntersecting) {
-        io.unobserve(e.target)
-        // Code sits on a chip of its own that would cover the stroke, so a phrase with code in it is underlined instead.
-        const type = (e.target as HTMLElement).querySelector("code") ? "underline" : "highlight"
-        const a = annotate(e.target as HTMLElement, { type, color, strokeWidth: 2.5, multiline: true, animate: !still, animationDuration: 600, padding: 2 })
-        a.show(); drawn.push(a)
-      }
-    })
-    marks.forEach((m) => io.observe(m))
-    return () => { io.disconnect(); drawn.forEach((a) => a.remove()) }
-  }, [html])
-  // relative: the highlighter positions its drawing against the nearest positioned box, which must scroll with the text
-  return <div ref={ref} className={cn(prose, "relative [&_mark]:bg-transparent [&_mark]:text-inherit", className)} dangerouslySetInnerHTML={{ __html: html }} />
+  useEffect(() => highlight(ref.current!), [html])
+  return <div ref={ref} className={cn(prose, "relative isolate [&_mark]:bg-transparent [&_mark]:text-inherit [&_mark_code]:bg-transparent", className)} dangerouslySetInnerHTML={{ __html: html }} />
 }
 /** A decision to skim: its first sentence, then a point for each of the others where an agent wrote them all in one block. */
 function pointed(html: string) {
@@ -200,7 +212,7 @@ function History({ versions }: { versions: Version[] }) {
   const [[a, b], setPair] = useState<[number, number]>([1, 0])
   if (versions.length < 2)
     return <Row title="One version so far"><span /></Row>
-  const parts = diffWords(versions[a].text, versions[b].text)
+  const parts = compare(versions[a].text, versions[b].text)
   return (
     <>
       <Row title="Compare" stack>
@@ -213,7 +225,7 @@ function History({ versions }: { versions: Version[] }) {
         {a === b ? <Empty>The same version on both sides.</Empty> : (
           <div className="rounded-lg border bg-background p-4 text-sm leading-6 break-words whitespace-pre-wrap">
             {parts.map((d, i) => (
-              <span key={i} className={cn(d.removed && "rounded-sm bg-destructive/15 text-destructive line-through", d.added && "rounded-sm bg-success/20")}>{d.value}</span>
+              <span key={i} className={["rounded-sm bg-destructive/15 text-destructive line-through", undefined, "rounded-sm bg-success/20"][d.sign + 1]}>{d.text}</span>
             ))}
           </div>
         )}
