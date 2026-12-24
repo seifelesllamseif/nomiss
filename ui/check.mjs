@@ -459,8 +459,7 @@ async function choosing() {
   const box = page.getByRole("dialog"), sheet = box.locator(".sheet"), seen = box.locator("img[src^='data:image/svg+xml;charset']")
   await sheet.filter({ hasText: "shop" }).waitFor()
   await box.getByRole("combobox", { name: "What" }).click()
-  await page.getByRole("option", { name: /^06 / }).click()
-  await box.locator(".leaving").first().waitFor({ state: "attached" })
+  await Promise.all([box.locator(".leaving").first().waitFor({ state: "attached" }), page.getByRole("option", { name: /^06 / }).click()]) // it is gone in a moment
   await still(page)
   await sheet.getByText("Technology selection").waitFor()
   assert.equal(await seen.count(), 1)

@@ -68,6 +68,7 @@ impl Request {
             }
             body.extend_from_slice(&chunk[..n]);
         }
+        body.truncate(length); // what comes after it is no part of it
         Ok(Some(body))
     }
 

@@ -108,6 +108,10 @@ fn only_a_page_opened_on_this_computer_reads_or_changes_the_map() {
     assert!(head().contains("situation: [users]\n"));
     assert_eq!(grow(&[&host, &origin, json]), 204);
     assert!(head().contains("situation: [users, team]\n"));
+    // A body is as long as it says, whatever comes after it.
+    let less = r#"{"word": "team", "on": false}"#;
+    assert_eq!(grow(&[&host, &origin, json, &format!("Content-Length: {}\r\n\r\n{less}", less.len())]), 204);
+    assert!(head().contains("situation: [users]\n"));
 }
 
 /// An agent that left the map running is gone, and with it whoever read what it prints.
