@@ -3,6 +3,10 @@
 - **jakubkrehel/skills** (web, mobile): agent skills for interface polish: layout, typography, color, motion, accessibility, writing, and a review of what a change made worse. Fits when: you want one focused skill per kind of UI problem. https://github.com/jakubkrehel/skills
 - **Emil Kowalski's skills** (web, mobile): agent skills for animation and interaction polish: whether to animate, how it should feel, and a strict motion review. Fits when: the product's feel depends on motion and interaction details. https://github.com/emilkowalski/skills
 
+## Components to copy
+
+- **Pin UI** (web): animated React components whose source you copy into the project and change: reactions, editing in place, text that streams in, a timeline of what an agent is doing, pickers and cards, each in a light and a dark look. Fits when: a moment in the product deserves motion people remember, and you want working code to start from instead of a package. https://www.pinui.xyz
+
 ## Design tools
 
 - **Figma**: the most used interface design tool, in the browser, with shared libraries, prototypes, and Dev Mode for handing specs and code to developers. Fits when: designers and developers work in one shared file. https://www.figma.com
