@@ -88,3 +88,4 @@ What would reopen this: a second program that needs some of the parts, or a feat
 - Still holds for 0.3.2: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
 - Still holds: src/server/noguess.rs is one more file of the server, for macOS and Linux.
 - Still holds: what a guest gets is kept a little longer and counted sooner, in the same file of the server.
+- Still holds: how the map takes fingers changed in the page only.

@@ -68,4 +68,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds: ui/src/lib gained text.ts, what a text is made of; no folder was added.
 - Still holds: ui/dist/view.html is built from the same folders.
 - Still holds: one file more in src/server and two in ui/src.
-- Still holds: no file was added.
+- Still holds: no file was added, for two fingers on the map neither.

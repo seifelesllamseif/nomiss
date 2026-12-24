@@ -218,32 +218,41 @@ export function Canvas({ tool, away, onBackground, children }: { tool: Tool; awa
       if (e.ctrlKey || e.metaKey) zoomAt(viewport.z * Math.exp(-e.deltaY * (e.ctrlKey && !e.metaKey ? 0.01 : 0.002)), e.clientX - r.left, e.clientY - r.top)
       else { viewport.x -= e.deltaX; viewport.y -= e.deltaY; apply() }
     }
-    let drag: { x: number; y: number; vx: number; vy: number; hit: Element | null } | null = null
-    // From anywhere, a card too. A phase's title moves the phase instead, unless Space is held.
+    // Every finger on it, and where. It goes along with one, and with what is between two, closer or further away as they part or meet.
+    const on = new Map<number, [x: number, y: number]>()
+    let hit: Element | null, title = false
+    const between = () => { const [a, b = a] = on.values(); return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, far: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 } }
+    // From anywhere, a card too. One finger on a phase's title moves the phase instead, unless Space is held.
     const down = (e: PointerEvent) => {
-      viewport.moved = false
-      const hit = (e.target as Element).closest("[data-hit]")
-      if (hit?.matches("input") || (hit?.matches("[data-title]") && !live.current.space && e.button === 0)) return
-      drag = { x: e.clientX, y: e.clientY, vx: viewport.x, vy: viewport.y, hit }
+      if (e.isPrimary) { on.clear(); viewport.moved = false }
+      hit = (e.target as Element).closest("[data-hit]")
+      if (hit?.matches("input")) return
+      title = e.isPrimary && e.button === 0 && !live.current.space && !!hit?.matches("[data-title]")
+      on.set(e.pointerId, [e.clientX, e.clientY])
     }
     const move = (e: PointerEvent) => {
-      if (!drag) return
-      if (!e.buttons) return up()
-      const dx = e.clientX - drag.x, dy = e.clientY - drag.y
+      const at = on.get(e.pointerId)
+      if (!at) return
+      if (!e.buttons) return up(e)
+      if (title) return void on.set(e.pointerId, [e.clientX, e.clientY])
       if (!viewport.moved) {
-        if (Math.abs(dx) + Math.abs(dy) <= 3) return
+        if (Math.abs(e.clientX - at[0]) + Math.abs(e.clientY - at[1]) <= 3) return
         viewport.moved = true
         // Not before: a card that is only pressed gets its own click.
         el.setPointerCapture(e.pointerId)
         setGrabbing(true)
       }
-      viewport.x = drag.vx + dx
-      viewport.y = drag.vy + dy
-      apply()
+      const was = between()
+      on.set(e.pointerId, [e.clientX, e.clientY])
+      const is = between(), r = el.getBoundingClientRect()
+      viewport.x += is.x - was.x
+      viewport.y += is.y - was.y
+      if (on.size > 1) zoomAt((viewport.z * is.far) / was.far, is.x - r.left, is.y - r.top)
+      else apply()
     }
-    const up = () => {
-      if (drag && !drag.hit && !viewport.moved) live.current.onBackground()
-      drag = null
+    const up = (e: PointerEvent) => {
+      if (!on.delete(e.pointerId) || on.size) return
+      if (!hit && !viewport.moved) live.current.onBackground()
       setGrabbing(false)
     }
     const typing = (e: KeyboardEvent) => e.target instanceof Element && e.target.closest("input, textarea, [role=dialog]")
@@ -344,9 +353,10 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
   const sel = selected ? stepById.get(selected) : undefined
 
   const drag = (id: string) => (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0 || viewport.space) return
-    const el = col(id)!, start = { x: e.clientX, y: e.clientY }, o = offsets[id] ?? { x: 0, y: 0 }
+    if (e.button !== 0 || viewport.space || !e.isPrimary) return
+    const el = col(id)!, start = { x: e.clientX, y: e.clientY }, o = offsets[id] ?? { x: 0, y: 0 }, gone = new AbortController()
     let at = o, frame = 0
+    const to = (p: Kept) => { at = p; el.style.left = p.x + "px"; el.style.top = p.y + "px" }
     const follow = () => {
       frame = 0
       const ws = phaseWires()
@@ -354,24 +364,27 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
       wires.current?.draw()
     }
     const move = (m: PointerEvent) => {
+      if (m.pointerId !== e.pointerId) return
       const dx = (m.clientX - start.x) / viewport.z, dy = (m.clientY - start.y) / viewport.z
       if (!viewport.moved && Math.abs(dx) + Math.abs(dy) < 3 / viewport.z) return
       viewport.moved = true
       el.dataset.dragging = ""
-      at = { x: Math.round(o.x + dx), y: Math.round(o.y + dy) }
-      el.style.left = at.x + "px"
-      el.style.top = at.y + "px"
+      to({ x: Math.round(o.x + dx), y: Math.round(o.y + dy) })
       frame ||= requestAnimationFrame(follow)
     }
-    const up = () => {
-      removeEventListener("pointermove", move)
-      removeEventListener("pointerup", up)
+    // With a second finger the map goes along with both, and the phase stands where it stood.
+    const up = (m: PointerEvent) => {
+      const second = m.type === "pointerdown"
+      if (!second && m.pointerId !== e.pointerId) return
+      gone.abort()
       cancelAnimationFrame(frame)
       delete el.dataset.dragging
-      if (at !== o) setOffsets({ ...offsets, [id]: at })
+      if (second) { to(o); follow() }
+      else if (at !== o) setOffsets({ ...offsets, [id]: at })
     }
-    addEventListener("pointermove", move)
-    addEventListener("pointerup", up)
+    addEventListener("pointermove", move, { signal: gone.signal })
+    for (const name of ["pointerup", "pointercancel"] as const) addEventListener(name, up, { signal: gone.signal })
+    addEventListener("pointerdown", up, { signal: gone.signal, capture: true }) // not the one that began it
   }
   // Each with whether it is only sent to: the line is dashed then.
   const related = new Map(sel ? links(sel).flatMap(([, ids, feed]) => ids.map((id) => [id, feed] as const)).sort((a, b) => +b[1] - +a[1]) : [])

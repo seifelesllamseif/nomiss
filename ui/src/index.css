@@ -307,7 +307,9 @@
 .tie { pointer-events: all; cursor: grab; }
 [data-hand] .tie { pointer-events: none; }
 .tie rect { x: -4px; y: calc(var(--tall) / -2); width: 8px; height: var(--tall); rx: 3.5px; transition: y 0.4s var(--ease-swing), height 0.4s var(--ease-swing), stroke 0.15s ease-out; }
-.tie .near { stroke: transparent; stroke-width: 20; vector-effect: non-scaling-stroke; }
+/* The room a hand has around it: the same at any zoom, and more for a finger. */
+.tie .near { --room: calc(10px / var(--z, 1)); x: calc(-4px - var(--room)); y: calc(var(--tall) / -2 - var(--room)); width: calc(8px + 2 * var(--room)); height: calc(var(--tall) + 2 * var(--room)); fill: none; transition: none; }
+@media (pointer: coarse) { .tie .near { --room: calc(18px / var(--z, 1)); } }
 .tie .band { fill: var(--card); stroke: var(--links); transform-box: fill-box; transform-origin: center; animation: ties 0.5s var(--ease-swing) backwards; }
 .tie { --lit: color-mix(in oklab, var(--links) 55%, var(--foreground)); }
 @media (hover: hover) { .tie:hover .band { stroke: var(--lit); } }
@@ -318,8 +320,7 @@
 #rel-head path { fill: context-stroke; }
 /* With Shift held a line is drawn across the wires that shall be in one. */
 [data-tying], [data-tying] * { cursor: crosshair !important; }
-.tying path { fill: none; stroke: var(--foreground); stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
-.tying text { fill: var(--foreground); font-size: 0.8125rem; }
+.tying { fill: none; stroke: var(--foreground); stroke-width: calc(1.5px / var(--z, 1)); stroke-dasharray: calc(4px / var(--z, 1)); }
 @media (prefers-reduced-motion: reduce) { .tie .band { animation: none; } .tie rect { transition: none; } }
 
 @layer base {

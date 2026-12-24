@@ -11,6 +11,8 @@ checks for updates, and each release on GitHub carries its section.
 - **The agents bar in Firefox.** The dots at the end of a long step were drawn over its last letters. It is cut off cleanly now.
 - **A shared map keeps up.** Someone you let in could go on seeing the map from before a change, when their line dropped at that moment or two of them asked at once. Their page asks again now until it has it. On a slow computer they also waited for the map one after the other; now they get it together.
 - **The picture of the map in Safari and Firefox.** Shown small, its longest names ran to the edge of their card. They keep their place now.
+- **Two fingers zoom on a phone.** The map comes closer or goes away between them, where it jumped to one side before. And a phase you were moving stays where it is when the phone takes the finger away, instead of going along with the next one.
+- **A cable tie is easy to take at any zoom.** The room around it shrank with the map, so a finger missed it with much of the map in view. And while you draw across lines, how many you meet stands over the cards, where it was half hidden under them.
 
 ## 0.3.2 (2026-12-24)
 

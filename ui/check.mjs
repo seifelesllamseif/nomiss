@@ -92,6 +92,8 @@ const shot = async (page, name) => { if (process.env.NOMISS_SHOTS) await page.sc
 /** Waits until `is` holds, a few seconds at most. */
 const until = async (is, what) => { for (const since = Date.now(); !(await is().catch(() => false)); await sleep(100)) assert(Date.now() - since < 8000, what) }
 const button = (page, name) => page.getByRole("button", { name }).first()
+/** Fingers on the glass, where each is, and which it is where that is not its place in the list. */
+const touching = async (page) => { const cdp = await page.context().newCDPSession(page); return (type, ...on) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: on.map(([x, y, id], i) => ({ x, y, id: id ?? i })) }) }
 
 /** Opens a dialog from the keyboard, looks at it, and closes it: it takes the focus, and gives it back. */
 async function opened(page, name, look) {
@@ -440,6 +442,49 @@ async function dragging() {
   await page.context().setOffline(true)
   await button(page, /^(v\d|Update to)/).click()
   await page.getByText("You are offline.", { exact: true }).waitFor() // what changed in a release can say so too
+}
+
+/** Two fingers on the map: it gets as much bigger as they part, what is between them stays there, and the one that is left moves it on. */
+async function pinching() {
+  const { page } = await open("pinching", { viewport: { width: 390, height: 700 }, hasTouch: true }), fingers = await touching(page)
+  const [phase, other] = [1, 2].map((n) => page.locator(`[id^='f:0${n}-']`)), title = phase.locator("> [data-title]")
+  const at = async (what = phase) => { await page.evaluate(() => new Promise(requestAnimationFrame)); const { x, y, width } = await what.boundingBox(); return [x, y, width] }
+  const back = async () => { await button(page, /^Go to phase/).click(); await still(page) }
+  const near = (a, b, what) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 1), `${what}: ${a} and ${b}`)
+  const [x, y, width] = await at(), k = 220 / 140, big = [190 - (190 - x) * k, 380 - (380 - y) * k, width * k]
+  await fingers("touchStart", [120, 380])
+  await fingers("touchStart", [120, 380], [260, 380])
+  for (let i = 5; i <= 40; i += 5) await fingers("touchMove", [120 - i, 380], [260 + i, 380])
+  near(await at(), big, "it does not go with two fingers")
+  await fingers("touchMove", [110, 400], [330, 400])
+  near(await at(), [big[0] + 30, big[1] + 20, big[2]], "it does not go along with both")
+  await fingers("touchEnd", [110, 400])
+  await fingers("touchMove", [300, 390, 1])
+  near(await at(), [big[0], big[1] + 10, big[2]], "it does not go on with the one that is left")
+  await fingers("touchEnd")
+  assert.equal(await page.getByRole("dialog").count(), 0, "it opens what lies under the fingers")
+  // One finger on its title moves a phase. With a second one it is the map again, and the phase stands where it stood.
+  await back()
+  const placed = () => page.evaluate(() => localStorage.getItem("nomiss-layout:/")), apart = async () => { const [[a, b, w], [c, d]] = [await at(), await at(other)]; return [(a - c) / w, (b - d) / w] }
+  const box = await title.boundingBox(), [u, v] = [box.x + 40, box.y + box.height / 2], stood = await apart()
+  await fingers("touchStart", [u, v])
+  await fingers("touchMove", [u + 30, v + 30])
+  await fingers("touchStart", [u + 30, v + 30], [u + 130, v + 230])
+  await fingers("touchMove", [u + 20, v + 10], [u + 150, v + 270])
+  assert.ok((await at())[2] > width * 1.1, "it does not go with two fingers, one of them on a title")
+  await fingers("touchEnd")
+  near(await apart(), stood, "a pinch moves a phase")
+  assert.equal(await placed(), null)
+  // A finger the system takes away has let go of it: what moves after that takes nothing along.
+  await back()
+  await fingers("touchStart", [u, v])
+  await fingers("touchMove", [u + 30, v + 30])
+  await at()
+  await fingers("touchCancel")
+  const left = await at()
+  await page.mouse.move(300, 600)
+  near(await at(), left, "it follows a hand that does not hold it")
+  assert.ok(await placed())
 }
 
 /** The picture holds every phase in a shape that can be read; the document carries the project's name and never ours. */
@@ -1268,7 +1313,7 @@ async function tying() {
   await page.mouse.move(x - 10, y - tall)
   assert.equal(await tying(), true)
   await drag([x - 12, y - tall], 0, 2 * tall)
-  assert.match(await page.locator(".tying text").textContent(), /^\d+ wires$/)
+  assert.match(await page.locator("main > .tying-says").textContent(), /^\d+ wires$/) // over the cards, not under them
   await shot(page, "tie-line")
   await page.mouse.up()
   await page.keyboard.up("Shift")
@@ -1277,6 +1322,31 @@ async function tying() {
   await page.mouse.dblclick(...await middle(ties.last()))
   await rest()
   assert.equal(await ties.count(), sides.length)
+  // With the map further away it is as easy to take.
+  await page.keyboard.press("-")
+  await still(page)
+  await rest()
+  assert.ok((await card.boundingBox()).width < 0.7 * at.width)
+  assert.ok(await ties.last().evaluate((e) => { const { right, y, height } = e.getBoundingClientRect(); return Array.from({ length: 9 }, (_, i) => document.elementFromPoint(right + i + 1, y + height / 2)?.closest(".tie")).every((tie) => tie === e.parentElement) }), "it is harder to take with the map further away")
+  // One hand at a time: a second finger, or a second press with Shift held, does not pull it away from the first, and leaves nothing behind.
+  const fingers = await touching(page), [p, q] = await middle(ties.last()), other = [p + 90, q + 90], after = [p + 130, q + 130], spot = await card.boundingBox()
+  await fingers("touchStart", [p, q])
+  await fingers("touchMove", [p, q - 12])
+  await fingers("touchStart", [p, q - 12], other)
+  await fingers("touchMove", [p, q - 12], after)
+  await rest()
+  near(await middle(ties.last()), [p, q - 12], "a second finger pulls it away")
+  near(Object.values(await card.boundingBox()), Object.values(spot), "a second finger moves the map as the first holds a tie")
+  await fingers("touchEnd")
+  await rest()
+  await page.keyboard.down("Shift")
+  await fingers("touchStart", [p + 20, q - 90])
+  await fingers("touchMove", [p + 20, q - 60])
+  await fingers("touchStart", [p + 20, q - 60], other)
+  await fingers("touchMove", [p + 20, q - 60], after)
+  await fingers("touchEnd")
+  await page.keyboard.up("Shift")
+  await until(async () => !(await page.locator(".tying, .tying-says").count()), "a line nobody draws is still there")
   await reset.click()
   await still(page)
   await rest()
@@ -1477,7 +1547,7 @@ async function inviting() {
   await button(page, "Omar: 2 phases").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, telling, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging, idea,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, telling, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging, pinching, idea,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, landing, deciding, sounding, tying, skills, inviting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))
