@@ -21,6 +21,14 @@ fn list_items_keep_quoted_commas_and_lose_their_quotes() {
 }
 
 #[test]
+fn a_number_is_a_whole_one_and_a_text_of_digits_stays_as_written() {
+    let number = |value: &str| meta(&format!("stage: {value}")).get("stage").and_then(Value::number);
+    assert_eq!(["8", "\"8\"", "08", "+8", ""].map(number), [Some(8), Some(8), Some(8), Some(8), Some(0)]);
+    assert_eq!(["6.5", "-3", "12-analytics", "[8]", "NaN"].map(number), [None; 5]);
+    assert_eq!(meta("title: 20241224123456789012345").text("title").unwrap(), "20241224123456789012345");
+}
+
+#[test]
 fn fences_may_carry_trailing_spaces_and_the_block_may_be_empty() {
     let doc = Document::parse("--- \nstatus: done\n---\t\n## Decision\nx\n");
     assert!(doc.problem.is_none());

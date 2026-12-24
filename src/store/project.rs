@@ -87,7 +87,7 @@ impl Project {
 
     /// The phase its `stage` says it is in.
     pub fn phase<'a>(&self, blueprint: &'a Blueprint) -> Option<&'a String> {
-        let stage = self.head.as_ref()?.get("stage")?.number() as i64;
+        let stage = self.head.as_ref()?.get("stage")?.number()? as i64;
         blueprint.phases.keys().find(|name| leading_int(name) == Some(stage))
     }
 

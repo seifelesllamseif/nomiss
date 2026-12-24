@@ -1,6 +1,6 @@
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
-    Number(f64),
+    Number(u64),
     Text(String),
     List(Vec<String>),
 }
@@ -11,8 +11,8 @@ impl Value {
             let inner = inner.strip_suffix(']').unwrap_or(inner);
             let items = split_outside_quotes(inner, |_, c| c == ',');
             Value::List(items.into_iter().map(|item| unquote(item.trim())).filter(|s| !s.is_empty()).map(String::from).collect())
-        } else if !raw.is_empty() && raw.bytes().all(|b| b.is_ascii_digit()) {
-            Value::Number(raw.parse().unwrap_or(f64::NAN))
+        } else if let (false, Ok(number)) = (raw.starts_with('+'), raw.parse()) {
+            Value::Number(number)
         } else {
             Value::Text(raw.to_string())
         }
@@ -20,7 +20,7 @@ impl Value {
 
     pub fn text(&self) -> String {
         match self {
-            Value::Number(n) => number_text(*n),
+            Value::Number(n) => n.to_string(),
             Value::Text(s) => s.clone(),
             Value::List(items) => items.join(","),
         }
@@ -37,21 +37,18 @@ impl Value {
         matches!(self, Value::Text(s) if s == text)
     }
 
-    pub fn number(&self) -> f64 {
+    /// A whole number, however it is written; nothing is 0.
+    pub fn number(&self) -> Option<u64> {
         match self {
-            Value::Number(n) => *n,
-            Value::Text(s) => text_number(s),
-            Value::List(items) => match items.as_slice() {
-                [] => 0.0,
-                [one] => text_number(one),
-                _ => f64::NAN,
-            },
+            Value::Number(n) => Some(*n),
+            Value::Text(s) => match s.trim() { "" => Some(0), s => s.parse().ok() },
+            Value::List(_) => None,
         }
     }
 
     pub fn truthy(&self) -> bool {
         match self {
-            Value::Number(n) => *n != 0.0 && !n.is_nan(),
+            Value::Number(n) => *n != 0,
             Value::Text(s) => !s.is_empty(),
             Value::List(_) => true,
         }
@@ -59,22 +56,10 @@ impl Value {
 
     pub fn json(&self) -> serde_json::Value {
         match self {
-            Value::Number(n) => number_json(*n),
+            Value::Number(n) => (*n).into(),
             Value::Text(s) => s.as_str().into(),
             Value::List(items) => items.clone().into(),
         }
-    }
-}
-
-pub fn number_text(n: f64) -> String {
-    if n.fract() == 0.0 && n.abs() < 1e21 { format!("{}", n as i64) } else { format!("{n}") }
-}
-
-pub fn number_json(n: f64) -> serde_json::Value {
-    if n.fract() == 0.0 && n.abs() < 9e15 {
-        (n as i64).into()
-    } else {
-        serde_json::Number::from_f64(n).map_or(serde_json::Value::Null, Into::into)
     }
 }
 
@@ -86,11 +71,6 @@ pub fn leading_int(text: &str) -> Option<i64> {
     };
     let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
     digits.parse::<i64>().ok().map(|n| sign * n)
-}
-
-fn text_number(text: &str) -> f64 {
-    let text = text.trim();
-    if text.is_empty() { 0.0 } else { text.parse().unwrap_or(f64::NAN) }
 }
 
 pub fn unquote(raw: &str) -> &str {

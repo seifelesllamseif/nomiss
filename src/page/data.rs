@@ -6,7 +6,7 @@ use crate::check::{Report, check, fitting};
 use crate::helpers::fs::read;
 use crate::helpers::path::basename;
 use crate::model::document::body;
-use crate::model::value::{leading_int, number_json};
+use crate::model::value::leading_int;
 use crate::store::blueprint::applies;
 use crate::store::{Blueprint, Project};
 use serde_json::{Map, Value, json};
@@ -45,10 +45,9 @@ fn about(project: &Project, github: Option<String>) -> Option<Value> {
     let head = project.head.as_ref()?;
     let text = body(&read(&project.map_dir().join("MAP.md")));
     let name = name_in(&text, project);
-    let stage = head.get("stage").map_or(0.0, |s| s.number());
     Some(json!({
         "name": name,
-        "stage": number_json(if stage.is_nan() { 0.0 } else { stage }),
+        "stage": head.get("stage").and_then(|stage| stage.number()).unwrap_or(0),
         "about": to_html(&re!(r"(?m)^# .*$").replace(&text, "")),
         "github": github,
         "auto": project.is_auto(),

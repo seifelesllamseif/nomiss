@@ -23,6 +23,7 @@ use crate::scan::scan;
 use crate::store::blueprint::applies;
 use crate::store::{Blueprint, DESCRIBE_ME, Project, phase_of};
 use scope::Scope;
+use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -490,12 +491,11 @@ fn check_step_files(scope: &Scope, report: &mut Report) {
             report.behind.push(id.clone());
         }
         if let Some(guidance) = guidance {
-            let want = guidance.get("version").cloned().unwrap_or(Value::Number(1.0));
-            let have = step.get("guidance").cloned().unwrap_or(Value::Number(1.0));
-            if have.number() < want.number() && status != "not-started" {
-                report.stale.push(format!("{id} (decided on v{}, blueprint is v{})", have.text(), want.text()));
-            } else if have.number() > want.number() {
-                report.older.push(format!("{id} (decided on v{}, this nomiss has v{})", have.text(), want.text()));
+            let [have, want] = [step.get("guidance"), guidance.get("version")].map(|version| version.cloned().unwrap_or(Value::Number(1)));
+            match have.number().zip(want.number()).map(|(have, want)| have.cmp(&want)) {
+                Some(Ordering::Less) if status != "not-started" => report.stale.push(format!("{id} (decided on v{}, blueprint is v{})", have.text(), want.text())),
+                Some(Ordering::Greater) => report.older.push(format!("{id} (decided on v{}, this nomiss has v{})", have.text(), want.text())),
+                _ => {}
             }
         }
         if status == "done" && let Some(guidance) = guidance {

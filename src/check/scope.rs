@@ -109,7 +109,7 @@ impl<'a> Scope<'a> {
     fn phase_number(&self, id: &str) -> Option<i64> {
         let phase = phase_of(id);
         if self.blueprint.has_phase(phase) {
-            let from = self.blueprint.step_meta(id).and_then(|meta| meta.get("required_from")).map(|n| n.number() as i64);
+            let from = self.blueprint.step_meta(id).and_then(|meta| meta.get("required_from")?.number()).map(|n| n as i64);
             return leading_int(phase).map(|n| from.map_or(n, |from| from.min(n)));
         }
         let after = self.project.phases.get(phase).and_then(|p| p.text("after")).and_then(|a| leading_int(&a));
@@ -142,7 +142,7 @@ fn stage_of(project: &Project, report: &mut Report) -> i64 {
         return 0;
     };
     match raw {
-        Value::Number(n) if (0.0..=14.0).contains(n) => *n as i64,
+        Value::Number(n @ 0..=14) => *n as i64,
         other => {
             report.invalid.push(format!("map/MAP.md: stage \"{}\" is not a phase number (1 to 14)", other.text()));
             0

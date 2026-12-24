@@ -415,7 +415,7 @@ fn a_line_is_put_into_another_language_once_and_kept() {
     // What did not come is missing, and the rest is kept as the page hears it.
     let said = "[\"fr\",\"Decision\",\"Décision\"]\n[\"fr\",\"`nomiss`:\\n2: a tool\",\"`nomiss` : un outil\"]\n";
     assert_eq!(server.post("translate", body.clone()), (200, said.into()));
-    let heard = fs::read_to_string(program.join("heard.txt")).unwrap();
+    let heard = fs::read_to_string(program.join("heard.txt")).unwrap().replace('\r', "");
     assert!(heard.contains("INTO: French 1: English\n") && heard.contains("\n1: Decision\n2: Risks\n3: `nomiss`: 2: a tool\n4: Notes\n"), "{heard}");
     assert_eq!(server.text("/words"), said);
     assert_eq!(server.get("/history"), json!([]), "beside the history, and no part of it");
