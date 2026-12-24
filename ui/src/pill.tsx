@@ -6,7 +6,7 @@ export function Pill({ className }: { className?: string }) {
   const ref = useRef<HTMLSpanElement>(null), [at, setAt] = useState({ left: 0, width: 0 })
   useLayoutEffect(() => {
     const row = ref.current!.parentElement!, find = () => {
-      const { offsetLeft: left, offsetWidth: width } = row.querySelector<HTMLElement>("[aria-checked=true], [aria-pressed=true]")!
+      const { offsetLeft: left, offsetWidth: width } = row.querySelector<HTMLElement>("[aria-checked=true], [aria-pressed=true]") ?? { offsetLeft: 0, offsetWidth: 0 } // where nothing is picked yet
       setAt((was) => (was.left === left && was.width === width ? was : { left, width }))
     }
     find()

@@ -34,7 +34,9 @@ const settledText = (list: Step[], v: Snap, on: Tongue) => on.t("{0} of {1} sett
 const countText = (ph: Phase, v: Snap, on: Tongue) =>
   ph.skipped != null ? on.t("Skipped") : !P ? `${ph.items.length} steps` : ph.items.length ? settledText(ph.items, v, on) : on.t(ph.waiting?.length ? "Not yet" : "No steps yet")
 const when = (v: Snap, on: Tongue) => (v.date ? on.day(v.date) : "")
-const label = (v: Snap, on: Tongue) => (v.rev ? `${when(v, on)} / ${v.subject}` : on.t("Current"))
+/** Words that keep their own order between those of another language, whichever way each is read. */
+const apart = (text: string) => `\u2068${text}\u2069`
+const label = (v: Snap, on: Tongue) => (v.rev ? `${when(v, on)} / ${apart(v.subject!)}` : on.t("Current"))
 
 const body = (text: string) => text.replace(/^---\n[\s\S]*?\n---\n/, "").trim()
 
@@ -75,7 +77,7 @@ function write(line: string, x: number, y: number, size: number, { fill = C.ink,
   return `<text x="${back ? -x : x}" y="${y}"${back ? ` transform="scale(-1 1)"` : ""}${rtl ? ` direction="rtl"` : ""} font-size="${size}"${weight === 400 ? "" : ` font-weight="${weight}"`} fill="${fill}">${esc(line)}</text>`
 }
 /** The same in each language, once where they say it alike: in one line, and in lines under each other. */
-const both = (of: (on: Tongue) => string) => [...new Set(says.map(of))].join(" / ")
+const both = (of: (on: Tongue) => string, on = says) => [...new Set(on.map(of))].map((said, _, all) => all.length > 1 ? apart(said) : said).join(" / ")
 type Line = [text: string, size: number, look: Parameters<typeof write>[4]]
 const lines = (of: (on: Tongue) => string, room: number, size: number, look: { weight?: number; fill?: string } = {}) => says.flatMap((on, i): Line[] => {
   const said = of(on)
@@ -219,7 +221,7 @@ const markdown = (scope: string, says: Tongue[]) => says.map((on) => {
 }).join("\n---\n\n")
 
 /** What it goes out as, and how the menus call that. */
-export const AS = { md: "Copy as Markdown", pdf: "Save as PDF", png: "Download as PNG", svg: "Download as SVG" }
+export const AS = { md: "Copy as Markdown", pdf: "Save as PDF", png: "Save as PNG", svg: "Save as SVG" }
 export type Kind = keyof typeof AS
 /** Makes one of them, unless some of it was never said in its languages: `lack` holds that then. */
 async function make(kind: Kind, scope: string, v: Snap, base: Snap | null, on: Tongue[]) {
@@ -309,16 +311,18 @@ function Doc({ scope, v, base, says, first }: { scope: string; v: Snap; base: Sn
     const [was, is] = [older, newer].map((x) => on.t(STATUS[statusAt(s, x)]))
     return !base || was === is ? is : on.t("{0} to {1}", was, on.lang ? is : is.toLowerCase())
   }
+  /** A list: in one language it runs on beside itself, and in two each of its lines stays beside the other. */
+  const rows = <T extends { id: string }>(all: T[], each: (x: T, on: Tongue) => ReactNode) =>
+    (two ? all.map((x) => [x]) : [all]).map((some) => row((on) => <ul>{some.map((x) => <li key={x.id}>{each(x, on)}</li>)}</ul>, undefined, some[0]?.id))
+  const contents = pages && !scope && <div className="phases">{rows(phases, (ph, on) => <><b>{num(ph.num)}</b>{on.name(ph)}<span>{countText(ph, newer, on)}</span></>)}</div>
   return (
     <article className={cn("paper", two && "two")} dir={says[0].rtl ? "rtl" : undefined}>
       {pages && !scope ? (
         <header className="cover">
           {bloom(list, "#fafafa")}
-          {row((on) => <>
-            <p className="top">{day(on)}</p>
-            <h1 dir="auto">{brand()}</h1>
-            {P?.about && <Lead html={P.about} on={on} />}
-          </>)}
+          <p className="top">{both(day, says)}</p>
+          <h1><bdi>{brand()}</bdi></h1>
+          {P?.about && row((on) => <Lead html={P!.about} on={on} />)}
           {P && <>
             {row((on) => { const [before, after] = on.t("{0} of {1} settled", "\n", list.length).split("\n"); return <p className="total">{before}<strong>{list.filter((s) => !open(s, newer)).length}</strong>{after}</p> }, "stands")}
             <div className="towers">
@@ -326,18 +330,19 @@ function Doc({ scope, v, base, says, first }: { scope: string; v: Snap; base: Sn
             </div>
             {row((on) => <p className="states">{states.map(([s, n]) => <span key={s}><StatusIcon status={s} />{on.t(STATUS[s])} <b>{n}</b></span>)}</p>)}
           </>}
-          {row((on) => <ol>{phases.map((ph) => <li key={ph.id}><b>{num(ph.num)}</b>{on.name(ph)}<span>{countText(ph, newer, on)}</span></li>)}</ol>)}
+          {!two && contents}
         </header>
       ) : !pages && (
         <header>
           {row((on) => <>
-            <p className="top">{scope && `${brand()}${on.rtl ? "،" : ","} `}{day(on)}{one && !base && <span><StatusIcon status={statusAt(list[0], newer)} />{on.t(STATUS[statusAt(list[0], newer)])}</span>}</p>
-            <h1 dir={scope ? undefined : "auto"}>{scope ? scopeName(scope, on) : brand()}</h1>
+            <p className="top">{scope && `${apart(brand())}${on.rtl ? "،" : ","} `}{day(on)}{one && !base && <span><StatusIcon status={statusAt(list[0], newer)} />{on.t(STATUS[statusAt(list[0], newer)])}</span>}</p>
+            <h1>{scope ? scopeName(scope, on) : <bdi>{brand()}</bdi>}</h1>
             {base && <p className="about">{changed!.size ? on.t("{0} of {1} steps changed, from {2} to {3}", changed!.size, list.length, label(older, on), label(newer, on)) : on.t("Nothing changed, from {0} to {1}", label(older, on), label(newer, on))}</p>}
           </>)}
           {one && <figure dangerouslySetInnerHTML={{ __html: graphSvg(scope, newer, changed, says) }} />}
         </header>
       )}
+      {two && contents}
       {phases.map((ph) => {
         if (first && pages && !scope) return null
         const items = shown.filter((s) => phaseOf(s.id) === ph && (!first || pages || shown.indexOf(s) < 3))
@@ -351,9 +356,9 @@ function Doc({ scope, v, base, says, first }: { scope: string; v: Snap; base: Sn
                 {row((on) => <>
                   <h2>{on.name(ph)}</h2>
                   <Lead html={ph.body} on={on} say={ph.mine ? on.say : on.t} />
-                  <p className="count">{countText(ph, newer, on)}</p>
-                  <ul>{items.map((s) => <li key={s.id}><StatusIcon status={statusAt(s, newer)} />{on.name(s)}</li>)}</ul>
                 </>)}
+                {row((on) => countText(ph, newer, on), "count")}
+                {rows(items, (s, on) => <><StatusIcon status={statusAt(s, newer)} />{on.name(s)}</>)}
               </div>
             )}
             {!pages && !one && row((on) => <h2>{num(ph.num)} {on.name(ph)}</h2>)}
@@ -450,13 +455,13 @@ function Export({ initial, wants, onMade }: { initial: string; wants?: Kind; onM
   const by = translator(agent), [out, putOut] = useState(outOf), [turn, again] = useReducer((n: number) => n + 1, 0)
   const [far, setFar] = useState<number>(), [stuck, setStuck] = useState<string>(), job = useRef<AbortController>(null)
   const asks = !!by && !out && own() !== "en"
-  const says = useMemo(() => tongues(by && out), [!by, out, turn, map])
+  // The sheets are another pair where one of these changes, and lack only what is on them.
+  const id = [scope, vi, bi, out].join(), key = id + legend, says = useMemo(() => tongues(by && out), [!by, id, turn, map])
   // They cannot be drawn while this is; and what was said before is at hand before it asks for more.
   useEffect(() => { const t = setTimeout(async () => { icons(); if (by) await loadWords().catch(() => {}); again(); setReady(true) }); return () => clearTimeout(t) }, [])
   useEffect(() => () => job.current?.abort(), [])
 
   // The sheets as they are once all on them was said. Until then the ones from before stay, dim.
-  const id = [scope, vi, bi, out].join(), key = id + legend
   const sheets = useMemo(() => ready ? { id, key, picture: picture(scope, v, base, says), page: <Doc scope={scope} v={v} base={base} says={says} first /> } : undefined, [ready, scope, v, base, legend, says])
   const [seen, setSeen] = useState(sheets), short = !!sheets && seen !== sheets, at = seen ?? sheets
   useLayoutEffect(() => { if (!lacks(says)) setSeen(sheets) }, [sheets])
@@ -464,6 +469,7 @@ function Export({ initial, wants, onMade }: { initial: string; wants?: Kind; onM
   const work = async (what: (say: (on: Tongue[], soon?: boolean) => Promise<void>) => Promise<unknown>) => {
     job.current?.abort()
     const { signal } = job.current = new AbortController()
+    setStuck(undefined)
     try { await what((on, soon = false) => { setFar(0); return translate(on, by, soon, signal, (share) => { if (!signal.aborted) setFar(share) }) }) } catch (e) { if (!signal.aborted) setStuck((e as Error).message) }
     if (signal.aborted) return
     job.current = null
@@ -475,11 +481,11 @@ function Export({ initial, wants, onMade }: { initial: string; wants?: Kind; onM
     if (kind === "png") { setSaved(true); setTimeout(() => setSaved(false), 1200) }
     if (wants) onMade(kind)
   })
-  const stop = () => { job.current?.abort(); job.current = null; setFar(undefined); setStuck("") }
-  useEffect(() => setStuck(undefined), [id])
-  // By itself for what one sees, and for the one file that was asked for.
+  const stop = (why?: string) => { job.current?.abort(); job.current = null; setFar(undefined); setStuck(why) }
+  useEffect(() => stop(), [id]) // what was asked for before is no longer wanted
+  // By itself for what one sees, and for the one file that was asked for, once it is known what was said before.
   useEffect(() => {
-    if (!sheets || stuck !== undefined || asks) return
+    if (!turn || !sheets || stuck !== undefined || asks) return
     if (lacks(says)) void work((say) => say(says, true))
     else if (wants && !job.current) queueMicrotask(() => void have(wants))
   }, [sheets, stuck])
@@ -501,7 +507,7 @@ function Export({ initial, wants, onMade }: { initial: string; wants?: Kind; onM
         <Tile {...tile} id={at && (stepById.has(scope) ? at.key : at.id)} label={AS.pdf} icon={<FileDown />} onClick={() => void have("pdf")}>
           {at && (
             <div className="relative h-[calc(1123px*var(--k))] w-[calc(794px*var(--k))] shrink-0 overflow-hidden rounded-[3px] bg-white shadow-lg ring-1 ring-black/10 dark:ring-white/15">
-              <div className="sheet absolute top-0 left-0 h-[1123px] w-[794px] origin-top-left scale-(--k)">{at.page}</div>
+              <div className="sheet absolute top-0 left-0 h-[1125px] w-[796px] origin-top-left scale-(--k)">{at.page}</div>
             </div>
           )}
         </Tile>
@@ -512,7 +518,7 @@ function Export({ initial, wants, onMade }: { initial: string; wants?: Kind; onM
       {/* Drawn where nobody sees it: that is how it is known what it lacks. */}
       {short && seen && <div hidden>{sheets.page}</div>}
       <div className="grid grid-cols-[minmax(0,1fr)] p-1">
-        {by && <Speaks out={out} asks={asks} far={far} stuck={stuck} by={by.id} can={translators().map((p) => [p.id, p.name])} onPick={(to) => { setOut(to); putOut(to) }} onStop={stop} onGo={short || wants ? () => setStuck(undefined) : undefined} />}
+        {by && <Speaks out={out} asks={asks} far={far} stuck={stuck} by={by.id} can={translators().map((p) => [p.id, p.name])} onPick={(to) => { setOut(to); putOut(to) }} onStop={() => stop("")} go={short ? "Translate" : wants && AS[wants]} onGo={() => setStuck(undefined)} />}
         <Fold open={!wants && !asks}>
           <div className={cn("flex flex-wrap items-center gap-2 sm:flex-nowrap", by && "pt-2")}>
             <Select items={scopes} value={scope} onValueChange={(x) => { setScope(x as string); setVi(0); setBi(-1) }}>
@@ -549,22 +555,27 @@ function Export({ initial, wants, onMade }: { initial: string; wants?: Kind; onM
 }
 
 /** Which language it goes out in: as it is, in the map's own, in another one, or in both. Asked first where the map is not in ours. */
-function Speaks({ out, asks, far, stuck, by, can, onPick, onStop, onGo }: { out?: string[]; asks: boolean; far?: number; stuck?: string; by: string; can: [string, string][]; onPick: (out: string[]) => void; onStop: () => void; onGo?: () => void }) {
-  const [typing, setTyping] = useState(false), [name, setName] = useState(""), mine = own()
-  // The other one: what this map was put into before, or ours. No language is offered that they neither wrote it in nor picked for it.
-  const second = [...(out ?? []), ...spoken(), "en"].find((lang) => lang !== mine), known = (lang: string) => called(lang) ?? lang
-  const value = typing ? "more" : !out ? mine === "en" ? mine : "" : !out.length ? "as" : out.length > 1 ? "both" : out[0]
-  const pick = (to: string) => { setTyping(to === "more"); if (to !== "more") onPick(to === "as" ? [] : to === "both" ? [mine, second!] : [to]) }
+function Speaks({ out, asks, far, stuck, by, can, go, onPick, onStop, onGo }: { out?: string[]; asks: boolean; far?: number; stuck?: string; by: string; can: [string, string][]; go?: string; onPick: (out: string[]) => void; onStop: () => void; onGo: () => void }) {
+  const [typing, setTyping] = useState(false), [name, setName] = useState(""), last = useRef<string>(null), mine = own()
+  // The other one: the one picked last, else what this map was put into before, else ours. No language is offered that they neither wrote it in nor picked for it.
+  const second = [...(out ?? []), last.current, ...spoken().reverse(), "en"].find((lang) => lang && lang !== mine), known = (lang: string) => called(lang) ?? lang
+  useEffect(() => { last.current = out?.find((lang) => lang !== mine) ?? last.current }, [out])
+  // What is no language starts with a space, which none that is typed does.
+  const value = typing ? " more" : !out ? mine === "en" ? mine : "" : !out.length ? " as is" : out.length > 1 ? " both" : out[0]
+  const pick = (to: string) => { setTyping(to === " more"); if (to !== " more") onPick(to === " as is" ? [] : to === " both" ? [mine, second!] : [to]) }
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] ps-2 text-sm text-muted-foreground">
       <Fold open={asks}><p className="pt-1 pb-3 text-[15px] leading-6 font-medium text-foreground">Which language do you want?</p></Fold>
       <div className="flex min-h-9 flex-wrap items-center gap-x-2.5 gap-y-1">
         <span className="shrink-0">Language</span>
-        <Segmented label="Language" value={value} onChange={pick} className="max-w-full overflow-x-auto"
-          options={[...(mine === "en" ? [] : [["as", "As is"] as [string, string]]), [mine, known(mine)], ...(second ? [[second, known(second)], ["both", "Both"]] as [string, string][] : []), ["more", "Other…"]]} />
+        {/* On a phone below the rest, so that nothing moves once it translates. */}
+        <div className="max-w-full max-sm:order-1 max-sm:basis-full">
+          <Segmented label="Language" value={value} onChange={pick} className="max-w-full overflow-x-auto max-[22rem]:[&_button]:px-1 max-[22rem]:[&_button]:text-[13px]"
+            options={[...(mine === "en" ? [] : [[" as is", "As is"] as [string, string]]), [mine, known(mine)], ...(second ? [[second, known(second)], [" both", "Both"]] as [string, string][] : []), [" more", "Other…"]]} />
+        </div>
         {far !== undefined
           ? <span className="ms-auto flex animate-in items-center gap-2 duration-200 fade-in-0"><span role="status" className="shimmer">Translating</span>{far > 0 && <span className="tabular-nums">{Math.round(far * 100)}%</span>}<Button variant="ghost" size="sm" onClick={onStop}><Square className="size-3 fill-current" />Stop</Button></span>
-          : stuck !== undefined && onGo && <Button variant="secondary" size="sm" onClick={onGo} className="ms-auto animate-in duration-200 fade-in-0">Translate</Button>}
+          : stuck !== undefined && go && <Button variant="secondary" size="sm" onClick={onGo} className="ms-auto animate-in duration-200 fade-in-0">{go}</Button>}
       </div>
       <Fold open={typing}>
         <form className="flex gap-2 p-1 pt-2 ps-0" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { pick(codeOf(name.trim())); setName("") } }}>

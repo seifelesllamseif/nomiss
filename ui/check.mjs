@@ -17,10 +17,18 @@ const browser = await chromium.launch({ channel: "chrome" })
 const running = new Set()
 
 // Stands in for Claude Code, whose name it has: asks twice, and once it is answered keeps the answer and says it is done.
+// Lines to translate it says with the language before them, but for those a file names: not at all, or only once it is gone.
 mkdirSync(join(temp, "bin"))
 writeFileSync(join(temp, "bin/claude"), `#!/usr/bin/env node
 const { appendFileSync, existsSync, readFileSync, writeFileSync } = require("node:fs")
-const told = readFileSync(0, "utf8"), again = process.argv.includes("--resume")
+const told = readFileSync(0, "utf8"), again = process.argv.includes("--resume"), into = /\\nINTO: (.*)\\n\\n([^]*)/.exec(told)
+if (into) {
+  const lines = into[2].trim().split("\\n"), at = (name) => __dirname + "/" + into[1] + name, lost = existsSync(at(".lost")) && readFileSync(at(".lost"), "utf8")
+  appendFileSync(at(".asked"), lines.join("\\n") + "\\n")
+  while (existsSync(at(".hold"))) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
+  console.log(JSON.stringify({ type: "result", is_error: false, result: lines.filter((line) => !lost || !line.includes(lost)).map((line) => line.replace(": ", ": " + (into[1] === "Arabic" ? "قال " : into[1] + " "))).join("\\n") }))
+  process.exit()
+}
 writeFileSync(again ? "answers.txt" : "told.txt", told)
 appendFileSync("args.txt", process.argv.slice(2).join(" ") + "\\n")
 while (existsSync("hold") && readFileSync("args.txt", "utf8").split("\\n").length > 6) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
@@ -436,7 +444,7 @@ async function exporting() {
   const { page } = await open("exporting")
   await page.evaluate(() => { window.print = () => { window.paper = document.getElementById("paper").textContent + document.title } })
   await button(page, "Export").click()
-  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Download as SVG" }).click()])
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Save as SVG" }).click()])
   const file = join(temp, "map.svg")
   await download.saveAs(file)
   const svg = readFileSync(file, "utf8"), [, width, height] = /width="([\d.]+)" height="([\d.]+)"/.exec(svg)
@@ -470,10 +478,102 @@ async function choosing() {
   await box.getByRole("switch", { name: "Legend" }).click()
   await still(page)
   assert.ok(!await legend())
-  const [download] = await Promise.all([page.waitForEvent("download"), box.getByRole("button", { name: "Download as PNG" }).click()])
+  const [download] = await Promise.all([page.waitForEvent("download"), box.getByRole("button", { name: "Save as PNG" }).click()])
   assert.match(download.suggestedFilename(), /^06 .*\.png$/)
   await box.getByRole("button", { name: "Save as PDF" }).click()
   assert.match(await (await page.waitForFunction(() => window.paper)).jsonValue(), /Technology selection/)
+}
+
+/** What goes out speaks the language one picks, or two. Each line is asked for once, only what is shown before a file is wanted, and Stop ends it. */
+async function speaking() {
+  const { page } = await open("speaking", FOR_AXE), bin = (name) => join(temp, "bin", name)
+  const asked = (lang) => existsSync(bin(lang + ".asked")) ? readFileSync(bin(lang + ".asked"), "utf8").trim().split("\n").map((line) => line.replace(/^\d+: /, "")) : []
+  await page.evaluate(() => { window.print = () => { window.paper = document.querySelector("#paper .paper").outerHTML } })
+  const printed = async () => { const paper = await (await page.waitForFunction(() => window.paper)).jsonValue(); await page.evaluate(() => { window.paper = undefined; dispatchEvent(new Event("afterprint")) }); return paper }
+  const menu = async (item) => { await button(page, "Export").click(); await page.getByRole("menuitem", { name: item }).click() }
+  await menu("More options")
+  const box = page.getByRole("dialog"), sheet = box.locator(".sheet"), pick = (name) => box.getByRole("radio", { name, exact: true }).click(), pdf = box.getByRole("button", { name: "Save as PDF" })
+  const into = async (name) => { await pick("Other…"); await box.getByLabel("Which language?").fill(name); await page.keyboard.press("Enter") }
+  await sheet.filter({ hasText: "shop" }).waitFor()
+  assert.equal(await box.locator("[inert]").getByText("Which language do you want?").count(), 1, "a map in English asks nothing")
+  assert.equal(await box.getByRole("radio", { name: "English" }).getAttribute("aria-checked"), "true")
+
+  // Until all on the sheets is said they stay as they were, and Stop ends it.
+  writeFileSync(bin("French.hold"), "")
+  await into("français")
+  await until(async () => asked("French").includes("Idea and opportunity"), "the names of what one sees are asked for")
+  assert.ok(await pdf.isDisabled() && !asked("French").includes("Split the cart."), "the document waits until it is wanted")
+  await box.getByRole("button", { name: "Stop" }).click()
+  rmSync(bin("French.hold"))
+  await box.getByRole("button", { name: "Translate" }).first().click()
+  await sheet.getByText("French Idea and opportunity").waitFor()
+  await violations(page, "export, in French")
+  await shot(page, "export-french")
+  const names = asked("French").length
+  await pdf.click()
+  assert.match(await printed(), /lang="fr".*<h4>French Decision<\/h4>.*French React, with French Problem in map\/01-idea\/problem\.md\..*French Split the cart\./s)
+  await until(() => pdf.isEnabled(), "the document is done")
+  const once = asked("French")
+  assert.ok(once.length > names && !once.slice(names).some((line) => once.slice(names / 2, names).includes(line)), "a line is asked for once")
+  await pdf.click()
+  await printed()
+  assert.equal(asked("French").length, once.length)
+
+  // One that does not come is said, and nothing goes on by itself. Whoever reads from the right has all of it that way round.
+  writeFileSync(bin("Arabic.lost"), "Product definition")
+  await into("ar")
+  await box.getByRole("alert").getByText("Some lines were not translated").waitFor()
+  const tried = asked("Arabic").length
+  rmSync(bin("Arabic.lost"))
+  await box.getByRole("button", { name: "Translate" }).first().click()
+  await sheet.locator("[dir=rtl]").getByText("قال Product definition").waitFor()
+  assert.equal(asked("Arabic").length, tried + 1)
+  const seen = async () => { await still(page); return decodeURIComponent(await box.locator("img[src^='data:image/svg+xml;charset']").getAttribute("src")) }
+  assert.match(await seen(), /scale\(-1 1\)[^]*direction="rtl"[^>]*>01 قال Idea and opportunity</)
+  await pick("Both")
+  await sheet.locator(".two").waitFor()
+  assert.match(await seen(), />01 Idea and opportunity<[^]*>01 قال Idea and opportunity</)
+  await shot(page, "export-both")
+  await page.setViewportSize({ width: 320, height: 640 })
+  await violations(page, "export, in two languages on a small phone")
+  await shot(page, "export-both-phone")
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.keyboard.press("Escape")
+  await box.waitFor({ state: "detached" })
+
+  // From the menu it goes out in the languages picked last: at once where all was said, else as soon as it is.
+  await menu("Save as SVG").then(() => page.waitForEvent("download"))
+  assert.equal(await box.count(), 0)
+  await menu("Save as PDF")
+  assert.match(await printed(), /Split the cart\.[^]*قال Split the cart\./)
+  await box.waitFor({ state: "detached" })
+}
+
+/** A map in another language than ours: the person is asked first, whichever way they want something out of it. */
+async function asking() {
+  const dir = project("asking")
+  writeFileSync(join(dir, "map/MAP.md"), "---\nstage: 8\ntypes: [web]\nfeatures: []\nsituation: [users]\n---\n\n# خبز الزاوية\n\nموقع يطلب منه أهل الحي خبز الصباح.\n")
+  writeFileSync(join(dir, STEP), "---\nstatus: done\nguidance: 1\n---\n\n## Decision\n\nالصفحة تفتح على خبز الغد مباشرة، والزر الكبير في الأسفل.\n")
+  const { url } = await start(dir), page = await browser.newPage({ viewport: { width: 1440, height: 900 }, ...FOR_AXE })
+  page.setDefaultTimeout(15000)
+  await page.goto(url)
+  await page.locator(CARD).waitFor()
+  await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text } })
+  const menu = async () => { await button(page, "Export").click(); await page.getByRole("menuitem", { name: "Copy as Markdown" }).click() }
+  const copied = async () => { const text = await (await page.waitForFunction(() => window.copied)).jsonValue(); await page.evaluate(() => { window.copied = undefined }); return text }
+  await menu()
+  const box = page.getByRole("dialog")
+  await box.getByText("Which language do you want?").waitFor()
+  assert.equal(await box.getByRole("radio", { name: /^(As is|Arabic|English|Both|Other…)$/ }).count(), 5)
+  assert.equal(await box.getByRole("radiogroup", { name: "Language" }).locator("[aria-checked=true]").count(), 0)
+  await violations(page, "export, asking")
+  await shot(page, "export-asks")
+  await box.getByRole("radio", { name: "English" }).click()
+  assert.match(await copied(), /^# خبز الزاوية map\n[^]*### Frontend \(Done\)\n## Decision\n\nEnglish الصفحة/m)
+  await box.waitFor({ state: "detached" })
+  await menu() // not again
+  assert.match(await copied(), /English الصفحة/)
+  assert.equal(await box.count(), 0)
 }
 
 /** The old and the new just after `el` was pressed: how much one sees of each. All goes fifty times slower, or a slow machine sees only the end. */
@@ -1199,7 +1299,7 @@ async function inviting() {
   await button(page, "Omar: 2 phases").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, waiting, undoing, tabbing, going, moving, dragging,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, speaking, asking, waiting, undoing, tabbing, going, moving, dragging,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, landing, deciding, sounding, tying, skills, inviting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))

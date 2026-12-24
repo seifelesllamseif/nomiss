@@ -166,7 +166,7 @@
   & h4 { color: #737373; break-after: avoid; }
   & b, & strong { font-weight: 600; }
   & mark { background: none; color: inherit; }
-  & code { font-size: 0.92em; background: #f5f5f5; border-radius: 2pt; padding: 0 2pt; }
+  & code { font-size: 0.92em; background: #f5f5f5; border-radius: 2pt; padding: 0 2pt; direction: ltr; unicode-bidi: isolate; }
   & svg.lucide { width: 11pt; height: 11pt; }
   & .top { display: flex; justify-content: space-between; margin-bottom: 18pt; color: #737373; }
   & .top span { display: inline-flex; align-items: center; gap: 5pt; }
@@ -188,10 +188,12 @@
   & .towers i { aspect-ratio: 1; border: 0.8pt solid; border-radius: 1.5pt; }
   & .states { display: flex; flex-wrap: wrap; gap: 4pt 14pt; margin-top: 14pt; }
   & .states > span { display: inline-flex; align-items: center; gap: 5pt; }
-  & :is(.cover ol, .states, .count) { font-variant-numeric: tabular-nums; }
-  & .cover ol { columns: 2; column-gap: 12mm; margin-top: 26pt; }
-  & .cover li { display: flex; gap: 9pt; padding: 5.5pt 0; border-top: 0.75pt solid #2e2e2e; break-inside: avoid; }
-  & .cover li > span { margin-inline-start: auto; white-space: nowrap; color: #a3a3a3; }
+  & :is(.phases, .states, .count) { font-variant-numeric: tabular-nums; }
+  & .phases ul { columns: 2; column-gap: 12mm; }
+  & .phases li { display: flex; gap: 9pt; padding: 5.5pt 0; border-top: 0.75pt solid #e5e5e5; break-inside: avoid; }
+  & .phases li > span { margin-inline-start: auto; white-space: nowrap; color: #8f8f8f; }
+  & .cover .phases { margin-top: 26pt; }
+  & .cover .phases li { border-color: #2e2e2e; }
 
   & .opener { position: relative; break-before: page; break-after: page; }
   & section:last-child .opener:last-child { break-after: auto; }
@@ -199,7 +201,8 @@
   & .opener > img { position: absolute; top: 0; inset-inline-end: 0; width: 52mm; }
   & .number { margin-block-end: 18pt; margin-inline-start: -0.06em; font-size: 150pt; font-weight: 700; line-height: 0.8; letter-spacing: -0.06em; color: #ebebeb; }
   & .opener h2 { font-size: 34pt; letter-spacing: -0.035em; text-wrap: balance; }
-  & .count { margin-top: 34pt; padding-bottom: 7pt; border-bottom: 1.25pt solid #171717; font-weight: 600; }
+  & .count { margin-top: 34pt; font-weight: 600; }
+  & .count > div { padding-bottom: 7pt; border-bottom: 1.25pt solid #171717; }
   & .opener ul { columns: 2; column-gap: 12mm; }
   & .opener li { display: flex; align-items: center; gap: 7pt; padding: 6pt 0; border-bottom: 0.75pt solid #e5e5e5; break-inside: avoid; }
 
@@ -223,10 +226,15 @@
   /* The joined letters of Arabic come apart. */
   & [dir="rtl"] :is(h1, h2, strong) { letter-spacing: 0; }
 
-  /* Two languages have half a page each, and a name stands over what it names. */
-  &.two .cover h1 { font-size: 30pt; }
+  /* Two languages have half a page each, below the flower, and a name stands over what it names. */
+  &.two .cover h1 { margin-bottom: 64pt; }
+  &.two .phases { break-after: page; }
+  &.two .number { margin-block-end: 30pt; }
   &.two .opener h2 { font-size: 22pt; }
-  &.two :is(.cover ol, .opener ul) { columns: 1; }
+  &.two .opener li { padding: 4pt 0; }
+  &.two .opener .about { font-size: 10.5pt; }
+  &.two .count { margin-top: 24pt; }
+  &.two ul { columns: auto; }
   &.two .part > div { display: block; }
   &.two .part:has(h4:empty) { margin-top: 3pt; }
 }
