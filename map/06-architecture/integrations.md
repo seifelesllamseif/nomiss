@@ -38,3 +38,4 @@ The code host's release tags and changelog, its author pictures on the map page 
 - Still holds: Auto is on in every new map now, and an agent on it is told to leave what cannot be undone and what reaches other people to the person; a way in that closed is told apart from the new one by its process, not its address.
 - Run for real for the languages of an export, on 2026-12-24: Claude Code put a phase into French and Codex a step into Arabic, both every line, with code, links, tables and bold as they were. The stand-in of ui/check.mjs loses a line, fails and is slow.
 - Still holds: no service was added. All lines of an export are asked for over one connection, said by the same two programs, four runs at a time (`AT_ONCE` in src/server/words.rs), and the first that fails ends the rest and says why.
+- Still holds: the guests' door tells the browser to come back by https only (`SAFE` in src/server/share.rs); no service was added, and the tunnels bring https already.

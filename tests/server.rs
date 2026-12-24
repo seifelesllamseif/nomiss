@@ -608,6 +608,10 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     let code = |reply: &str| reply.split(' ').nth(1).and_then(|code| code.parse::<u16>().ok()).unwrap_or(0);
     let shut = guest.reply("GET / HTTP/1.1", &[&host], "");
     assert!(code(&shut) == 200 && !shut.contains("shop"), "{shut}");
+    // A browser that was here comes back by https only. On localhost that would hold for every other program there.
+    let safe = |reply: &str| reply.split("\r\n\r\n").next().unwrap().contains("\r\nStrict-Transport-Security: max-age=31536000\r\n");
+    assert!(safe(&shut) && !safe(&server.reply("GET / HTTP/1.1", &[&format!("Host: {}", server.address)], "")));
+    assert!(shut.contains("Content-Security-Policy: frame-ancestors 'self' ") && shut.contains("default-src 'none'; script-src 'nonce-") && !shut.contains("__NONCE__"), "{shut}");
     for path in ["/data", "/activity", "/history", "/project", "/events", "/scan", "/update"] {
         assert_eq!(code(&guest.reply(&format!("GET {path} HTTP/1.1"), &[&host], "")), 403, "{path}");
     }
@@ -621,7 +625,7 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
         assert_eq!(code(&join(word, wrong.clone())), 400, "{wrong}");
     }
     let joined = join(word, json!("Sara"));
-    assert!(code(&joined) == 204 && joined.contains("; HttpOnly; Secure; SameSite=Lax") && !joined.contains(word), "{joined}");
+    assert!(code(&joined) == 204 && safe(&joined) && joined.contains("; HttpOnly; Secure; SameSite=Lax") && !joined.contains(word), "{joined}");
     assert_eq!(code(&join(word, json!("sara"))), 400, "someone here has that name");
     let cookie = cookie_in(&joined);
     let token = cookie.split('=').nth(1).unwrap().to_string();

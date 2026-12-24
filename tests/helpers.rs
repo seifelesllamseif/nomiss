@@ -40,7 +40,7 @@ fn a_junction_reads_like_the_folder_it_points_at() {
 #[test]
 fn only_a_file_of_a_size_is_read() {
     use nomiss::helpers::fs::{read, whole};
-    let dir = std::env::temp_dir().join(format!("nomiss-read-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nomiss-test-read-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("plain"), "words").unwrap();
@@ -56,7 +56,7 @@ fn only_a_file_of_a_size_is_read() {
 /// Only a remote at GitHub itself names a repository there: its name is sent to GitHub for the pictures.
 #[test]
 fn only_a_remote_at_github_names_a_repository_there() {
-    let dir = std::env::temp_dir().join(format!("nomiss-remote-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nomiss-test-remote-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let git = |args: &[&str]| assert!(std::process::Command::new("git").arg("-C").arg(&dir).args(args).output().unwrap().status.success());

@@ -89,7 +89,12 @@ impl Request {
 const FRAMED_BY: &str = "frame-ancestors 'self' http://localhost:* http://127.0.0.1:* vscode-file: vscode-webview:";
 
 pub fn respond(stream: &mut TcpStream, code: u16, content_type: Option<&str>, body: &str) -> io::Result<()> {
-    write!(stream, "{}Content-Length: {}\r\n\r\n{body}", head(code, content_type), body.len())
+    respond_with(stream, "", code, content_type, body)
+}
+
+/// With more headers, each ending its line.
+pub fn respond_with(stream: &mut TcpStream, more: &str, code: u16, content_type: Option<&str>, body: &str) -> io::Result<()> {
+    write!(stream, "{}{more}Content-Length: {}\r\n\r\n{body}", head(code, content_type), body.len())
 }
 
 /// The start of an answer that comes bit by bit, and is over when the connection is.

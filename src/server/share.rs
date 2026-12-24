@@ -3,7 +3,7 @@
 //! a second listener that only a tunnel leads to, so nothing a guest sends can pass for the person at this computer. The
 //! link ends with the server.
 use super::actions::{Action, Target};
-use super::http::{MAX_BODY, Request, respond};
+use super::http::{MAX_BODY, Request, respond_with};
 use super::programs::{find, leash};
 use super::routes::{gone, live};
 use super::{undo, watch};
@@ -331,6 +331,13 @@ fn door(project: &Path) -> io::Result<u16> {
 const COOKIE: &str = "nomiss-guest";
 /// Why it cannot names a folder of this computer, and a command for the person there.
 const GONE: &str = "The map cannot be shown right now.";
+/// A browser that was here comes back by https only. Said at this door alone: on localhost it would hold for every
+/// program there.
+const SAFE: &str = "Strict-Transport-Security: max-age=31536000\r\n";
+
+fn respond(stream: &mut TcpStream, code: u16, content_type: Option<&str>, body: &str) -> io::Result<()> {
+    respond_with(stream, SAFE, code, content_type, body)
+}
 
 /// Everything a guest can ask for. What is not here does not exist for them: no agents, no settings, no undo, no other
 /// project, no path on this computer.
@@ -354,7 +361,7 @@ fn handle(mut stream: TcpStream, project: &Path, from: usize) -> io::Result<()> 
                 Err((code, why)) => return respond(&mut stream, code, Some("text/plain"), &why),
             };
             // Lax: a link in a chat is another site's, and has to open the map the second time too.
-            return write!(stream, "HTTP/1.1 204 No Content\r\nSet-Cookie: {COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Lax\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            return respond_with(&mut stream, &format!("{SAFE}Set-Cookie: {COOKIE}={token}; Path=/; HttpOnly; Secure; SameSite=Lax\r\n"), 204, None, "");
         }
         let Some(me) = known else { return Ok(()) };
         if path == "/api/face" {
