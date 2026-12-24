@@ -25,8 +25,8 @@ export interface Run {
 interface Started { run: Run | null; programs: { id: string; name: string; /** Its models for a step that is words and for one that is code. */ fits: [string, string] | null; /** Whether it can say an export in another language. */ translates: boolean }[]; recommended: string | null }
 /** Someone who came in by the link: whether they may work, when their page last asked, and what they have open. */
 export interface Person { name: string; face?: string | null; works: boolean; seen: number; here: boolean; at: string | null }
-/** The link to this map: whether it leads here, and whether it is one nobody was given yet. */
-type Link = { open: boolean; fresh: boolean } | null
+/** The link to this map: whether it leads here, until when if it ends by itself, and whether it is one nobody was given yet. */
+type Link = { open: boolean; until: number | null; fresh: boolean } | null
 interface Snap extends Started { link: Link; people: Person[]; agents: Agent[]; written: Record<string, number>; now: number }
 
 const DONE_FOR = 8e3, WRITING_FOR = 8e3, UNREPORTED_FOR = 2 * 60e3, EDITED_FOR = 10 * 60e3, IDLE_AFTER = 15 * 60e3, GONE_AFTER = 2 * 3600e3

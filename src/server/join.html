@@ -73,7 +73,7 @@ input::placeholder { color: var(--quiet); opacity: 1 }
 <script type="module" nonce="__NONCE__">
 const [hung, tag, map, sign, line, why, go, says] = ["hung", "tag", "map", "sign", "line", "why", "go", "says"].map((id) => document.getElementById(id))
 const canvas = document.querySelector("canvas"), img = document.querySelector("img"), me = document.querySelector("input")
-const still = matchMedia("(prefers-reduced-motion: reduce)").matches, word = location.hash.match(/^#i=([0-9a-f]+)$/)?.[1]
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches, word = location.href.match(/[#?&]i=([0-9a-f]+)\b/)?.[1]
 /** Whether they can sign, the link leads nowhere any more, or nobody answers. */
 let door = ""
 

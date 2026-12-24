@@ -544,7 +544,7 @@ fn the_history_has_what_the_page_and_the_agents_did_and_outlives_the_temp_folder
 /// was asked to carry.
 #[cfg(unix)]
 fn tunnel(url: &str) -> std::path::PathBuf {
-    let script = format!("#!/bin/sh\necho $$ > \"$(dirname \"$0\")/pid\"\necho \"$@\" > \"$(dirname \"$0\")/asked\"\necho {url}\nexec sleep 60\n");
+    let script = format!("#!/bin/sh\necho $$ > \"$(dirname \"$0\")/pid\"\necho \"$@\" > \"$(dirname \"$0\")/asked\"\necho Your tunnel will expire in 60 minutes. Upgrade\necho {url}\nexec sleep 60\n");
     let bin = tree(&[("cloudflared", "#!/bin/sh\necho no network\nexit 1\n"), ("ssh", &script)]);
     for program in ["cloudflared", "ssh"] {
         fs::set_permissions(bin.join(program), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
@@ -596,7 +596,7 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     assert!(!bin.join("asked").exists());
     let (code, link) = own("invite", json!({}));
     assert_eq!(code, 200, "{link}");
-    let (base, word) = link.split_once("/#i=").unwrap();
+    let (base, word) = link.split_once("/?i=").unwrap();
     assert!(base == format!("https://{away}") && word.len() == 32, "{link}");
     let asked = fs::read_to_string(bin.join("asked")).unwrap();
     let door = asked.split(" 0:").nth(1).unwrap().split(' ').next().unwrap().to_string();
@@ -656,7 +656,10 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     let live = get("/activity?at=05-design/user-flows");
     assert!(live.contains("\"map\":") && !live.contains("programs") && !live.contains("people"), "{live}");
     let live = server.get("/activity");
-    assert!(live["people"][0]["here"] == true && live["people"][0]["at"] == "05-design/user-flows" && live["link"] == json!({ "open": true, "fresh": false }), "{live}");
+    assert!(live["people"][0]["here"] == true && live["people"][0]["at"] == "05-design/user-flows" && live["link"]["open"] == true && live["link"]["fresh"] == false, "{live}");
+    // The way in says how long it stays.
+    let left = live["link"]["until"].as_u64().unwrap() / 1000 - std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    assert!((3500..=3600).contains(&left), "{left}");
     assert!(!live.to_string().contains(&token) && !live.to_string().contains(word), "{live}");
 
     // A picture of their own: from GitHub, Gravatar or their phone, and from nowhere else.
@@ -701,9 +704,10 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     assert_eq!(own("uninvite", json!({ "name": "Sara" })).0, 204);
     assert_eq!((code(&get("/data")), code(&join(word, json!("Sara"))), code(&get("/"))), (403, 403, 200));
     assert!(!get("/").contains("shop") && look(&omar) == 200);
-    assert_eq!(server.get("/activity")["link"], json!({ "open": true, "fresh": true }));
+    let link = server.get("/activity")["link"].take();
+    assert!(link["open"] == true && link["fresh"] == true, "{link}");
     let (_, next) = own("invite", json!({}));
-    let next = next.split_once("/#i=").unwrap().1;
+    let next = next.split_once("/?i=").unwrap().1;
     assert_ne!(next, word);
     let lina = cookie_in(&join(next, json!("Lina")));
     assert_eq!((look(&omar), look(&lina)), (200, 200));
@@ -765,7 +769,7 @@ impl Door {
     fn link(&self) -> String {
         let (code, link) = self.server.post("invite", json!({ "key": self.server.key }));
         assert_eq!(code, 200, "{link}");
-        link.split_once("/#i=").unwrap().1.into()
+        link.split_once("/?i=").unwrap().1.into()
     }
 
     /// What someone who came may do from now on.

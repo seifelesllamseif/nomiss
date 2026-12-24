@@ -94,10 +94,11 @@ flowchart LR
 The hosts behind the hexagons: GitHub is `github.com`, `raw.githubusercontent.com`
 and `api.github.com`; pictures are `avatars.githubusercontent.com` and `gravatar.com`.
 The way in is `trycloudflare.com`, whose name server `kevin.ns.cloudflare.com` is asked
-when a new address is known, or `a.pinggy.io`. `nomiss name` asks `data.iana.org` for
-the registry of an ending and then that registry (or `rdap.org`), `itunes.apple.com`,
-`play.google.com`, `www.youtube.com`, `www.tiktok.com`, `www.instagram.com`,
-`www.facebook.com` and, for `x.com`, `publish.twitter.com`.
+when a new address is known, or `a.pinggy.io`, whose addresses end in `pinggy.net`.
+`nomiss name` asks `data.iana.org` for the registry of an ending and then that registry
+(or `rdap.org`), `itunes.apple.com`, `play.google.com`, `www.youtube.com`,
+`www.tiktok.com`, `www.instagram.com`, `www.facebook.com` and, for `x.com`,
+`publish.twitter.com`.
 
 Paths that are easy to miss:
 
@@ -120,7 +121,7 @@ Paths that are easy to miss:
 | `nomiss serve` to an agent | nobody | It has no time limit: the bar shows what it does and Stop ends it. One that fails shows its own words. When nomiss ends, the agent ends too. | A second one is refused while the first works. |
 | The same, for an export in another language | the person | The window shows how far it is, and Stop or closing it ends the agent. One that fails shows its own words. Where a line did not come back it says so and makes no file. | What came is kept, so another try asks only for the lines that are missing. |
 | Guest to the second listener | the guest | Their page says that the map does not answer and goes on by itself. A request has ten seconds, and with every place taken the one who only holds the door gives way. | As for the page. |
-| `nomiss serve` to a tunnel | the person | 20 seconds for `cloudflared`, then `ssh` is tried, then the page names what to install. A new Cloudflare name is waited for 40 seconds at most. A tunnel that ends later gets a new address with the next link, and the old one stops: whoever was in comes in anew, under the name they had. | One tunnel, however many guests. |
+| `nomiss serve` to a tunnel | the person | 20 seconds for `cloudflared`, and until its new name is known: three minutes at most, one where nobody can be asked. If the name never comes or `cloudflared` fails, `ssh` is tried, then the page names what to install. The page says that it can take two minutes, and goes on with it when its panel is closed. A tunnel that ends later gets a new address with the next link, and the old one stops: whoever was in comes in anew, under the name they had. | One tunnel, however many guests. |
 | `git` to GitHub, for tags | the person, in `update` and `self check` | A transfer that stalls ends after ten seconds; a network that is not there takes as long as the system's own limit, a minute or more. `update` ends with an error, `self check` says that it does not know. | Reads only. |
 | `nomiss update`, to what nomiss was installed with | the person | brew, npm, Cargo and the like have limits of their own and nomiss adds none, so the page waits as long as they do. The install script is fetched in a minute at most. | The newest version is there already, and it says so. |
 | The same look for tags, once a day | nobody | Nothing is said, and it looks again a day later. | Reads only. |

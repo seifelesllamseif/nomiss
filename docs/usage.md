@@ -368,10 +368,11 @@ asked it. A note of theirs starts with their name and `, a guest:`, and your age
 theirs, never as your answer. The link ends when you stop `nomiss serve`.
 
 The link goes through a free tunnel to your computer, opened only when you copy it. With
-`cloudflared` installed it is Cloudflare's: about twenty seconds for the first link, and it
-lasts as long as the map is open. Without it, nomiss uses `ssh` and Pinggy: at once, but it
-stops after an hour, shows a page of theirs first and has your internet address in it.
-The company that carries it can read what passes.
+`cloudflared` installed it is Cloudflare's: you get the first link once its new address is
+known everywhere, which can take two minutes and goes on when you close the panel, and it
+lasts as long as the map is open. Without it, or when it fails, nomiss uses `ssh` and Pinggy:
+at once, but it stops after an hour, at the time the ticket says, shows a page of theirs first
+and has your internet address in it. The company that carries it can read what passes.
 
 ### Saving it as a PDF or a picture
 

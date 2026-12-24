@@ -203,7 +203,7 @@ export const linkTo = (id: string) => location.origin + location.pathname + loca
 
 // The link `nomiss serve` prints ends in a key: only a page that was opened with it may start an agent.
 // A guest's page has no more use for what their link ends in.
-if (location.hash.startsWith("#i=")) history.replaceState(null, "", location.pathname)
+if (/[#?&]i=/.test(location.href)) history.replaceState(null, "", location.pathname)
 const KEY = "nomiss-key", given = location.hash.match(/^#k=([0-9a-f]+)$/)?.[1]
 if (given) { localStorage.setItem(KEY, given); history.replaceState(null, "", location.pathname + location.search) }
 export const key = () => localStorage.getItem(KEY) ?? ""

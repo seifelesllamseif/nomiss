@@ -7,6 +7,10 @@ guidance: 1
 
 The code host's release tags and changelog, its author pictures on the map page (by username, which its list of the map's commits gives: without an account, or through the person's own `gh` for a private repository), GitHub and Gravatar for the picture of a guest who signs with a username or an email, domain registries over RDAP, the App Store, Google Play and social sites (`name`), npm, and Homebrew. The agent programs the person has (Claude Code, Codex, Gemini CLI, OpenCode) are run as they are, signed in as the person, with the model set there; nomiss reads none of their keys. Claude Code and Codex also say an export in another language, started without tools, files or settings. The link to a shared map goes through a tunnel program the person has: `cloudflared` (Cloudflare) first, else `ssh` to Pinggy, whose tunnel ends after an hour; neither is given an account, key or setting, and when both fail the page says so and names what to install. `check`, `scan` and `init` look for a newer release once a day, in the background, and never wait for the answer. A failure only breaks the command that needs it: `name` and `update` report it, a daily look that fails says nothing, and everything else works offline, the map page without the pictures.
 
+## For now
+
+- A new link is copied only once its address works, which can take two minutes with `cloudflared`. Could be: copied at once, with a word that it works a little later; through Pinggy first, at once but for an hour.
+
 ## Evidence
 
 - src/server/share.rs
@@ -39,3 +43,4 @@ The code host's release tags and changelog, its author pictures on the map page 
 - Run for real for the languages of an export, on 2026-12-24: Claude Code put a phase into French and Codex a step into Arabic, both every line, with code, links, tables and bold as they were. The stand-in of ui/check.mjs loses a line, fails and is slow.
 - Still holds: no service was added. All lines of an export are asked for over one connection, said by the same two programs, four runs at a time (`AT_ONCE` in src/server/words.rs), and the first that fails ends the rest and says why.
 - Still holds: the guests' door tells the browser to come back by https only (`SAFE` in src/server/share.rs); no service was added, and the tunnels bring https already.
+- Both tunnels tried for real as a guest in a browser, from the link to the map, a reload and the link opened again. Cloudflare publishes a new name after 40 seconds to two and a half minutes, so the link waits for it, and `ssh` takes over when it does not come (`named` in src/server/share.rs). Pinggy shows a page of its own first, whose button goes on only at an address without a `#`.

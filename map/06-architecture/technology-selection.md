@@ -105,3 +105,4 @@ What would reopen this: the Windows program passing its size limit (2,324,992 of
 - The languages of an export added no library: the agent program the person has says them, and the browser names languages and days.
 - Still holds: a file of our own takes the text of an export apart (ui/src/lib/text.ts), without a library, and a number in a map is a whole one, so the program leaves out Rust's reader and printer of decimals and is 28 KB smaller.
 - Still holds: the guests' door tells the browser to come back by https only (`SAFE` in src/server/share.rs); nothing was added for it.
+- Still holds: the two tunnels are the same. The name server is asked with a plain question over UDP, as before, without a library.

@@ -38,7 +38,7 @@ console.log(JSON.stringify({ type: "result", session_id: "s-1", is_error: false,
 writeFileSync(join(temp, "bin/codex"), "", { mode: 0o755 })
 // No way in from the internet is opened by a check: the first program for it fails, the other only says an address.
 writeFileSync(join(temp, "bin/cloudflared"), "#!/bin/sh\nexit 1\n", { mode: 0o755 })
-writeFileSync(join(temp, "bin/ssh"), "#!/bin/sh\necho \"$@\" > \"$(dirname \"$0\")/asked\"\necho https://quiet-river.free.pinggy.net\nexec sleep 100\n", { mode: 0o755 })
+writeFileSync(join(temp, "bin/ssh"), "#!/bin/sh\necho \"$@\" > \"$(dirname \"$0\")/asked\"\necho Your tunnel will expire in 60 minutes. Upgrade\necho https://quiet-river.free.pinggy.net\nexec sleep 100\n", { mode: 0o755 })
 // Claude Code runs `nomiss serve` here, so it is the one the page suggests.
 const env = { ...process.env, CLAUDECODE: "1", HOME: temp, PATH: join(temp, "bin") + delimiter + process.env.PATH }
 
@@ -1203,19 +1203,34 @@ async function inviting() {
   const says = async (theirs, name) => { await theirs.getByRole("textbox", { name: "Your name" }).fill(name); await button(theirs, "Open the map").click() }
   const inside = async (theirs) => { await theirs.locator(CARD).waitFor(); await still(theirs) }
   /** Presses the ticket, and has what it copied. */
-  const copied = async (name) => {
+  const copied = async (name, meanwhile) => {
     await panel.getByRole("button", { name }).click()
+    await meanwhile?.()
     await panel.getByRole("status").getByText("Copied").waitFor({ state: "attached" })
     const link = await page.evaluate(() => navigator.clipboard.readText())
-    assert.match(link, /^https:\/\/quiet-river\.free\.pinggy\.net\/#i=[0-9a-f]{32}$/)
+    assert.match(link, /^https:\/\/quiet-river\.free\.pinggy\.net\/\?i=[0-9a-f]{32}$/)
     return link
   }
 
   await button(page, "Share").click()
   assert.equal(await panel.locator("input").count(), 0, "the person has to write down who they let in")
   assert.equal(await people.count(), 0)
-  const link = await copied(/Copy link$/)
+  // It takes its time: the ticket says so, and it is not given up when the panel closes.
+  const made = Promise.withResolvers(), asked = []
+  await page.route("**/api/invite", async (route) => { asked.push(route); await made.promise; await route.continue() })
+  const link = await copied(/Copy link$/, async () => {
+    await panel.getByText("About two minutes").waitFor()
+    await shot(page, "share-long")
+    await page.keyboard.press("Escape")
+    await panel.waitFor({ state: "detached" })
+    await button(page, "Share").click()
+    await panel.getByRole("button", { name: /Making the link$/ }).waitFor()
+    made.resolve()
+  })
+  assert.equal(asked.length, 1, "the panel that opens again asks for another one")
+  await page.unroute("**/api/invite")
   await button(page, "Anyone with the link: Can view").waitFor()
+  await panel.getByText(/^Until \d/).waitFor()
   await violations(page, "share, a link")
   await shot(page, "share")
 
@@ -1235,12 +1250,12 @@ async function inviting() {
   await shot(sara, "share-door")
   await says(sara, "Sara")
   await inside(sara)
-  assert.equal(new URL(sara.url()).hash, "")
+  assert.equal(sara.url().split("/").at(-1), "")
   await sara.reload()
   await inside(sara)
   // The next one cannot be Sara too. Their picture comes from where they say.
   assert.equal(await copied(/Copy link$/), link)
-  const omar = await guest(link, { viewport: { width: 320, height: 640 }, colorScheme: "dark" })
+  const omar = await guest(link.replace("?", "#"), { viewport: { width: 320, height: 640 }, colorScheme: "dark" })
   await says(omar, "sara")
   await omar.getByRole("alert").getByText("Someone here has that name").waitFor()
   await violations(omar, "the door, a name that is taken")

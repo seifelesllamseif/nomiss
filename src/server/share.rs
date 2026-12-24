@@ -43,6 +43,8 @@ struct Guest {
 struct Tunnel {
     url: String,
     id: u32,
+    /// When it closes by itself, if it said so.
+    until: Option<u64>,
     _leash: Option<ChildStdin>,
 }
 
@@ -71,8 +73,10 @@ const MOST: usize = 50;
 const FULL: u64 = 256 << 10;
 const STEPS: usize = 100;
 const PATIENCE: Duration = Duration::from_secs(20);
-/// Where that server cannot be asked, this long is enough.
-const NAMED_BY: Duration = Duration::from_secs(40);
+/// A new name is there after half a minute, or after two and a half.
+const NAMED_BY: Duration = Duration::from_secs(180);
+/// Where nobody can be asked whether it is.
+const UNHEARD: Duration = Duration::from_secs(60);
 /// A page that has not asked for this long is closed, or asleep.
 const HERE_FOR: u64 = 15_000;
 /// A page that is looked at has asked again by then.
@@ -84,7 +88,10 @@ pub fn invite(project: &Path) -> Result<String, String> {
     let mut link = LINK.lock().unwrap();
     let link = link.get_or_insert_with(|| Link { word: secret(), fresh: true });
     link.fresh = false;
-    Ok(format!("{url}/#i={}", link.word))
+    // No server gets to see what comes after a #. Pinggy shows a page of its own first, whose button does nothing at an
+    // address with one.
+    let mark = if url.ends_with("pinggy.net") { '?' } else { '#' };
+    Ok(format!("{url}/{mark}i={}", link.word))
 }
 
 /// What someone who came may do from now on: work on these phases and no others, or only look.
@@ -169,15 +176,12 @@ pub fn people() -> Value {
     })).collect::<Vec<_>>().into()
 }
 
-/// Whether there is a link, whether the person has yet to be given it, and whether it leads here. Never the link: any
-/// program on this computer can read this.
+/// Whether there is a link, whether the person has yet to be given it, whether it leads here and until when. Never the
+/// link: any program on this computer can read this.
 pub fn link() -> Value {
-    LINK.lock().unwrap().as_ref().map_or(Value::Null, |link| json!({ "open": is_open(), "fresh": link.fresh }))
-}
-
-fn is_open() -> bool {
-    // Held while one is being opened: then none is open.
-    TUNNEL.try_lock().is_ok_and(|tunnel| tunnel.is_some())
+    // Held while a way in is being opened: then none is open.
+    let until = TUNNEL.try_lock().ok().and_then(|tunnel| tunnel.as_ref().map(|open| open.until));
+    LINK.lock().unwrap().as_ref().map_or(Value::Null, |link| json!({ "open": until.is_some(), "until": until.flatten(), "fresh": link.fresh }))
 }
 
 fn here(guest: &Guest) -> bool {
@@ -255,13 +259,14 @@ fn dig(file: &Path, args: &[String]) -> Result<Tunnel, String> {
         TUNNEL.lock().unwrap().take_if(|open| open.id == id);
         let _ = leash.wait();
     });
-    let (since, mut url, mut last) = (Instant::now(), None, String::new());
+    let (since, mut url, mut until, mut last) = (Instant::now(), None, None, String::new());
     while let Ok(line) = lines.recv_timeout(PATIENCE.saturating_sub(since.elapsed())) {
+        until = until.or_else(|| re!(r"expire in (\d{1,4}) minutes").captures(&line)?[1].parse::<u64>().ok().map(|minutes| now_ms() + minutes * 60_000));
         url = url.or_else(|| address(&line));
         // cloudflared has its address before anything answers there.
         if let Some(url) = url.take_if(|url| !url.ends_with("trycloudflare.com") || line.contains("Registered tunnel connection")) {
-            if url.ends_with("trycloudflare.com") { wait_for_name(&url) }
-            return Ok(Tunnel { url, id, _leash: held });
+            if url.ends_with("trycloudflare.com") && !named(&url, ("kevin.ns.cloudflare.com", 53)) { return Err("its new address did not come to be known".into()) }
+            return Ok(Tunnel { url, id, until, _leash: held });
         }
         if !line.is_empty() { last = line }
     }
@@ -272,9 +277,9 @@ fn address(line: &str) -> Option<String> {
     re!(r"https://[a-z0-9-]+(\.trycloudflare\.com|\.free\.pinggy\.net)").find(line).map(|found| found.as_str().to_string()).filter(|url| !url.contains("//api."))
 }
 
-/// Until the new name is known. Whoever asks for it before that is told for a minute that there is no such place, so a
-/// link must not be opened too early: the name's own server is asked, which nobody else hears of.
-fn wait_for_name(url: &str) {
+/// Waits until the new name is known, and says whether it is. Whoever asks for it before that is told for a minute that
+/// there is no such place, so a link must not be opened too early: the name's own server is asked, which nobody else hears of.
+fn named(url: &str, server: (&str, u16)) -> bool {
     let name = url.trim_start_matches("https://");
     // One question for its address, as RFC 1035 has it.
     let mut question = vec![7, 7, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
@@ -286,14 +291,18 @@ fn wait_for_name(url: &str) {
     let is_there = || -> io::Result<bool> {
         let socket = UdpSocket::bind(("0.0.0.0", 0))?;
         socket.set_read_timeout(Some(Duration::from_secs(1)))?;
-        socket.connect(("kevin.ns.cloudflare.com", 53))?;
+        socket.connect(server)?;
         socket.send(&question)?;
         let mut answer = [0; 512];
         // The seventh and eighth byte count the answers.
         Ok(socket.recv(&mut answer)? > 12 && answer[6..8] != [0, 0])
     };
-    let since = Instant::now();
-    while since.elapsed() < NAMED_BY && !is_there().unwrap_or(false) {
+    let (since, mut heard) = (Instant::now(), false);
+    loop {
+        let there = is_there();
+        if matches!(there, Ok(true)) { return true }
+        heard |= there.is_ok();
+        if since.elapsed() > if heard { NAMED_BY } else { UNHEARD } { return !heard }
         thread::sleep(Duration::from_millis(500));
     }
 }
@@ -489,4 +498,26 @@ fn change(project: &Path, me: &Guest, path: &str, body: &Value) -> Result<(), St
     // Their page asks for the map at once, and is to find what they wrote in it.
     watch::changed();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_name_is_asked_for_until_it_is_there() {
+        let server = UdpSocket::bind("127.0.0.1:0").unwrap();
+        let port = server.local_addr().unwrap().port();
+        let answers = thread::spawn(move || {
+            let mut packet = [0; 512];
+            for known in [0, 1] {
+                let (read, from) = server.recv_from(&mut packet).unwrap();
+                assert_eq!(&packet[12..read], b"\x0aquiet-tree\x07example\0\0\x01\0\x01");
+                packet[7] = known;
+                server.send_to(&packet[..read], from).unwrap();
+            }
+        });
+        assert!(named("https://quiet-tree.example", ("127.0.0.1", port)));
+        answers.join().unwrap();
+    }
 }

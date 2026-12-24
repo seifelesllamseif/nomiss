@@ -59,3 +59,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Sharing has one link for everyone: whoever opens it writes their own name, and the person gives phases to who came. Nobody is written down before (docs/usage.md, Sharing it).
 - Still holds: an export can speak another language or two (docs/usage.md, Saving it as a PDF or a picture); the ways of working are the same.
 - Still holds: only the address of the README's CI badge changed.
+- Still holds: the first link of a shared map can take two minutes, and the ticket says so; the ways of working are the same.

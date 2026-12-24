@@ -51,3 +51,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - Still holds: read again when Auto became the default in new maps; it adds no key, no setting from outside, no service and nothing about a person.
 - Still holds: everyone invited shares one link now, whose random word stays in memory as before; no variable was added.
 - Still holds: an export in another language takes the same key, and the agent that says it is signed in as the person; no variable or secret was added.
+- Still holds: the word of a link stays in memory as before; no variable or secret was added.

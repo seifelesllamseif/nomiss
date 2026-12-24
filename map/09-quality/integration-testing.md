@@ -73,3 +73,8 @@ Tests run the commands against map folders and small git repositories built on d
 - New: `speaking` and `asking` in ui/check.mjs put exports into other languages with a stand-in agent, one read right to left and two side by side, lose a line, and stop halfway; `reading` looks where the highlighter goes and what two versions differ in; tests/server.rs has a line said once and kept, and an agent that ends when nobody waits.
 - New: `telling` in ui/check.mjs takes a text apart without a page, `speaking` counts one request for all pages of an export, tests/server.rs puts a map into two languages at once and has a translation that fails say why, and tests/page.rs reads a step with Windows line endings.
 - Still holds: the guests' door tells the browser to come back by https only (`SAFE` in src/server/share.rs); tests/server.rs reads that header at the door and that the person's own page has none.
+- New: a unit test asks a name server of its own until the name is there (src/server/share.rs); `inviting` in ui/check.mjs has a link that takes its time while its panel is closed and opened again, and guests who come by both forms of the address; tests/server.rs reads until when a way in lasts. The stand-in for the tunnel says what the real one does.
+
+## From experience
+
+- My stand-in for the tunnel only printed an address, so every test passed while the real one shows a page of its own first, and its button did nothing at our links. Without `cloudflared`, nobody I shared a map with could get to it in 0.3.1. The links have another form now, and I go through both real tunnels as a guest before sharing changes.

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Check, ChevronDown, Eye, X } from "lucide-react"
 import { Globe, Invite, Link, Trash2, UserRound } from "@/icons"
 import { useActivity, type Person } from "@/agents"
@@ -61,12 +61,14 @@ const known = () => [...new Set(DATA.phases.flatMap((p) => [p.who, ...p.items.fl
 const owned = (name: string) => DATA.phases.filter((ph) => ph.who === name).map((ph) => ph.id)
 /** The link, for as long as this page is open: it can be copied the moment it is asked for. */
 let kept = ""
+/** The same while it is made, which takes up to two minutes and goes on when the panel closes. */
+let making: Promise<string> | null = null
 
 /** The invitation as one gives it: a press copies its link, and its flower is open for as long as that lets someone in. Below it, who came by it. */
 function Invitation() {
   useMap()
   const { people, link } = useActivity(), called = DATA.project!.name
-  const [state, setState] = useState<"coming" | "copied" | null>(null), [why, setWhy] = useState("")
+  const [state, setState] = useState<"coming" | "copied" | null>(null), [long, setLong] = useState(false), [why, setWhy] = useState(""), there = useRef(false)
   /** Whose rights are open below them. Whoever has the link has no name. */
   const [choosing, setChoosing] = useState<string | null>(null)
   const failed = (e: Error) => { setState(null); setWhy(e.message) }
@@ -74,21 +76,26 @@ function Invitation() {
   const copy = async () => {
     if (state === "coming") return
     setWhy("")
-    try { if (!link?.open || link.fresh || !kept) { setState("coming"); kept = await send("invite", {}) } } catch (e) { return failed(e as Error) }
+    const late = setTimeout(() => setLong(true), 4000)
+    try { if (making || !link?.open || link.fresh || !kept) { setState("coming"); kept = await (making ??= send("invite", {}).finally(() => { making = null })) } } catch (e) { return failed(e as Error) } finally { clearTimeout(late); setLong(false) }
+    // They closed the panel, and may have copied something else since.
+    if (!there.current) return
     // Safari copies only right after a press: the next one finds the link here.
     await navigator.clipboard.writeText(kept).then(() => { setState("copied"); setTimeout(() => setState(null), 1500) }, () => failed(new Error("Press it once more to copy")))
   }
+  useEffect(() => { there.current = true; if (making) void copy(); return () => { there.current = false } }, [])
   /** Phases to work on, or none: then they only look. Whoever came back under the name some are given to has those with them. */
   const give = (p: Person, next: string[]) => { if (p.works || next.length) void send("allow", { name: p.name, phases: p.works ? next : [...new Set([...owned(p.name), ...next])] }).catch(failed) }
   const remove = (name: string) => { setChoosing(null); void send("uninvite", name ? { name } : { anyone: true }).catch(failed) }
   const all: Person[] = link ? [{ name: "", works: false, seen: 0, here: false, at: null }, ...people] : []
+  const line = long ? "About two minutes" : link?.until ? `Until ${new Date(link.until).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : called
   const says = state === "coming" ? "Making the link" : state === "copied" ? "Copied" : link && (link.fresh || !link.open) ? "Copy new link" : "Copy link"
   return (
     <div ref={unfolds} className="[--behind:var(--popover)]">
       <button type="button" onClick={() => void copy()} className="ticket dark w-full bg-background text-start text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring">
         <Bloom name={called} size={60} want={() => state === "coming" ? breathing() : link?.open ? 1 : 0} />
         <span className="grid min-w-0 flex-1 grid-cols-1">
-          <bdi className="max-w-full justify-self-start truncate text-[13px] leading-5 text-muted-foreground">{called}</bdi>
+          <bdi key={line} ref={swaps} className="max-w-full justify-self-start truncate text-[13px] leading-5 text-muted-foreground">{line}</bdi>
           <span key={says} ref={swaps} className={cn("w-fit text-[17px] leading-6 font-semibold tracking-tight whitespace-nowrap", state === "coming" && "shimmer")}>{says}</span>
         </span>
         <Swap on={state === "copied"} from={<Link className="size-5" />} to={<Check className="size-5" />} />
