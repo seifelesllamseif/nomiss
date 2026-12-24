@@ -154,6 +154,23 @@ fn what_agents_write_is_laid_out_as_they_meant_it() {
     assert!(!html("[a](https://b.c/\"onclick=\"x)").contains("\"onclick"));
 }
 
+#[test]
+fn a_step_and_a_project_say_what_they_are_in_one_plain_line() {
+    let gist = nomiss::page::markdown::gist;
+    for (text, said) in [
+        ("Shops **cannot** take `cards` & lose sales. Nobody told them.", "Shops cannot take cards & lose sales"),
+        ("## What\n\n![A shop](https://a.b/c.png)\n\nMore", "A shop"),
+        ("- Small shops\n- [Cafés](https://a.b)\n  - with a <till>", "Small shops, Cafés, with a <till>"),
+        ("**We sell to:**\n\n1. Shops.\n2. Cafés\n\nNobody else.", "We sell to: Shops. Cafés"),
+        ("| a | b |\n|---|---|\n| c | d |\n\n```\ncode\n```\n\nAs the table says.", "As the table says"),
+        ("| a | b |\n|---|---|", ""),
+    ] {
+        assert_eq!(gist(text), said, "{text}");
+    }
+    let page = build(&Blueprint::installed(), Some(&Project::load(&tree(&[("map/MAP.md", &fm("stage: 1", "\n# shop\n\n## What\n\nA shop. It sells.\n")), ("map/01-idea/problem.md", &fm("status: done", "## Decision\n- No cards\n- No cash\n"))]))));
+    assert_eq!((&page["project"]["gist"], &page["phases"][0]["items"][0]["gist"]), (&"A shop. It sells".into(), &"No cards, No cash".into()));
+}
+
 /// One word nobody knows took the whole page with it, and a file with a merge conflict looked like work nobody did.
 #[test]
 fn what_cannot_be_read_says_so_and_takes_nothing_else_along() {

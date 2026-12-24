@@ -74,6 +74,7 @@ Tests run the commands against map folders and small git repositories built on d
 - New: `telling` in ui/check.mjs takes a text apart without a page, `speaking` counts one request for all pages of an export, tests/server.rs puts a map into two languages at once and has a translation that fails say why, and tests/page.rs reads a step with Windows line endings.
 - Still holds: the guests' door tells the browser to come back by https only (`SAFE` in src/server/share.rs); tests/server.rs reads that header at the door and that the person's own page has none.
 - New: a unit test asks a name server of its own until the name is there (src/server/share.rs); `inviting` in ui/check.mjs has a link that takes its time while its panel is closed and opened again, and guests who come by both forms of the address; tests/server.rs reads until when a way in lasts. The stand-in for the tunnel says what the real one does.
+- New: `idea` in ui/check.mjs: a petal comes from the card of its step and is as full as that is settled, a row and a petal open it, the dot shows what an agent does, noguess opens, fails and is missing, the map stays where someone left it and a link to one of its steps leads there, a tall card on the bar hides no step for good, and all of it fits a small phone with twice the text. tests/server.rs starts a stand-in for noguess that goes on without nomiss, one that fails, and none.
 
 ## From experience
 

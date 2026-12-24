@@ -1,7 +1,28 @@
+use crate::helpers::text::first_sentence;
 use regex::{Captures, Regex, Replacer};
 
 pub fn escape(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;")
+}
+
+fn unescape(html: &str) -> String {
+    html.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&")
+}
+
+/// What agents write, in one plain line: the first sentence of its first paragraph or list, or of the two together where
+/// the one leads to the other. A heading, a table and code say little alone.
+pub fn gist(text: &str) -> String {
+    let html = to_html(text);
+    let html = re!(r"(?s)<(?:h3|pre|table)>.*?</(?:h3|pre|table)>").replace_all(&html, "");
+    let plain = |part: &str| {
+        let part = re!(r"(?:</?(?:p|li|[uo]l|small|div)\b[^>]*>)+").replace_all(part, ", ");
+        let part = re!(r"<[^>]*>").replace_all(&part, "");
+        unescape(re!(r"([.:;!?]), ").replace_all(&part, "${1} ").trim_matches([',', ' ']))
+    };
+    html.split("<p>").map(|part| {
+        let said = plain(part.split("</p>").next().unwrap_or_default());
+        first_sentence(&if said.ends_with(':') { plain(part) } else { said })
+    }).find(|said| !said.is_empty()).unwrap_or_default()
 }
 
 /// What agents write, a block at a time: headings, lists with lists in them, tables, code and paragraphs.
@@ -82,9 +103,9 @@ fn inline(text: &str) -> String {
     let html = swap(escape(text), "`", re!(r"`([^`]+)`"), "<code>${1}</code>");
     let html = swap(html, "**", re!(r"\*\*([^*]+)\*\*"), "<b>${1}</b>");
     let html = swap(html, "==", re!(r"==([^=]+)=="), "<mark>${1}</mark>");
-    // A link to a file leads nowhere from the page: its name says enough.
-    let html = swap(html, "](", re!(r"\[([^\[\]]+)\]\((?:/|\.|file:|[A-Za-z]:[/\\]|[\w-]+[/.])[^)\s]*\)"), "${1}");
-    let address = re!(concat!(r"\[([^\[\]]+)\]\((https?://[^<)", space!(), r"]+)\)|https?://[^<", space!(), "]*[^<.,;:)", space!(), "]"));
+    // A link to a file leads nowhere from the page: its name says enough. A picture is a link to it.
+    let html = swap(html, "](", re!(r"!?\[([^\[\]]+)\]\((?:/|\.|file:|[A-Za-z]:[/\\]|[\w-]+[/.])[^)\s]*\)"), "${1}");
+    let address = re!(concat!(r"!?\[([^\[\]]+)\]\((https?://[^<)", space!(), r"]+)\)|https?://[^<", space!(), "]*[^<.,;:)", space!(), "]"));
     let html = swap(html, "://", address, |c: &Captures| match (c.get(1), c.get(2)) {
         (Some(words), Some(to)) => format!(r#"<a href="{0}" title="{0}">{1}</a>"#, to.as_str(), words.as_str()),
         _ => format!(r#"<a href="{0}" title="{0}">{1}</a>"#, &c[0], label(&c[0])),

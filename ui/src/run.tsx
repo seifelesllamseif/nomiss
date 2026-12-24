@@ -207,12 +207,12 @@ export function StartCard() {
 /** In the toolbar: starts an agent, and stops the one at work. Quiet while a card above it has the thing to do next. */
 export function StartButton({ quiet }: { quiet: boolean }) {
   const { run } = useActivity(), { card } = useStarting()
-  const look = "overflow-clip px-4 max-sm:ms-auto max-sm:px-3"
+  const look = "max-w-full overflow-clip px-4 max-sm:ms-auto max-sm:px-3"
   if (isBusy(run)) return <Button ref={smooth} variant="secondary" onClick={halt} className={look}><Square className="fill-current" /><span>Stop<span className="max-lg:hidden"> {run!.name}</span></span></Button>
   if (!offers.length && !later.length) return null
   return (
     <Button ref={smooth} id="start" variant={quiet || card || run ? "secondary" : "default"} aria-expanded={isNew ? undefined : !!card} onClick={() => (card ? closeStart() : isNew ? start(offers[0]) : ask({ card: "start" }))} className={look}>
-      <Play />{isNew ? offers[0].title : "Start an agent"}
+      <Play /><span className="truncate">{isNew ? offers[0].title : "Start an agent"}</span>
     </Button>
   )
 }

@@ -61,3 +61,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Still holds: only the address of the README's CI badge changed.
 - Still holds: the first link of a shared map can take two minutes, and the ticket says so; the ways of working are the same.
 - Still holds for 0.3.2: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
+- Still holds: the page also shows the idea as a flower and can open it in noguess; the ways of working are the same.

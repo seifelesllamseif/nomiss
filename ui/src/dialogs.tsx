@@ -66,7 +66,7 @@ function highlight(host: HTMLElement) {
   fits.observe(host)
   return () => { looks.disconnect(); fits.disconnect(); sheet.remove() }
 }
-function Html({ html, className }: { html: string; className?: string }) {
+export function Html({ html, className }: { html: string; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
   // A step id in the text reads as the step's title; one this map does not have stays plain text.
   useEffect(() => {
@@ -78,19 +78,21 @@ function Html({ html, className }: { html: string; className?: string }) {
   useEffect(() => highlight(ref.current!), [html])
   return <div ref={ref} className={cn(prose, "relative isolate [&_mark]:bg-transparent [&_mark]:text-inherit [&_mark_code]:bg-transparent", className)} dangerouslySetInnerHTML={{ __html: html }} />
 }
-/** A decision to skim: its first sentence, then a point for each of the others where an agent wrote them all in one block. */
-function pointed(html: string) {
-  const [first] = /^<p>[^]*?<\/p>/.exec(html) ?? []
-  if (!first) return html
-  const said: string[] = []
+/** Its first paragraph, sentence by sentence, and what comes after that. */
+function sentences(html: string): [said: string[], rest: string] {
+  const [first = ""] = /^<p>[^]*?<\/p>/.exec(html) ?? [], said: string[] = []
   for (const part of first.slice(3, -4).split(/(?<=[.!?\u061f]\)?)(?<!\b(?:e\.g|i\.e|vs)\.)\s+(?![a-z])/)) {
     const last = said.at(-1)
     // Not one that is only a few letters, nor in the middle of bold words or a link.
     if (last !== undefined && (last.length < 20 || last.split(/<\w/).length !== last.split("</").length)) said[said.length - 1] = `${last} ${part}`
     else said.push(part)
   }
-  const [lead, ...rest] = said
-  return `<p>${lead}</p>${rest.length > 1 ? `<ul>${rest.map((s) => `<li>${s}</li>`).join("")}</ul>` : rest.map((s) => `<p>${s}</p>`).join("")}${html.slice(first.length)}`
+  return [said, html.slice(first.length)]
+}
+/** A decision to skim: its first sentence, then a point for each of the others where an agent wrote them all in one block. */
+function pointed(html: string) {
+  const [[lead, ...more], rest] = sentences(html)
+  return lead ? `<p>${lead}</p>${more.length > 1 ? `<ul>${more.map((s) => `<li>${s}</li>`).join("")}</ul>` : more.map((s) => `<p>${s}</p>`).join("")}${rest}` : html
 }
 const TONE: Record<string, string> = {
   Risks: "[&_li]:marker:text-warning",

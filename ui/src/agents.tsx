@@ -260,7 +260,7 @@ export function AgentStrip({ onOpen, onFollow }: { onOpen: (id: string) => void;
         <button type="button" onClick={() => a.step && onOpen(a.step)} className="flex min-h-7 min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <AgentStar state={a.state} />
           {prefs.min ? <span className="text-sm tabular-nums">{plural(busy.length, "agent")} at work</span> : <span key={a.name + a.state} className="agent-strip-text min-w-0 flex-1">
-            <span className="block truncate"><span className={cn(a.state !== "done" && "shimmer")}>{LABEL[a.state]} {stepName(a.step)}</span>{!own && a.name !== "agent" && <span className="text-muted-foreground"> {nameOf(a.name)}</span>}</span>
+            <span className={cn("block truncate", a.state !== "done" && "shimmer")}>{LABEL[a.state]} {stepName(a.step)}{!own && a.name !== "agent" && <span className="text-muted-foreground"> {nameOf(a.name)}</span>}</span>
             {own && (of > 1 || run.tokens > 0 || run.now) && <span className="flex gap-3 text-xs text-muted-foreground tabular-nums">
               {of > 1 && <span className="shrink-0">Step {run.at} of {of}</span>}
               {run.tokens > 0 && <span title={run.again ? `and ${tokens(run.again)} read again from its cache` : undefined} className="shrink-0">{tokens(run.tokens)}</span>}

@@ -7,7 +7,14 @@ guidance: 1
 
 The map page is a canvas of the 14 phases with a card per step, a sidebar, and dialogs with tabs for a step, a phase and the project.
 
+Beside it stands one more page, Idea, above Lifecycle in the sidebar: the six steps the idea is made of (`IDEA` in ui/src/idea.tsx) as one flower, each petal as full as its step is settled, with what was decided beside it. It opens the same dialogs, is still there after a reload, and goes when its phase is skipped. While it is in front, the map behind it stays where the person left it, and a step it does not have, opened from a link, the search or the layers, leads to the map.
+
 Lines join a step only while it is picked, to the steps it is connected to. They run through a tie where they leave the card, which the reader can move, add and cut; that stays in their browser, like the phases they moved.
+
+## For now
+
+- The map opens first and the idea is one press away. Could be: the idea first while the project is in phase 01; the page left last, in a new tab too.
+- The flower has the six steps noguess knows, so both draw the same one. Could be: all eight of the phase, feasibility and the opportunity with them.
 
 ## Rationale
 
@@ -18,6 +25,7 @@ Turned down:
 - A fixed panel at the right for the step picked, as the first page had (`view.html`, 68299a7): it took width from the map at all times and gave long guidance a narrow column. Dialogs took its place.
 - Hiding a phase in one browser: each person then saw another map. A phase is skipped in the map itself, for everyone, or the ones that only wait are put away with the eye.
 - Menus and popups over a panel or dialog: they cover what is being decided. A choice opens inside, below its row.
+- All of noguess on a page of the map: a second program's weight, and its calls to a model, for a map that asks none. The page draws what the map has already.
 - A plain list or board as the main view: it loses the connections; the sidebar is that list, beside the map (weighed later).
 
 What would reopen this: maps so large, or phones so common, that people work from the sidebar alone.

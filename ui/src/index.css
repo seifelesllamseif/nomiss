@@ -385,6 +385,34 @@
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .agent-strip, .agent-strip-text, .card-in, .shimmer { animation: none; } .shimmer { color: var(--muted-foreground); background: none; } }
 
+/* The flower of the idea (idea.tsx), as noguess draws it. Small, a petal is pale until its step is settled; large, it is an
+   outline that fills from its foot. */
+.leaf { transition: scale 0.5s var(--ease-swing); }
+.leaf > * { transition: opacity 0.45s var(--ease-spring), transform 0.7s var(--ease-swing); }
+.leaf .pale { opacity: 0.3; }
+.leaf[data-none] .pale { opacity: 0.14; }
+.leaf .line { fill: none; stroke: currentColor; stroke-width: 0.26; opacity: 0; }
+.leaf[data-none] .line { stroke-dasharray: 0.7 0.7; }
+[data-open] .leaf .pale { opacity: 0.06; }
+[data-open] .leaf .line { opacity: 1; }
+[data-open] .leaf[data-none] .line { opacity: 0.45; }
+.petal { transition: opacity 0.2s ease-out; }
+.flower[data-picked] .petal:not([data-lit]) { opacity: 0.3; }
+.petal[data-lit] .leaf { scale: 1.06; }
+/* The dot under it, alive (dot.ts): what it is at has a colour, as the agents have. */
+.flower .dot[data-mood] { cursor: pointer; touch-action: none; color: var(--foreground); transition: color 0.45s ease-out; }
+.dot [data-ink] { transition: opacity 0.25s ease-out; }
+.dot :is([data-eye], [data-lens]) { fill: var(--card); }
+.dot :is([data-eye], [data-mouth]) { stroke: var(--card); }
+.dot [data-eye] { stroke-width: 0.07; stroke-linejoin: round; }
+.flower .dot[data-mood="think"] { color: oklch(0.6 0.2 292); }
+.flower .dot[data-mood="write"] { color: oklch(0.65 0.2 350); }
+.flower .dot[data-mood="ask"] { color: oklch(0.72 0.17 60); }
+.flower .dot[data-mood="oops"] { color: oklch(0.6 0.21 25); }
+.flower .dot[data-mood="glad"] { color: oklch(0.64 0.18 150); }
+.flower .dot[data-held] { cursor: grabbing; }
+@media (prefers-reduced-motion: reduce) { .leaf, .leaf > * { transition: none; } }
+
 /* The highlighter in a step's guidance, under the words. */
 .strokes { position: absolute; inset: 0; z-index: -1; overflow: visible; pointer-events: none; fill: none; stroke: var(--mark); stroke-dasharray: 1; }
 

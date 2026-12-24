@@ -1048,7 +1048,7 @@ fn who_works_on_what_changes_only_with_the_key() {
     assert_eq!(who(&server.key).0, 204);
     let given = map();
     assert!(given.contains("who: [06-architecture Sara]"));
-    for what in if cfg!(unix) { &["undo", "redo", "invite", "allow", "uninvite", "halt", "translate", "stop", "update"][..] } else { &["undo", "redo", "invite", "allow", "uninvite", "halt", "translate", "stop"] } {
+    for what in if cfg!(unix) { &["undo", "redo", "invite", "noguess", "allow", "uninvite", "halt", "translate", "stop", "update"][..] } else { &["undo", "redo", "invite", "allow", "uninvite", "halt", "translate", "stop"] } {
         assert_eq!(server.post(what, json!({ "name": "Sara" })).0, 400, "{what}");
     }
     assert_eq!(map(), given);
@@ -1175,4 +1175,37 @@ fn a_look_for_a_new_release_is_not_repeated_and_not_run_in_the_project() {
     assert_eq!(fs::read_to_string(bin.join("curl-asked")).unwrap().lines().count(), 1);
     let at = fs::read_to_string(bin.join("git-at")).unwrap();
     assert!(at.lines().count() == 1 && Path::new(at.trim()) != dir.canonicalize().unwrap(), "{at}");
+}
+
+/// The idea behind the map opens in noguess, at the address it says. It goes on when the map ends: someone may be writing there.
+#[cfg(unix)]
+#[test]
+fn an_idea_opens_in_noguess_and_stays_open_there() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 1", "\n# shop\n"))]).canonicalize().unwrap();
+    let installed = |does: &str| {
+        let bin = tree(&[("noguess", &format!("#!/bin/sh\necho \"$$ $1\" > \"$0.asked\"\n{does}\n"))]);
+        fs::set_permissions(bin.join("noguess"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        (Server::start(&dir, &bin), bin.join("noguess.asked"))
+    };
+    let (server, asked) = installed("echo 'noguess: http://127.0.0.1:6410/#k=0a&from=%2Fshop'\nexec sleep 60");
+    assert_eq!((server.post("noguess", json!({})).0, asked.exists()), (400, false));
+    assert_eq!(server.post("noguess", json!({ "key": server.key })), (200, "http://127.0.0.1:6410/#k=0a&from=%2Fshop".into()));
+    drop(server);
+    let asked = fs::read_to_string(asked).unwrap();
+    let (id, project) = asked.trim().split_once(' ').unwrap();
+    assert_eq!(Path::new(project), dir);
+    let ends = |id: &str| Command::new("kill").arg(id).stderr(Stdio::null()).status().unwrap().success();
+    assert!(ends(id), "it ended with the map");
+
+    let (server, _) = installed("echo 'noguess: this map cannot be read' >&2\nexit 1");
+    assert_eq!(server.post("noguess", json!({ "key": server.key })), (400, "noguess: this map cannot be read".into()));
+
+    // One that never says where it is does not stay behind, nor what it started.
+    let (server, asked) = installed("sleep 60 &\necho $! >> \"$0.asked\"\nwait");
+    assert_eq!(server.post("noguess", json!({ "key": server.key })), (400, "noguess did not open its page.".into()));
+    sleep(Duration::from_secs(1));
+    for line in fs::read_to_string(asked).unwrap().lines() { assert!(!ends(line.split(' ').next().unwrap()), "{line} is still there"); }
+    // Where it is not installed there is no address, and no fault either.
+    let server = Server::start_with(&dir, &dir, |serve| { serve.env("PATH", "/usr/bin:/bin"); });
+    assert_eq!(server.post("noguess", json!({ "key": server.key })), (200, String::new()));
 }

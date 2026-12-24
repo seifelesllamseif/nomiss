@@ -44,3 +44,4 @@ Text in the repository changes in the same commit as the code, and GitHub draws 
 - Still holds: the lines of an export come back one by one over the request that asked; who waits, what ends it and what is kept are as docs/architecture.md says.
 - Still holds: the guests' door tells the browser to come back by https only (`SAFE` in src/server/share.rs); the parts and what goes between them are the same.
 - How long a new link waits, and what takes over when it does not come, is in docs/architecture.md; the parts and what goes between them are the same.
+- noguess is a new part in docs/architecture.md, in the drawing and in the table of what is slow or down: `serve` starts it, waits ten seconds for its address and does not end it.

@@ -461,6 +461,113 @@ async function exporting() {
   assert.doesNotMatch(paper, /nomiss/i)
 }
 
+/** The page of the idea: each petal comes from the card of its step and is as full as that one is settled, and opens it. What an agent does shows in the dot, and noguess goes on from there. */
+async function idea() {
+  const part = (name, status, said) => writeFileSync(join(temp, `idea/map/01-idea/${name}.md`), `---\nstatus: ${status}\nguidance: 1\n---\n\n## Decision\n\n${said}\n`)
+  mkdirSync(join(temp, "idea/map/01-idea"), { recursive: true })
+  part("problem", "done", "Shops cannot take cards. Nobody told them how.")
+  part("target-audience", "in-progress", "- **Small** shops\n- Cafés")
+  const { page, dir } = await open("idea", { bypassCSP: true }), main = page.getByRole("main", { name: "Idea" }), dialog = page.getByRole("dialog"), world = page.locator("[class*=group\\/world]")
+  const to = (name) => page.getByRole("complementary").getByRole("button", { name, exact: true }), row = (name) => main.getByRole("button", { name: new RegExp(`^${name}`) }), petal = main.locator(".petal")
+  const full = () => petal.locator(".full").evaluateAll((all) => all.map((e) => +/[\d.]+/.exec(e.style.transform)[0])), is = (mood) => main.locator(`.dot[data-mood=${mood}]`).waitFor()
+  const agent = (...words) => spawnSync(nomiss, ["working", ...words, "--as", "claude"], { env, cwd: dir })
+  // Where a petal comes from: "far" from a card, or grown where it is.
+  const watch = () => { window.flown = []; const animate = Element.prototype.animate; Element.prototype.animate = function (frames, how) { if (this.matches(".petal") && frames[0]) window.flown.push(frames[0].translate ? "far" : "here"); return animate.call(this, frames, how) } }
+  const flown = () => page.evaluate(() => window.flown.splice(0).join(" "))
+  await page.addInitScript(watch)
+  await page.evaluate(watch)
+  // Someone looks at another part of the map, with no step of the idea in it.
+  await page.mouse.move(800, 400)
+  await page.mouse.wheel(2400, 0)
+  const stood = await world.evaluate((e) => e.style.transform)
+  await to("Idea").click()
+  await main.getByRole("heading", { name: "shop" }).waitFor()
+  assert.equal(await flown(), "far far far far far far here")
+  assert.deepEqual(await full(), [1, 0.5, 0, 0, 0, 0, 0.25])
+  assert.match(await row("Problem").innerText(), /Shops cannot take cards$/)
+  assert.match(await row("Target").innerText(), /Small shops, Cafés$/)
+  await page.locator(CARD).waitFor({ state: "hidden" })
+  await is("rest")
+  await violations(page, "the idea")
+  await shot(page, "idea")
+  for (const key of ["h", "Shift+1", "Escape"]) await page.keyboard.press(key) // the map's own
+
+  await row("Target").hover()
+  await main.locator(".petal[data-lit]:nth-child(2)").waitFor()
+  await row("Target").click()
+  await dialog.getByRole("heading", { name: "Target audience" }).first().waitFor()
+  await page.keyboard.press("Escape")
+  await dialog.waitFor({ state: "detached" })
+  assert.match(await page.evaluate(() => document.activeElement.innerText), /^Target audience/)
+  await petal.first().click()
+  await dialog.getByRole("heading", { name: "Problem" }).first().waitFor()
+  await page.keyboard.press("Escape")
+  await dialog.waitFor({ state: "detached" })
+
+  agent("01-idea/value-proposition")
+  await is("think")
+  part("value-proposition", "in-progress", "Paid in a minute.")
+  await is("write")
+  part("value-proposition", "done", "Paid in a minute.")
+  await is("glad")
+  assert.deepEqual((await full()).slice(0, 6), [1, 0.5, 0, 0, 1, 0])
+  agent("--done")
+  await is("rest")
+
+  // Its address is known a moment after the press, and an old tab of the map is where it was.
+  await page.context().route(/^http:..127.0.0.1:6410|^https:..github.com/, (route) => route.fulfill({ contentType: "text/html", body: "there" }))
+  writeFileSync(join(temp, "bin/noguess"), "#!/bin/sh\necho 'noguess: http://127.0.0.1:6410/#k=0a'\nexec sleep 20\n", { mode: 0o755 })
+  const leads = async () => { const [tab] = await Promise.all([page.waitForEvent("popup"), button(page, "Open in noguess").click()]); return tab }
+  await (await leads()).waitForURL("http://127.0.0.1:6410/#k=0a")
+  for (const [answer, url] of [[{ body: "" }, "https://github.com/seifelesllamseif/noguess"], [{ status: 400, body: "noguess: this map cannot be read" }]]) {
+    await page.route("**/api/noguess", (route) => route.fulfill(answer), { times: 1 })
+    const tab = await leads()
+    if (url) await tab.waitForURL(url)
+    else await until(async () => tab.isClosed(), "a tab that leads nowhere stays")
+  }
+  await page.getByText("this map cannot be read").waitFor()
+
+  await page.reload()
+  await is("rest")
+  assert.equal(await flown(), "here here here here here here here")
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" })
+  await page.setViewportSize({ width: 320, height: 640 })
+  const search = async (name) => { await page.keyboard.press("Control+k"); await page.getByRole("combobox").fill(name); await page.keyboard.press("Enter") }
+  await search("lifecycle")
+  await page.locator(CARD).waitFor()
+  assert.deepEqual([await world.evaluate((e) => e.style.transform), await page.locator("main[data-hand]").count()], [stood, 0], "the map moved behind the idea")
+  await search("idea")
+  await violations(page, "the idea, dark on a small phone")
+  await shot(page, "idea-phone")
+  assert.equal(await flown(), "")
+  const fits = () => main.evaluate((e) => e.scrollWidth <= innerWidth && e.querySelector("svg").clientWidth > 100)
+  assert.ok(await fits(), "it does not fit the screen")
+  // Twice the text, as a person sets it in the browser.
+  const chrome = await page.context().newCDPSession(page), text = (standard) => chrome.send("Page.setFontSizes", { fontSizes: { standard, fixed: 13 } })
+  await chrome.send("Page.enable")
+  await text(32)
+  await shot(page, "idea-large-text")
+  assert.ok(await fits(), "it does not fit the screen in twice the text")
+  const squeezed = await page.locator("[aria-label=Tools] .slide").evaluateAll((all) => all.filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.offsetWidth < e.querySelector("button").offsetWidth).map((e) => e.innerText))
+  assert.deepEqual(squeezed, [], "buttons without room")
+  await text(16)
+  // As tall as an agent's questions, on the toolbar.
+  await page.evaluate(() => { document.getElementById("above").append(Object.assign(document.createElement("div"), { id: "tall", style: "height: 300px" })) })
+  await until(() => main.evaluate((e) => { e.scrollTop = 1e6; return [...e.querySelectorAll("button")].at(-1).getBoundingClientRect().bottom <= document.getElementById("above").getBoundingClientRect().top }), "a card hides the last step")
+  await page.evaluate(() => document.getElementById("tall").remove())
+  // A link to what is on the map leads to the map.
+  await page.evaluate(() => { location.hash = "08-implementation/frontend" })
+  await dialog.waitFor()
+  await page.keyboard.press("Escape")
+  await page.locator(CARD).waitFor()
+  await search("idea")
+  await main.waitFor()
+  // With its phase out of the map there is no such page.
+  writeFileSync(join(dir, "map/01-idea/_phase.md"), "---\nstatus: skipped\n---\n")
+  await page.locator(CARD).waitFor()
+  assert.equal(await page.getByText("Idea", { exact: true }).count(), 0)
+}
+
 /** The dialog shows the first page and the picture of what is chosen, and each is the button that makes it. */
 async function choosing() {
   const { page } = await open("choosing")
@@ -774,6 +881,7 @@ async function scripts() {
   await copy.goto(pathToFileURL(file).href)
   await copy.locator("[data-hit]").first().waitFor({ timeout: 15000 })
   await foreign(copy, "a downloaded copy")
+  assert.equal(await copy.getByText("noguess").count(), 0, "a copy opens a program here")
 }
 
 /** A row or a button of the card above the toolbar. It takes no answer in its first moment, which may be a second click. */
@@ -1283,6 +1391,7 @@ async function inviting() {
   assert.match(readFileSync(join(dir, "map/MAP.md"), "utf8"), /\nwho: \[08-implementation Sara\]\n/)
   await sara.getByText("08", { exact: true }).first().waitFor({ state: "attached" })
   for (const gone of ["Share", "Stop the server", "No agent working", "Undo"]) assert.equal(await sara.getByRole("button", { name: gone }).count(), 0, gone)
+  assert.equal(await sara.getByText("noguess").count(), 0, "a guest opens a program here")
   await violations(sara, "a guest's map")
   await sara.locator(CARD).click()
   await sara.getByRole("dialog").getByText("Split the cart.").first().waitFor()
@@ -1367,7 +1476,7 @@ async function inviting() {
   await button(page, "Omar: 2 phases").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, telling, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, telling, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging, idea,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, landing, deciding, sounding, tying, skills, inviting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))

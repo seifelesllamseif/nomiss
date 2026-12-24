@@ -435,6 +435,12 @@ It is laid out like a Figma file:
   own. A step the catalog has tools for lists them under **Tools and websites**, the
   ones that suit the project's `types`. The project's name at the top left opens its
   overview, with the key steps.
+- **Idea** (left, above Lifecycle): the idea behind the project, drawn as a flower. Each
+  step it is made of is a petal, as full as that step is settled, with what was decided
+  beside it; click either to open the step. The dot under the flower shows what an agent
+  does with the idea. **Open in noguess** takes it to
+  [noguess](https://github.com/seifelesllamseif/noguess), on macOS and Linux, to think it
+  over; what changes there comes back as tasks of those steps.
 - **Lines**: from the step you picked to what it depends on (solid) and to where its
   findings feed back (dashed). Lines that leave the same side of a card run through a
   tie. Drag it where it suits you: the lines come along. Hold Shift and draw across some

@@ -38,6 +38,7 @@ flowchart LR
     door[Its second listener,<br/>for guests only]
     page[The map page,<br/>in the browser]
     tunnel[cloudflared, or ssh]
+    noguess[noguess, where an idea<br/>is thought over]
     map[(map/ and the project,<br/>in its git repository)]
     log[(History, in .git/nomiss)]
     home[(~/.nomiss: blueprint,<br/>catalog, skill, fetched skills)]
@@ -75,6 +76,9 @@ flowchart LR
   serve -- a line per change --> log
   serve -. "starts it: task on stdin, events on stdout" .-> agent
   serve -- "lines to translate" --> agent
+  serve -- "starts it, asks its address" --> noguess
+  page -- opens it in a tab --> noguess
+  noguess -- "reads; adds tasks" --> map
   serve --- door
   serve -- starts it --> tunnel
   tunnel -- HTTP --> door
@@ -120,6 +124,7 @@ Paths that are easy to miss:
 | `nomiss serve` to the page | nobody | A page that takes nothing for a second is dropped, and connects again. | The page loads the map again and draws nothing new. |
 | `nomiss serve` to an agent | nobody | It has no time limit: the bar shows what it does and Stop ends it. One that fails shows its own words. When nomiss ends, the agent ends too. | A second one is refused while the first works. |
 | The same, for an export in another language | the person | The window shows how far it is, and Stop or closing it ends the agent. One that fails shows its own words. Where a line did not come back it says so and makes no file. | What came is kept, so another try asks only for the lines that are missing. |
+| `nomiss serve` to noguess | the person | It has ten seconds to say its address, or it is ended, its tab closes and the page says why. Where it is not installed, the tab leads to where it is from. It goes on when nomiss ends: its own page stops it. | One that is open already gives its address again. |
 | Guest to the second listener | the guest | Their page says that the map does not answer and goes on by itself. A request has ten seconds, and with every place taken the one who only holds the door gives way. | As for the page. |
 | `nomiss serve` to a tunnel | the person | 20 seconds for `cloudflared`, and until its new name is known: three minutes at most, one where nobody can be asked. If the name never comes or `cloudflared` fails, `ssh` is tried, then the page names what to install. The page says that it can take two minutes, and goes on with it when its panel is closed. A tunnel that ends later gets a new address with the next link, and the old one stops: whoever was in comes in anew, under the name they had. | One tunnel, however many guests. |
 | `git` to GitHub, for tags | the person, in `update` and `self check` | A transfer that stalls ends after ten seconds; a network that is not there takes as long as the system's own limit, a minute or more. `update` ends with an error, `self check` says that it does not know. | Reads only. |

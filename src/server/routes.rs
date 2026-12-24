@@ -121,7 +121,7 @@ fn api_kind(request: &Request) -> Option<String> {
     if request.method != "POST" {
         return None;
     }
-    re!(r"^/api/(task|note|settle|close|reopen|skip|phase|step|situation|skill|scope|who|fit|undo|redo|key|run|auto|reply|halt|translate|invite|allow|uninvite|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
+    re!(r"^/api/(task|note|settle|close|reopen|skip|phase|step|situation|skill|scope|who|fit|undo|redo|key|run|auto|reply|halt|translate|invite|noguess|allow|uninvite|stop|update)$").captures(&request.url).map(|c| c[1].to_string())
 }
 
 fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, clients: &Clients) -> io::Result<()> {
@@ -161,6 +161,11 @@ fn write(mut stream: TcpStream, request: &Request, kind: &str, project: &Path, c
     }
     if kind == "invite" {
         let (code, said) = share::invite(project).map_or_else(|why| (400, why), |said| (200, said));
+        return respond(&mut stream, code, Some("text/plain"), &said);
+    }
+    #[cfg(unix)]
+    if kind == "noguess" {
+        let (code, said) = super::noguess::open(project).map_or_else(|why| (400, why), |url| (200, url.unwrap_or_default()));
         return respond(&mut stream, code, Some("text/plain"), &said);
     }
     let result = json.and_then(|json| match kind {

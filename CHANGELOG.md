@@ -3,6 +3,13 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
+## 0.3.3
+
+- **The idea has a page of its own.** Idea, above Lifecycle, draws it as a flower: a petal for each step it is made of, as full as that step is settled, with what was decided beside it. A petal or a line opens its step, and the dot under the flower thinks, writes and is glad with the agent that works on them. Open in noguess takes the idea there to think it over, and what changes comes back as tasks.
+- **What was decided, in plain words.** Where one line says what a step decided, in the overview and in a phase, it showed the marks of a list, a table or a link along with the words. It says the words now.
+- **Large text on a phone.** With large text set in the browser, the bar at the bottom squeezed its small buttons to nothing. It takes a second row now.
+- **The agents bar in Firefox.** The dots at the end of a long step were drawn over its last letters. It is cut off cleanly now.
+
 ## 0.3.2 (2026-12-24)
 
 - **Auto: it decides and keeps going.** It is on in every new map, and off in one you have already. The switch is where you start an agent, beside its questions, and in the bar while it works. It stops asking, takes the answer it would have suggested, closes the step and goes on to the next, each with a fresh agent, until nothing is left that it can do. Switch it off and it ends with the step at hand. What only you know, what cannot be undone and what reaches other people still waits for you. It is one line in the map, so an agent in your terminal follows it too.

@@ -30,8 +30,8 @@ Fixes go into the latest release. `nomiss update` moves you to it, and
 - The live page has no login. Another account on the same computer can open it
   while it runs, and change the steps of the map from it. Starting an agent,
   answering or stopping one, stopping the server, letting someone in or removing
-  them, saying whose a phase is, taking a change back and updating nomiss take the
-  key at the end of the link
+  them, saying whose a phase is, opening the idea in noguess, taking a change back and
+  updating nomiss take the key at the end of the link
   `nomiss serve` prints, which is new each time it runs and kept in a file only
   your account can read.
 - An agent started from the page works as you: it can run commands without asking,

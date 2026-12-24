@@ -31,3 +31,4 @@ One thing is done by hand: ticking the release for the GitHub Marketplace, since
 - The size limit went from 2.3 to 2.35 MB: Auto, alerts and the choice of a model took the Windows program to 2.32.
 - A release that stopped halfway is finished with Re-run failed jobs, never all jobs (CONTRIBUTING.md, Release; docs/architecture.md): `bottle` replaces the file it left, and the two jobs that write to the tap commit only what changed. Read, not run yet: only a release runs them.
 - Still holds: `homebrew` and `bottle-formula` name the environment `release`, which changes nothing until it is set up (06-architecture/threat-model). Read, not run.
+- Still holds after 0.3.2 (release run 51617384387): every job went through at the first try, the two that write to the tap and the five machines that install it included.

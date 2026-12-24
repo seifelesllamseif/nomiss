@@ -53,3 +53,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - Still holds: an export in another language takes the same key, and the agent that says it is signed in as the person; no variable or secret was added.
 - Still holds: the word of a link stays in memory as before; no variable or secret was added.
 - Still holds for 0.3.2: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
+- Still holds: opening the idea in noguess takes the key there is; no variable or secret was added.

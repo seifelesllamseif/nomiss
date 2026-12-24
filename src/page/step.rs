@@ -1,9 +1,8 @@
 use super::history::History;
 use super::labels::titleize;
-use super::markdown::to_html;
+use super::markdown::{gist, to_html};
 use crate::check::{Report, STATUSES, is_key, step_of};
 use crate::helpers::git;
-use crate::helpers::text::first_sentence;
 use crate::model::Document;
 use crate::model::step_file::{for_now, tasks};
 use crate::skills::{self, Skill};
@@ -107,7 +106,7 @@ impl<'a> Steps<'a> {
             "tools": to_html(&self.blueprint.catalog(&id, &self.project.map(Project::types).unwrap_or_default()).join("\n")),
             "skills": self.skills.iter().filter(|skill| skill.fits(&id)).map(|skill| json!({ "on": skill.is_on(self.project.and_then(|p| p.head.as_ref())), "name": skill.name, "what": skill.what, "link": skill.link })).collect::<Vec<_>>(),
             "key": is_key(self.blueprint, &id, decided),
-            "gist": first_sentence(decision),
+            "gist": gist(decision),
             "linked": self.linked.iter().filter_map(|(name, other)| {
                 let step = other.steps.get(&id)?;
                 let decision = step.section("Decision");

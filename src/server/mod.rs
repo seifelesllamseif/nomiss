@@ -1,6 +1,8 @@
 pub mod actions;
 mod faces;
 mod http;
+#[cfg(unix)]
+mod noguess;
 mod programs;
 mod routes;
 mod run;

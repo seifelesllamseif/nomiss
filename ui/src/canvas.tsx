@@ -43,6 +43,8 @@ export const viewport = {
   moved: false,
   hand: false,
   space: false,
+  /** Another page is in front of it: it stays where the person left it. */
+  away: false,
 }
 
 function apply(anim = false) {
@@ -128,7 +130,7 @@ export function zoomTo(id: string | null) {
 
 export function reveal(id: string) {
   const el = card(id) ?? col(id)
-  if (el) show(el, true)
+  if (el && !viewport.away) show(el, true)
 }
 
 /** Where `el` is once the map is done moving: on its way, the page still shows it elsewhere. */
@@ -193,15 +195,18 @@ export const useLayout = () => useSyncExternalStore((l) => (layoutListeners.add(
 export const autoLayout = () => setOffsets({})
 const tie = (key: string, as?: Kept) => { const { [key]: _, ...rest } = offsets; setOffsets(as ? { ...rest, [key]: as } : rest) }
 
-export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackground: () => void; children: React.ReactNode }) {
+const gone = (away: boolean) => cn("transition-[opacity,visibility] duration-200 ease-in-out", away && "invisible opacity-0")
+/** `away`: another page stands on it, and there is nothing of the map to see or to press. */
+export function Canvas({ tool, away, onBackground, children }: { tool: Tool; away: boolean; onBackground: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const { background } = usePrefs()
   const [space, setSpace] = useState(false)
   const [grabbing, setGrabbing] = useState(false)
-  const live = useRef({ space, onBackground })
-  live.current = { space, onBackground }
+  const live = useRef({ space, away, onBackground })
+  live.current = { space, away, onBackground }
   viewport.hand = tool === "hand" || space
   viewport.space = space
+  viewport.away = away
 
   useEffect(() => {
     const el = ref.current!
@@ -243,7 +248,7 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
     }
     const typing = (e: KeyboardEvent) => e.target instanceof Element && e.target.closest("input, textarea, [role=dialog]")
     // Space pans from the canvas or a focused card too (focus returns to the card when its dialog closes): it must not press the card.
-    const onCanvas = (e: KeyboardEvent) => e.target === document.body || (e.target instanceof Element && !!e.target.closest("[data-hit]"))
+    const onCanvas = (e: KeyboardEvent) => !live.current.away && (e.target === document.body || (e.target instanceof Element && !!e.target.closest("[data-hit]")))
     // Only the click that ends a drag is none: Enter on a card is one again.
     const kd = (e: KeyboardEvent) => { viewport.moved = false; if (e.code === "Space" && !typing(e) && onCanvas(e)) { e.preventDefault(); if (!e.repeat) setSpace(true) } }
     const ku = (e: KeyboardEvent) => { if (e.code === "Space") { if (onCanvas(e)) e.preventDefault(); setSpace(false) } }
@@ -282,11 +287,12 @@ export function Canvas({ tool, onBackground, children }: { tool: Tool; onBackgro
     <main
       ref={ref}
       aria-label="Canvas"
+      inert={away}
       data-hand={tool === "hand" || space || undefined}
       data-grabbing={grabbing || undefined}
       className={cn("absolute inset-0 touch-none overflow-hidden select-none", background === "dots" && "bg-dots", background === "noise" && "bg-noise", (tool === "hand" || space) && "cursor-grab", grabbing && "cursor-grabbing")}
     >
-      {children}
+      <div className={gone(away)}>{children}</div>
     </main>
   )
 }
@@ -543,7 +549,7 @@ function Progress({ items, label }: { items: { status: Status }[]; label: string
 
 export const isPhase = (id: string | null) => !!id && phaseById.has(id)
 
-export function Minimap() {
+export function Minimap({ away }: { away: boolean }) {
   useView()
   useLayout()
   const [ready, setReady] = useState(false)
@@ -568,7 +574,7 @@ export function Minimap() {
     apply()
   }
   return (
-    <div id="minimap" className="absolute right-3 bottom-3 z-10 hidden rounded-xl border bg-sidebar p-1.5 shadow-md max-[1500px]:bottom-18 sm:block">
+    <div id="minimap" className={cn("absolute right-3 bottom-3 z-10 hidden rounded-xl border bg-sidebar p-1.5 shadow-md max-[1500px]:bottom-18 sm:block", gone(away))}>
       <svg width={W} height={H} viewBox={`${m.x} ${m.y} ${m.w} ${m.h}`} aria-label="Map overview" role="img"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); go(e) }} onPointerMove={go} className="block cursor-pointer touch-none rounded-lg">
         {cards.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} rx={6} className="fill-muted-foreground/25" />)}

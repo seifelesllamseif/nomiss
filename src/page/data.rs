@@ -1,6 +1,6 @@
 use super::history::history;
 use super::labels::titleize;
-use super::markdown::to_html;
+use super::markdown::{gist, to_html};
 use super::step::Steps;
 use crate::check::{Report, check, fitting};
 use crate::helpers::fs::read;
@@ -45,10 +45,12 @@ fn about(project: &Project, github: Option<String>) -> Option<Value> {
     let head = project.head.as_ref()?;
     let text = body(&read(&project.map_dir().join("MAP.md")));
     let name = name_in(&text, project);
+    let about = re!(r"(?m)^# .*$").replace(&text, "");
     Some(json!({
         "name": name,
         "stage": head.get("stage").and_then(|stage| stage.number()).unwrap_or(0),
-        "about": to_html(&re!(r"(?m)^# .*$").replace(&text, "")),
+        "about": to_html(&about),
+        "gist": gist(&about),
         "github": github,
         "auto": project.is_auto(),
         "situation": project.situation(),

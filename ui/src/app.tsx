@@ -25,6 +25,7 @@ import { Tip } from "@/tip"
 import { fades, smooth, still } from "@/motion"
 import { cn, plural } from "@/lib/utils"
 import { StatusIcon } from "@/status"
+import { Flower, IDEA, Idea, OpenInNoguess, canThink, hasIdea } from "@/idea"
 import { AddInline, Canvas, Minimap, World, autoLayout, showIdle, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
 import { Details, Logo, type Open } from "@/dialogs"
 import { Swap } from "@/swap"
@@ -42,6 +43,7 @@ const SHIFT = MOD === "⌘" ? "⇧" : "Shift+"
 const REDO = MOD === "⌘" ? [SHIFT, MOD, "Z"] : [MOD, "Y"]
 const OPEN_KEY = "nomiss-open:" + location.pathname
 const MIN_KEY = "nomiss-min"
+const PAGE_KEY = "nomiss-page:" + location.pathname
 const known = (id: string) => stepById.has(id) || isPhase(id)
 const stageText = () => P ? (stage ? `Phase ${stage.num} of ${DATA.phases.length} / ${stage.title}${stage !== reached ? `, reached ${P.stage}` : ""}` : "Not started") : "The blueprint"
 
@@ -93,6 +95,8 @@ export function App() {
   const [cmd, setCmd] = useState(false)
   const dark = useDark()
   const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN_KEY); return saved ? saved === "1" : matchMedia("(max-width: 767px)").matches })
+  const [onIdea, setIdea] = useState(() => sessionStorage.getItem(PAGE_KEY) === "idea" && (!linked(hash) || IDEA.includes(hash))), idea = onIdea && hasIdea(), first = useRef(true)
+  useEffect(() => { first.current = false; sessionStorage.setItem(PAGE_KEY, idea ? "idea" : "map") }, [idea])
   const [tool, setTool] = useState<Tool>("move")
   const [filter, setFilter] = useState<Filter>("all")
   const shown = filter === "all" ? fitNow() + steps.filter((s) => s.mine).length : steps.filter((s) => filter === "key" ? s.key : OPEN.has(s.status)).length
@@ -159,19 +163,25 @@ export function App() {
     document.fonts.ready.then(() => (selected ? zoomTo(selected) : goHere()))
   }, [])
 
-  const live = useRef({ open, cmd, selected })
-  live.current = { open, cmd, selected }
+  const live = useRef({ open, cmd, selected, idea })
+  live.current = { open, cmd, selected, idea }
   const select = useCallback((id: string | null, pan = false) => {
     setSelected(id)
     history.replaceState(null, "", id ? "#" + id : location.pathname + location.search)
     if (id && pan) requestAnimationFrame(() => reveal(id))
   }, [])
-  // From one to the next in the dialog the map behind it stays still, and is there once it closes.
+  // From one to the next in the dialog the page behind it stays as it is, and is there once it closes. Else a step is
+  // opened on the page it is on.
   const openStep = useCallback((id: string, pan = true) => {
-    select(id, pan && !live.current.open)
+    const { open } = live.current
+    if (!open && !IDEA.includes(id)) setIdea(false)
+    select(id, pan && !open)
     setOpen(isPhase(id) ? { kind: "phase", id } : { kind: "step", id, tab: tab.current })
   }, [select])
-  const follow = useCallback((id: string) => select(id, true), [select])
+  /** To what is on the map only, from the other page too. */
+  const onMap = (run: () => void) => () => { setIdea(false); run() }
+  const page = (to: boolean) => { setIdea(to); setFitting(false); if (matchMedia("(width < 40rem)").matches) setMin(true) }
+  const follow = useCallback((id: string) => { if (!IDEA.includes(id)) setIdea(false); select(id, true) }, [select])
   // The hand tool (or holding Space) only moves the canvas: a click picks the card and shows its connections, no dialog.
   const onStep = useCallback((id: string) => (viewport.hand ? select(id) : openStep(id, false)), [openStep, select])
   const onPhase = useCallback((id: string) => (viewport.hand ? select(id) : openStep(id)), [openStep, select])
@@ -191,7 +201,15 @@ export function App() {
 
   // An agent starts, or the card asks which one: out of its way, and to the step it goes to.
   useEffect(() => {
-    const started = (e: Event) => { const { detail: id } = e as CustomEvent<string | undefined>; setOpen(null); if (id) { select(id); zoomTo(id) } }
+    const started = (e: Event) => {
+      const { detail: id } = e as CustomEvent<string | undefined>
+      setOpen(null)
+      if (!id) return
+      select(id)
+      if (live.current.idea && IDEA.includes(id)) return
+      setIdea(false)
+      zoomTo(id)
+    }
     addEventListener("nomiss-start", started)
     return () => removeEventListener("nomiss-start", started)
   }, [select])
@@ -202,9 +220,9 @@ export function App() {
       if (mod && (e.key === "k" || e.key === "f")) { e.preventDefault(); setCmd((c) => !c); return }
       if (mod && !e.shiftKey && e.code === "KeyB") { e.preventDefault(); toggleMin(); return }
       const typing = e.target instanceof Element && e.target.closest("input, textarea")
-      const { open, cmd, selected } = live.current
+      const { open, cmd, selected, idea } = live.current
       if (canWrite && mod && !e.altKey && !typing && !cmd && /^[zy]$/i.test(e.key)) { e.preventDefault(); void takeBack(e.shiftKey || e.key === "y" ? "redo" : "undo"); return }
-      if (open || cmd || mod || typing) return
+      if (open || cmd || mod || typing || idea) return
       if (e.key === "Escape") select(null)
       else if (e.shiftKey && e.code === "Digit1") fitAll()
       else if (e.shiftKey && e.code === "Digit2") zoomTo(selected)
@@ -233,10 +251,11 @@ export function App() {
   const places: PaletteAction[] = [
     { id: "p:overview", label: "Overview", icon: FileText, keys: "project summary", run: overview },
     ...(P ? [{ id: "p:history", label: "History", icon: History, keys: "log activity who did what changes past", run: openHistory }] : []),
-    { id: "p:here", label: stage ? `Phase ${stage.num}` : "Start", icon: Target, keys: "current here you are", run: () => goHere() },
-    { id: "p:fit", label: "Whole map", icon: Maximize, keys: "zoom fit all", shortcut: `${SHIFT}1`, run: fitAll },
-    { id: "p:open", label: "Still open", icon: CircleAlert, keys: "missed open filter", run: () => setFilter("open") },
-    { id: "p:key", label: "Key steps", icon: Star, keys: "key filter", run: () => setFilter("key") },
+    ...(hasIdea() ? [{ id: "p:idea", label: "Idea", icon: Flower, keys: "page flower problem noguess", run: () => page(true) }, { id: "p:map", label: "Lifecycle", icon: Route, keys: "page map phases steps", run: () => page(false) }] : []),
+    { id: "p:here", label: stage ? `Phase ${stage.num}` : "Start", icon: Target, keys: "current here you are", run: onMap(goHere) },
+    { id: "p:fit", label: "Whole map", icon: Maximize, keys: "zoom fit all", shortcut: `${SHIFT}1`, run: onMap(fitAll) },
+    { id: "p:open", label: "Still open", icon: CircleAlert, keys: "missed open filter", run: onMap(() => setFilter("open")) },
+    { id: "p:key", label: "Key steps", icon: Star, keys: "key filter", run: onMap(() => setFilter("key")) },
     { id: "p:export", label: "Export", icon: Download, keys: "pdf png svg html markdown", run: () => setExporting(true) },
     { id: "p:settings", label: "Settings", icon: Settings, keys: "preferences theme", run: () => setSettings(true) },
     ...(guest ? [] : [{ id: "p:add", label: "Add a phase", icon: Plus, keys: "new phase", run: () => setAdding(true) }]),
@@ -244,30 +263,31 @@ export function App() {
   ]
   const idleText = `${prefs.idle ? "Hide" : "Show"} ${idle.length} not yet ${idle.length === 1 ? "phase" : "phases"}`
   const actions: PaletteAction[] = [
-    ...(idle.length ? [{ id: "a:idle", label: idleText, icon: prefs.idle ? FoldHorizontal : UnfoldHorizontal, keys: "toggle waiting later empty", run: () => showIdle(!prefs.idle) }] : []),
+    ...(idle.length ? [{ id: "a:idle", label: idleText, icon: prefs.idle ? FoldHorizontal : UnfoldHorizontal, keys: "toggle waiting later empty", run: onMap(() => showIdle(!prefs.idle)) }] : []),
     ...offers.map((o) => ({ id: `a:start:${o.title}`, label: o.hint ? `Start an agent: ${o.title}, ${o.hint}` : o.title, icon: Play, keys: "run work agent claude codex opencode", run: () => start(o) })),
-    ...(canFit ? [{ id: "a:fit", label: "Which steps fit", icon: ListFilter, keys: "scan all reduce fewer questions scope", run: () => setFitting(true) }] : []),
+    ...(canFit ? [{ id: "a:fit", label: "Which steps fit", icon: ListFilter, keys: "scan all reduce fewer questions scope", run: onMap(() => setFitting(true)) }] : []),
     ...(["undo", "redo"] as const).filter((which) => canWrite && DATA[which]).map((which) => ({ id: `a:${which}`, label: `${which === "undo" ? "Undo" : "Redo"}: ${said(DATA[which]!)}`, icon: which === "undo" ? Undo2 : Redo2, keys: "back mistake revert", run: () => void takeBack(which) })),
     { id: "a:theme", label: dark ? "Light theme" : "Dark theme", icon: SunMoon, keys: "theme mode toggle", run: () => toggleTheme() },
     ...(guest ? [] : [{ id: "a:link", label: "Copy link", icon: Link, keys: "url", run: copy }]),
     { id: "a:md", label: AS.md, icon: Copy, keys: "export", run: () => quick("md") },
     { id: "a:min", label: min ? "Expand UI" : "Minimize UI", icon: Minimize2, shortcut: `${MOD}B`, run: toggleMin },
-    ...(moved ? [{ id: "a:layout", label: "Reset layout", icon: LayoutDashboard, keys: "reset moved phases ties", run: autoLayout }] : []),
-    { id: "a:all", label: "Show all steps", icon: LayoutGrid, keys: "filter clear", run: () => setFilter("all") },
+    ...(moved ? [{ id: "a:layout", label: "Reset layout", icon: LayoutDashboard, keys: "reset moved phases ties", run: onMap(autoLayout) }] : []),
+    { id: "a:all", label: "Show all steps", icon: LayoutGrid, keys: "filter clear", run: onMap(() => setFilter("all")) },
     ...(canWrite ? [{ id: "a:stop", label: "Stop the server", icon: Power, keys: "shut down quit close serve", run: stop }] : []),
   ]
 
   return (
     <div className="relative h-dvh overflow-hidden bg-muted text-sm dark:bg-background">
-      <Canvas tool={tool} onBackground={() => { select(null); closeStart() }}>
+      <Canvas tool={tool} away={idea} onBackground={() => { select(null); closeStart() }}>
         <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={onPhase} fits={fits} turn={turn} />
       </Canvas>
+      {idea && <Idea min={min} first={first.current} onOpen={openStep} />}
 
-      <Sidebar min={min} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settings={settings} onSettings={() => setSettings((s) => !s)} onAddPhase={() => setAdding(true)} />
+      <Sidebar min={min} idea={idea} onPage={page} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settings={settings} onSettings={() => setSettings((s) => !s)} onAddPhase={() => setAdding(true)} />
 
       <header className="absolute top-3 right-3 z-10 flex h-12 items-center gap-1 rounded-xl border bg-sidebar ps-3 pe-2 text-sidebar-foreground shadow-md">
         <span dir="auto" className="me-1 hidden max-w-72 truncate text-sm text-muted-foreground lg:block">{stageText()}</span>
-        <ZoomMenu selected={selected} />
+        <Slide on={!idea} className={cn(idea && "-ms-1")}><ZoomMenu selected={selected} /></Slide>
         <DropdownMenu>
           <Tip label="Export" side="bottom">
             <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Export" className="max-sm:hidden" />}><Download /></DropdownMenuTrigger>
@@ -290,7 +310,7 @@ export function App() {
           <Button variant="ghost" size="icon" onClick={copy} onPointerEnter={() => setLinkFor(linkTarget())} onFocus={() => setLinkFor(linkTarget())} aria-label={`Copy link to ${scopeKind(linkFor)}`}><Swap on={copied === "Copied"} from={<Link />} to={<Check />} /></Button>
         </Tip>}
         <Versions />
-        {canWrite && <Separator orientation="vertical" className="mx-1 h-6 self-center!" />}
+        {canWrite && <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />}
         {guest && <><Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" /><GuestNote /></>}
         {canWrite && <AgentsButton onOpen={openStep} />}
         {canWrite && (
@@ -314,27 +334,32 @@ export function App() {
       <Viewing min={min} />
       <ExportDialog open={exporting} onClose={() => setExporting(false)} onMade={made} initial={scope} />
       <SettingsPanel open={settings} onClose={() => setSettings(false)} />
-      {prefs.minimap && <Minimap />}
+      {prefs.minimap && <Minimap away={idea} />}
       {stopped
         ? <Cover icon={<Power />} title="The server is stopped">Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> again, and this page goes on where it was.</Cover>
         : gone && <Cover icon={<FolderX />} title={gone.title}>{gone.why}</Cover>}
 
-      {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap; what is above it has that room too. */}
-      <section aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center gap-2 max-sm:w-full max-sm:gap-1 rounded-xl border border-transparent p-2 text-sidebar-foreground transition-[left] duration-220 ease-spring motion-reduce:transition-none [--room:calc(100vw-1.5rem)]", !min && "md:left-[calc(50%+9.75rem)] md:[--room:calc(100vw-21rem)]")}>
+      {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap; what is above it has that room too. In a row, or in two where someone set their text large on a phone. */}
+      <section aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center gap-2 max-sm:w-full max-sm:gap-1 max-[18rem]:h-auto max-[18rem]:flex-wrap rounded-xl border border-transparent p-2 text-sidebar-foreground transition-[left] duration-220 ease-spring motion-reduce:transition-none [--room:calc(100vw-1.5rem)]", !min && "md:left-[calc(50%+9.75rem)] md:[--room:calc(100vw-21rem)]")}>
         {/* Its glass is behind it: a blur on the bar itself would leave the cards above it, which are in it, nothing to blur. */}
         <div aria-hidden className="behind absolute -inset-px -z-10 rounded-xl border bg-sidebar shadow-md" />
         {canWrite && (
           <div id="above" inert={filtering} className={cn("pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center transition-opacity duration-150 *:pointer-events-auto", filtering && "opacity-0")}>
             <Above fitting={fitting} onOpen={openStep} onFits={setFits} onFitted={() => setFitting(false)} />
             <AgentStrip onOpen={openStep} onFollow={follow} />
-            {canFit && !fitting && <FitHint onOpen={() => setFitting(true)} />}
+            {canFit && !fitting && !idea && <FitHint onOpen={() => setFitting(true)} />}
           </div>
         )}
-        <Segmented label="Tool" value={tool} onChange={setTool} options={[["move", "Move", MousePointer2, ["V"]], ["hand", "Hand tool", Hand, ["H"]]]} className="max-sm:hidden" />
-        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
-        <GoButton />
+        <Slide on={!idea} className={cn(idea && "-me-2 max-sm:-me-1")}>
+          <span className="flex items-center gap-2">
+            <Segmented label="Tool" value={tool} onChange={setTool} options={[["move", "Move", MousePointer2, ["V"]], ["hand", "Hand tool", Hand, ["H"]]]} className="max-sm:hidden" />
+            <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
+            <GoButton />
+          </span>
+        </Slide>
+        {canThink && <Slide on={idea} className={cn(!idea && "-me-2 max-sm:-me-1")}><OpenInNoguess /></Slide>}
         {canWrite && <StartButton quiet={fitting} />}
-        <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
+        <Separator orientation="vertical" className={cn("mx-1 h-6 self-center! max-sm:hidden", idea && !DATA.undo && !DATA.redo && "hidden")} />
         {canWrite && ([["undo", "Undo", Undo2, [MOD, "Z"]], ["redo", "Redo", Redo2, REDO]] as const).map(([which, word, Icon, keys]) => (
           <Slide key={which} on={!!DATA[which]} className={cn(!DATA[which] && "-ms-2 max-sm:-ms-1")}>
             <Tip label={DATA[which] ? `${word}: ${said(DATA[which])}` : word} keys={[...keys]}>
@@ -343,7 +368,7 @@ export function App() {
           </Slide>
         ))}
         {/* What stands above the toolbar makes room for the menu, and is there again after it. */}
-        <DropdownMenu open={filtering} onOpenChange={setFiltering}>
+        <Slide on={!idea} className={cn(idea && "-ms-2 max-sm:-ms-1")}><DropdownMenu open={filtering} onOpenChange={setFiltering}>
           <Tip label={filter === "all" ? "Filter" : `Filter: ${FILTERS.find(([v]) => v === filter)![1]}`}>
             <DropdownMenuTrigger render={<Button variant={filter === "all" ? "ghost" : "secondary"} aria-label={`Filter, ${plural(shown, "step")}`} className={cn("gap-1.5 px-2 tabular-nums", filter === "all" && "text-muted-foreground")} />}>
               <Swap on={filter !== "all"} from={<ListFilter />} to={filter === "open" ? <CircleAlert /> : <Star />} />
@@ -360,8 +385,8 @@ export function App() {
             )}
             {P && <DropdownMenuItem onClick={openHistory}><History />History</DropdownMenuItem>}
           </DropdownMenuContent>
-        </DropdownMenu>
-        <Slide on={idle.length > 0} className={cn("max-lg:hidden", !idle.length && "-ms-2")}>
+        </DropdownMenu></Slide>
+        <Slide on={!idea && idle.length > 0} className={cn("max-lg:hidden", (idea || !idle.length) && "-ms-2")}>
           <Tip label={idleText}>
             <Button variant="ghost" aria-label={idleText} onClick={() => showIdle(!prefs.idle)} className="gap-0 px-2 text-muted-foreground tabular-nums">
               <Swap on={!prefs.idle} from={<FoldHorizontal />} to={<UnfoldHorizontal />} />
@@ -369,7 +394,7 @@ export function App() {
             </Button>
           </Tip>
         </Slide>
-        <Slide on={moved} className={cn("max-lg:hidden", !moved && "-ms-2")}>
+        <Slide on={!idea && moved} className={cn("max-lg:hidden", (idea || !moved) && "-ms-2")}>
           <span className="flex items-center gap-2">
             <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
             <Tip label="Put back what you moved">
@@ -520,8 +545,10 @@ function ZoomMenu({ selected }: { selected: string | null }) {
   )
 }
 
-function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, settings, onSettings, onAddPhase }: {
+function Sidebar({ min, idea, onPage, selected, onToggle, onOverview, onSearch, onSelect, settings, onSettings, onAddPhase }: {
   min: boolean
+  idea: boolean
+  onPage: (idea: boolean) => void
   selected: string | null
   onToggle: () => void
   onOverview: () => void
@@ -568,7 +595,9 @@ function Sidebar({ min, selected, onToggle, onOverview, onSearch, onSelect, sett
                   <Button variant="ghost" size="icon-sm" aria-label="Search" onClick={onSearch} className="text-muted-foreground"><Search /></Button>
                 </Tip>
               </div>
-              <div data-selected className={row} aria-current="page"><Route className="size-4 text-muted-foreground" />Lifecycle</div>
+              {([["Idea", true, Flower], ["Lifecycle", false, Route]] as const).map(([name, to, Icon]) => (!to || hasIdea()) && (
+                <button key={name} type="button" onClick={() => onPage(to)} data-selected={idea === to || undefined} aria-current={idea === to ? "page" : undefined} className={row}><Icon className="size-4 text-muted-foreground" />{name}</button>
+              ))}
             </div>
             <Separator />
             <nav aria-label="Phases and steps" className="flex flex-col gap-0.5 p-2">

@@ -7,6 +7,12 @@ guidance: 1
 
 The CLI flow is init, fill, check, then agents keep it current: `nomiss working` before and after a piece of work, `nomiss review` for the second look; the page flow is open a card, read the guidance beside the project's decision, tick tasks, add a note. An agent is started from the page in one card above the toolbar: what to work on, which agent (asked once in a project, never assumed: the likely one is suggested and the others are a tap away; a page with an old link says so before it asks), its questions one at a time, what it did, the next step. A person never has to fill a step by hand: "You decide" answers any question, or all that are left.
 
+Thinking the idea over is a round trip: Open in noguess opens a tab of its own while the map stays where it was, and what changes there comes back as tasks of the idea's steps. When noguess does not open, the tab closes again and the page says why.
+
+## For now
+
+- Where noguess is not installed, the tab leads to its page on GitHub. Could be: one press installs it from npm, as noguess does with nomiss; no button without it.
+
 ## Tasks
 
 - Every core flow from the MVP is drawn, with at least the error, permission and abandoned-halfway branches: no flow is drawn. The Decision is one sentence per flow; README.md, docs/usage.md and skills/nomiss/SKILL.md describe them in prose, with no error branch (no map, a write the server refuses with 400 or 403), permission branch or abandoned-halfway branch (an init or fill stopped midway).
