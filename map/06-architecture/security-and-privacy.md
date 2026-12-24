@@ -85,4 +85,4 @@ The live page binds 127.0.0.1 only; guests the person invites come through a tun
 - Open in noguess takes the key. It runs only a `noguess` in the full paths of PATH, with the folder of the project as its one word, and hands the page an address on 127.0.0.1 or its last line, shown as text (src/server/noguess.rs). A guest and a copy have no such button, and the tab it opens cannot reach back into the map.
 - Still holds: the page a guest gets also has the number of changes the map has had since nomiss started, which `/activity` told it already (`handle` in src/server/share.rs).
 - Still holds: fingers on the map and room around a tie are the page's own; it asks for nothing more and sends nothing more.
-- Still holds: a page check closes its pages when it ends; what it looks at is the same.
+- Still holds: a page check closes its pages when it ends, and tells sounds apart by the call; what it looks at is the same.
