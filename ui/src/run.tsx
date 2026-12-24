@@ -10,7 +10,7 @@ import { StatusIcon } from "@/status"
 import { Switch } from "@/settings"
 import { play } from "@/sound"
 import { later } from "@/later"
-import { cn, plural, tokens } from "@/lib/utils"
+import { cn, plural, stored, tokens } from "@/lib/utils"
 import { DATA, OPEN, P, STATUS, canWrite, derive, isAuto, key, num, phaseById, phaseOf, nowOf, stage, stepById, steps, useMap, write, type Step } from "@/data"
 
 /** A step an agent can do something about: open, or decided and no longer sure to hold. */
@@ -131,7 +131,7 @@ async function go(offer: Offer) {
 // nothing for what is set in the agent itself.
 const FIT = "fit"
 type Program = ReturnType<typeof programOf>
-const chosen = (): Record<string, string> => JSON.parse(localStorage.getItem(MODEL) ?? "{}")
+const chosen = (): Record<string, string> => stored(MODEL)
 const modelOf = (p: Program) => (p && chosen()[p.id]) ?? (p?.fits ? FIT : "")
 const modelsOf = (p: Program) => { const model = modelOf(p); return model === FIT && p?.fits ? p.fits : [model, model] }
 const big = (name: string) => name[0].toUpperCase() + name.slice(1)

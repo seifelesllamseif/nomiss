@@ -1,5 +1,8 @@
 export { cn } from "cn"
 
+/** What this browser kept under a name, and nothing where that cannot be read. */
+export const stored = (key: string) => { try { return JSON.parse(localStorage.getItem(key)!) ?? {} } catch { return {} } }
+
 /** A line of the map as plain words. */
 export const bare = (text: string) => text.replace(/\[([^[\]]+)\]\([^)\s]+\)/g, "$1").replace(/\*\*|==|`/g, "")
 /** A note begins with the day it was taken, as 2026-12-23. */

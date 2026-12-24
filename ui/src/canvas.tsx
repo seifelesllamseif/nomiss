@@ -3,7 +3,7 @@ import { PhaseAgents, StepAgents } from "@/agents"
 import { StepPerson } from "@/invite"
 import { StartPill, tell } from "@/run"
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
-import { cn } from "@/lib/utils"
+import { cn, stored } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { ChevronDown } from "lucide-react"
 import { Plus, Star, Undo2 } from "@/icons"
@@ -183,7 +183,7 @@ export function restoreView() {
 type Offsets = Record<string, Kept>
 const LAYOUT = "nomiss-layout:" + location.pathname
 const layoutListeners = new Set<() => void>()
-let offsets: Offsets = JSON.parse(localStorage.getItem(LAYOUT) ?? "{}")
+let offsets: Offsets = stored(LAYOUT)
 const setOffsets = (o: Offsets) => {
   offsets = o
   localStorage.setItem(LAYOUT, JSON.stringify(o))

@@ -834,11 +834,9 @@ async function sounding() {
   await escape()
   await box.first().waitFor({ state: "detached" })
   // A task that is done is heard as that, and one that is taken back is not.
-  await page.locator(CARD).click()
-  await page.getByRole("dialog").getByText("Split the cart.").first().waitFor()
-  await sleep(400)
-  const task = page.getByRole("checkbox").first(), ticked = await once("a task is done", () => task.click({ force: true }))
-  assert.notDeepEqual(await once("a task is open again", () => task.click({ force: true })), ticked)
+  await once("the step opens again", () => page.locator(CARD).click())
+  const task = page.getByRole("dialog").getByText("Split the cart.").first(), ticked = await once("a task is done", () => task.click())
+  assert.notDeepEqual(await once("a task is open again", () => task.click()), ticked)
   await escape()
   await box.first().waitFor({ state: "detached" })
   // Which sounds, and none.
@@ -1025,6 +1023,12 @@ async function tying() {
   assert.equal(await reset.count(), 0)
   assert.equal(await ties.count(), sides.length)
   assert.equal(await page.evaluate(() => localStorage.getItem("nomiss-layout:/")), "{}")
+  // What the browser kept and nobody can read any more stops nothing.
+  for (const had of ["null", "{"]) {
+    await page.evaluate((had) => { for (const key of ["nomiss-layout:" + location.pathname, "nomiss-local:" + location.pathname, "nomiss-strip", "nomiss-model", "nomiss-prefs"]) localStorage[key] = had }, had)
+    await page.reload()
+    await ties.first().waitFor()
+  }
 }
 
 /** One lets others in by a link. They say themselves who they are, one of them works on a phase from a small phone, and all are shut out again. */

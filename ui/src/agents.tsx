@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { bare, cn, plural, tokens } from "@/lib/utils"
+import { bare, cn, plural, stored, tokens } from "@/lib/utils"
 import { fades, smooth } from "@/motion"
 import { STATUS, isAuto, canWrite, guest, load as loadMap, num, phaseById, nowOf, stepById, useMap, write } from "@/data"
 import { faces } from "@/avatar"
@@ -211,7 +211,7 @@ export function PhaseAgents({ id }: { id: string }) {
 // The strip stays as the person left it, on their next visit too.
 const STRIP_KEY = "nomiss-strip"
 type StripPrefs = { follow: boolean; list: boolean; cleared: number; min: boolean }
-let strip: StripPrefs = { follow: false, list: false, cleared: 0, min: false, ...JSON.parse(localStorage.getItem(STRIP_KEY) ?? "{}") }
+let strip: StripPrefs = { follow: false, list: false, cleared: 0, min: false, ...stored(STRIP_KEY) }
 const setStrip = (p: Partial<StripPrefs>) => { strip = { ...strip, ...p }; localStorage.setItem(STRIP_KEY, JSON.stringify(strip)); listeners.forEach((l) => l()) }
 /** Someone who starts an agent wants to see where it works. */
 export const followAgents = () => setStrip({ follow: true })

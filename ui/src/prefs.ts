@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react"
+import { stored } from "@/lib/utils"
 
 export type Background = "dots" | "noise" | "none"
 export type Tone = "gray" | "blue" | "violet" | "green" | "orange"
@@ -34,13 +35,8 @@ export const TONES: Record<Tone, string> = {
 const KEY = "nomiss-prefs"
 const DEFAULTS: Prefs = { corners: "round", background: "dots", flow: "gray", links: "blue", animate: "here", glass: true, solid: 30, minimap: true, idle: true, legend: true, hand: true, alerts: "none", sounds: "classic" }
 const listeners = new Set<() => void>()
-let prefs: Prefs = (() => {
-  try {
-    const p = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }
-    if (typeof p.animate === "boolean") p.animate = "here"
-    return p
-  } catch { return DEFAULTS }
-})()
+let prefs: Prefs = { ...DEFAULTS, ...stored(KEY) }
+if (typeof prefs.animate === "boolean") prefs.animate = "here"
 const shape = () => {
   const root = document.documentElement
   root.dataset.corners = prefs.corners

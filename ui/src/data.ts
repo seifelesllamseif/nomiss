@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react"
+import { stored } from "@/lib/utils"
 
 export type Status = "done" | "for-now" | "in-progress" | "blocked" | "missed" | "deferred" | "n/a" | "not-started" | "not-yet" | "unwritten" | "broken"
 export type Section = [string, string]
@@ -99,9 +100,7 @@ let NOW: Map<string, Status>
 /** What was added on a page that cannot write to the map. */
 interface Local { steps: { id: string; title: string }[]; phases: { id: string; title: string; after?: string; about?: string }[] }
 const LOCAL = "nomiss-local:" + location.pathname
-let local: Local = (() => {
-  try { return { steps: [], phases: [], ...JSON.parse(localStorage.getItem(LOCAL) ?? "{}") } } catch { return { steps: [], phases: [] } }
-})()
+let local: Local = { steps: [], phases: [], ...stored(LOCAL) }
 const saveLocal = (next: Local) => { local = next; localStorage.setItem(LOCAL, JSON.stringify(next)); take(sent) }
 const blank = (id: string, title: string): Step => ({
   id, title, written: false, status: "not-started", version: null, changeability: null, ongoing: false, dependsOn: [], feeds: [],
