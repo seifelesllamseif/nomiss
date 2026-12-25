@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -8,6 +9,17 @@ pub fn output(dir: &Path, args: &[&str]) -> Option<String> {
 
 pub fn has(dir: &Path, object: &str) -> bool {
     output(dir, &["cat-file", "-e", object]).is_some()
+}
+
+/// Those of these it has, asked for in one go: starting git takes longer than its answers.
+pub fn had(dir: &Path, objects: BTreeSet<String>) -> BTreeSet<String> {
+    let asked = objects.iter().map(|object| format!("{object}\n")).collect();
+    match run(dir, &["cat-file", "--batch-check=%(objecttype)"], Some(asked)) {
+        // What is missing, or could be several, is answered in more than one word.
+        Some(said) => objects.into_iter().zip(String::from_utf8_lossy(&said).lines()).filter(|(_, line)| !line.contains(' ')).map(|(object, _)| object).collect(),
+        // One that points out of the repository ended it: then each by itself.
+        None => objects.into_iter().filter(|object| has(dir, object)).collect(),
+    }
 }
 
 /// In a repository git cannot read: it is not installed, or it refuses a folder that belongs to someone else.

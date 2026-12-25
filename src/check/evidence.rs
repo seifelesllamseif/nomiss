@@ -15,13 +15,11 @@ pub fn has_evidence(text: &str, project: &Path) -> bool {
         return true;
     }
     // `<branch>:<file>`, the file as it is on a branch that is not checked out.
-    let branches = |run: &str| run.split(':').collect::<Vec<_>>().windows(2).any(|two| on_branch(two[0].rsplit(['@', '[', ']', '(', ')', '+']).next().unwrap_or(""), two[1], project));
-    if runs(text, "@./[]()+-:").any(branches) {
-        return true;
-    }
-    // The same paths the changed check follows, so what counts as proof is what gets watched.
-    runs(text, PATH).any(|word| is_commit(bare(word), project))
-        || paths(text).iter().any(|path| names_a_file(path, project))
+    let branches = |run: &str| run.split(':').collect::<Vec<_>>().windows(2).any(|two| in_git(&format!("{}:{}", two[0].rsplit(['@', '[', ']', '(', ')', '+']).next().unwrap_or(""), two[1]), project));
+    // The same paths the changed check follows, so what counts as proof is what gets watched. A file that is here first: for the rest git is started.
+    paths(text).iter().any(|path| names_a_file(path, project))
+        || runs(text, PATH).any(|word| in_git(bare(word), project))
+        || runs(text, "@./[]()+-:").any(branches)
 }
 
 /// The files and folders an Evidence section names, as written (`./`, `:12` line numbers and links left out).
@@ -57,12 +55,19 @@ fn names_link(text: &str) -> bool {
     re!(r"https?://[^\s)]+\.[^\s)]+").is_match(text) || re!(concat!("(?i)(^|[(", space!(), "])(PR[", space!(), r"]*)?#[0-9]+\b")).is_match(text)
 }
 
-fn is_commit(token: &str, project: &Path) -> bool {
-    re!(r"^[0-9a-f]{7,40}$").is_match(token) && git::has(project, &format!("{token}^{{commit}}"))
+/// What git may have a word as: a commit, or `<branch>:<file>`, on a branch here or where this was cloned from. An address is neither.
+pub fn objects(word: &str) -> Vec<String> {
+    if re!(r"^[0-9a-f]{7,40}$").is_match(word) {
+        return vec![format!("{word}^{{commit}}")];
+    }
+    match word.split_once(':') {
+        Some((branch, file)) if !branch.is_empty() && !file.starts_with("//") && !file.bytes().all(|b| b.is_ascii_digit()) => vec![word.to_string(), format!("origin/{word}")],
+        _ => vec![],
+    }
 }
 
-pub fn on_branch(branch: &str, file: &str, project: &Path) -> bool {
-    !branch.is_empty() && !file.bytes().all(|b| b.is_ascii_digit()) && [branch.to_string(), format!("origin/{branch}")].iter().any(|b| git::has(project, &format!("{b}:{file}")))
+fn in_git(word: &str, project: &Path) -> bool {
+    objects(word).iter().any(|object| git::has(project, object))
 }
 
 fn names_a_file(token: &str, project: &Path) -> bool {

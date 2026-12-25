@@ -13,6 +13,7 @@ checks for updates, and each release on GitHub carries its section.
 - **The picture of the map in Safari and Firefox.** Shown small, its longest names ran to the edge of their card. They keep their place now.
 - **Two fingers zoom on a phone.** The map comes closer or goes away between them, where it jumped to one side before. And a phase you were moving stays where it is when the phone takes the finger away, instead of going along with the next one.
 - **A cable tie is easy to take at any zoom.** The room around it shrank with the map, so a finger missed it with much of the map in view. And while you draw across lines, how many you meet stands over the cards, where it was half hidden under them.
+- **A large map opens in a third of the time.** The page asked git about every commit and file its evidence names, one after the other. It asks for all of them at once now, so a map that took two seconds opens in less than one, and a change on it shows up as soon. `nomiss check` is quicker too.
 
 ## 0.3.2 (2026-12-24)
 

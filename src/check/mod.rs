@@ -7,7 +7,7 @@ mod review;
 mod scope;
 
 pub use changed::{normal, under};
-pub use evidence::{has_evidence, on_branch};
+pub use evidence::{has_evidence, objects};
 pub use next::Next;
 pub use report::Report;
 pub use scope::LOOK_BACK;
