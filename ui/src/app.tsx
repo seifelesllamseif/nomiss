@@ -356,7 +356,7 @@ export function App() {
         {/* Its glass is behind it: a blur on the bar itself would leave the cards above it, which are in it, nothing to blur. */}
         <div aria-hidden className="behind absolute -inset-px -z-10 rounded-xl border bg-sidebar shadow-md" />
         {/* Beside it where there is room, or else on it. */}
-        {prefs.mascot && <svg aria-hidden viewBox="-1 -1 2 2" className="pointer-events-none absolute right-4 bottom-full size-8.5 overflow-visible lg:right-auto lg:bottom-0 lg:left-full lg:ms-7 lg:size-10"><Home /></svg>}
+        {prefs.mascot !== "off" && <svg aria-hidden viewBox="-1 -1 2 2" className="pointer-events-none absolute right-4 bottom-full size-8.5 overflow-visible lg:right-auto lg:bottom-0 lg:left-full lg:ms-7 lg:size-10"><Home /></svg>}
         {canWrite && (
           <div id="above" data-edge="in" inert={filtering} className={cn("pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center transition-opacity duration-150 *:pointer-events-auto", filtering && "opacity-0")}>
             <Above fitting={fitting} onOpen={openStep} onFits={setFits} onFitted={() => setFitting(false)} />

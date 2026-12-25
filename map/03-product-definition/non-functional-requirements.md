@@ -42,3 +42,4 @@ What would reopen this: a feature that does not fit the size, or users who canno
 - The size limit went from 2.1 to 2.3 MB: the skills an agent picks and judges by itself took the Windows program to 2.16, and inviting people comes next.
 - The size limit went from 2.3 to 2.35 MB: Auto, alerts and the choice of a model took the Windows program to 2.32.
 - The size limit went from 2.35 to 2.37 MB: Nod and the folder of the Idea page are 11.5 KB packed, where 1.5 were left. Dropping what merges class names would give 9 back and a style that is overridden could come out wrong; a stronger minifier gives 1.
+- Nod can be a dot with a face as well as a cat, 8.3 KB packed: the Mac build grew by 25.5 KB since 0.3.3, whose Windows program had 28.6 left. Without the two things only that dot does (`paint`, `water` in ui/src/dots.ts) it would be 1 KB less.

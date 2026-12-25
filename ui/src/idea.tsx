@@ -75,7 +75,7 @@ let seen = false
 
 /** The idea as a folder: on its front the flower and what the idea is, in it a paper for each part. `first`: the page starts with it, and there was no map to come from. `out`: the paper someone reads. */
 export function Idea({ min, first, out, onOpen }: { min: boolean; first: boolean; out: string | null; onOpen: (id: string) => void }) {
-  const viewing = useViewing(), { mascot: lively } = usePrefs(), [open, setOpen] = useState(still), [lit, setLit] = useState<number | null>(null), ref = useRef<HTMLElement>(null), front = useRef<HTMLElement>(null)
+  const viewing = useViewing(), lively = usePrefs().mascot !== "off", [open, setOpen] = useState(still), [lit, setLit] = useState<number | null>(null), ref = useRef<HTMLElement>(null), front = useRef<HTMLElement>(null)
   /** Where each paper is while the folder is shut, from where it is once it is open: in it, and its upper edge looks out. The folder itself is in the middle then. */
   const measure = () => {
     const mouth = front.current!, folder = mouth.parentElement!, papers = folder.querySelectorAll<HTMLElement>(".slip"), all = [folder, ...papers], shut = !("open" in folder.dataset)

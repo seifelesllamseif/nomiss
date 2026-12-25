@@ -443,8 +443,9 @@ It is laid out like a Figma file:
 - **Idea** (left, above Lifecycle): the idea behind the project, a folder with a flower on
   it. Each step it is made of is a paper that says what was decided and a petal, as full as
   that step is settled; click either to open the step. **Nod**, the cat under the flower,
-  shows what an agent does with the idea; on the map he sits beside the toolbar, and
-  Settings can send him away. **Open in noguess** takes it to
+  shows what an agent does with the idea; on the map he sits beside the toolbar. In
+  Settings he is a cat, a dot with a face, or only a dot under the flower that stays
+  still. **Open in noguess** takes it to
   [noguess](https://github.com/seifelesllamseif/noguess), on macOS and Linux, to think it
   over; what changes there comes back as tasks of those steps. Settings can take that button
   away, and **Unlink** in noguess lets go of the project.

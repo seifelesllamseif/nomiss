@@ -637,6 +637,59 @@ async function idea() {
   await until(async () => !(await page.getByText("Idea", { exact: true }).count()), "a way to it is left") // the search had it in its list, and is on its way out
 }
 
+/** Nod is a cat, a dot with a face or no more than a dot, as one likes. On the map he lives beside the tools, and wherever he is let go he goes back there. */
+async function company() {
+  const { page } = await open("company"), nod = page.locator(".mascot"), panel = page.getByRole("dialog", { name: "Settings" })
+  const is = (does) => page.locator(`.mascot[data-does="${does}"]`).waitFor(), box = () => nod.locator("[data-whole]").boundingBox(), world = () => page.locator("[class*=group\\/world]").evaluate((e) => e.style.transform)
+  await page.addInitScript(() => { Math.random = () => 0.9 }) // what he thinks of by himself is up to chance: here he thinks of nothing
+  for (const [had, has] of [[false, 0], [true, 1]]) { // it was a switch once
+    await page.evaluate((mascot) => localStorage.setItem("nomiss-prefs", JSON.stringify({ mascot })), had)
+    await page.reload()
+    await page.locator(CARD).waitFor()
+    await sleep(300)
+    assert.equal(await nod.count(), has, `${had} was stored`)
+  }
+  await is("hello")
+  await is("")
+  const { x, y, width, height } = await box(), stood = await world()
+  await page.mouse.move(x + width / 2, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(900, 300, { steps: 5 })
+  await is("held")
+  for (let to = 900; to > 400; to -= 70) { await page.mouse.move(to, 300); await sleep(12) }
+  await page.mouse.up()
+  await is("falls")
+  await page.locator("[aria-label=Tools] .mascot").waitFor({ timeout: 9000 })
+  assert.equal(await world(), stood, "the map went along with him")
+
+  // On the edge of the settings one sees what one chooses, on a phone too.
+  const stands = async () => { const [him, it] = [await box(), await panel.boundingBox()]; return him.y < it.y - 10 && Math.abs(him.y + him.height - it.y) < 12 && him.x > it.x && him.x + him.width < it.x + it.width }
+  const choose = async (what) => { await panel.getByRole("radio", { name: what, exact: true }).click(); await still(page) }
+  for (const [name, viewport] of [["wide", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
+    await page.setViewportSize(viewport)
+    if (await button(page, "Expand UI").count()) await button(page, "Expand UI").click()
+    await button(page, "Settings").click()
+    await still(page)
+    await choose("Dot with a face")
+    await page.locator("[data-looks=dot]").waitFor()
+    await until(stands, `he does not stand on the edge of the settings, ${name}`)
+    await sleep(500)
+    await shot(page, `company-${name}`)
+    await choose("Plain dot")
+    await nod.waitFor({ state: "detached" })
+    await page.reload()
+    await page.locator("[aria-label=Tools]").waitFor()
+    await sleep(400)
+    assert.equal(await nod.count(), 0, "he is there again")
+    if (await button(page, "Expand UI").count()) await button(page, "Expand UI").click()
+    await button(page, "Settings").click()
+    await choose("Cat")
+    await page.locator(".mascot:not([data-looks=dot])").waitFor()
+    await page.keyboard.press("Escape")
+    await panel.waitFor({ state: "detached" })
+  }
+}
+
 /** The dialog shows the first page and the picture of what is chosen, and each is the button that makes it. */
 async function choosing() {
   const { page } = await open("choosing")
@@ -1703,7 +1756,7 @@ async function inviting() {
   await button(page, "Omar: 2 phases").waitFor()
 }
 
-const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, telling, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging, pinching, idea,
+const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, telling, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging, pinching, idea, company,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, landing, deciding, closing: () => closing(1440), "closing, on a phone": () => closing(390), folding, naming, sounding, tying, skills, inviting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))

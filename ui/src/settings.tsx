@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { canWrite } from "@/data"
 import { canThink, hasIdea } from "@/idea"
 import { NAME } from "@/mascot"
+import { Cat, Dot, Plain } from "@/nod"
 import { setPref, TONES, usePrefs, type Background, type Prefs, type Tone } from "@/prefs"
 import { play } from "@/sound"
 import { setTheme, useTheme, type Mode } from "@/theme"
@@ -132,7 +133,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
   return (
     // The button that opened it closes it by itself.
     <Popover open={open} onOpenChange={(o, { event }) => !o && !(event.target as Element | null)?.closest?.("#settings") && onClose()}>
-      <PopoverContent {...beside()} aria-label="Settings" finalFocus={back} className="max-h-(--available-height) w-96 max-w-[calc(100vw-1.5rem)] gap-4 overflow-y-auto overscroll-contain rounded-xl p-4">
+      <PopoverContent {...beside()} data-edge="" aria-label="Settings" finalFocus={back} className="max-h-(--available-height) w-96 max-w-[calc(100vw-1.5rem)] gap-4 overflow-y-auto overscroll-contain rounded-xl p-4">
         <Tiles<Mode> label="Theme" value={mode} onChange={(m) => setTheme(m)} options={[
           ["light", "Light", <Mini key="l" />], ["dark", "Dark", <Mini key="d" dark />],
           ["system", "System", <span key="s" className="absolute inset-0 grid grid-cols-2"><Mini /><Mini dark /></span>],
@@ -145,7 +146,7 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
           <Line name="Step connections"><Swatches label="Connection colour" value={prefs.links} onChange={pref("links")} /></Line>
           <Line name="Glass"><Switch label="Glass" on={prefs.glass} onChange={pref("glass")} /></Line>
           <Fold open={prefs.glass}><Line name="Opacity"><input type="range" aria-label="Opacity" min={30} max={90} step={5} value={prefs.solid} onChange={(e) => setPref("solid", +e.target.value)} style={{ "--p": (prefs.solid - 30) / 60 } as React.CSSProperties} className="range w-40" /></Line></Fold>
-          <Line name={NAME}><Switch label={NAME} on={prefs.mascot} onChange={pref("mascot")} /></Line>
+          <Line name={NAME}><Segmented label={NAME} value={prefs.mascot} onChange={pref("mascot")} options={[["cat", "Cat", Cat], ["dot", "Dot with a face", Dot], ["off", "Plain dot", Plain]]} /></Line>
           <Line name="Minimap"><Switch label="Minimap" on={prefs.minimap} onChange={pref("minimap")} /></Line>
           <Line name={<span style={{ backgroundSize: prefs.marks ? "100% 80%" : "0 80%" }} className="-mx-1 rounded-sm bg-linear-to-r from-(--mark) to-(--mark) bg-position-[0_60%] bg-no-repeat px-1 transition-[background-size] duration-500 ease-spring motion-reduce:transition-none">Highlighter</span>}><Switch label="Highlighter" on={prefs.marks} onChange={pref("marks")} /></Line>
           {canThink && hasIdea() && <Line name="Open in noguess"><Switch label="Open in noguess" on={prefs.noguess} onChange={pref("noguess")} /></Line>}
