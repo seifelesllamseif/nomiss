@@ -1,8 +1,10 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleEllipsis } from "lucide-react"
 import { BookOpen, CircleAlert, FileText, Frame, History as HistoryIcon, Info, Link, ListChecks, Mic, Network, PencilLine, SkipForward, Smile, Star, Trash2, Undo2, Users, Zap } from "@/icons"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -11,9 +13,9 @@ import { Stack, ToolIcons, toolNames, Tools } from "@/stack"
 import { Tip } from "@/tip"
 import { useDark } from "@/theme"
 import LiquidVoice from "@/components/pinui/LiquidVoice"
-import { Face } from "@/avatar"
-import { cn, compare, plural, stamped } from "@/lib/utils"
-import { Field } from "@/ask"
+import { Face, Person, signed } from "@/avatar"
+import { cn, compare, plural, stamped, stored } from "@/lib/utils"
+import { Say } from "@/ask"
 import { ForNow } from "@/later"
 import { Switch } from "@/settings"
 import { Past, Skills } from "@/past"
@@ -21,14 +23,15 @@ import { Who } from "@/invite"
 import { StartHere } from "@/run"
 import { play } from "@/sound"
 import { StatusIcon } from "@/status"
-import { fades, grows, still, swaps } from "@/motion"
-import { DATA, LOOK_BACK, OPEN, P, STATUS, canEdit, canWrite, guest, write, linkTo, links, isLocal, removeLocal, nowOf, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Phase, type Status, type Step, type Version } from "@/data"
+import { Copied, More, Roll, Slide, TURNS } from "@/swap"
+import { grows, shows, still, swaps, unfolds } from "@/motion"
+import { DATA, LOOK_BACK, OPEN, P, STATUS, canEdit, canWrite, guest, press, write, linkTo, links, isLocal, removeLocal, nowOf, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Phase, type Status, type Step, type Version } from "@/data"
 
 export type Tab = "decision" | "guidance" | "connections" | "history" | "details"
 export type Open =
   | { kind: "step"; id: string; tab: Tab }
   | { kind: "phase"; id: string; tab?: string }
-  | { kind: "overview"; tab?: string }
+  | { kind: "overview"; tab?: string; /** Whose deeds the people's tab shows, for one of them. */ who?: string }
   | null
 
 const prose =
@@ -66,8 +69,8 @@ function highlight(host: HTMLElement) {
   fits.observe(host)
   return () => { looks.disconnect(); fits.disconnect(); sheet.remove() }
 }
-export function Html({ html, className }: { html: string; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null)
+export function Html({ html, className, by }: { html: string; className?: string; /** The step whose notes these are: each says who wrote it. */ by?: Step }) {
+  const ref = useRef<HTMLDivElement>(null), [people, setPeople] = useState<[at: Element, name: string][]>([])
   // A step id in the text reads as the step's title; one this map does not have stays plain text.
   useEffect(() => {
     for (const a of ref.current?.querySelectorAll<HTMLAnchorElement>("a[data-step]") ?? []) {
@@ -76,7 +79,20 @@ export function Html({ html, className }: { html: string; className?: string }) 
     }
   }, [html])
   useEffect(() => highlight(ref.current!), [html])
-  return <div ref={ref} className={cn(prose, "relative isolate [&_mark]:bg-transparent [&_mark]:text-inherit [&_mark_code]:bg-transparent", className)} dangerouslySetInnerHTML={{ __html: html }} />
+  useLayoutEffect(() => {
+    if (by) setPeople([...ref.current!.querySelectorAll("li")].flatMap((li) => {
+      const words = [...(li.querySelector("p") ?? li).childNodes].find((n) => n instanceof Text && n.data.trim()) as Text | undefined, said = words && signed(words.data, by)
+      if (!said) return []
+      const at = document.createElement("span")
+      words.before(at)
+      words.data = said[1]
+      return [[at, said[0]]]
+    }))
+  }, [html])
+  return <>
+    <div ref={ref} className={cn(prose, "relative isolate [&_mark]:bg-transparent [&_mark]:text-inherit [&_mark_code]:bg-transparent", className)} dangerouslySetInnerHTML={{ __html: html }} />
+    {people.map(([at, name], i) => createPortal(<Person name={name} className="[&_img]:mt-1 leading-7" />, at, String(i)))}
+  </>
 }
 /** Its first paragraph, sentence by sentence, and what comes after that. */
 function sentences(html: string): [said: string[], rest: string] {
@@ -177,18 +193,40 @@ function Side({ kind, id, icon, title, sub, foot, tabs, panes, tab: asked, onTab
         {foot && <div key={kind} ref={swaps} className="grid gap-1 max-sm:flex max-sm:overflow-x-auto sm:-mt-5">{foot}</div>}
       </nav>
       <div className="relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-muted/40 px-10 pt-12 pb-12 max-sm:px-5 max-sm:pt-6">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-b pb-6">
-          <h2 key={head} ref={swaps} className="text-2xl font-semibold tracking-tight">{head}</h2>
-          <div className="flex items-center gap-2">{action}</div>
+        <div ref={grows} className="@container border-b pb-6">
+          <header key={head} ref={swaps} className="relative flex flex-wrap items-center gap-x-2 gap-y-3"><h2 className="me-auto text-2xl font-semibold tracking-tight">{head}</h2>{action}</header>
         </div>
-        <TabsContent key={id + tab} ref={swaps} value={tab} className="divide-y">{body}</TabsContent>
+        <TabsContent key={id + tab + head} ref={swaps} value={tab}><div ref={unfolds} className="divide-y">{body}</div></TabsContent>
       </div>
     </Tabs>
   )
 }
-export function Row({ title, hint, children, stack }: { title: string; hint?: React.ReactNode; children: React.ReactNode; stack?: boolean }) {
+/** What is there to look up is shut at first. The rest is what the step says and what is to be done. */
+const SHUT = ["Compare", "Evidence", "Notes", "Rationale", "For the blueprint", "Skills", "Tools and websites", "Purpose", "Risks", "Deliverables", "Done when", "From experience"], FOLDS = "nomiss-folds"
+/** Opens the section someone just wrote in, which may be shut, once what they wrote is in it. */
+const wrote = (title: string) => setTimeout(() => dispatchEvent(new CustomEvent("nomiss-wrote", { detail: title })))
+/** A section with its title. One that is stacked folds, and is as the person left it in every step; `open` is how it is at first where that is not kept. */
+export function Row({ title, hint, children, stack, count, open }: { title: string; hint?: React.ReactNode; children: React.ReactNode; stack?: boolean; count?: React.ReactNode; open?: boolean }) {
+  const [shown, setShown] = useState<boolean>(() => open ?? stored(FOLDS)[title] ?? !SHUT.includes(title))
+  const fold = (to: boolean) => { setShown(to); if (open === undefined) localStorage.setItem(FOLDS, JSON.stringify({ ...stored(FOLDS), [title]: to })) }
+  useEffect(() => {
+    const show = (e: Event) => { if ((e as CustomEvent<string>).detail === title) setShown(true) }
+    addEventListener("nomiss-wrote", show)
+    return () => removeEventListener("nomiss-wrote", show)
+  }, [title])
+  if (stack && title) return (
+    <Collapsible ref={unfolds} open={shown} onOpenChange={fold} render={<section />} className="scroll-mb-4">
+      <h3><CollapsibleTrigger className="group/part flex w-full items-center gap-2.5 rounded-lg py-5 text-start text-[15px] leading-6 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <span className="min-w-0 truncate">{title}</span>{hint}
+        <span className="text-[13px] font-normal whitespace-nowrap text-muted-foreground tabular-nums">{count}</span>
+        <ChevronDown aria-hidden className={cn(TURNS, "ms-auto text-muted-foreground group-hover/part:text-foreground")} />
+      </CollapsibleTrigger></h3>
+      {/* Room at its sides for what stands out there, such as the ring of what has the focus. */}
+      <CollapsibleContent onTransitionEnd={shows} className="-mx-3 px-3"><div className="pb-6">{children}</div></CollapsibleContent>
+    </Collapsible>
+  )
   return (
-    <section className={cn("py-6", stack ? "grid grid-cols-1 gap-3" : "flex flex-wrap items-start justify-between gap-x-10 gap-y-3")}>
+    <section ref={unfolds} className={cn("py-6", stack ? "grid grid-cols-1 gap-3" : "flex flex-wrap items-start justify-between gap-x-10 gap-y-3")}>
       {(title || hint) && <div className={cn("grid gap-1", !stack && "max-w-sm")}>
         {title && <h3 className="text-[15px] font-semibold">{title}</h3>}
         {hint && <p className="text-sm leading-6 text-muted-foreground">{hint}</p>}
@@ -210,11 +248,25 @@ function VersionPick({ versions, value, onChange, label }: { versions: Version[]
   )
 }
 
+/** What one version says and the other does not, each time with a little of what is around it. */
+function Changes({ old, now }: { old: Version; now: Version }) {
+  const parts = useMemo(() => compare(old.text, now.text), [old, now]), last = parts.length - 1, NEAR = 160
+  if (!last && !parts[0].sign) return <Empty>The same in both.</Empty>
+  const near = (text: string, i: number) => text.length < NEAR * 2.5 ? text : `${i ? text.slice(0, NEAR).replace(/\S*$/, "") : ""}…${i < last ? text.slice(-NEAR).replace(/^\S*/, "") : ""}`
+  return (
+    <div className="rounded-lg border bg-background p-4 text-sm leading-6 break-words whitespace-pre-wrap">
+      {parts.map((d, i) => (
+        <span key={i} className={["rounded-sm bg-destructive/15 text-destructive line-through", "text-muted-foreground", "rounded-sm bg-success/20"][d.sign + 1]}>{d.sign ? d.text : near(i ? d.text : d.text.replace(/^---\n[^]*?\n---\n+/, ""), i)}</span>
+      ))}
+    </div>
+  )
+}
+const by = (v: Version) => v.rev ? <span className="flex flex-wrap items-center gap-x-3 gap-y-1">{v.author && <Person name={v.author} className="text-foreground" />}<span className="tabular-nums">{when(v)}</span><span className="font-mono text-xs">{v.rev}</span></span> : undefined
+
 function History({ versions }: { versions: Version[] }) {
   const [[a, b], setPair] = useState<[number, number]>([1, 0])
   if (versions.length < 2)
-    return <Row title="One version so far"><span /></Row>
-  const parts = compare(versions[a].text, versions[b].text)
+    return <Row title="One version so far" hint={versions[0] && by(versions[0])}><span /></Row>
   return (
     <>
       <Row title="Compare" stack>
@@ -224,20 +276,21 @@ function History({ versions }: { versions: Version[] }) {
           <ArrowRight className="size-4 text-muted-foreground" />
           <VersionPick label="Newer version" versions={versions} value={b} onChange={(i) => setPair([a, i])} />
         </div>
-        {a === b ? <Empty>The same version on both sides.</Empty> : (
-          <div className="rounded-lg border bg-background p-4 text-sm leading-6 break-words whitespace-pre-wrap">
-            {parts.map((d, i) => (
-              <span key={i} className={["rounded-sm bg-destructive/15 text-destructive line-through", undefined, "rounded-sm bg-success/20"][d.sign + 1]}>{d.text}</span>
-            ))}
-          </div>
-        )}
+        {a === b ? <Empty>The same version on both sides.</Empty> : <Changes old={versions[a]} now={versions[b]} />}
         </div>
       </Row>
       {versions.map((v, i) => (
-        <Row key={i} title={v.rev ? v.subject : "Not committed yet"} hint={v.rev ? `${when(v)} / ${v.rev}` : undefined}>
-          {i === 0 ? <span className="text-sm text-muted-foreground">Latest</span>
-            : <Button variant="outline" size="sm" onClick={() => setPair([i, 0])}>Compare with latest</Button>}
-        </Row>
+        <Collapsible key={v.rev ?? ""} render={<section />} className="scroll-mb-4 py-6">
+          <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-3">
+            <div className="grid max-w-md gap-1.5">
+              <h3 title={v.subject} className="line-clamp-2 text-[15px] font-semibold wrap-anywhere">{v.rev ? v.subject : "Not committed yet"}</h3>
+              {v.rev && <div className="text-sm leading-6 text-muted-foreground">{by(v)}</div>}
+            </div>
+            {i === 0 ? <span className="text-sm text-muted-foreground">Latest</span>
+              : <CollapsibleTrigger render={<Button variant="outline" size="sm" className="group/part" />}>Compare with latest<ChevronDown aria-hidden className={TURNS} /></CollapsibleTrigger>}
+          </div>
+          {i > 0 && <CollapsibleContent onTransitionEnd={shows}><div className="pt-4"><Changes old={v} now={versions[0]} /></div></CollapsibleContent>}
+        </Collapsible>
       ))}
     </>
   )
@@ -246,65 +299,65 @@ function History({ versions }: { versions: Version[] }) {
 /** Saves, and says why when it could not. */
 function useSave() {
   const [why, setWhy] = useState("")
-  const save = (...what: Parameters<typeof write>) => { setWhy(""); return write(...what).then(() => true, (e: Error) => { setWhy(e.message); return false }) }
+  const save = (what: Promise<unknown>) => { setWhy(""); return what.then(() => true, (e: Error) => { setWhy(e.message); return false }) }
   return [save, why && <p role="alert" className="text-sm text-destructive">Not saved: {why}</p>] as const
 }
 
 /** What `check` says, without what it tells an agent to do about it. */
 const forPeople = (gap: string) => gap.split("; ")[0]
 
+/** What the person says of a step goes into it under their name. */
+const me = () => DATA.me ?? "The user"
+
+const canClose = (step: Step) => canWrite && !step.local && !step.broken && OPEN.has(nowOf(step)) && !!(step.tasks?.length || step.project?.sections.some(([k]) => k === "Decision"))
 /** The person's own word that a step is done, whatever is left in it. */
 function MarkDone({ step }: { step: Step }) {
   const [save, failed] = useSave()
-  if (!canWrite || step.local || !step.project || !OPEN.has(nowOf(step)) || step.broken) return null
-  return <span className="flex items-center gap-3">{failed}<Button ref={fades} variant="outline" size="sm" onClick={() => save("close", { id: step.id, note: stamped("The user says this is done.") })}><Check />Mark as done</Button></span>
+  const done = () => { play("right"); void save(press("close", step.id, { note: stamped(`${me()} says this is done.`) }, { status: "done", forNow: [], tasks: step.tasks?.map((t) => ({ ...t, done: true })) })) }
+  return <span className="flex items-center gap-2">{failed}<Button variant="outline" onClick={done}><Check />Mark as done</Button></span>
 }
 
 /** What is wrong in a step becomes its task, one after the other, and opens the step again. An agent can be started on it. */
 function SayWrong({ step }: { step: Step }) {
-  const [text, setText] = useState(""), [open, setOpen] = useState(false), [save, failed] = useSave()
+  const [save, failed] = useSave()
   if (!canWrite || step.local || !step.project || step.broken) return null
-  // Put away at once, so a second Enter does not send it twice.
-  const send = async () => { setOpen(false); if (await save("reopen", { id: step.id, wrong: text.trim() })) setText(""); else setOpen(true) }
-  return open
-    ? <div className="-mx-1 mt-3">{failed}<Field label="What is wrong" value={text} onChange={setText} onSend={send} onAway={() => setOpen(false)} /></div>
-    : <Button variant="outline" size="sm" className="ms-auto mt-3 flex" onClick={() => setOpen(true)}><CircleAlert />Something is wrong</Button>
+  const send = (wrong: string) => {
+    wrote("Tasks")
+    return save(press("reopen", step.id, { wrong }, { status: "in-progress", tasks: [...step.tasks ?? [], { text: `${me()} says this is wrong: ${wrong}`, done: false }] }))
+  }
+  return <div className="mt-4 grid gap-2">{failed}<Say name="Something is wrong" label="What is wrong" icon={<CircleAlert />} className="justify-end" onSend={send} /></div>
 }
 
+/** With its last task a step is done, and with one that is open again so is the step: the program does the same with what the person ticks. */
 function Tasks({ step }: { step: Step }) {
-  const [, draw] = useState(0), done = step.tasks!.map((t) => t.done)
-  const [save, failed] = useSave()
+  const [save, failed] = useSave(), now = nowOf(step)
   const readOnly = !canEdit(step.id) || step.local
-  const set = (i: number, d: boolean) => {
-    step.tasks![i].done = d
-    draw((n) => n + 1)
-  }
-  const toggle = async (i: number, d: boolean) => {
-    set(i, d)
-    if (d) play("right")
-    if (!(await save("task", { id: step.id, index: i, text: step.tasks![i].text, done: d }))) set(i, !d)
+  const toggle = (i: number, done: boolean) => {
+    const tasks = step.tasks!.map((t, k) => (k === i ? { ...t, done } : t))
+    const status: Status = !canWrite ? now : done && OPEN.has(now) && tasks.every((t) => t.done) ? step.forNow?.length ? "for-now" : "done" : !done && ["done", "for-now"].includes(now) ? "in-progress" : now
+    if (done) play("right")
+    void save(press("task", step.id, { index: i, text: step.tasks![i].text, done }, { tasks, status }))
   }
   return (
     <div className="grid gap-2">
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground tabular-nums">{done.filter(Boolean).length} of {done.length} done</p>
-        <MarkDone step={step} />
-      </div>
       {failed}
-      <ul className="-mx-2 grid grid-cols-1">
-        {step.tasks!.map((t, i) => (
-          <li key={i}>
+      <ul ref={unfolds} className="-mx-2 grid grid-cols-1">
+        {step.tasks!.map((t, i) => {
+          const by = signed(t.text, step)
+          return (
+          <li key={i} ref={unfolds}>
             <label className={cn("flex items-start gap-3 rounded-lg px-2 py-2 text-[15px] leading-6 transition-colors", !readOnly && "cursor-pointer hover:bg-muted/60")}>
-              <input type="checkbox" checked={done[i]} disabled={readOnly} onChange={(e) => toggle(i, e.target.checked)} className="peer sr-only" />
+              <input type="checkbox" checked={t.done} disabled={readOnly} onChange={(e) => toggle(i, e.target.checked)} className="peer sr-only" />
               {/* The tick draws itself: pathLength 1 makes the dash the whole stroke, and checked moves its offset to 0. */}
               <span aria-hidden className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-[1.5px] border-muted-foreground/50 text-white transition-[background-color,border-color] duration-200 peer-checked:border-success peer-checked:bg-success peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-checked:[&_path]:[stroke-dashoffset:0] motion-reduce:transition-none">
                 <svg viewBox="0 0 16 16" fill="none" className="size-3"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" pathLength={1} stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" className="transition-[stroke-dashoffset] delay-75 duration-200 ease-out [stroke-dasharray:1] [stroke-dashoffset:1] motion-reduce:transition-none" /></svg>
               </span>
               {/* The strike is a 1px gradient that grows across each line; clone repeats it on every wrapped line. */}
-              <span className="min-w-0 wrap-anywhere"><span className={cn("bg-linear-to-r from-current to-current bg-no-repeat transition-[background-size,color] duration-300 ease-out [background-position:0_55%] [box-decoration-break:clone] motion-reduce:transition-none", done[i] ? "bg-size-[100%_1px] text-muted-foreground" : "bg-size-[0%_1px]")}>{t.text.replace(/\*\*|`/g, "")}</span></span>
+              <span className="min-w-0 wrap-anywhere">{by && <Person name={by[0]} className="[&_img]:mt-0.5" />}<span className={cn("bg-linear-to-r from-current to-current bg-no-repeat transition-[background-size,color] duration-300 ease-out [background-position:0_55%] [box-decoration-break:clone] motion-reduce:transition-none", t.done ? "bg-size-[100%_1px] text-muted-foreground" : "bg-size-[0%_1px]")}>{(by?.[1] ?? t.text).replace(/\*\*|`/g, "")}</span></span>
             </label>
           </li>
-        ))}
+          )
+        })}
       </ul>
     </div>
   )
@@ -321,13 +374,14 @@ function Dictate({ id, open, written, onClose }: { id: string; open: boolean; wr
   const [failed, setKept] = useState<{ note: string; why: string } | null>(null)
   const kept = failed ?? (written ? { note: "", why: "" } : null)
   const done = () => { setKept(null); onClose() }
+  const save = (note: string) => write("note", { id, note: stamped(note) }).then(() => wrote("Notes"))
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !kept?.note && done()} disablePointerDismissal>
       {/* No zoom: the glass measures itself as it opens. */}
       <DialogContent showCloseButton={!kept} className="gap-4 overflow-hidden p-0 data-open:zoom-in-100 sm:max-w-md [&_[data-slot=dialog-close]]:opacity-40 [&_[data-slot=dialog-close]]:transition-opacity [&_[data-slot=dialog-close]:hover]:opacity-100 [&_[data-slot=dialog-close]:focus-visible]:opacity-100">
         <DialogTitle className={kept ? "px-4 pt-4 text-base" : "sr-only"}>{written ? "Write a note" : "Dictate a note"}</DialogTitle>
         {kept ? (
-          <form className="-mt-1 grid gap-3 px-4 pb-4" onSubmit={(e) => { e.preventDefault(); write("note", { id, note: stamped(kept.note) }).then(done, (error: Error) => setKept({ ...kept, why: error.message })) }}>
+          <form className="-mt-1 grid gap-3 px-4 pb-4" onSubmit={(e) => { e.preventDefault(); save(kept.note).then(done, (error: Error) => setKept({ ...kept, why: error.message })) }}>
             {kept.why && <p role="alert" className="text-sm text-destructive">Not saved: {kept.why}</p>}
             <Textarea autoFocus aria-label="Your note" placeholder="Your note" value={kept.note} onChange={(e) => setKept({ ...kept, note: e.target.value })} className="min-h-28" dir="auto" />
             <div className="flex justify-end gap-2">
@@ -335,7 +389,7 @@ function Dictate({ id, open, written, onClose }: { id: string; open: boolean; wr
               <Button type="submit" disabled={!kept.note.trim()}>Save note</Button>
             </div>
           </form>
-        ) : <LiquidVoice theme={dark ? "dark" : "light"} onCancel={done} onSend={async (note) => { await write("note", { id, note: stamped(note) }); setTimeout(done, 900) }} onUnsaved={(note, why) => setKept({ note, why })} />}
+        ) : <LiquidVoice theme={dark ? "dark" : "light"} onCancel={done} onSend={async (note) => { await save(note); setTimeout(done, 900) }} onUnsaved={(note, why) => setKept({ note, why })} />}
       </DialogContent>
     </Dialog>
   )
@@ -346,7 +400,7 @@ function Dictate({ id, open, written, onClose }: { id: string; open: boolean; wr
 function Dictation({ id, can }: { id: string; can: boolean }) {
   const [open, setOpen] = useState(false), [written, setWritten] = useState(false)
   const take = (by: boolean) => { setWritten(by); setOpen(true) }
-  return <span ref={swaps}>
+  return <span ref={swaps} className="flex">
     {can && <Tip label="Write a note" side="bottom" offset={6}><Button variant="ghost" size="icon" aria-label="Write a note" onClick={() => take(true)}><PencilLine /></Button></Tip>}
     {can && <Tip label="Dictate a note" side="bottom" offset={6}><Button variant="ghost" size="icon" aria-label="Dictate a note" onClick={() => take(false)}><Mic /></Button></Tip>}
     <Dictate id={id} open={open} written={written} onClose={() => setOpen(false)} />
@@ -354,23 +408,27 @@ function Dictation({ id, can }: { id: string; can: boolean }) {
 }
 
 function CopyLink({ id }: { id: string }) {
-  const [copied, setCopied] = useState("")
+  const [says, setSays] = useState(""), last = useRef("Copied")
   const copy = async () => {
-    try { await navigator.clipboard.writeText(linkTo(id)); setCopied("Copied") } catch { setCopied("Copy failed") }
-    setTimeout(() => setCopied(""), 1200)
+    last.current = await navigator.clipboard.writeText(linkTo(id)).then(() => { play("tie"); return "Copied" }, () => "Copy failed")
+    setSays(last.current)
+    setTimeout(() => setSays(""), 1600)
   }
-  return <button type="button" onClick={copy} className={navItem}>{copied === "Copied" ? <Check /> : <Link />}{copied || "Copy link"}</button>
+  return <>
+    <button type="button" aria-label={says || "Copy link"} onClick={copy} className={navItem}><Copied on={says === "Copied"} chain={<Link />} className="size-[18px]" /><Roll on={!!says} from="Copy link" to={last.current} /></button>
+    <span role="status" className="sr-only">{says}</span>
+  </>
 }
 
 function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) => void): Page {
-  const ph = phaseOf(step.id)
+  const ph = phaseOf(step.id), status = statusOf(step)
   const p = step.project
   const linked = step.linked?.map((l) => (
-    <Row key={l.name} title={l.name} hint={<span className="inline-flex items-center gap-2"><StatusIcon status={l.status} />{STATUS[l.status]}</span>} stack><Html html={l.decision} /></Row>
+    <Row key={l.name} title={l.name} count={<span className="flex items-center gap-1.5"><StatusIcon status={l.status} />{STATUS[l.status]}</span>} stack><Html html={l.decision} /></Row>
   ))
   const conns = links(step).filter(([, ids]) => ids.length)
-  const tools = step.tools ? <Row title="Tools and websites" stack><Tools html={step.tools} stack={stackAll()} className={prose} /></Row> : null
-  const skills = step.skills.length ? <Row title="Skills" stack><Skills skills={step.skills} step={step.id} /></Row> : null
+  const tools = step.tools ? <Row title="Tools and websites" count={toolNames(step.tools).length} stack><Tools html={step.tools} stack={stackAll()} className={prose} /></Row> : null
+  const skills = step.skills.length ? <Row title="Skills" count={step.skills.length} stack><Skills skills={step.skills} step={step.id} /></Row> : null
   const readGuide = <Button variant="outline" onClick={() => onTab("guidance")}>Read the guidance</Button>
   const counts: Partial<Record<Tab, number>> = { connections: conns.reduce((n, [, ids]) => n + ids.length, 0), history: step.history.length > 1 ? step.history.length : 0 }
   const facts = [
@@ -382,7 +440,8 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
     step.written && ["Guidance version", `v${step.version ?? 1}${step.stale ? `, ${step.stale.replace(/[()]/g, "")}` : ""}`],
   ].filter(Boolean) as [string, React.ReactNode][]
   return {
-    kind: "step", id: step.id, title: step.title, icon: <StatusIcon status={statusOf(step)} />, sub: STATUS[statusOf(step)],
+    kind: "step", id: step.id, title: step.title,
+    icon: <span className="relative mt-1 shrink-0"><span key={status} ref={swaps} className="block"><StatusIcon status={status} className="size-5" /></span></span>, sub: <span className="relative block"><span key={status} ref={swaps}>{STATUS[status]}</span></span>,
     tabs: TABS.map(([v, label, Icon]) => [v, label, Icon, counts[v] ?? 0]),
     foot: <>{!guest && <CopyLink id={step.id} />}{step.local && <button type="button" onClick={() => removeLocal(step.id)} className={navItem}><Trash2 />Delete step</button>}</>,
     panes: {
@@ -394,13 +453,11 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
               {p.sections.filter(([k]) => k === "Decision").map(([k, v]) => (
                 <Row key={k} title="" stack><Html html={pointed(v)} className="[&>p:first-child]:mb-4 [&>p:first-child]:text-xl [&>p:first-child]:leading-8 [&>p:first-child]:font-medium [&>p:first-child]:text-foreground" /><SayWrong key={step.id} step={step} /></Row>
               ))}
-              {!!step.forNow?.length && <Row title="Decided for you" stack><ForNow step={step} /></Row>}
+              {!!step.forNow?.length && <Row title="Decided for you" count={step.forNow.length} stack><ForNow step={step} /></Row>}
               {linked}
-              {step.stack.length > 0 && <Row title="Stack" stack><Stack names={step.stack} /></Row>}
-              {p.sections.filter(([k]) => k !== "Decision").map(([k, v]) => k === "Tasks" && step.tasks?.length
-                ? <Row key={k} title="Tasks" stack><Tasks step={step} /></Row>
-                : <Row key={k} title={k} stack><Html html={k === "Notes" ? dated(v) : v} /></Row>)}
-              {!step.tasks?.length && canWrite && OPEN.has(nowOf(step)) && p.sections.some(([k]) => k === "Decision") && <Row title=""><MarkDone step={step} /></Row>}
+              {step.stack.length > 0 && <Row title="Stack" count={step.stack.length} stack><Stack names={step.stack} /></Row>}
+              {!!step.tasks?.length && <Row title="Tasks" count={`${step.tasks.filter((t) => t.done).length} of ${step.tasks.length} done`} stack><Tasks step={step} /></Row>}
+              {p.sections.filter(([k]) => k !== "Decision" && (k !== "Tasks" || !step.tasks?.length)).map(([k, v]) => <Row key={k} title={k} count={v.split("<li").length - 1 || undefined} stack><Html html={k === "Notes" ? dated(v) : v} by={k === "Notes" ? step : undefined} /></Row>)}
               {step.gaps.map((g) => <Row key={g} title="Evidence missing" hint={forPeople(g)}><span /></Row>)}
               {step.unreviewed && <Row key="unreviewed" title="Waits for a review" hint={step.unreviewed}><span /></Row>}
               {step.changed && <Row key="changed" title="Code changed" hint={step.changed}><span /></Row>}
@@ -424,14 +481,17 @@ function stepPage(step: Step, onOpen: (id: string) => void, onTab: (t: string) =
             {!step.waits && skills}
             {!step.waits && tools}
             {!p?.sections.length && linked}
-      </>, <><Dictation key={step.id} id={step.id} can={canEdit(step.id) && !step.local && !step.waits} /><StartHere id={step.id} /></>],
+      </>, <>
+            <Dictation key={step.id} id={step.id} can={canEdit(step.id) && !step.local && !step.waits} />
+            <div className="acts"><div className="flex min-h-0 flex-wrap gap-2 overflow-clip [overflow-clip-margin:4px]"><Slide on={canClose(step)} className={cn(!canClose(step) && "-me-2")}><MarkDone key={step.id} step={step} /></Slide><StartHere id={step.id} /></div></div>
+      </>],
       guidance: ["Guidance", <>
             {!step.written ? <Row title="Not written yet"><span /></Row> : <>
               {step.story && <Row title="What breaks" stack><Html html={step.story} /></Row>}
               {step.purpose && <Row title="Purpose" stack><Html html={step.purpose} /></Row>}
               {step.guide.map(([k, v]) => (v || k === "From experience") && (
                 <Fragment key={k}>
-                  <Row title={k} stack>
+                  <Row title={k} count={v && k !== "Guidance" ? v.split("<li").length - 1 || undefined : undefined} stack>
                     {v ? <Html html={v} className={TONE[k]} /> : <Empty>Nothing yet.</Empty>}
                   </Row>
                   {k === "Guidance" && (tools ?? <Row title="Tools and websites" stack><Empty>None listed for this step yet.</Empty></Row>)}
@@ -486,7 +546,7 @@ function phasePage(ph: Phase, onOpen: (id: string) => void): Page {
 
 function Skip({ id, skipped }: { id: string; skipped: boolean }) {
   const [save, failed] = useSave()
-  return <><button type="button" className={navItem} onClick={() => save("skip", { phase: id, ...(skipped && { reason: null }) })}>{skipped ? <Undo2 /> : <SkipForward />}{skipped ? "Bring back" : "Skip this phase"}</button>{failed}</>
+  return <><button type="button" className={navItem} onClick={() => void save(write("skip", { phase: id, ...(skipped && { reason: null }) }))}>{skipped ? <Undo2 /> : <SkipForward />}{skipped ? "Bring back" : "Skip this phase"}</button>{failed}</>
 }
 
 const PARTS: [string, Status, Status[], string][] = [
@@ -558,22 +618,38 @@ function Skyline({ onOpen }: { onOpen: (id: string) => void }) {
 
 const WEEK = 7 * 24 * 3600e3
 function authors() {
-  const by = new Map<string, { n: number; at: number; last: string }>()
+  const by = new Map<string, { n: number; at: number; last: string; login?: string | null }>()
   for (const s of steps) for (const v of s.history) if (v.author) {
     const at = v.date ? Date.parse(v.date) : Date.now(), a = by.get(v.author) ?? { n: 0, at: 0, last: s.id }
-    by.set(v.author, { n: a.n + 1, at: Math.max(a.at, at), last: at >= a.at ? s.id : a.last })
+    by.set(v.author, { n: a.n + 1, at: Math.max(a.at, at), last: at >= a.at ? s.id : a.last, login: a.login ?? v.login })
   }
   return [...by].sort((a, b) => b[1].n - a[1].n).map(([name, a]) => ({
-    id: name, name, last: a.last, active: Date.now() - a.at < WEEK,
-    caption: `${a.n} change${a.n === 1 ? "" : "s"}, last: ${stepById.get(a.last)?.title}`,
+    name, login: a.login, n: a.n, active: Date.now() - a.at < WEEK,
+    caption: `${plural(a.n, "change")}, last: ${stepById.get(a.last)?.title}`,
   }))
+}
+
+/** One of the people on this map: what is theirs, and everything they did here. */
+function Someone({ who, onOpen }: { who: string; onOpen: (id: string) => void }) {
+  const known = authors().find((p) => p.name === who), theirs = DATA.phases.filter((ph) => ph.who === who)
+  return <>
+    <section className="flex items-center gap-4 py-6">
+      <Face name={who} className="size-14" />
+      <div className="grid min-w-0 gap-0.5 text-sm leading-6">
+        <p className="text-muted-foreground">{known ? plural(known.n, "change") : "On this map"}</p>
+        {known?.login && <a href={`https://github.com/${known.login}`} target="_blank" rel="noreferrer" className="w-fit max-w-full truncate font-medium underline-offset-4 hover:underline">github.com/{known.login}</a>}
+      </div>
+    </section>
+    {theirs.length > 0 && <Row title="Phases" count={theirs.length} stack open><div className="-mx-2 grid grid-cols-1">{theirs.map((ph) => <button key={ph.id} type="button" onClick={() => onOpen(ph.id)} className={OVERVIEW}><span className="w-6 text-muted-foreground tabular-nums">{num(ph.num)}</span>{ph.title}</button>)}</div></Row>}
+    <Past onOpen={onOpen} who={who} />
+  </>
 }
 
 const OVERVIEW = "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm leading-5 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
 
 const stackAll = () => [...new Map(steps.flatMap((s) => s.stack).map((n) => [n.toLowerCase(), n])).values()]
 
-function overviewPage(onOpen: (id: string) => void): Page {
+function overviewPage(onOpen: (id: string) => void, onTab: (t: string) => void, who?: string): Page {
   const missed = steps.filter((s) => s.status === "missed")
   const broken = steps.filter((s) => s.broken)
   const stale = steps.filter((s) => s.stale)
@@ -581,7 +657,7 @@ function overviewPage(onOpen: (id: string) => void): Page {
   const changed = steps.filter((s) => s.changed)
   const unreviewed = steps.filter((s) => s.unreviewed)
   const keys = steps.filter((s) => s.key)
-  const stack = stackAll(), skills = [...new Map(steps.flatMap((s) => s.skills).map((k) => [k.name, k])).values()], tooled = steps.filter((s) => s.tools)
+  const stack = stackAll(), skills = [...new Map(steps.flatMap((s) => s.skills).map((k) => [k.name, k])).values()], tooled = steps.filter((s) => s.tools), tools = new Set(tooled.flatMap((s) => toolNames(s.tools))).size
   const people = authors()
   const attention: [string, Step[], (s: Step) => string | undefined][] = [
     ["Cannot be read", broken, (s) => s.broken ?? undefined],
@@ -597,10 +673,10 @@ function overviewPage(onOpen: (id: string) => void): Page {
     P && ["attention", "Needs attention", CircleAlert, needs],
     ["phases", "Phases", Frame, DATA.phases.length],
     keys.length > 0 && ["key", "Key steps", Star, keys.length],
-    skills.length + tooled.length > 0 && ["tools", "Skills and tools", Zap, skills.length + new Set(tooled.flatMap((s) => toolNames(s.tools))).size],
+    skills.length + tools > 0 && ["tools", "Skills and tools", Zap, skills.length + tools],
     (P?.situation || waiting.length > 0) && ["waiting", "Not yet", CircleEllipsis, waiting.length],
     P && ["history", "History", HistoryIcon, 0],
-    people.length > 0 && ["people", "People", Users, people.length],
+    (people.length > 0 || who) && ["people", "People", Users, people.length],
   ].filter(Boolean) as Page["tabs"]
   return {
     kind: "overview", id: "overview", tabs, icon: <Logo />, title: <bdi>{P?.name ?? "nomiss"}</bdi>,
@@ -610,13 +686,13 @@ function overviewPage(onOpen: (id: string) => void): Page {
             {P && (
               <Skyline onOpen={onOpen} />
             )}
-            {stack.length > 0 && <Row title="Stack" stack><Stack names={stack} /></Row>}
+            {stack.length > 0 && <Row title="Stack" count={stack.length} stack><Stack names={stack} /></Row>}
             {P?.about && <Row title="About this project" stack><Html html={P.about} /></Row>}
       </>],
       attention: ["Needs attention", <>
             {needs === 0 ? <Row title="" stack><Empty>Nothing missed, changed or missing.</Empty></Row>
-              : attention.filter(([, list]) => list.length).map(([title, list, detail]) => (
-                <Row key={title} title={`${title} (${list.length})`} stack>
+              : attention.filter(([, list]) => list.length).map(([title, list, detail], i) => (
+                <Row key={title} title={title} count={list.length} open={!i} stack>
                   <div className="-mx-2 grid grid-cols-1">{list.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={detail(s)} />)}</div>
                 </Row>
               ))}
@@ -642,8 +718,8 @@ function overviewPage(onOpen: (id: string) => void): Page {
             <Row title="" stack><div className="-mx-2 grid grid-cols-1">{keys.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} detail={s.gist || STATUS[s.status]} />)}</div></Row>
       </>],
       tools: ["Skills and tools", <>
-            {skills.length > 0 && <Row title="Skills" stack><Skills skills={skills} /></Row>}
-            <Row title="Tools and websites" stack>
+            {skills.length > 0 && <Row title="Skills" count={skills.length} open stack><Skills skills={skills} /></Row>}
+            <Row title="Tools and websites" count={tools} open={!skills.length} stack>
               <div className="-mx-2 grid grid-cols-1">
                 {tooled.map((s) => (
                   <button key={s.id} type="button" onClick={() => onOpen(s.id)} className={OVERVIEW}>
@@ -657,11 +733,11 @@ function overviewPage(onOpen: (id: string) => void): Page {
       </>],
       waiting: ["Not yet", <Waiting onOpen={onOpen} />],
       history: ["History", <Past onOpen={onOpen} />],
-      people: ["People on this map", <>
+      people: who ? [who, <Someone who={who} onOpen={onOpen} />, <Button variant="outline" onClick={() => onTab("people")}><Users />Everyone</Button>] : ["People on this map", <>
             <Row title="" stack>
               <div className="-mx-2 grid grid-cols-1">
                 {people.map((p) => (
-                  <button key={p.id} type="button" onClick={() => onOpen(p.last)} className={OVERVIEW}>
+                  <button key={p.name} type="button" data-person={p.name} className={OVERVIEW}>
                     <Face name={p.name} className="size-8" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{p.name}</span>
@@ -679,7 +755,7 @@ function overviewPage(onOpen: (id: string) => void): Page {
 
 function Grown({ word, means, on, disabled }: { word: string; means: string; on: boolean; disabled: boolean }) {
   const [save, failed] = useSave()
-  return <div className="grid shrink-0 justify-items-end gap-2"><Switch label={means} on={on} disabled={disabled} onChange={(on) => save("situation", { word, on })} />{failed}</div>
+  return <div className="grid shrink-0 justify-items-end gap-2"><Switch label={means} on={on} disabled={disabled} onChange={(on) => void save(write("situation", { word, on }))} />{failed}</div>
 }
 
 /** What the project grows into: one row per thing that can be true of it, with the steps that wait for it. */
@@ -687,10 +763,7 @@ function Waiting({ onOpen }: { onOpen: (id: string) => void }) {
   const now = P?.situation
   const waitingFor = (word: string) => waiting.filter((s) => s.waits?.includes(word))
   const list = (these: Step[]) => these.length > 0 && (
-    <details className="text-sm">
-      <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">Show them</summary>
-      <div className="-mx-2 mt-2 grid">{these.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} />)}</div>
-    </details>
+    <More words="Show them"><div className="-mx-2 grid grid-cols-1 pt-2">{these.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} />)}</div></More>
   )
   const back = waitingFor(LOOK_BACK)
   return <>
@@ -711,7 +784,7 @@ function Waiting({ onOpen }: { onOpen: (id: string) => void }) {
         </section>
       )
     })}
-    {back.length > 0 && <Row title={`From phases passed before this map began (${back.length})`} stack>{list(back)}</Row>}
+    {back.length > 0 && <Row title="From phases passed before this map began" count={back.length} open={false} stack><div className="-mx-2 grid">{back.map((s) => <StepLink key={s.id} id={s.id} onOpen={onOpen} />)}</div></Row>}
   </>
 }
 
@@ -781,7 +854,7 @@ export function Details({ open: now, onClose, onOpen, onOverview, onTab }: {
   const last = useRef(now)
   if (now) last.current = now
   const open = now ?? last.current, step = open?.kind === "step" ? stepById.get(open.id) : undefined
-  const page = open?.kind === "overview" ? overviewPage(onOpen) : step ? stepPage(step, onOpen, onTab) : open?.kind === "phase" && phaseById.has(open.id) && phasePage(phaseById.get(open.id)!, onOpen)
+  const page = open?.kind === "overview" ? overviewPage(onOpen, onTab, open.who) : step ? stepPage(step, onOpen, onTab) : open?.kind === "phase" && phaseById.has(open.id) && phasePage(phaseById.get(open.id)!, onOpen)
   const popup = useRef<HTMLDivElement>(null)
   const at = open && (open.kind === "overview" ? open.kind : open.id)
   // What had the focus can be gone where one went.

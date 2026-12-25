@@ -1,4 +1,4 @@
-use super::document::{code, set_line, without_comments};
+use super::document::{Document, code, set_line, without_comments};
 use crate::helpers::text::collapse;
 use std::ops::Range;
 
@@ -108,6 +108,20 @@ pub fn set_task(text: &str, index: usize, task: &str, done: bool) -> Result<Stri
     let ticked = re!(CHECKBOX).replace(lines[at], format!("${{1}} [{mark}] "));
     lines[at] = &ticked;
     Ok(lines.join("\n"))
+}
+
+/// The same by the person whose map it is: with its last task a step is done, and with one that is open again so is the
+/// step. A guest and an agent only tick.
+pub fn tick(text: &str, index: usize, task: &str, done: bool) -> Result<String, String> {
+    let text = set_task(text, index, task, done)?;
+    let step = Document::parse(&text);
+    let (status, left) = (step.text("status").unwrap_or_default(), tasks(step.section("Tasks")).iter().any(|task| !task.done));
+    let to = match status.as_str() {
+        "" | "not-started" | "in-progress" | "blocked" if done && !left => "done",
+        "done" if !done => "in-progress",
+        _ => return Ok(text),
+    };
+    set_line(&text, "status", to).ok_or("this step has no head".into())
 }
 
 pub fn add_note(text: &str, note: &str) -> String {

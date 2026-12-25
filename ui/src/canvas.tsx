@@ -498,7 +498,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
                 {outOfScope(ph) ? <span className="text-xs text-muted-foreground">Skipped</span>
                   : !written ? !later.length && <span className="text-xs text-muted-foreground">No guidance yet</span>
                   : <Progress items={ph.items} label={P ? `${n}/${written}` : `${written}/${ph.items.length}`} />}
-                {ph.who && <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"><Face name={ph.who} className="size-4" /><span className="truncate" dir="auto">{ph.who}</span></span>}
+                {ph.who && <span data-person={ph.who} className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"><Face name={ph.who} className="size-4" /><span className="truncate" dir="auto">{ph.who}</span></span>}
               </span>
             </button>
             {ph.items.map(card)}

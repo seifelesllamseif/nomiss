@@ -40,7 +40,7 @@ pub fn apply(action: Action, map: &Path, by: Option<&str>) -> Result<(), String>
     let mut edits = EDITS.lock().unwrap();
     let ((what, at), file) = (action.name(), action.file(map));
     let before = held(&file);
-    action.apply(map)?;
+    action.apply(map, by)?;
     if let (Ok(before), Ok(after)) = (before, held(&file)) && before != after {
         log(map, json!({ "what": what, "step": at, "at": now_ms(), "by": by }));
         edits.done.push(Edit { what, at, file, before, after });

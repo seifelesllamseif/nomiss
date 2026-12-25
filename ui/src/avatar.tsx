@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react"
-import { DATA, derive, guest } from "@/data"
+import { DATA, derive, guest, type Step } from "@/data"
 import { cn } from "@/lib/utils"
 
 const HUES = [210, 260, 330, 20, 45, 150, 185]
@@ -15,10 +15,13 @@ function avatar(name: string) {
 // Where each person's picture is, by every name they go by here: who they are in git, its first word while nobody else
 // has it, and their GitHub username. The page has that username, never an address.
 const readers = new Set<() => void>()
+/** Everyone who worked on this map, as far as git knows, or was given a phase. */
+export let names: string[]
 let known = new Map<string, string>(), here: { name: string; face?: string | null; works: boolean }[] = []
 const low = (name: string) => name.toLowerCase()
 function gather() {
   known = new Map()
+  names = [...new Set([DATA.me, ...DATA.phases.flatMap((p) => [p.who, ...[...p.items, ...p.waiting ?? []].flatMap((s) => s.history.map((v) => v.author))])].filter((n): n is string => !!n))]
   const first = new Map<string, Set<string>>()
   for (const ph of DATA.phases) for (const s of [...ph.items, ...ph.waiting ?? []]) for (const v of s.history) if (v.author && v.login) {
     const at = `https://avatars.githubusercontent.com/${encodeURIComponent(v.login)}?s=64`, word = low(v.author.split(/\s/)[0])
@@ -39,5 +42,17 @@ export function faces(people: typeof here) { here = people; gather() }
 export function Face({ name, face, className }: { name: string; face?: string | null; className?: string }) {
   const at = useSyncExternalStore((l) => (readers.add(l), () => { readers.delete(l) }), () => face === undefined ? known.get(low(name)) : face)
   const [missing, setMissing] = useState("")
-  return <img src={at && at !== missing ? at : avatar(name)} alt="" referrerPolicy="no-referrer" onError={() => at && setMissing(at)} className={cn("size-6 shrink-0 rounded-full bg-muted object-cover", className)} />
+  return <img src={at && at !== missing ? at : avatar(name)} alt="" referrerPolicy="no-referrer" onError={() => at && setMissing(at)} className={cn("size-6 shrink-0 rounded-full bg-muted object-cover outline-1 -outline-offset-1 outline-foreground/15", className)} />
+}
+
+/** Someone, by picture and name. A press on whatever says `data-person` shows what they did here (app.tsx). */
+export const Person = ({ name, className }: { name: string; className?: string }) => (
+  <button type="button" data-person={name} className={cn("inline-flex max-w-full items-center gap-1.5 rounded-sm align-top font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50", className)}><Face name={name} className="size-5" /><bdi className="truncate">{name}</bdi></button>
+)
+
+/** Who a note or a task is by, and what they say: it begins with their name. One of before calls them the user, and is by whoever wrote it into the map. */
+export function signed(text: string, step: Step): [who: string, says: string] | null {
+  const name = ["The user", ...names, ...here.map((p) => p.name)].find((n) => text.startsWith(n) && /^(, a guest:| (says|kept|changed)\b)/.test(text.slice(n.length)))
+  const who = name === "The user" ? step.history.findLast((v) => v.text.includes(text))?.author ?? DATA.me : name
+  return name && who ? [who, text.slice(name.length)] : null
 }

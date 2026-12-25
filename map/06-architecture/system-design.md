@@ -47,3 +47,4 @@ Text in the repository changes in the same commit as the code, and GitHub draws 
 - noguess is a new part in docs/architecture.md, in the drawing and in the table of what is slow or down: `serve` starts it, waits ten seconds for its address and does not end it.
 - Still holds: a guest's page asks again for a map that was lost on its way, and guests who ask at once wait for the same one, as docs/architecture.md says; the parts and what goes between them are the same.
 - Still holds: docs/architecture.md says that a CI job which hangs ends by itself; no part and no connection changed.
+- Still holds: the server also remembers when an agent began with its step and how long the ones before took (src/server/run.rs), in its memory like the rest of a run; no part and no connection was added.

@@ -13,8 +13,8 @@ fn every_host_and_every_release_job_in_the_code_is_in_the_drawing() {
     let host = Regex::new(r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|app)\b").unwrap();
     let mut named = BTreeSet::new();
     for folder in ["src", "ui/src", "packaging", ".github/workflows"] {
-        // What src/scan names is looked for in other people's code, never asked.
-        for path in files(&root.join(folder)).into_iter().map(|path| format!("{folder}/{path}")).filter(|path| !path.starts_with("src/scan/")) {
+        // What src/scan names is looked for in other people's code, and stack.tsx has the websites a person can open: neither is ever asked.
+        for path in files(&root.join(folder)).into_iter().map(|path| format!("{folder}/{path}")).filter(|path| !path.starts_with("src/scan/") && path != "ui/src/stack.tsx") {
             named.extend(host.find_iter(&read(&path)).map(|found| found.as_str().to_string()));
         }
     }

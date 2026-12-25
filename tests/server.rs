@@ -273,7 +273,9 @@ fn an_agent_started_on_the_map_asks_there_and_goes_on_to_the_next_step() {
     // Answered, it ends that step; the settled one is passed over, and a fresh agent asks on the last.
     let run = server.run_that("asks");
     assert_eq!((&run["step"], &run["at"]), (&json!("01-idea/problem"), &json!(2)));
-    assert_eq!(run["before"], json!([["01-idea/target-audience", "<p>The audience is written down.</p>", 220]]));
+    let before = &run["before"][0];
+    assert_eq!((&before[0], &before[1], &before[2]), (&json!("01-idea/target-audience"), &json!("<p>The audience is written down.</p>"), &json!(220)));
+    assert!(before[3].as_u64().unwrap() < 60_000 && run["since"][0].as_u64() <= run["since"][1].as_u64(), "how long it took, and since when it is at this one: {run}");
     assert_eq!((&run["tokens"], &run["again"]), (&json!(330), &json!(21)), "every turn of every step");
     assert_eq!(server.post("reply", json!({ "key": server.key, "text": "It is slow" })).0, 204);
     assert_eq!(server.run_that("done")["said"], "<p>The audience is written down.</p>");
@@ -332,7 +334,7 @@ fn an_agent_that_is_to_decide_is_told_so_and_never_waits() {
     let done = |note: &str| assert_eq!(post("close", json!({ "id": "01-idea/problem", "note": note })), 204);
     done("n");
     assert_eq!(post("reopen", json!({ "id": "01-idea/problem", "wrong": "It is  yen" })), 204);
-    assert!(step().contains("status: in-progress") && step().contains("- [ ] The user says this is wrong: It is yen"), "{}", step());
+    assert!(step().contains("status: in-progress") && step().contains(" says this is wrong: It is yen"), "{}", step());
     assert_eq!((post("auto", json!({})), post("auto", json!({ "on": false }))), (400, 204));
     assert!(map().contains("\nauto: false\n"));
 }
@@ -672,7 +674,8 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
 
     let (mine, theirs) = (dir.join("map/03-product-definition/scope-boundaries.md"), dir.join("map/05-design/user-flows.md"));
     assert_eq!(tick("03-product-definition/scope-boundaries", "Say what is out"), 204);
-    assert!(fs::read_to_string(&mine).unwrap().contains("- [x] Say what is out"));
+    // The last task there is, and yet the step is not theirs to close.
+    assert!(fs::read_to_string(&mine).unwrap().starts_with("---\nstatus: in-progress\n") && fs::read_to_string(&mine).unwrap().contains("- [x] Say what is out"));
     assert!(get("/data").contains(r#"{"text":"Say what is out","done":true}"#), "their own page shows it at once");
     assert_eq!(tick("05-design/user-flows", "Draw the first one"), 400);
     assert_eq!(post("note", json!({ "id": "03-product-definition/../05-design/user-flows", "note": "x" })), 400);

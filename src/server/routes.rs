@@ -12,7 +12,7 @@ use crate::model::Document;
 use crate::page::markdown::escape;
 use crate::page::{build, render};
 use crate::scan::{Found, QUESTIONS, scan};
-use crate::store::{Blueprint, Project, phase_of};
+use crate::store::{Blueprint, Project, phase_of, project::me};
 use serde_json::{Value, json};
 use std::io::{self, Write};
 use std::net::TcpStream;
@@ -76,7 +76,7 @@ fn data(project: &Path) -> Value {
     let mut data = build(&Blueprint::installed(), Some(&Project::load(project)));
     [data["undo"], data["redo"]] = undo::next();
     // Who serves the map, so what they did shows with their picture.
-    data["me"] = crate::helpers::git::output(project, &["config", "user.name"]).map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).into();
+    data["me"] = me(project).into();
     data
 }
 

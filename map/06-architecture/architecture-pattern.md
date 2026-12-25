@@ -89,3 +89,4 @@ What would reopen this: a second program that needs some of the parts, or a feat
 - Still holds: src/server/noguess.rs is one more file of the server, for macOS and Linux.
 - Still holds: what a guest gets is kept a little longer and counted sooner, in the same file of the server.
 - Still holds: how the map takes fingers changed in the page only.
+- Still holds: the name of the person comes from one place (`me` in src/store/project.rs), and what a tick closes from another (`tick` in src/model/step_file.rs); no part was added.

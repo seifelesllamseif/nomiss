@@ -107,13 +107,18 @@ impl Project {
 
     /// Whether a name reads as the person at this clone.
     pub fn is_me(&self) -> impl Fn(&str) -> bool {
-        let me = git::output(&self.dir, &["config", "user.name"]).unwrap_or_default().trim().to_lowercase();
+        let me = me(&self.dir).unwrap_or_default().to_lowercase();
         move |name| { let name = name.to_lowercase(); name == me || !name.contains(' ') && me.split(' ').next() == Some(&name) || !me.contains(' ') && name.split(' ').next() == Some(&me) }
     }
 
     pub fn is_skipped(&self, phase: &str) -> bool {
         self.phases.get(phase).is_some_and(|p| p.is("status", "skipped"))
     }
+}
+
+/// The person at this clone, by the name git has for them.
+pub fn me(dir: &Path) -> Option<String> {
+    git::output(dir, &["config", "user.name"]).map(|name| name.trim().to_string()).filter(|name| !name.is_empty())
 }
 
 /// A name that reads back from a list in MAP.md as it was written, and that nothing unseen makes look like another.

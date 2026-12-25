@@ -1,5 +1,5 @@
 use nomiss::model::Task;
-use nomiss::model::step_file::{add_note, close, for_now, reopen, set_task, settle, tasks};
+use nomiss::model::step_file::{add_note, close, for_now, reopen, set_task, settle, tasks, tick};
 
 const FILE: &str = "---\nstatus: in-progress\n---\n\n## Decision\n\n- not a task\n\n## Tasks\n\n- Add CI\n  on every PR\n- [x] Pick a host\n* [ ] Rate limits\n\n## Evidence\n\n- a.ts\n";
 
@@ -25,6 +25,17 @@ fn ticks_and_unticks_in_place() {
     assert!(set_task(FILE, 0, "Gone", true).is_err());
     let twice = "## Tasks\n\n- Test\n- Ship\n- Test\n";
     assert_eq!(set_task(twice, 2, "Test", true).unwrap(), "## Tasks\n\n- Test\n- Ship\n- [x] Test\n");
+}
+
+#[test]
+fn the_last_task_closes_a_step_and_an_open_one_opens_it_again() {
+    let step = |status: &str, marks: &str| format!("---\nstatus: {status}\n---\n\n## For now\n\n- Euros. Could be: dollars\n\n## Tasks\n\n- [{}] A\n- [{}] B\n", &marks[..1], &marks[1..]);
+    assert_eq!(tick(&step("in-progress", "  "), 0, "A", true).unwrap(), step("in-progress", "x "), "one is left");
+    // What was decided for now stays, to look over.
+    for open in ["in-progress", "not-started", "blocked"] { assert_eq!(tick(&step(open, "x "), 1, "B", true).unwrap(), step("done", "xx")) }
+    assert_eq!(tick(&step("done", "xx"), 0, "A", false).unwrap(), step("in-progress", " x"));
+    assert_eq!(tick(&step("done", "  "), 0, "A", true).unwrap(), step("done", "x "), "a done step with work left in it is not opened by doing some of it");
+    for settled in ["deferred", "n/a"] { assert_eq!(tick(&step(settled, "x "), 1, "B", true).unwrap(), step(settled, "xx")) }
 }
 
 #[test]

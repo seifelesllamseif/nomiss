@@ -14,7 +14,7 @@ import { Switch } from "@/settings"
 /** What the page did to the map, or an agent said it does: a line of the server's history. */
 type AgentEntry = { at: number; step: string | null; agent: string; state: "working" | "done" | "stopped"; task?: string; used?: string; tokens?: number; said?: true; helped?: boolean; why?: string; off?: true }
 type Entry = { at: number; step: string | null; what: string; by?: string | null; taken?: "back" | "again"; agent?: undefined } | AgentEntry
-interface Deed { at: number; who: string; icon: React.ReactNode; words: string; about: string[]; times: number; tokens?: number }
+interface Deed { at: number; who: string; /** Someone, not an agent. */ person?: boolean; icon: React.ReactNode; words: string; about: string[]; times: number; tokens?: number }
 
 const titled = (id: string) => phaseById.get(id)?.title ?? stepById.get(id)?.title ?? id
 const means = (word: string) => DATA.situations.find(([w]) => w === word)?.[1] ?? word
@@ -51,7 +51,7 @@ function deeds(log: Entry[]): Deed[] {
     if (e.agent === undefined) {
       const words = said([e.what, e.step ?? ""], !e.taken)
       const face = e.by ?? DATA.me
-      return [{ at: e.at, who: e.by ?? "You", icon: face ? <Face name={face} /> : <UserRound />, words: e.taken ? `${e.taken === "back" ? "Undid" : "Did again"}: ${words}` : words, about, times: 1 }]
+      return [{ at: e.at, who: face ?? "You", person: !!face, icon: face ? <Face name={face} /> : <UserRound />, words: e.taken ? `${e.taken === "back" ? "Undid" : "Did again"}: ${words}` : words, about, times: 1 }]
     }
     if (e.state !== "working") {
       // What it used is said as it ends: it goes with what it was on.
@@ -65,7 +65,7 @@ function deeds(log: Entry[]): Deed[] {
   for (const s of [...steps, ...waiting]) for (const v of s.history) if (v.rev) {
     const same = commits.get(v.rev)
     if (same) same.about.push(s.id)
-    else commits.set(v.rev, { at: Date.parse(v.date!), who: v.author ?? "", icon: v.author ? <Face name={v.author} /> : <GitCommitVertical />, words: v.subject, about: [s.id], times: 1 })
+    else commits.set(v.rev, { at: Date.parse(v.date!), who: v.author ?? "", person: !!v.author, icon: v.author ? <Face name={v.author} /> : <GitCommitVertical />, words: v.subject, about: [s.id], times: 1 })
   }
   // The same thing over and over is one line.
   return [...all, ...commits.values()].sort((a, b) => b.at - a.at).reduce<Deed[]>((list, d) => {
@@ -117,11 +117,14 @@ function uses(log: Entry[], skill: string, step?: string) {
   return all.sort((a, b) => b.at - a.at)
 }
 
+/** What it does, without when: that is for the agent, which follows it by itself. */
+const does = (what: string) => what.slice(what.indexOf(": ") + 1).replace("the user", "you").trim()
+
 /** Skills, of one step or of the whole project: whether agents may use each, how often they did, and what they say it did for the work. */
 export function Skills({ skills, step }: { skills: Step["skills"]; step?: string }) {
   const log = useLog()
   return (
-    <ul className="grid gap-5">
+    <ul className="grid grid-cols-1 gap-5">
       {skills.map(({ name, link, what, on }) => {
         const did = log ? uses(log, name, step) : [], used = did.filter((e) => e.helped === undefined), last = used[0]
         const judged = did.find((e) => e.helped !== undefined), dropped = !on && log?.find((e): e is AgentEntry => e.agent !== undefined && e.used === name && !!e.off)
@@ -130,8 +133,8 @@ export function Skills({ skills, step }: { skills: Step["skills"]; step?: string
           <li key={name} className="flex items-start gap-3 text-sm leading-6">
             {last ? <Check className="mt-1 size-4 shrink-0 text-success" /> : <Zap className="mt-1 size-4 shrink-0 text-muted-foreground" />}
             <div className="min-w-0 flex-1">
-              <a href={link} target="_blank" rel="noreferrer" className={cn("font-medium underline-offset-4 hover:underline", !on && "text-muted-foreground")}>{name}</a>
-              <p className="text-pretty text-muted-foreground first-letter:uppercase">{what}</p>
+              <a href={link} target="_blank" rel="noreferrer" className={cn("py-1 font-medium underline-offset-4 hover:underline", !on && "text-muted-foreground")}>{name}</a>
+              <p title={what} className="truncate text-[13px] text-muted-foreground first-letter:uppercase">{does(what)}</p>
               <p className={cn("font-medium", last ? "text-success" : on ? "text-warning" : "text-muted-foreground")}>
                 {last ? `${used.every((e) => e.said) ? "Says it follows it" : used.length > 1 ? `Used ${used.length} times, last` : "Used"} ${day} by ${nameOf(last.agent)}` : on ? "Not used yet" : "Off"}
               </p>
@@ -145,43 +148,45 @@ export function Skills({ skills, step }: { skills: Step["skills"]; step?: string
   )
 }
 
-/** Everything done on this map, by anyone, the latest first. */
-export function Past({ onOpen }: { onOpen: (id: string) => void }) {
+/** Everything done on this map, by anyone or by one of them, the latest first. */
+export function Past({ onOpen, who }: { onOpen: (id: string) => void; who?: string }) {
   const log = useLog(), [room, setRoom] = useState(PAGE)
   if (!log) return null
-  const all = deeds(log), days = new Map<string, Deed[]>()
+  const all = deeds(log).filter((d) => !who || d.person && d.who === who), days = new Map<string, Deed[]>()
   for (const d of all.slice(0, room)) days.set(day(d.at), [...days.get(day(d.at)) ?? [], d])
   if (!all.length) return <Row title="" stack><Empty>Nothing yet</Empty></Row>
   return <>
-    {[...days].map(([key, list]) => (
-      <Row key={key} title={dayName(list[0].at)} stack>
-        <ul className="-mx-2 grid">{list.map((d) => <li key={d.at + d.who + d.words}><Line {...d} onOpen={onOpen} /></li>)}</ul>
+    {[...days].map(([key, list], i) => (
+      <Row key={key} title={dayName(list[0].at)} count={list.length} open={!i} stack>
+        <ul className="-mx-2 grid grid-cols-1">{list.map((d) => <li key={d.at + d.who + d.words}><Line {...d} {...(who && { who: "", person: false, icon: null })} onOpen={onOpen} /></li>)}</ul>
       </Row>
     ))}
     {all.length > room && <div className="py-6"><Button variant="outline" onClick={() => setRoom(room + PAGE)}>Show older</Button></div>}
   </>
 }
 
-const LINE = "flex w-full items-start gap-3 rounded-md px-2 py-2 text-left text-sm leading-5 [&>svg]:mt-0.5 [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-muted-foreground [&>img]:mt-0.5 [&>img]:size-5 [&>img]:shrink-0"
-const PRESS = "outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+const LINE = "relative isolate flex w-full items-start gap-3 px-2 py-2 text-left text-sm leading-5 *:pointer-events-none [&_[data-person]]:pointer-events-auto [&>svg]:mt-0.5 [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-muted-foreground [&_img]:size-5 [&_img]:shrink-0"
+/** Behind all of its line, with the person on it a button of their own. */
+const PRESS = "pointer-events-auto! absolute inset-0 -z-1 rounded-md outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
 
-function Line({ at, who, icon, words, about, times, tokens: used, onOpen }: Deed & { onOpen: (id: string) => void }) {
+function Line({ at, who, person, icon, words, about, times, tokens: used, onOpen }: Deed & { onOpen: (id: string) => void }) {
   const many = about.length > 1
   const time = new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
   const named = about.length === 1 && !words.includes(titled(about[0])) && titled(about[0])
+  const more = [named, many && plural(about.length, "step"), times > 1 && `${times} times`, used && tokens(used)].filter(Boolean)
   const inside = <>
-    {icon}
+    {person ? <button type="button" tabIndex={-1} aria-hidden data-person={who} className="mt-0.5 shrink-0 rounded-full">{icon}</button> : icon}
     <span className="min-w-0 flex-1">
-      <span className="line-clamp-2 wrap-anywhere first-letter:uppercase group-data-panel-open/line:line-clamp-none">{words}</span>
-      <span className="block text-xs leading-5 text-muted-foreground">{[who, named, many && plural(about.length, "step"), times > 1 && `${times} times`, used && tokens(used)].filter(Boolean).join(" / ")}</span>
+      <span className="line-clamp-2 wrap-anywhere first-letter:uppercase group-data-open/line:line-clamp-none">{words}</span>
+      {(who || more.length > 0) && <span className="block text-xs leading-5 text-muted-foreground">{person ? <button type="button" data-person={who} className="rounded-sm underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">{who}</button> : who}{more.map((x, i) => (who || i ? " / " : "") + x)}</span>}
     </span>
     <time dateTime={new Date(at).toISOString()} className="shrink-0 text-xs leading-5 text-muted-foreground tabular-nums">{time}</time>
   </>
   if (!about.length) return <div className={LINE}>{inside}</div>
-  if (!many) return <button type="button" onClick={() => onOpen(about[0])} className={cn(LINE, PRESS)}>{inside}</button>
+  if (!many) return <div className={LINE}><button type="button" aria-label={words} onClick={() => onOpen(about[0])} className={PRESS} />{inside}</div>
   return (
-    <Collapsible>
-      <CollapsibleTrigger className={cn(LINE, PRESS, "group/line")}>{inside}<ChevronDown className="size-4! transition-transform group-data-panel-open/line:rotate-180" /></CollapsibleTrigger>
+    <Collapsible className="group/line">
+      <div className={LINE}><CollapsibleTrigger aria-label={words} className={PRESS} />{inside}<ChevronDown className="size-4! transition-transform group-data-open/line:rotate-180" /></div>
       <CollapsibleContent><div className="grid ps-8">{about.map((id) => <StepLink key={id} id={id} onOpen={onOpen} />)}</div></CollapsibleContent>
     </Collapsible>
   )

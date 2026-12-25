@@ -53,3 +53,4 @@ What would reopen this: a release after which nothing public had to change for a
 - Still holds: docs/usage.md says how long the first link of a shared map can take and until when one lasts; no command, option, exit code, name in `--json` or line of a map changed.
 - Still holds for 0.3.3: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
 - Still holds: docs/usage.md gained the Idea page; no command, option, exit code, name in `--json` or line of a map changed.
+- Still holds: docs/usage.md says that the parts of a step fold, that its last task closes it and what the two new switches do; no command, option, exit code, name in `--json` or line of a map changed.

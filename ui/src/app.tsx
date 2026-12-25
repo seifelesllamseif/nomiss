@@ -28,7 +28,7 @@ import { StatusIcon } from "@/status"
 import { Flower, IDEA, Idea, OpenInNoguess, canThink, hasIdea } from "@/idea"
 import { AddInline, Canvas, Minimap, World, autoLayout, showIdle, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
 import { Details, Logo, type Open } from "@/dialogs"
-import { Swap } from "@/swap"
+import { Copied, Slide, Swap } from "@/swap"
 import { AS, ExportDialog, downloadHtml, quickExport, scopeKind, type Kind } from "@/export"
 import { beside, Segmented, SettingsPanel } from "@/settings"
 import { said } from "@/past"
@@ -178,10 +178,12 @@ export function App() {
     select(id, pan && !open)
     setOpen(isPhase(id) ? { kind: "phase", id } : { kind: "step", id, tab: tab.current })
   }, [select])
+  const openPerson = useCallback((who: string) => setOpen({ kind: "overview", tab: "people", who }), [])
   /** To what is on the map only, from the other page too. */
   const onMap = (run: () => void) => () => { setIdea(false); run() }
   const page = (to: boolean) => { setIdea(to); setFitting(false); if (matchMedia("(width < 40rem)").matches) setMin(true) }
-  const follow = useCallback((id: string) => { if (!IDEA.includes(id)) setIdea(false); select(id, true) }, [select])
+  /** The map goes with an agent, behind the idea too: the page someone is on stays. */
+  const follow = useCallback((id: string) => select(id, true), [select])
   // The hand tool (or holding Space) only moves the canvas: a click picks the card and shows its connections, no dialog.
   const onStep = useCallback((id: string) => (viewport.hand ? select(id) : openStep(id, false)), [openStep, select])
   const onPhase = useCallback((id: string) => (viewport.hand ? select(id) : openStep(id)), [openStep, select])
@@ -199,15 +201,13 @@ export function App() {
     setTimeout(() => setCopied(""), 1200)
   }
 
-  // An agent starts, or the card asks which one: out of its way, and to the step it goes to.
+  // An agent starts, or the card asks which one: out of its way, and to the step it goes to, on the page someone is on.
   useEffect(() => {
     const started = (e: Event) => {
       const { detail: id } = e as CustomEvent<string | undefined>
       setOpen(null)
       if (!id) return
       select(id)
-      if (live.current.idea && IDEA.includes(id)) return
-      setIdea(false)
       zoomTo(id)
     }
     addEventListener("nomiss-start", started)
@@ -241,10 +241,20 @@ export function App() {
       tab.current = "guidance"
       openStep(id)
     }
+    // Whoever shows somewhere by name or picture: what they did here. Before the button they are on hears of it.
+    const person = (e: MouseEvent) => {
+      const at = (e.target as Element).closest<HTMLElement>("[data-person]")
+      if (!at || viewport.moved && at.closest("[data-hit]")) return
+      e.preventDefault()
+      e.stopPropagation()
+      setInviting(false)
+      openPerson(at.dataset.person!)
+    }
     addEventListener("keydown", key)
     addEventListener("hashchange", hashchange)
     addEventListener("click", stepLink)
-    return () => { removeEventListener("keydown", key); removeEventListener("hashchange", hashchange); removeEventListener("click", stepLink) }
+    addEventListener("click", person, true)
+    return () => { removeEventListener("keydown", key); removeEventListener("hashchange", hashchange); removeEventListener("click", stepLink); removeEventListener("click", person, true) }
   }, [select, openStep])
 
   const openHistory = () => setOpen({ kind: "overview", tab: "history" })
@@ -307,7 +317,7 @@ export function App() {
         </DropdownMenu>
         {/* A map somebody serves is shared with a link that opens elsewhere too. */}
         {!guest && !canWrite && <Tip label={copied === "Copied" ? `Link to ${scopeKind(linkFor)} copied` : copied || `Copy link to ${scopeKind(linkFor)}`} side="bottom">
-          <Button variant="ghost" size="icon" onClick={copy} onPointerEnter={() => setLinkFor(linkTarget())} onFocus={() => setLinkFor(linkTarget())} aria-label={`Copy link to ${scopeKind(linkFor)}`}><Swap on={copied === "Copied"} from={<Link />} to={<Check />} /></Button>
+          <Button variant="ghost" size="icon" onClick={copy} onPointerEnter={() => setLinkFor(linkTarget())} onFocus={() => setLinkFor(linkTarget())} aria-label={`Copy link to ${scopeKind(linkFor)}`}><Copied on={copied === "Copied"} chain={<Link />} className="size-[18px]" /></Button>
         </Tip>}
         <Versions />
         {canWrite && <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />}
@@ -346,7 +356,7 @@ export function App() {
         {canWrite && (
           <div id="above" inert={filtering} className={cn("pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center transition-opacity duration-150 *:pointer-events-auto", filtering && "opacity-0")}>
             <Above fitting={fitting} onOpen={openStep} onFits={setFits} onFitted={() => setFitting(false)} />
-            <AgentStrip onOpen={openStep} onFollow={follow} />
+            <AgentStrip idea={idea} onOpen={openStep} onFollow={follow} />
             {canFit && !fitting && !idea && <FitHint onOpen={() => setFitting(true)} />}
           </div>
         )}
@@ -357,7 +367,7 @@ export function App() {
             <GoButton />
           </span>
         </Slide>
-        {canThink && <Slide on={idea} className={cn(!idea && "-me-2 max-sm:-me-1")}><OpenInNoguess /></Slide>}
+        {canThink && <Slide on={idea && prefs.noguess} className={cn(!(idea && prefs.noguess) && "-me-2 max-sm:-me-1")}><OpenInNoguess /></Slide>}
         {canWrite && <StartButton quiet={fitting} />}
         <Separator orientation="vertical" className={cn("mx-1 h-6 self-center! max-sm:hidden", idea && !DATA.undo && !DATA.redo && "hidden")} />
         {canWrite && ([["undo", "Undo", Undo2, [MOD, "Z"]], ["redo", "Redo", Redo2, REDO]] as const).map(([which, word, Icon, keys]) => (
@@ -409,10 +419,10 @@ export function App() {
         onClose={() => { setOpen(null); if (selected) reveal(selected) }}
         onOpen={openStep}
         onOverview={overview}
-        onTab={(t) => setOpen((o) => o && ({ ...o, tab: t } as Open))}
+        onTab={(t) => setOpen((o) => o && ({ ...o, tab: t, who: undefined } as Open))}
       />
 
-      <Palette open={cmd} onClose={() => setCmd(false)} places={places} actions={actions} onStep={openStep} onPhase={openStep} />
+      <Palette open={cmd} onClose={() => setCmd(false)} places={places} actions={actions} onStep={openStep} onPhase={openStep} onPerson={openPerson} />
       <AddPhaseDialog open={adding} onClose={() => setAdding(false)} />
     </div>
   )
@@ -455,11 +465,6 @@ function Above({ fitting, onOpen, onFits, onFitted }: { fitting: boolean; onOpen
   if (card === "look") return <LookCard onOpen={onOpen} onClose={closeStart} />
   if (card) return <StartCard />
   return fitting ? <FitCard onFits={onFits} onClose={onFitted} /> : said
-}
-
-/** In a row: its room opens and closes with it. */
-function Slide({ on, className, children }: { on: boolean; className?: string; children: React.ReactNode }) {
-  return <span className={cn("slide grid transition-[grid-template-columns,margin,opacity,visibility] duration-220 ease-spring motion-reduce:transition-[opacity,visibility]", on ? "grid-cols-[1fr]" : "invisible grid-cols-[0fr] opacity-0", className)}><span className="min-w-0 overflow-clip [overflow-clip-margin:4px]">{children}</span></span>
 }
 
 let VERSIONS: ReturnType<typeof versionsOf>

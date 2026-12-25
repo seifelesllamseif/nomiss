@@ -379,9 +379,14 @@
 .leaving { position: absolute; pointer-events: none; }
 .leaving > * { position: relative; inset: auto; margin: 0; translate: none; height: 100%; }
 .leaving, .leaving * { animation: none !important; }
+/* What a step can be done with. Where there is little room it is a row of its own, which closes with the last button in it. */
+.acts { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.22s var(--ease-spring), margin 0.22s var(--ease-spring); }
+.acts:not(:has(.slide:not(.invisible))) { grid-template-rows: 0fr; margin-inline-start: -0.5rem; }
+@container (width < 30rem) { .acts { width: 100%; } .acts:not(:has(.slide:not(.invisible))) { margin: -0.75rem 0 0; } }
+@media (prefers-reduced-motion: reduce) { .acts { transition: none; } }
 /* The toolbar, and the card above it, take the corner's room where they would meet. */
 @media (width < 64rem) { #minimap { display: none; } }
-@media (width < 80rem) { :root:has(#above > section) #minimap { display: none; } }
+@media (width < 80rem) { :root:has(#above > .card-in) #minimap { display: none; } }
 .shimmer { background: linear-gradient(90deg, var(--muted-foreground) 35%, var(--foreground) 50%, var(--muted-foreground) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.2s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .agent-strip, .agent-strip-text, .card-in, .shimmer { animation: none; } .shimmer { color: var(--muted-foreground); background: none; } }
@@ -413,9 +418,18 @@
 .flower .dot[data-mood="glad"] { color: oklch(0.64 0.18 150); }
 .flower .dot[data-held] { cursor: grabbing; }
 @media (prefers-reduced-motion: reduce) { .leaf, .leaf > * { transition: none; } }
+/* What it says to who comes in: blown up out of the dot, and taken back. */
+.says { transform-origin: 100% 100%; pointer-events: none; animation: says 0.45s 0.76s var(--ease-swing) backwards, says 0.18s 2.1s ease-out reverse forwards; }
+@keyframes says { from { scale: 0; } }
+/* A page that opens, in strips (motion.ts): the further from its spine, the more it is out of the light. */
+.bends { position: absolute; overflow: hidden; perspective: 2400px; pointer-events: none; }
+.bends > div { position: absolute; left: 0; top: 72px; overflow: hidden; backface-visibility: hidden; }
+.bends > div > * { position: absolute; left: 0; top: 0; }
+.bends i { opacity: 0; background: linear-gradient(to var(--to), transparent, var(--foreground)); }
 
 /* The highlighter in a step's guidance, under the words. */
-.strokes { position: absolute; inset: 0; z-index: -1; overflow: visible; pointer-events: none; fill: none; stroke: var(--mark); stroke-dasharray: 1; }
+.strokes { position: absolute; inset: 0; z-index: -1; overflow: visible; pointer-events: none; fill: none; stroke: var(--mark); stroke-dasharray: 1; transition: opacity 0.3s ease-in-out; }
+:root:not([data-marks]) .strokes { opacity: 0; }
 
 /* Each part of an icon moves about its own middle; what turns, about the icon's. */
 .drawn [data-m] { transform-box: fill-box; transform-origin: center }

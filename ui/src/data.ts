@@ -166,13 +166,13 @@ function take(next: Data) {
   readers.forEach((l) => l())
 }
 
-let asked = 0, shown = 0, last = JSON.stringify(sent)
+let asked = 0, shown = 0, pressed = 0, last = JSON.stringify(sent)
 /** Takes in the map as it is now, and says whether it got here. What someone is writing stays: nothing on the page is thrown away. */
 export async function load() {
   const mine = ++asked, r = await fetch("/data").catch(() => null), answer = await r?.text().catch(() => "") ?? "", text = r?.ok ? answer : ""
   // Someone deleted, moved or broke the map: what is on the page stays, under what brings the map back.
   if (r) dispatchEvent(new CustomEvent("nomiss-gone", { detail: r.ok ? null : { title: r.status === 404 ? "The map is gone" : "The map cannot be read", why: answer } }))
-  if (!text || mine < shown) return !!text
+  if (!text || pressed || mine < shown) return !!text
   shown = mine // the same map too: an older answer still on its way must not win over it
   if (text === last) return true
   const next: Data = JSON.parse(text)
@@ -218,7 +218,7 @@ export const canEdit = (id: string) => canWrite || !!DATA.guest?.phases.includes
 
 // A text field is on the page only while someone writes in it, but for one under an agent's question; the note box is busy
 // while it holds words, and a card can hold answers not saved yet: a reload would lose them, so it waits.
-const WRITING = "form:not(#above *), textarea:not(#above *), input:not([type=checkbox]), #above textarea:is(:focus, :not(:placeholder-shown)), #above [data-hold], .plvoice[data-busy]"
+const WRITING = "form:not(#above *), textarea:not(#above *, [inert] *), input:not([type=checkbox]), #above textarea:is(:focus, :not(:placeholder-shown)), #above [data-hold], .plvoice[data-busy]"
 let waits = 0
 const reload = () => {
   clearTimeout(waits)
@@ -235,6 +235,26 @@ export async function write(what: "task" | "note" | "settle" | "close" | "reopen
   if (!r.ok) throw new Error(said)
   if (!["key", "run", "reply", "halt", "invite", "noguess", "stop", "update"].includes(what)) await load()
   return said
+}
+
+/** The same for what is pressed in a step, shown before the server has done it: `then` is what the step will be. Where the server could not, the step is as it was. */
+export async function press(what: Parameters<typeof write>[0], id: string, body: Record<string, unknown>, then: Partial<Step>) {
+  const was = sent, now = { ...was, phases: was.phases.map((p) => ({ ...p, items: p.items.map((s) => (s.id === id ? { ...s, ...then } : s)) })) }
+  pressed++
+  last = ""
+  take(now)
+  try {
+    const r = await post(what, { id, ...body })
+    if (!r.ok) throw new Error(await r.text())
+  } catch (error) {
+    if (sent === now) take(was)
+    throw error
+  } finally {
+    // Whatever was asked for before the server had done it is older than what is on the page.
+    pressed--
+    shown = asked + 1
+    void load()
+  }
 }
 
 export async function stopServer() {

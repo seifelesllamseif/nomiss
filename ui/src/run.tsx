@@ -9,8 +9,9 @@ import { fades, smooth, swaps } from "@/motion"
 import { StatusIcon } from "@/status"
 import { Switch } from "@/settings"
 import { play } from "@/sound"
+import { More, Slide } from "@/swap"
 import { later } from "@/later"
-import { cn, plural, stored, tokens } from "@/lib/utils"
+import { clock, cn, plural, stored, tokens } from "@/lib/utils"
 import { DATA, OPEN, P, STATUS, canWrite, derive, isAuto, key, num, phaseById, phaseOf, nowOf, stage, stepById, steps, useMap, write, type Step } from "@/data"
 
 /** A step an agent can do something about: open, or decided and no longer sure to hold. */
@@ -148,8 +149,8 @@ function ModelCard({ program: p }: { program?: Program }) {
       <Body>
         <Ask>Which model should it work on?</Ask>
         <Choices focus list={list.map((id) => ({ id, label: modelName(p, id) }))} picked={[now]} onPick={pick} />
-        {text === null ? <button type="button" onClick={() => setText("")} className={ROW}><span className="grid size-6 shrink-0 place-items-center text-muted-foreground"><PencilLine className="size-4" /></span>Another model</button>
-          : <Field label="Its name" action="Use" value={text} onChange={setText} onSend={() => pick(text.trim())} onAway={() => setText(null)} />}
+        <div className="relative flex min-h-11 items-center">{text === null ? <button ref={swaps} type="button" onClick={() => setText("")} className={ROW}><span className="grid size-6 shrink-0 place-items-center text-muted-foreground"><PencilLine className="size-4" /></span>Another model</button>
+          : <Field label="Its name" action="Use" value={text} onChange={setText} onSend={() => pick(text.trim())} onAway={() => setText(null)} />}</div>
       </Body>
     </Card>
   )
@@ -221,8 +222,8 @@ export function StartButton({ quiet }: { quiet: boolean }) {
 export function StartHere({ id }: { id: string }) {
   const { run } = useActivity()
   const step = stepById.get(id), offer = step ? forStep(step) : forPhase(id), n = offer.steps!.length
-  if (isBusy(run) || (step ? !canStart(step) : !n)) return null
-  return <Button key={n} ref={swaps} onClick={() => start(offer)}><Play />{n > 1 ? `Start on all ${n} open steps` : "Start an agent"}</Button>
+  const on = !isBusy(run) && (step ? canStart(step) : n > 0), label = n > 1 ? `Start on all ${n} open steps` : "Start an agent"
+  return <Slide on={on} className={cn(!on && "-ms-2")}><Button key={label} ref={swaps} onClick={() => start(offer)}><Play />{label}</Button></Slide>
 }
 
 /** On a step's card: always on the step that comes next, on the others while the pointer is there. */
@@ -282,20 +283,19 @@ function Finished({ run, at }: { run: Run; at: React.ReactNode }) {
       <Body>
         <Prose html={run.said} />
         {run.before.length > 0 && (
-          <details className="px-2 pb-2">
-            <summary className="w-fit cursor-pointer rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">{plural(run.before.length, "step")} before this</summary>
-            <dl className="mt-2 grid gap-2">{run.before.map(([id, words, used]) => <div key={id}><dt className="font-medium">{stepName(id)}{used > 0 && <span className="font-normal text-muted-foreground"> {tokens(used)}</span>}</dt><dd className="-mx-2"><Prose html={words} /></dd></div>)}</dl>
-          </details>
+          <More words={`${plural(run.before.length, "step")} before this`} className="px-2 pb-2">
+            <dl className="grid grid-cols-1 gap-2 pt-2">{run.before.map(([id, words, used, took]) => <div key={id}><dt className="font-medium">{stepName(id)}<span className="font-normal text-muted-foreground tabular-nums"> {clock(took)}{used > 0 && `, ${tokens(used)}`}</span></dt><dd className="-mx-2"><Prose html={words} /></dd></div>)}</dl>
+          </More>
         )}
       </Body>
       <Wrong>{why}</Wrong>
-      {writing ? <Field label="Your reply" value={text} onChange={setText} onSend={() => say(text.trim()).catch((e: Error) => setWhy(e.message))} onAway={() => setWriting(false)} /> : (run.talks || then || later.length > 0) && (
+      <div className="relative shrink-0">{writing ? <Field label="Your reply" value={text} onChange={setText} onSend={() => say(text.trim()).catch((e: Error) => setWhy(e.message))} onAway={() => setWriting(false)} /> : (run.talks || then || later.length > 0) && (
         <Foot>
           {run.talks && <Button variant="ghost" size="lg" onClick={() => setWriting(true)} className="-ms-1.5 text-muted-foreground">Reply</Button>}
           {later.length > 0 && <Button variant="secondary" size="lg" onClick={() => set({ card: "look" })} className="ms-auto">Look over {later.length}</Button>}
           {then && <Button size="lg" onClick={() => start(forStep(then))} className={cn("h-auto min-h-9 min-w-0 shrink px-3.5 py-1.5 text-start whitespace-normal", !later.length && "ms-auto")}><Play />{failed ? "Try again" : `Next: ${label(then)}`}</Button>}
         </Foot>
-      )}
+      )}</div>
     </Card>
   )
 }
@@ -346,10 +346,10 @@ function Questions({ run, about }: { run: Run; about: React.ReactNode }) {
         <Ask many={question.many && !/more than one/i.test(question.ask)}>{question.ask}</Ask>
         {open && <Field label="Your answer" action={forward} focus={moved.current} value={mine.text} onChange={(text) => keep({ picked: [], text })} onSend={() => settle(mine)} />}
         <Choices list={[...new Set([...question.answers, YOURS])].map(parts)} picked={mine.picked} focus={moved.current && !open} onPick={pick} />
-        {!open && field && <Field label="In your own words" action={forward} value={mine.text} onChange={(text) => keep({ picked: question.many ? mine.picked : [], text })} onSend={() => settle(mine)} onAway={() => { keep({ ...mine, text: "" }); setWriting(false) }} />}
-        <div className="flex flex-wrap items-center">
-          {!field && <button type="button" onClick={() => setWriting(true)} className={cn(ROW, "w-auto flex-[1_1_10rem]")}><span className="grid size-6 shrink-0 place-items-center text-muted-foreground"><PencilLine className="size-4" /></span>Something else</button>}
-          {!last && (open || !field) && <Button variant="ghost" size="lg" onClick={() => sendAll(given)} className="ms-auto text-muted-foreground">You decide the rest</Button>}
+        <div className="relative flex min-h-11 flex-wrap items-center empty:hidden">
+          {!open && field && <Field label="In your own words" action={forward} value={mine.text} onChange={(text) => keep({ picked: question.many ? mine.picked : [], text })} onSend={() => settle(mine)} onAway={() => { keep({ ...mine, text: "" }); setWriting(false) }} />}
+          {!field && <button ref={swaps} type="button" onClick={() => setWriting(true)} className={cn(ROW, "w-auto flex-[1_1_10rem]")}><span className="grid size-6 shrink-0 place-items-center text-muted-foreground"><PencilLine className="size-4" /></span>Something else</button>}
+          {!last && (open || !field) && <Button ref={swaps} variant="ghost" size="lg" onClick={() => sendAll(given)} className="ms-auto text-muted-foreground">You decide the rest</Button>}
         </div>
       </Body>
       <Wrong>{why}</Wrong>

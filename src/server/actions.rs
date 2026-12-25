@@ -4,9 +4,9 @@ use crate::helpers::fs::{whole, write_in};
 use crate::helpers::text::{collapse, is_unseen, slug, utf16_len};
 use crate::model::Document;
 use crate::model::document::{set_in_list, set_line, title_line};
-use crate::model::step_file::{add_note, close, reopen, set_task, settle};
+use crate::model::step_file::{add_note, close, reopen, set_task, settle, tick};
 use crate::skills;
-use crate::store::{ASK, Blueprint, Project, project::is_person};
+use crate::store::{ASK, Blueprint, Project, project::{is_person, me}};
 use serde_json::Value;
 use std::fs;
 use std::io;
@@ -203,13 +203,15 @@ impl Action {
         }
     }
 
-    pub fn apply(self, map: &Path) -> Result<(), String> {
+    /// `by` is a guest, or None for the person who serves the map.
+    pub fn apply(self, map: &Path, by: Option<&str>) -> Result<(), String> {
         let file = self.file(map);
         mark_own_write();
         match self {
             Action::Tick { index, task, done, .. } => {
                 let text = whole(&file).map_err(io_error)?;
-                write_in(map, &file, &set_task(&text, index, &task, done)?).map_err(io_error)
+                let ticked = if by.is_some() { set_task } else { tick };
+                write_in(map, &file, &ticked(&text, index, &task, done)?).map_err(io_error)
             }
             Action::Note { note, .. } => {
                 // A step nobody opened yet gets its file with the note.
@@ -224,7 +226,8 @@ impl Action {
                 write_in(map, &file, &close(&whole(&file).map_err(io_error)?, &note)?).map_err(io_error)
             }
             Action::Reopen { wrong, .. } => {
-                write_in(map, &file, &reopen(&whole(&file).map_err(io_error)?, &format!("The user says this is wrong: {wrong}"))?).map_err(io_error)
+                let who = map.parent().and_then(me).unwrap_or("The user".into());
+                write_in(map, &file, &reopen(&whole(&file).map_err(io_error)?, &format!("{who} says this is wrong: {wrong}"))?).map_err(io_error)
             }
             Action::Auto { on } => {
                 let text = whole(&file).map_err(io_error)?;

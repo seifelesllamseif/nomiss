@@ -246,8 +246,10 @@ The page also shows who is working. Each agent runs `nomiss working "<its
 task>" --as <name>` when it starts and `--done` when it ends, as the line in
 `AGENTS.md` says; subagents use their own names. A star on the step card turns while an agent
 thinks and throws sparks while its file changes. A strip above the bottom
-toolbar says what each agent is doing, and the sphere at the top right opens
-the list of agents with the steps edited lately, even ones no agent reported.
+toolbar says what each agent is doing and for how long, on the page you are on, and
+lists its tasks with the steps it is done with and what each took. The sphere at the
+top right opens the list of agents with the steps edited lately, even ones no agent
+reported.
 A step file that changes with no agent reporting it still shows work on the
 map: as the one agent at work, if only one is, otherwise as "someone", until
 an agent reports done or two quiet minutes pass.
@@ -257,7 +259,8 @@ project, never in git.
 **History**, on the project's overview, lists all that was done, the latest first:
 what you did on the page, the task each agent said it took on, and every commit to
 the map. The first two are kept on this computer, in `.git/nomiss/` of the clone, and are
-never committed: on another computer the history starts with the commits.
+never committed: on another computer the history starts with the commits. A name or a
+picture of someone, wherever it stands, opens all that they did here.
 
 ### Skills your agent uses by itself
 
@@ -321,8 +324,8 @@ map. Many steps are many agents, and each counts on your plan: the bar says how 
 tokens were used.
 
 **Something is wrong** makes your words a task of the step, as often as you like, and
-opens a done one again. **Mark as done** closes one on your word; `nomiss check` still
-asks your agent for the proof.
+opens a done one again. Tick the last task of a step and it is done; **Mark as done**
+closes one on your word before that. `nomiss check` still asks your agent for the proof.
 
 **Sounds**, in Settings, are for what you do yourself: something opens or closes, a switch
 turns, a button you hold fills up, a step is done. They are short and quiet, and nothing is
@@ -433,14 +436,17 @@ It is laid out like a Figma file:
 - **A step, opened**: click its card for the project's decision, its tasks and its
   evidence, with the guidance, what it is connected to and its history in tabs of their
   own. A step the catalog has tools for lists them under **Tools and websites**, the
-  ones that suit the project's `types`. The project's name at the top left opens its
+  ones that suit the project's `types`. Each part folds, and stays the way you leave it in
+  every step; what you look up now and then starts closed. **Highlighter**, in Settings,
+  takes the strokes off the guidance. The project's name at the top left opens its
   overview, with the key steps.
 - **Idea** (left, above Lifecycle): the idea behind the project, drawn as a flower. Each
   step it is made of is a petal, as full as that step is settled, with what was decided
   beside it; click either to open the step. The dot under the flower shows what an agent
   does with the idea. **Open in noguess** takes it to
   [noguess](https://github.com/seifelesllamseif/noguess), on macOS and Linux, to think it
-  over; what changes there comes back as tasks of those steps.
+  over; what changes there comes back as tasks of those steps. Settings can take that button
+  away, and **Unlink** in noguess lets go of the project.
 - **Lines**: from the step you picked to what it depends on (solid) and to where its
   findings feed back (dashed). Lines that leave the same side of a card run through a
   tie. Drag it where it suits you: the lines come along. Hold Shift and draw across some

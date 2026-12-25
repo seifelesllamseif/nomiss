@@ -87,3 +87,4 @@ The live page binds 127.0.0.1 only; guests the person invites come through a tun
 - Still holds: fingers on the map and room around a tie are the page's own; it asks for nothing more and sends nothing more.
 - Still holds: a page check closes its pages when it ends, and tells sounds apart by the call; what it looks at is the same.
 - Still holds: two page checks listen before the click that brings a file or an answer; what they look at is the same.
+- Still holds: a task a guest ticks never closes the step (`by` in src/server/actions.rs), only the person's own does, and a guest cannot say something is wrong, so nothing of theirs stands under the person's name. The websites of the stack are fixed links in the page, opened without saying from where.

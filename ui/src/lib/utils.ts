@@ -9,6 +9,8 @@ export const bare = (text: string) => text.replace(/\[([^[\]]+)\]\([^)\s]+\)/g, 
 export const stamped = (note: string) => `${new Date().toLocaleDateString("sv")}: ${note.trim()}`
 /** 940, 184k or 1.2M tokens. */
 export const tokens = (n: number) => `${n < 1e3 ? n : n < 999_500 ? `${Math.round(n / 1e3)}k` : `${(n / 1e6).toFixed(1)}M`} tokens`
+/** 0:42, 12:05 or 1:02:09. */
+export const clock = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)), two = (n: number) => String(n).padStart(2, "0"); return `${s < 3600 ? Math.floor(s / 60) : `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}`}:${two(s % 60)}` }
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`
 
 /** Two texts word by word: what both say (0), what only the old one says (-1) and what only the new one does (1). */

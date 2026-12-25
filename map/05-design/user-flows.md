@@ -5,13 +5,14 @@ guidance: 1
 
 ## Decision
 
-The CLI flow is init, fill, check, then agents keep it current: `nomiss working` before and after a piece of work, `nomiss review` for the second look; the page flow is open a card, read the guidance beside the project's decision, tick tasks, add a note. An agent is started from the page in one card above the toolbar: what to work on, which agent (asked once in a project, never assumed: the likely one is suggested and the others are a tap away; a page with an old link says so before it asks), its questions one at a time, what it did, the next step. A person never has to fill a step by hand: "You decide" answers any question, or all that are left.
+The CLI flow is init, fill, check, then agents keep it current: `nomiss working` before and after a piece of work, `nomiss review` for the second look; the page flow is open a card, read the guidance beside the project's decision, tick tasks, add a note. The last task ticked by the person closes the step and one unticked opens it again; Mark as done is for closing it before that. An agent is started from the page the person is on, which stays, in one card above the toolbar: what to work on, which agent (asked once in a project, never assumed: the likely one is suggested and the others are a tap away; a page with an old link says so before it asks), its questions one at a time, what it is on and for how long, what it did, the next step. A person never has to fill a step by hand: "You decide" answers any question, or all that are left.
 
-Thinking the idea over is a round trip: Open in noguess opens a tab of its own while the map stays where it was, and what changes there comes back as tasks of the idea's steps. When noguess does not open, the tab closes again and the page says why.
+Thinking the idea over is a round trip: Open in noguess opens a tab of its own while the map stays where it was, and what changes there comes back as tasks of the idea's steps. When noguess does not open, the tab closes again and the page says why. The way there can be taken off the page in Settings, and Unlink in noguess lets go of the project.
 
 ## For now
 
 - Where noguess is not installed, the tab leads to its page on GitHub. Could be: one press installs it from npm, as noguess does with nomiss; no button without it.
+- Starting or following an agent moves the map behind, never the page the person is on. Could be: it leads to the step on the map.
 
 ## Tasks
 

@@ -5,6 +5,7 @@ use super::watch::{Clients, notify};
 use crate::activity::{self, Did, State};
 use crate::check::STATUSES;
 use crate::cli::{DECIDE, map_brief, step_brief};
+use crate::helpers::clock::now_ms;
 use crate::page::markdown::to_html;
 use crate::skills;
 use crate::store::Project;
@@ -79,6 +80,8 @@ struct Run {
     session: String,
     model: String,
     state: &'static str,
+    /// When it began with the step, less the time it waited there for an answer; and when with what it does now.
+    since: [u64; 2],
     now: String,
     /// Its last words: a report, what comes before its questions, or what went wrong.
     said: String,
@@ -89,8 +92,8 @@ struct Run {
     used: [Tokens; 3],
     /// How much of that the history has.
     logged: u64,
-    /// What it said at the end of each step before this one, and the tokens it used there.
-    before: Vec<(String, String, u64)>,
+    /// What it said at the end of each step before this one, the tokens it used there and how long it took.
+    before: Vec<(String, String, u64, u64)>,
 }
 
 impl Run {
@@ -148,8 +151,8 @@ pub fn has_key(body: &Value) -> bool {
 
 pub fn current() -> Value {
     RUN.lock().unwrap().as_ref().map_or(Value::Null, |run| json!({
-        "agent": run.program.command, "name": run.program.name, "model": run.model, "step": run.step, "state": run.state, "now": run.now, "said": to_html(&run.said), "asks": run.asks,
-        "at": run.before.len() + 1, "of": run.before.len() + 1 + run.left.len(), "then": run.then.len(), "tokens": run.all_used().new, "again": run.all_used().again, "before": run.before.iter().map(|(step, said, used)| (step, to_html(said), used)).collect::<Vec<_>>(), "talks": !run.session.is_empty(),
+        "agent": run.program.command, "name": run.program.name, "model": run.model, "step": run.step, "state": run.state, "since": run.since, "now": run.now, "said": to_html(&run.said), "asks": run.asks,
+        "at": run.before.len() + 1, "of": run.before.len() + 1 + run.left.len(), "then": run.then.len(), "tokens": run.all_used().new, "again": run.all_used().again, "before": run.before.iter().map(|(step, said, used, took)| (step, to_html(said), used, took)).collect::<Vec<_>>(), "talks": !run.session.is_empty(),
     }))
 }
 
@@ -177,7 +180,7 @@ pub fn start(project: &Path, clients: &Clients, agent: &str, models: [String; 2]
         Job::Map => (None, vec![], vec![], map_brief(project, agent) + &how(project, agent)),
         Job::Questions => (None, vec![], vec![], QUESTIONS.replace("REST", if Project::load(project).decides() { REST_DECIDED } else { REST }) + &how(project, agent)),
     };
-    *run = Some(Run { id, program, step, left, then, models, session: String::new(), model: String::new(), state: "working", now: String::new(), said: String::new(), asks: vec![], told: 0, used: Default::default(), logged: 0, before: vec![] });
+    *run = Some(Run { id, program, step, left, then, models, session: String::new(), model: String::new(), state: "working", since: [now_ms(); 2], now: String::new(), said: String::new(), asks: vec![], told: 0, used: Default::default(), logged: 0, before: vec![] });
     go(project, clients, id, task);
     Ok(())
 }
@@ -191,6 +194,7 @@ pub fn reply(project: &Path, clients: &Clients, words: String) -> Result<(), Str
 }
 
 fn say(project: &Path, clients: &Clients, run: &mut Run, words: String) {
+    run.since = [run.since[0] + now_ms() - run.since[1], now_ms()];
     (run.state, run.now, run.told) = ("working", String::new(), 0);
     run.asks.clear();
     go(project, clients, run.id, words);
@@ -247,6 +251,7 @@ fn turn(project: &Path, clients: &Clients, id: u64, words: String) -> Option<Str
     let heard = program.talk(project, &args, &model, words, &|heard| with(id, |run| {
         for skill in &heard.skills[shown.replace(heard.skills.len())..] { let _ = activity::report(project, program.command, State::Used(skill, Did::Opened)); }
         run.uses(heard);
+        if run.now != heard.now { run.since[1] = now_ms() }
         if (&run.now, &run.model) != (&heard.now, &heard.model) { (run.now, run.model) = (heard.now.clone(), heard.model.clone()); notify(clients, "activity") }
     }).is_some());
     let settled = step.as_deref().is_none_or(|step| is_settled(project, step));
@@ -256,6 +261,7 @@ fn turn(project: &Path, clients: &Clients, id: u64, words: String) -> Option<Str
         run.uses(&heard);
         let turn = std::mem::take(&mut run.used[2]);
         run.used[1] += turn;
+        run.since[1] = now_ms(); // from here on it waits
         if !heard.session.is_empty() { run.session = heard.session.clone() }
         if heard.failed || heard.said.is_empty() {
             (run.state, run.said) = ("failed", heard.why());
@@ -275,7 +281,8 @@ fn turn(project: &Path, clients: &Clients, id: u64, words: String) -> Option<Str
             if is_settled(project, &next) { continue }
             let used = std::mem::take(&mut run.used[1]);
             run.used[0] += used;
-            run.before.push((run.step.replace(next.clone()).unwrap_or_default(), std::mem::take(&mut run.said), used.new));
+            run.before.push((run.step.replace(next.clone()).unwrap_or_default(), std::mem::take(&mut run.said), used.new, now_ms().saturating_sub(run.since[0])));
+            run.since = [now_ms(); 2];
             let _ = activity::report(project, program.command, State::Done(run.log_new()));
             (run.state, run.told) = ("working", 0);
             run.session.clear();

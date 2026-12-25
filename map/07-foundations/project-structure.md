@@ -70,3 +70,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds: one file more in src/server and two in ui/src.
 - Still holds: no file was added, for two fingers on the map neither.
 - Still holds: the README gained a section that names noguess; no folder was added.
+- Still holds: no file was added.

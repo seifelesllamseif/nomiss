@@ -5,7 +5,7 @@ guidance: 1
 
 ## Decision
 
-The map page aims at WCAG 2.2 AA. It is built on accessible primitives; the canvas follows the keyboard's focus and keeps it clear of the panels, focus is always drawn, dialogs take it and give it back, and grey text and focus rings meet contrast in both themes. What the hand does makes a short sound, off with one switch in Settings, and nothing is said by sound alone. What is drawn for the eye only, such as the flower of the Idea page, repeats what stands beside it in words and buttons. Where someone set their text large in the browser, the bar on a phone takes a second row before a button in it gets too small to press.
+The map page aims at WCAG 2.2 AA. It is built on accessible primitives; the canvas follows the keyboard's focus and keeps it clear of the panels, focus is always drawn, dialogs, and a field that takes the place of a button, take it and give it back, what is folded away is out of its way, and grey text and focus rings meet contrast in both themes. What the hand does makes a short sound, off with one switch in Settings, and nothing is said by sound alone. What is drawn for the eye only, such as the flower of the Idea page, repeats what stands beside it in words and buttons. Where someone set their text large in the browser, the bar on a phone takes a second row before a button in it gets too small to press.
 
 ## Rationale
 

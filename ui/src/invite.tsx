@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Check, ChevronDown, Eye, X } from "lucide-react"
 import { Globe, Invite, Link, Trash2, UserRound } from "@/icons"
 import { useActivity, type Person } from "@/agents"
-import { Face } from "@/avatar"
+import { Face, names } from "@/avatar"
 import { Bloom, breathing } from "@/bloom"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -49,15 +49,13 @@ export function Share({ open, onOpen }: { open: boolean; onOpen: (open: boolean)
   const { people } = useActivity(), here = people.filter((p) => p.here)
   return (
     <Popover open={open} onOpenChange={onOpen}>
-      {here.length > 0 && <span aria-hidden className="flex -space-x-1.5 ps-1 max-sm:hidden">{here.slice(0, 3).map((p) => <Tip key={p.name} label={p.name} side="bottom"><Face name={p.name} face={p.face ?? null} className="ring-2 ring-sidebar" /></Tip>)}</span>}
+      {here.length > 0 && <span aria-hidden className="flex -space-x-1.5 ps-1 max-sm:hidden">{here.slice(0, 3).map((p) => <Tip key={p.name} label={p.name} side="bottom"><button type="button" tabIndex={-1} data-person={p.name} className="rounded-full"><Face name={p.name} face={p.face ?? null} className="ring-2 ring-sidebar" /></button></Tip>)}</span>}
       <PopoverTrigger render={<Button size="sm" className="mx-1" />}><Invite className="sm:hidden" /><span className="max-sm:sr-only">Share</span></PopoverTrigger>
       <PopoverContent side="bottom" align="end" alignOffset={-12} aria-label="Share" className="max-h-(--available-height) w-[26rem] max-w-[calc(100vw-1.5rem)] gap-0 overflow-y-auto overscroll-contain rounded-xl p-2"><Invitation /></PopoverContent>
     </Popover>
   )
 }
 
-/** Everyone who has worked on this map, as far as git knows, or was given a phase. */
-const known = () => [...new Set(DATA.phases.flatMap((p) => [p.who, ...p.items.flatMap((s) => s.history.map((v) => v.author))]).filter((n): n is string => !!n))]
 const owned = (name: string) => DATA.phases.filter((ph) => ph.who === name).map((ph) => ph.id)
 /** The link, for as long as this page is open: it can be copied the moment it is asked for. */
 let kept = ""
@@ -162,7 +160,7 @@ export function Who({ ph, className }: { ph: Phase; className: string }) {
         <Button type="submit" variant="ghost" size="icon" aria-label="Save"><Check /></Button>
         {ph.who && <Button type="button" variant="ghost" size="icon" aria-label="Nobody" onClick={() => void save("")}><X /></Button>}
       </span>
-      <datalist id="people-here">{known().map((n) => <option key={n} value={n} />)}</datalist>
+      <datalist id="people-here">{names.map((n) => <option key={n} value={n} />)}</datalist>
       {error && <span role="alert" className="text-sm text-destructive">{error}</span>}
     </form>
   )

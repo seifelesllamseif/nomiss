@@ -3,7 +3,7 @@ import { Check, ChevronLeft, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
-import { smooth } from "@/motion"
+import { grows, smooth, swaps } from "@/motion"
 import { play } from "@/sound"
 
 /** The one card above the toolbar: what an agent asks or did, or which steps fit. */
@@ -100,7 +100,7 @@ export function Field({ label, action = "Send", value, focus = true, onChange, o
   label: string; action?: string; value: string; focus?: boolean; onChange: (text: string) => void; onSend: () => void; onAway?: () => void
 }) {
   return (
-    <form className="flex items-end gap-2 p-1" onSubmit={(e) => { e.preventDefault(); if (value.trim()) onSend() }}>
+    <form ref={swaps} className="flex min-w-0 flex-[1_1_10rem] items-end gap-2 p-1" onSubmit={(e) => { e.preventDefault(); if (value.trim()) onSend() }}>
       <Textarea aria-label={label} placeholder={label} autoFocus={focus} rows={1} value={value} onChange={(e) => onChange(e.target.value)} maxLength={4000} dir="auto" className="max-h-40 min-h-9 min-w-0 resize-none overscroll-contain"
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit() }
@@ -111,7 +111,34 @@ export function Field({ label, action = "Send", value, focus = true, onChange, o
   )
 }
 
+/** A button that asks for words. It stays, and sends them: the field comes out from behind it, and goes back there. */
+export function Say({ name, label, action = "Send", icon, className, onSend }: {
+  name: string; /** What the field is for. */ label: string; action?: string; icon?: React.ReactNode; className?: string; /** Says whether it was taken. */ onSend: (text: string) => Promise<boolean>
+}) {
+  const [text, setText] = useState(""), [open, setOpen] = useState(false), field = useRef<HTMLTextAreaElement>(null), button = useRef<HTMLButtonElement>(null)
+  useEffect(() => { if (open) { field.current!.style.minWidth = ""; field.current!.focus({ preventScroll: true }) } }, [open])
+  useEffect(() => grows(button.current), [])
+  // As it goes, its words stay in the lines they are in: narrower, they would take more of them, and push the page down.
+  const away = () => { field.current!.style.minWidth = field.current!.offsetWidth + "px"; setOpen(false) }
+  // Put away at once, so a second Enter does not send it twice. Words that were not taken are there again.
+  const send = async () => { play("down"); away(); if (await onSend(text.trim())) setText(""); else setOpen(true) }
+  return (
+    <div className={cn("flex min-w-0 items-end gap-2", className)}>
+      <div inert={!open} className={cn("-m-1 min-w-0 shrink basis-0 overflow-hidden p-1 transition-[flex-grow,max-height,margin,opacity] duration-280 ease-spring motion-reduce:transition-none", open ? "max-h-42 grow" : "-me-3 max-h-10 grow-0 opacity-0")}>
+        <Textarea ref={field} aria-label={label} placeholder={label} rows={1} value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} dir="auto" className="max-h-40 min-h-8 min-w-40 resize-none overscroll-contain py-[3px] leading-6"
+          // Nothing written, and the person is at something else: it goes back by itself. Not where they only look at another window.
+          onBlur={(e) => { if (!text.trim() && document.activeElement !== e.currentTarget) away() }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (text.trim()) void send() }
+            if (e.key === "Escape") { e.stopPropagation(); play("down"); button.current!.focus(); away() }
+          }} />
+      </div>
+      <Button ref={button} type="button" variant="outline" disabled={open && !text.trim()} onClick={() => { if (open) void send(); else { play("up"); setOpen(true) } }} className="relative justify-start overflow-clip">{icon}<span key={String(open)} ref={swaps}>{open ? action : name}</span></Button>
+    </div>
+  )
+}
+
 /** The card's last line: quiet ways out at the start, the one thing to do at the end. */
-export const Foot = ({ children }: { children: React.ReactNode }) => <div className="flex shrink-0 flex-wrap items-center gap-2 p-1">{children}</div>
+export const Foot = ({ children }: { children: React.ReactNode }) => <div ref={swaps} className="flex shrink-0 flex-wrap items-center gap-2 p-1">{children}</div>
 
 export const Wrong = ({ children }: { children: React.ReactNode }) => (children ? <p role="alert" className="px-2 py-1 text-destructive first-letter:uppercase">{children}</p> : null)

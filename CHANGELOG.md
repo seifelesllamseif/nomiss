@@ -3,6 +3,18 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
+## 0.3.4
+
+- **An agent at work, seen from the Idea page too.** Starting one there no longer takes you to the map. The bar above the toolbar has the step's whole name again and says for how long the agent is on it and on what it does now. Its list keeps the steps it is done with and what each took, and a long task is two lines at most. No "someone" stays behind after a step your own agent did.
+- **The last task closes its step.** Tick it and the step is done, with nothing else to press; untick it and the step is open again. **Mark as done** is at the top now, beside Start an agent, and answers at once.
+- **Nothing jumps.** Something is wrong turns into the field you write in and back, buttons slide in and out, a heading goes with its text, and a panel that folds no longer flashes back to its full height. Glass is blurred all the way while a panel grows.
+- **Each part of a step folds.** Close what you do not need, and it stays closed in every step until you open it. What you look up now and then, such as evidence, notes and tools, starts closed, and what you write opens the part it goes to.
+- **You have a name here.** What you did says your name with your picture, where it said "the user", and a name or a picture opens all that person did on the map, from the search too.
+- **Compare opens under what you press.** Compare with latest showed its answer at the top of the page, out of sight.
+- **More can be pressed.** The names in the stack and the icon and name of a tool open their websites, and Copy link shows that it copied.
+- **Two more switches in Settings.** Highlighter takes the strokes off the guidance, and Open in noguess takes that button off the Idea page. In noguess, Unlink lets go of the project.
+- **The Idea page greets you.** The dot under the flower waves, and the page opens out of its cover like that of a book.
+
 ## 0.3.3 (2026-12-25)
 
 - **The idea has a page of its own.** Idea, above Lifecycle, draws it as a flower: a petal for each step it is made of, as full as that step is settled, with what was decided beside it. A petal or a line opens its step, and the dot under the flower thinks, writes and is glad with the agent that works on them. Open in noguess takes the idea there to think it over, and what changes comes back as tasks.

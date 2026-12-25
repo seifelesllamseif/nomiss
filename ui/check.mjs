@@ -527,9 +527,19 @@ async function idea() {
   await page.mouse.move(800, 400)
   await page.mouse.wheel(2400, 0)
   const stood = await world.evaluate((e) => e.style.transform)
+  // It says hello, once, and the page opens out of its cover; then it lies there as it is, and nothing is left of that.
+  const hello = main.getByText("Hello", { exact: true }), bent = page.locator(".bends")
   await to("Idea").click()
-  await main.getByRole("heading", { name: "shop" }).waitFor()
+  await main.getByRole("heading", { name: "shop" }).first().waitFor()
+  assert.deepEqual([await hello.count(), await bent.count()], [1, 1])
   assert.equal(await flown(), "far far far far far far here")
+  await bent.waitFor({ state: "detached" })
+  await to("Lifecycle").click()
+  await to("Idea").click()
+  await until(async () => await bent.count() && !(await main.first().locator(".leaving").count()), "it opens again")
+  assert.equal(await hello.count(), 0, "it says hello each time")
+  await until(async () => !(await bent.count()), "the page lies there")
+  assert.match(await flown(), /far here$/)
   assert.deepEqual(await full(), [1, 0.5, 0, 0, 0, 0, 0.25])
   assert.match(await row("Problem").innerText(), /Shops cannot take cards$/)
   assert.match(await row("Target").innerText(), /Small shops, Cafés$/)
@@ -612,7 +622,7 @@ async function idea() {
   // With its phase out of the map there is no such page.
   writeFileSync(join(dir, "map/01-idea/_phase.md"), "---\nstatus: skipped\n---\n")
   await page.locator(CARD).waitFor()
-  assert.equal(await page.getByText("Idea", { exact: true }).count(), 0)
+  await until(async () => !(await page.getByText("Idea", { exact: true }).count()), "a way to it is left") // the search had it in its list, and is on its way out
 }
 
 /** The dialog shows the first page and the picture of what is chosen, and each is the button that makes it. */
@@ -834,8 +844,26 @@ async function reading() {
   await shot(page, "reading")
   await page.getByRole("tab", { name: "History" }).click()
   const said = (kind) => page.locator(`[role=tabpanel] span[class*="${kind}"]`).allInnerTexts()
+  await page.getByRole("button", { name: "Compare", exact: true }).click()
   await until(async () => (await said("bg-success")).join("|") === "نوصل ", "the new word")
   assert.deepEqual(await said("line-through"), ["نخبز "])
+  // What a version says otherwise opens under it, and into sight.
+  await page.getByRole("button", { name: "Compare", exact: true }).click()
+  await page.setViewportSize({ width: 1100, height: 440 })
+  const first = page.getByRole("button", { name: "Compare with latest" }).last()
+  await first.click()
+  await until(async () => (await said("bg-success")).join("").startsWith("نوصل"), "what is new since the first version")
+  await until(() => first.evaluate((e) => { const { top, bottom } = e.closest("section").getBoundingClientRect(); return top >= 0 && bottom <= innerHeight }), "it opens out of sight")
+  // Who does not want the highlighter has it off, there and then.
+  await page.setViewportSize({ width: 1100, height: 900 })
+  await page.keyboard.press("Escape")
+  await button(page, "Settings").click()
+  await page.getByRole("switch", { name: "Highlighter" }).click()
+  await page.keyboard.press("Escape")
+  await page.locator(CARD).click()
+  await page.getByRole("tab", { name: "Guidance" }).click()
+  await page.locator(".strokes").first().waitFor({ state: "attached" })
+  await until(() => page.locator(".strokes").evaluateAll((all) => all.every((e) => getComputedStyle(e).opacity === "0")), "the highlighter goes on")
 }
 
 /** A slip is taken back: with the arrow, the keys, or on the phase itself; what someone changed since stays theirs. */
@@ -1003,10 +1031,19 @@ async function agents(colorScheme, viewport) {
 async function landing() {
   const { page, dir } = await open("landing")
   for (const [name, text] of [["hold", ""], ["args.txt", "\n".repeat(6)]]) writeFileSync(join(dir, name), text) // the agent stays at work
+  // Started on the page of the idea, it leaves nobody there without word: which step, for how long, all of it to read.
+  const strip = page.locator(".agent-strip"), idea = page.getByRole("main", { name: "Idea" })
+  await page.getByRole("complementary").getByRole("button", { name: "Idea", exact: true }).click()
   await page.locator("#start").click()
   await press(page, /Next step/)
+  const card = await page.locator("#above > section").evaluate((e) => e.offsetWidth)
   await press(page, /Claude Code/)
-  await page.locator(".agent-strip").waitFor()
+  await strip.getByRole("timer").first().waitFor()
+  assert.ok(await idea.isVisible(), "the page someone is on goes away under them")
+  assert.equal(await strip.evaluate((e) => e.offsetWidth), card)
+  assert.deepEqual(await strip.locator(".truncate").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.innerText)), [], "its words are cut")
+  await strip.getByRole("button", { name: "Tasks" }).click()
+  await page.getByRole("complementary").getByRole("button", { name: "Lifecycle", exact: true }).click()
   await sleep(700)
   await still(page)
   const seen = await page.evaluate(async () => {
@@ -1029,7 +1066,7 @@ async function deciding() {
   await button(page, "Settings").click()
   await page.getByRole("switch", { name: "Sounds" }).click() // of the hand: an alert is heard without them
   await page.getByRole("radio", { name: "Sound", exact: true }).click()
-  await violations(page, "alerts")
+  await violations(page, "alerts", "[role=dialog]")
   await page.keyboard.press("Escape")
   await page.waitForFunction(() => window.tones > 0)
   await page.evaluate(() => { window.tones = 0 })
@@ -1084,7 +1121,7 @@ async function deciding() {
   await page.evaluate(() => { location.hash = "01-idea/problem" })
   await button(page, "Mark as done").click()
   await until(async () => /status: done[^]*- \[x\] Change to/.test(read(problem)), "the person closes a step")
-  await button(page, "Mark as done").waitFor({ state: "detached" }) // the page has heard of it too
+  await button(page, "Mark as done").waitFor({ state: "hidden" }) // the page has heard of it too
   await button(page, "Something is wrong").click()
   await page.getByLabel("What is wrong").fill("It was yen")
   await violations(page, "what is wrong with a done step")
@@ -1098,6 +1135,102 @@ async function deciding() {
   await until(async () => read(problem).includes("wrong: No refunds"), "another thing is wrong")
   await sleep(300)
   assert.equal(read(problem).split("wrong: No refunds").length, 2)
+}
+
+/** With its last task a step is done, seen before the server has said so. What asks for words comes out of its button, and nothing under it jumps. */
+async function closing(width) {
+  const { page, dir, step } = await open(`closing-${width}`, { viewport: { width, height: 800 } }), cdp = await page.context().newCDPSession(page), dialog = page.getByRole("dialog"), says = (what) => until(async () => what.test(readFileSync(step, "utf8")), `the step does not say ${what}`)
+  await cdp.send("Animation.enable")
+  // How far the tasks go from one picture to the next, at most. Ten times slower, or a slow machine sees only the end.
+  const jump = async (act) => {
+    await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.1 })
+    await page.evaluate(() => {
+      const tasks = [...document.querySelectorAll("[role=tabpanel] h3")].find((e) => e.textContent.startsWith("Tasks")), look = () => { window.tops.push(tasks.getBoundingClientRect().top); window.looks = requestAnimationFrame(look) }
+      window.tops = []
+      look()
+    })
+    await act()
+    await sleep(3500)
+    await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 })
+    return page.evaluate(() => { cancelAnimationFrame(window.looks); return Math.max(...window.tops.map((top, i) => Math.abs(top - window.tops[Math.max(i - 1, 0)]))) })
+  }
+  await page.evaluate(() => { location.hash = "08-implementation/frontend" })
+  await dialog.getByText("Split the cart.").waitFor()
+  await still(page)
+  let go
+  const heard = new Promise((ok) => { go = ok })
+  await page.route("**/api/task", async (route) => { await heard; await route.continue() })
+  await dialog.getByText("Split the cart.").click()
+  await dialog.getByText("Done", { exact: true }).first().waitFor()
+  await button(page, "Mark as done").waitFor({ state: "hidden" })
+  // The map as it was, which comes when something else in it changes meanwhile, does not take that back.
+  const [map] = await Promise.all([page.waitForResponse("**/data"), writeFileSync(join(dir, "map/08-implementation/backend.md"), "---\nstatus: done\n---\n\n## Decision\n\nNone.\n")])
+  assert.match(await map.text(), /"text":"Split the cart.","done":false/)
+  await sleep(300)
+  assert.ok(await page.getByRole("checkbox").first().isChecked(), "a tick is taken back by what is older")
+  go()
+  await says(/^status: done$[^]*- \[x\] Split/m)
+  await still(page)
+  const out = await jump(() => button(page, "Something is wrong").click())
+  await page.getByLabel("What is wrong").fill("No refunds")
+  await shot(page, `closing-${width}`)
+  const back = await jump(() => page.keyboard.press("Enter"))
+  assert.ok(out < 12 && back < 12, `it jumps by ${out} as the field comes, and by ${back} as it goes`)
+  await says(/^status: in-progress$[^]*wrong: No refunds/m)
+}
+
+/** A section is as the person left it, in every step and on their next visit. What they write opens the one it goes to. */
+async function folding() {
+  const { page, dir } = await open("folding"), dialog = page.getByRole("dialog"), part = (name, open) => dialog.locator(`h3:not(.leaving *) [aria-expanded=${open}]`, { hasText: name }), to = (name) => page.evaluate((id) => { location.hash = id }, "08-implementation/" + name)
+  writeFileSync(join(dir, "map/08-implementation/backend.md"), "---\nstatus: in-progress\n---\n\n## Decision\n\nNone.\n\n## Tasks\n\n- [ ] Say what is sold.\n\n## Notes\n\n- 2026-01-02: Nobody asked.\n")
+  await page.reload()
+  await to("frontend")
+  await part("Tasks", true).click()
+  await to("backend")
+  await dialog.getByRole("heading", { name: "Backend" }).first().waitFor()
+  await part("Tasks", false).waitFor()
+  await page.reload()
+  await part("Tasks", false).waitFor()
+  assert.equal(await dialog.getByText("Say what is sold.").count(), 0)
+  await button(page, "Something is wrong").click()
+  await page.getByLabel("What is wrong").fill("It is slow")
+  await page.keyboard.press("Enter")
+  await dialog.locator("li", { hasText: "It is slow" }).waitFor()
+  await part("Notes", false).waitFor() // looked up now and then
+  await button(page, "Write a note").click()
+  await page.getByLabel("Your note").fill("Ask about refunds")
+  await button(page, "Save note").click()
+  await dialog.locator("li", { hasText: "Ask about refunds" }).waitFor()
+}
+
+/** Someone is there by name and picture, and either leads to what they did here: from a task of theirs, the history and the search. */
+async function naming() {
+  const { page, dir, step } = await open("naming"), git = (...args) => execFileSync("git", ["-C", dir, ...args]), dialog = page.getByRole("dialog"), at = () => dialog.getByRole("heading", { name: "Mira", exact: true }).last()
+  git("init", "-q"); git("config", "user.name", "Mira"); git("config", "user.email", "t@example.com"); git("add", "."); git("commit", "-qm", "A shop")
+  await page.reload()
+  await page.locator(CARD).click()
+  await button(page, "Something is wrong").click()
+  await page.getByLabel("What is wrong").fill("No refunds")
+  await page.keyboard.press("Enter")
+  await until(async () => readFileSync(step, "utf8").includes("- [ ] Mira says this is wrong: No refunds"), "it is hers")
+  await dialog.getByRole("button", { name: "Mira" }).click()
+  await at().waitFor()
+  await dialog.getByText("Said what is wrong in Frontend").waitFor()
+  assert.ok(!readFileSync(step, "utf8").includes("[x]"), "a press on her name ticks her task")
+  await page.getByRole("tab", { name: "History" }).click()
+  await dialog.getByRole("button", { name: "Mira" }).last().click()
+  await at().waitFor()
+  await page.keyboard.press("Escape")
+  await dialog.waitFor({ state: "detached" })
+  // The search closes with what was found still in it.
+  await page.evaluate(() => { window.empty = 0; new MutationObserver(() => { window.empty += document.body.textContent.includes("Nothing found") }).observe(document.body, { childList: true, subtree: true }) })
+  await page.keyboard.press("Control+k")
+  await page.getByRole("combobox").fill("mira")
+  await page.getByRole("option", { name: /^Mira/ }).waitFor()
+  await page.keyboard.press("Enter")
+  await at().waitFor()
+  await page.getByRole("combobox").waitFor({ state: "detached" })
+  assert.equal(await page.evaluate(() => window.empty), 0)
 }
 
 /** What the hand does is heard: one sound for each press, the same backwards for what closes, and none before a hand was there or where the person wants none. */
@@ -1175,13 +1308,16 @@ async function skills() {
   page.setDefaultTimeout(15000)
   await page.goto(`${url.split("/#")[0]}/#08-implementation/frontend`)
   const row = (name) => page.locator("[role=dialog] li").filter({ hasText: name }), agent = (...words) => spawnSync(nomiss, [...words, "--as", "claude"], { env, cwd: dir })
+  const part = (name) => page.locator("[role=dialog]").getByRole("button", { name: new RegExp(`^${name}`) })
   const turn = async (on) => { await row("ponytail").getByRole("switch").click(); await page.waitForFunction((on) => document.querySelector("[aria-label='Use ponytail']").ariaChecked === on, String(on)) }
+  await part("Skills").click() // to look up, so it is shut at first
   await row("ponytail").getByText("Not used yet").waitFor()
   agent("working", "08-implementation/frontend")
   agent("use", "ponytail")
   agent("use", "ponytail", "--helped", "One line instead of a class")
   await row("ponytail").getByText("Used today by Claude Code").waitFor()
   await row("ponytail").getByText("Helped: One line instead of a class").waitFor()
+  assert(await row("ponytail").locator("p[title]").evaluate((e) => e.offsetHeight < 1.5 * parseFloat(getComputedStyle(e).lineHeight)), "what it does takes more than a line")
   await violations(page, "a step's skills")
   await turn(false)
   assert.match(head(), /^skills_off: \[ponytail\]$/m)
@@ -1193,8 +1329,13 @@ async function skills() {
   await button(page, /project overview/).click()
   await page.getByRole("tab", { name: /Skills and tools/ }).click()
   await row("ponytail").getByText("Used today by Claude Code").waitFor()
+  await part("Tools and websites").click()
   await violations(page, "the skills and tools of a project")
   await page.getByRole("button", { name: /UI design/ }).click()
+  // Each tool is a link by its name, and by nothing else.
+  await part("Tools and websites").click()
+  const tool = page.locator("[role=dialog] li", { has: page.locator("a b") }).first()
+  assert.equal(await tool.locator("a:not([aria-hidden])").innerText(), await tool.locator("b").innerText())
   await page.getByRole("button", { name: /Show all/ }).click()
   await row("Penpot").waitFor()
 }
@@ -1490,7 +1631,7 @@ async function inviting() {
   await until(async () => (await pictureOf("Sara").getAttribute("src")).startsWith("data:image/jpeg"), "a picture of their own")
   await button(page, "Sara: Phase 08").click()
   await page.getByRole("group", { name: "What Sara may do" }).waitFor({ state: "detached" })
-  await violations(page, "share, who is here")
+  await violations(page, "share, who is here", "[aria-label=Share]")
   await shot(page, "share-people")
   await page.keyboard.press("Escape")
   await page.locator(CARD).locator("..").getByText("Sara").waitFor()
@@ -1551,7 +1692,7 @@ async function inviting() {
 }
 
 const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, telling, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging, pinching, idea,
-  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, landing, deciding, sounding, tying, skills, inviting }
+  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, landing, deciding, closing: () => closing(1440), "closing, on a phone": () => closing(390), folding, naming, sounding, tying, skills, inviting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))
 let failed = 0

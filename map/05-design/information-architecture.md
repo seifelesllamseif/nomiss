@@ -7,7 +7,9 @@ guidance: 1
 
 The map page is a canvas of the 14 phases with a card per step, a sidebar, and dialogs with tabs for a step, a phase and the project.
 
-Beside it stands one more page, Idea, above Lifecycle in the sidebar: the six steps the idea is made of (`IDEA` in ui/src/idea.tsx) as one flower, each petal as full as its step is settled, with what was decided beside it. It opens the same dialogs, is still there after a reload, and goes when its phase is skipped. While it is in front, the map behind it stays where the person left it, and a step it does not have, opened from a link, the search or the layers, leads to the map.
+Beside it stands one more page, Idea, above Lifecycle in the sidebar: the six steps the idea is made of (`IDEA` in ui/src/idea.tsx) as one flower, each petal as full as its step is settled, with what was decided beside it. It opens the same dialogs, is still there after a reload and while an agent works, and goes when its phase is skipped. While it is in front, the map behind it stays where the person left it, and a step it does not have, opened from a link, the search or the layers, leads to the map.
+
+A name or a picture of a person, wherever it stands, opens all they did on the map; what the reader did is under the name git has for them.
 
 Lines join a step only while it is picked, to the steps it is connected to. They run through a tie where they leave the card, which the reader can move, add and cut; that stays in their browser, like the phases they moved.
 
@@ -15,6 +17,7 @@ Lines join a step only while it is picked, to the steps it is connected to. They
 
 - The map opens first and the idea is one press away. Could be: the idea first while the project is in phase 01; the page left last, in a new tab too.
 - The flower has the six steps noguess knows, so both draw the same one. Could be: all eight of the phase, feasibility and the opportunity with them.
+- Each part of a step folds by itself and stays so in every step, in that browser; what is looked up now and then (evidence, notes, tools, what done looks like) starts closed, and what someone writes opens the part it goes to. Could be: one part open at a time, the first at the start, which moves what is being read; everything open at the start.
 
 ## Rationale
 

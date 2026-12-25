@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react"
 import { PencilLine } from "@/icons"
 import { Button } from "@/components/ui/button"
 import { stepName } from "@/agents"
-import { Ask, Body, Card, Choices, Field, ROW, Wrong } from "@/ask"
+import { Ask, Body, Card, Choices, Field, ROW, Say, Wrong } from "@/ask"
 import { reveal } from "@/canvas"
 import { StatusIcon } from "@/status"
 import { bare, cn, stamped } from "@/lib/utils"
-import { canWrite, derive, steps, useMap, write, type Step } from "@/data"
+import { swaps, unfolds } from "@/motion"
+import { DATA, canWrite, derive, press, steps, useMap, type Step } from "@/data"
 
 /** What an agent decided without the person: its line in the step, what it says, and what it could be instead. */
 interface Later { step: Step; line: string; what: string; could: string[] }
@@ -20,22 +21,28 @@ function Settle({ item: { step, line, what, could }, inside, children }: { item:
   const [picked, setPicked] = useState<string[]>([]), [text, setText] = useState(""), [writing, setWriting] = useState(false), [why, setWhy] = useState("")
   const going = useRef(false)
   const settle = (to?: string) => {
-    if (going.current) return
+    if (going.current) return Promise.resolve(true)
     going.current = true
-    write("settle", { id: step.id, text: line, note: stamped(to ? `The user changed: ${what} To: ${to}` : `The user kept: ${what}`), to })
-      .catch((e: Error) => { going.current = false; setPicked([]); setWhy(e.message) })
+    const me = DATA.me ?? "The user", left = step.forNow!.filter(([l]) => l !== line)
+    return press("settle", step.id, { text: line, note: stamped(to ? `${me} changed: ${what} To: ${to}` : `${me} kept: ${what}`), to }, {
+      forNow: left,
+      ...(to ? { status: "in-progress", tasks: [...step.tasks ?? [], { text: `Change to: ${to} (for now: ${what})`, done: false }] } : !left.length && step.status === "for-now" ? { status: "done" } : {}),
+    }).then(() => true, (e: Error) => { going.current = false; setPicked([]); setWhy(e.message); return false })
   }
-  const pick = (id: string) => { if (going.current) return; setPicked([id]); setTimeout(() => settle(id === KEEP ? undefined : id), 180) }
+  const pick = (id: string) => { if (going.current) return; setPicked([id]); setTimeout(() => void settle(id === KEEP ? undefined : id), 180) }
   const list = [...new Set([KEEP, ...could.map(bare)])], other = "Something else"
   return <>
     {inside
-      ? <div className="mt-2 flex flex-wrap gap-2">{[...list, ...(writing ? [] : [other])].map((id) => (
-        <Button key={id} variant={picked.includes(id) ? "default" : "outline"} size="sm" onClick={() => (id === other ? setWriting(true) : pick(id))} className="h-auto min-h-8 max-w-full shrink py-1 text-start whitespace-normal wrap-anywhere"><span className="first-letter:uppercase">{id}</span></Button>
-      ))}</div>
+      ? <div className="mt-2 grid gap-2">
+        <div className="flex flex-wrap gap-2">{list.map((id) => (
+          <Button key={id} variant={picked.includes(id) ? "default" : "outline"} onClick={() => pick(id)} className="h-auto min-h-8 max-w-full shrink py-1 text-start whitespace-normal wrap-anywhere"><span className="first-letter:uppercase">{id}</span></Button>
+        ))}</div>
+        <Say name={other} label="What it should be" action="Change" icon={<PencilLine />} onSend={settle} />
+      </div>
       : <Choices list={list.map((id) => ({ id, label: id }))} picked={picked} onPick={pick} />}
-    {writing && <Field label="What it should be" action="Change" value={text} onChange={setText} onSend={() => settle(text.trim())} onAway={() => setWriting(false)} />}
-    {!inside && <div className="flex flex-wrap items-center">
-      {!writing && <button type="button" onClick={() => setWriting(true)} className={cn(ROW, "w-auto flex-[1_1_10rem]")}><span className="grid size-6 shrink-0 place-items-center text-muted-foreground"><PencilLine className="size-4" /></span>{other}</button>}
+    {!inside && <div className="relative flex min-h-11 flex-wrap items-center">
+      {writing ? <Field label="What it should be" action="Change" value={text} onChange={setText} onSend={() => void settle(text.trim())} onAway={() => setWriting(false)} />
+        : <button ref={swaps} type="button" onClick={() => setWriting(true)} className={cn(ROW, "w-auto flex-[1_1_10rem]")}><span className="grid size-6 shrink-0 place-items-center text-muted-foreground"><PencilLine className="size-4" /></span>{other}</button>}
       {children}
     </div>}
     <Wrong>{why}</Wrong>
@@ -62,9 +69,9 @@ export function LookCard({ onOpen, onClose }: { onOpen: (id: string) => void; on
 
 /** Those of one step, in its dialog. */
 export const ForNow = ({ step }: { step: Step }) => (
-  <ul className="grid gap-6">
+  <ul ref={unfolds} className="grid">
     {of(step).map((item) => (
-      <li key={item.line}>
+      <li key={item.line} ref={unfolds} className="pb-6 last:pb-0">
         <p className="text-[15px] leading-6 text-pretty wrap-anywhere">{item.what}</p>
         {canWrite && <Settle item={item} inside />}
       </li>

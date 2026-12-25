@@ -77,8 +77,8 @@ function StageBars({ bars }: { bars: Bars }) {
   )
 }
 
-export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
-  open: boolean; onClose: () => void; places: PaletteAction[]; actions: PaletteAction[]; onStep: (id: string) => void; onPhase: (id: string) => void
+export function Palette({ open, onClose, places, actions, onStep, onPhase, onPerson }: {
+  open: boolean; onClose: () => void; places: PaletteAction[]; actions: PaletteAction[]; onStep: (id: string) => void; onPhase: (id: string) => void; onPerson: (name: string) => void
 }) {
   const [query, setQuery] = useState("")
   const [active, setActive] = useState(0)
@@ -88,8 +88,9 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
   const { scope, term } = parseQuery(query)
   const home = !term && scope === "all"
 
+  const shown = useRef<Row[]>([])
   const rows = useMemo<Row[]>(() => {
-    if (!open) return []
+    if (!open) return shown.current
     const step = (s: Step, group: Group): Row => {
       const ph = phaseOf(s.id)
       const at = changed(s)
@@ -110,13 +111,8 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
       ]
     }
 
-    const people = new Map<string, { n: number; at: number; step: string }>()
-    for (const s of steps) for (const v of s.history) {
-      if (!v.author) continue
-      const at = v.date ? Date.parse(v.date) : 0
-      const p = people.get(v.author) ?? { n: 0, at: -1, step: s.id }
-      people.set(v.author, { n: p.n + 1, ...(at > p.at ? { at, step: s.id } : { at: p.at, step: p.step }) })
-    }
+    const people = new Map<string, number>()
+    for (const s of steps) for (const { author } of s.history) if (author) people.set(author, (people.get(author) ?? 0) + 1)
     const all: Row[] = [
       ...[...newest, ...waiting].map((s) => step(s, "Steps")),
       ...places.map((a) => act(a, "Go to", "go")),
@@ -125,9 +121,9 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
         return { id: `phase:${ph.id}`, label: `${num(ph.num)} ${ph.title}`, hint: P && n.written ? `${n.settled}/${n.written} settled` : undefined, keys: ph.id, icon: Layers2, group: "Phases", scope: "phases", run: () => onPhase(ph.id) }
       }),
       ...actions.map((a) => act(a, "Actions", "do")),
-      ...[...people].map(([name, p]): Row => ({
-        id: `person:${name}`, label: name, hint: `${p.n} ${p.n === 1 ? "change" : "changes"}`, group: "People", scope: "people",
-        lead: <Face name={name} className="size-5" />, run: () => onStep(p.step),
+      ...[...people].map(([name, n]): Row => ({
+        id: `person:${name}`, label: name, hint: `${n} ${n === 1 ? "change" : "changes"}`, group: "People", scope: "people",
+        lead: <Face name={name} className="size-5" />, run: () => onPerson(name),
       })),
     ]
     const found = all.filter((r) => scope === "all" || r.scope === scope)
@@ -140,7 +136,9 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase }: {
       if (scope !== "all" || items.length <= CAP) return items
       return [...items.slice(0, CAP), { id: `more:${g}`, label: `Show all ${items.length}`, icon: Search, group: g, scope: items[0].scope, more: items[0].scope, run: () => {} } satisfies Row]
     })
-  }, [open, home, term, scope, places, actions, onStep, onPhase])
+  }, [open, home, term, scope, places, actions, onStep, onPhase, onPerson])
+  // What it showed stays while it closes.
+  shown.current = rows
 
   useEffect(() => setActive(0), [query])
   useEffect(() => { list.current?.querySelector(`[data-row="${active}"]`)?.scrollIntoView({ block: "nearest" }) }, [active])

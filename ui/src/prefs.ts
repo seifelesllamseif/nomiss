@@ -15,6 +15,10 @@ export interface Prefs {
   glass: boolean
   solid: number
   minimap: boolean
+  /** The highlighter goes over the phrase not to miss in a step's guidance. */
+  marks: boolean
+  /** The idea's page has a way to noguess. */
+  noguess: boolean
   /** Phases with nothing but steps that wait are on the map too. */
   idle: boolean
   /** What the marks mean, under an exported picture. */
@@ -33,7 +37,7 @@ export const TONES: Record<Tone, string> = {
 }
 
 const KEY = "nomiss-prefs"
-const DEFAULTS: Prefs = { corners: "round", background: "dots", flow: "gray", links: "blue", animate: "here", glass: true, solid: 30, minimap: true, idle: true, legend: true, hand: true, alerts: "none", sounds: "classic" }
+const DEFAULTS: Prefs = { corners: "round", background: "dots", flow: "gray", links: "blue", animate: "here", glass: true, solid: 30, minimap: true, marks: true, noguess: true, idle: true, legend: true, hand: true, alerts: "none", sounds: "classic" }
 const listeners = new Set<() => void>()
 let prefs: Prefs = { ...DEFAULTS, ...stored(KEY) }
 if (typeof prefs.animate === "boolean") prefs.animate = "here"
@@ -41,6 +45,7 @@ const shape = () => {
   const root = document.documentElement
   root.dataset.corners = prefs.corners
   root.toggleAttribute("data-glass", prefs.glass)
+  root.toggleAttribute("data-marks", prefs.marks)
   root.style.setProperty("--solid", `${prefs.solid}%`)
 }
 shape()
