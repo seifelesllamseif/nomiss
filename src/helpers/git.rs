@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
@@ -11,15 +10,16 @@ pub fn has(dir: &Path, object: &str) -> bool {
     output(dir, &["cat-file", "-e", object]).is_some()
 }
 
-/// Those of these it has, asked for in one go: starting git takes longer than its answers.
-pub fn had(dir: &Path, objects: BTreeSet<String>) -> BTreeSet<String> {
-    let asked = objects.iter().map(|object| format!("{object}\n")).collect();
-    match run(dir, &["cat-file", "--batch-check=%(objecttype)"], Some(asked)) {
+/// Leaves those of these it has, asked for in one go: starting git takes longer than its answers.
+pub fn keep(dir: &Path, objects: &mut Vec<String>) {
+    let said = run(dir, &["cat-file", "--batch-check=%(objecttype)"], Some(objects.join("\n") + "\n")).map(|bytes| String::from_utf8_lossy(&bytes).into_owned());
+    let mut answers = said.iter().flat_map(|said| said.lines());
+    objects.retain(|object| match answers.next() {
         // What is missing, or could be several, is answered in more than one word.
-        Some(said) => objects.into_iter().zip(String::from_utf8_lossy(&said).lines()).filter(|(_, line)| !line.contains(' ')).map(|(object, _)| object).collect(),
+        Some(answer) => !answer.contains(' '),
         // One that points out of the repository ended it: then each by itself.
-        None => objects.into_iter().filter(|object| has(dir, object)).collect(),
-    }
+        None => has(dir, object),
+    });
 }
 
 /// In a repository git cannot read: it is not installed, or it refuses a folder that belongs to someone else.

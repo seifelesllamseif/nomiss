@@ -25,7 +25,7 @@ pub struct Steps<'a> {
     gaps: BTreeMap<String, Vec<String>>,
     github: Option<String>,
     /// What the Evidence sections name that git has, where it can be linked to.
-    had: BTreeSet<String>,
+    had: Vec<String>,
     linked: Vec<(String, Project)>,
     /// What is wrong with a file that does not read, or has a status nobody knows.
     broken: BTreeMap<String, String>,
@@ -53,7 +53,13 @@ impl<'a> Steps<'a> {
         }
         let broken = report.iter().flat_map(|r| &r.invalid).filter_map(|line| line.strip_prefix("map/")?.split_once(".md: ")).map(|(id, why)| (id.to_string(), why.to_string())).collect();
         let skills = project.map(|_| skills::all(blueprint)).unwrap_or_default();
-        let had = project.filter(|_| github.is_some()).map(|p| git::had(&p.dir, p.steps.values().flat_map(|step| words().find_iter(step.section("Evidence"))).flat_map(|word| objects(core(word.as_str()))).collect())).unwrap_or_default();
+        let mut had = vec![];
+        if let Some(project) = project.filter(|_| github.is_some()) {
+            for step in project.steps.values() {
+                for word in words().find_iter(step.section("Evidence")) { had.extend(objects(core(word.as_str()))) }
+            }
+            git::keep(&project.dir, &mut had);
+        }
         Steps { blueprint, project, history, missed, stale, changed, unreviewed, waits, gaps, github, had, linked, broken, skills }
     }
 
@@ -171,7 +177,7 @@ fn core(word: &str) -> &str {
     word.trim_end_matches([':', '.', ',', ';'])
 }
 
-fn linked(text: &str, had: &BTreeSet<String>, github: &str) -> String {
+fn linked(text: &str, had: &[String], github: &str) -> String {
     words().replace_all(text, |c: &regex::Captures| {
         let (word, core) = (&c[0], core(&c[0]));
         let rest = &word[core.len()..];
