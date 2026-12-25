@@ -587,7 +587,7 @@ export function Minimap({ away }: { away: boolean }) {
     apply()
   }
   return (
-    <div id="minimap" className={cn("absolute right-3 bottom-3 z-10 hidden rounded-xl border bg-sidebar p-1.5 shadow-md max-[1500px]:bottom-18 sm:block", gone(away))}>
+    <div id="minimap" data-floor="" className={cn("absolute right-3 bottom-3 z-10 hidden rounded-xl border bg-sidebar p-1.5 shadow-md max-[1500px]:bottom-18 sm:block", gone(away))}>
       <svg width={W} height={H} viewBox={`${m.x} ${m.y} ${m.w} ${m.h}`} aria-label="Map overview" role="img"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); go(e) }} onPointerMove={go} className="block cursor-pointer touch-none rounded-lg">
         {cards.map((r, i) => <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} rx={6} className="fill-muted-foreground/25" />)}

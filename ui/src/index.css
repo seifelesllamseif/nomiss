@@ -62,7 +62,9 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
+:root { --radius: 0.625rem; }
+/* Also for what is by day in the dark: the papers of an idea. */
+:root, .day {
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
@@ -86,7 +88,6 @@
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
     --success: var(--color-green-700);
     --info: var(--color-blue-600);
     --warning: var(--color-amber-700);
@@ -255,10 +256,12 @@
 /* What shows through makes light glass a little darker, so grey text is a little darker too, to keep AA. */
 [data-glass]:not(.dark) { --muted-foreground: oklch(0.5 0 0); }
 [data-glass].dark { --glass-rim: rgb(255 255 255 / 0.22); --glass-edge: rgb(255 255 255 / 0.08); --glass-sheen: rgb(255 255 255 / 0.07); --glass-shade: rgb(0 0 0 / 0.5); --glass-fill: rgb(255 255 255 / 0.07); }
+/* White paper (idea.tsx) behind dark glass would take the light text on it away. */
+[data-glass].dark:has([data-folder]) { --glass-dim: 0.3; }
 [data-glass] :is(aside, header, section, #minimap, #above > *, .behind, [role="dialog"], [role="menu"]):is(.bg-sidebar, .bg-popover, .bg-card, .agent-strip) {
   background-color: color-mix(in oklab, var(--popover) var(--solid), transparent);
   background-image: linear-gradient(160deg, var(--glass-sheen), transparent 38%, transparent 70%, color-mix(in oklab, var(--glass-sheen) 50%, transparent));
-  -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7) brightness(var(--glass-dim, 1)); backdrop-filter: blur(24px) saturate(1.7) brightness(var(--glass-dim, 1));
   border-color: var(--glass-edge);
   box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-edge), inset 0 -1px 0 color-mix(in oklab, var(--glass-rim) 30%, transparent), 0 12px 40px -12px var(--glass-shade);
 }
@@ -399,33 +402,75 @@
 .leaf[data-none] .pale { opacity: 0.14; }
 .leaf .line { fill: none; stroke: currentColor; stroke-width: 0.26; opacity: 0; }
 .leaf[data-none] .line { stroke-dasharray: 0.7 0.7; }
-[data-open] .leaf .pale { opacity: 0.06; }
-[data-open] .leaf .line { opacity: 1; }
-[data-open] .leaf[data-none] .line { opacity: 0.45; }
+.flower[data-open] .pale { opacity: 0.06; }
+.flower[data-open] .line { opacity: 1; }
+.flower[data-open] [data-none] .line { opacity: 0.45; }
 .petal { transition: opacity 0.2s ease-out; }
 .flower[data-picked] .petal:not([data-lit]) { opacity: 0.3; }
 .petal[data-lit] .leaf { scale: 1.06; }
-/* The dot under it, alive (dot.ts): what it is at has a colour, as the agents have. */
-.flower .dot[data-mood] { cursor: pointer; touch-action: none; color: var(--foreground); transition: color 0.45s ease-out; }
-.dot [data-ink] { transition: opacity 0.25s ease-out; }
-.dot :is([data-eye], [data-lens]) { fill: var(--card); }
-.dot :is([data-eye], [data-mouth]) { stroke: var(--card); }
-.dot [data-eye] { stroke-width: 0.07; stroke-linejoin: round; }
-.flower .dot[data-mood="think"] { color: oklch(0.6 0.2 292); }
-.flower .dot[data-mood="write"] { color: oklch(0.65 0.2 350); }
-.flower .dot[data-mood="ask"] { color: oklch(0.72 0.17 60); }
-.flower .dot[data-mood="oops"] { color: oklch(0.6 0.21 25); }
-.flower .dot[data-mood="glad"] { color: oklch(0.64 0.18 150); }
-.flower .dot[data-held] { cursor: grabbing; }
 @media (prefers-reduced-motion: reduce) { .leaf, .leaf > * { transition: none; } }
-/* What it says to who comes in: blown up out of the dot, and taken back. */
-.says { transform-origin: 100% 100%; pointer-events: none; animation: says 0.45s 0.76s var(--ease-swing) backwards, says 0.18s 2.1s ease-out reverse forwards; }
-@keyframes says { from { scale: 0; } }
-/* A page that opens, in strips (motion.ts): the further from its spine, the more it is out of the light. */
-.bends { position: absolute; overflow: hidden; perspective: 2400px; pointer-events: none; }
-.bends > div { position: absolute; left: 0; top: 72px; overflow: hidden; backface-visibility: hidden; }
-.bends > div > * { position: absolute; left: 0; top: 0; }
-.bends i { opacity: 0; background: linear-gradient(to var(--to), transparent, var(--foreground)); }
+
+/* The folder an idea is in (idea.tsx): white by day and black by night, its papers always white. Shut, they look out of it behind the front; open, they float above it: a fan where there is room for six, else rows. */
+[data-folder] { --tone: #fff; --back: oklch(0.915 0 0); --words: #0a0a0a; --rim: inset 0 1px #fff, inset 0 0 0 1px rgb(0 0 0 / 0.09); --shine: 1.04; --flower: clamp(6.5rem, min(36cqw, 23dvh), 12.5rem); --tall: 8.5rem; position: relative; display: grid; justify-items: center; width: 100%; max-width: 68rem; color: var(--foreground); transition: translate 0.6s var(--ease-swing); }
+.dark [data-folder] { --tone: oklch(0.24 0 0); --back: oklch(0.36 0 0); --words: #fafafa; --rim: inset 0 1px rgb(255 255 255 / 0.22), inset 0 0 0 1px rgb(255 255 255 / 0.07); --shine: 0.5; --card: oklch(0.97 0 0); }
+[data-front], [data-back] { grid-area: 2 / 1; width: min(100% - 1.75rem, 43rem); }
+[data-front] { position: relative; z-index: 2; display: grid; grid-template-columns: auto 1fr; gap: 0 clamp(0.75rem, 4cqw, 2rem); padding: 1.25rem 1.75rem 1.25rem 1.25rem; border-radius: calc(var(--radius) * 1.4) calc(var(--radius) * 1.4) var(--radius-4xl) var(--radius-4xl); color: var(--words); transform-origin: 50% 0; transform: perspective(60rem) translateY(100%) rotateX(0deg) translateY(-100%); transition: transform 0.7s var(--ease-swing); }
+[data-flower] { margin-inline: calc(var(--flower) * -0.08); }
+[data-flower] > span { display: none; }
+/* What is in it shines through, and never so much that the words on it are harder to read. */
+/* A layer of its own: a blur softens what stands in it. */
+[data-front]::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: linear-gradient(color-mix(in oklab, var(--tone) 90%, white), var(--tone)); box-shadow: var(--rim), 0 18px 40px -18px rgb(0 0 0 / 0.45); }
+[data-glass] [data-front]::before { background: linear-gradient(color-mix(in oklab, color-mix(in oklab, var(--tone) 90%, white) 72%, transparent), color-mix(in oklab, var(--tone) 82%, transparent)); backdrop-filter: blur(12px) brightness(var(--shine)); }
+[data-open] > [data-front] { transform: perspective(60rem) translateY(100%) rotateX(-20deg) translateY(-100%); }
+[data-back] { position: relative; z-index: 0; margin-top: -1.75rem; border-radius: 0 calc(var(--radius) * 1.6) var(--radius-4xl) var(--radius-4xl); background: var(--back); }
+[data-back] span { position: absolute; left: 0; bottom: calc(100% - 1px); padding: 0.375rem 1.75rem 0.25rem 1rem; border-radius: calc(var(--radius) * 1.2) calc(var(--radius) * 1.2) 0 0; background: inherit; color: color-mix(in oklab, var(--words) 75%, transparent); font-size: 12px; font-weight: 600; line-height: 1rem; }
+[data-papers] { grid-area: 1 / 1; z-index: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25rem), 1fr)); gap: 0.5rem; width: 100%; margin-bottom: 4rem; }
+.slip { --u: 0.4; position: relative; height: var(--tall); transform: translateX(calc(var(--push) * var(--part, 0px))) rotate(calc(var(--u) * 3deg)); translate: 0 calc(var(--u) * var(--u) * 7px); transition: transform 0.55s var(--ease-swing), translate 0.55s var(--ease-swing), opacity 0.2s; }
+.slip:nth-child(odd) { --u: -0.4; }
+.slip > button { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0.75rem 0.875rem 0.625rem; border-radius: calc(var(--radius) * 1.2); text-align: start; background: var(--card); color: var(--card-foreground); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.07), 0 10px 24px -14px rgb(0 0 0 / 0.4); outline: none; }
+.slip > button:focus-visible { box-shadow: 0 0 0 1px var(--ring), 0 0 0 4px color-mix(in oklab, var(--ring) 50%, transparent); }
+/* A text that is longer than its paper fades out. */
+.slip .gist { flex: 1; min-height: 0; overflow: hidden; mask: linear-gradient(#000 calc(100% - 1.75rem), transparent); }
+/* A small phone with the text set large: all of it in one column. */
+@container (width < 14rem) {
+  [data-folder] { --flower: 50cqw; }
+  [data-front] { grid-template-columns: minmax(0, 1fr); padding: 1rem; }
+  .slip:nth-child(n) { --u: 0; }
+}
+@container (width >= 36rem) {
+  [data-papers] { grid-template-columns: repeat(3, minmax(0, 12rem)); justify-content: center; gap: 0.75rem; }
+  .slip { --part: 6px; }
+  .slip:nth-child(3n + 1) { --u: -1; }
+  .slip:nth-child(3n + 2) { --u: 0; }
+  .slip:nth-child(3n) { --u: 1; }
+}
+/* Its petals have their names around them, and room for those. */
+@container (width >= 40rem) {
+  [data-folder] { --flower: clamp(8.5rem, min(24cqw, 26dvh), 15rem); }
+  [data-front] { padding-top: 3.25rem; }
+  [data-flower] { margin-inline: 2.5rem 3.5rem; }
+  [data-flower] > span { display: block; }
+}
+@container (width >= 54rem) {
+  [data-folder] { --tall: clamp(11.5rem, 27dvh, 15rem); }
+  [data-papers] { grid-template-columns: repeat(6, minmax(0, 11.5rem)); gap: 0; margin-bottom: 4.5rem; padding-inline: 1.25rem; }
+  .slip { --part: 10px; margin-inline: -0.25rem; }
+  /* The papers at the ends hang lower: its tab is below the ones in the middle. */
+  [data-back] { border-start-start-radius: calc(var(--radius) * 1.6); }
+  [data-back] span { left: 21%; }
+  .slip:nth-child(1) { --u: -2.5; } .slip:nth-child(2) { --u: -1.5; } .slip:nth-child(3) { --u: -0.5; } .slip:nth-child(4) { --u: 0.5; } .slip:nth-child(5) { --u: 1.5; } .slip:nth-child(6) { --u: 2.5; }
+}
+[data-open] > * > .slip[data-lit] { z-index: 1; transform: rotate(0deg) scale(1.05); translate: 0 calc(var(--u) * var(--u) * 7px - 0.75rem); }
+/* The pointer does not lose the one that rose. */
+.slip[data-lit]::after { content: ""; position: absolute; inset: 100% 0 -1rem; }
+[data-open] > * > .slip[data-out] { opacity: 0; translate: 0 -4rem; }
+[data-folder]:not([data-open]) { translate: 0 var(--rise); }
+[data-folder]:not([data-open]) .slip { transform: translateX(var(--dx)) rotate(calc((var(--i) - 2.5) * 1.6deg)) scale(0.86); translate: 0 var(--dy); }
+[data-open] .slip { transition-delay: calc(var(--i) * 45ms + 70ms), calc(var(--i) * 45ms), 0s; }
+[data-folder]:not([data-open]) .slip { transition-delay: calc((5 - var(--i)) * 25ms); }
+[data-open] .slip[data-lit], [data-papers]:has([data-lit]) .slip { transition-duration: 0.4s; transition-delay: 0s; }
+.leaving [data-folder] * { transition-duration: 0.2s; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { [data-folder], [data-front], .slip { transition: opacity 0.2s; } }
 
 /* The highlighter in a step's guidance, under the words. */
 .strokes { position: absolute; inset: 0; z-index: -1; overflow: visible; pointer-events: none; fill: none; stroke: var(--mark); stroke-dasharray: 1; transition: opacity 0.3s ease-in-out; }

@@ -94,11 +94,14 @@ addEventListener("keydown", wake, true)
 /** Plays what goes with something the hand does here, where the person wants that. With `anyway` it is what they asked to hear. */
 export function play(what: Sound, n = 0, anyway = false) {
   if (!anyway && !(readPrefs().hand && navigator.userActivation.hasBeenActive && document.hasFocus())) return
-  // What comes of a press comes right after it.
-  if (!next) setTimeout(() => { const { what, n } = next!; next = undefined; void sound(SOUNDS[what](n)) }, 12)
+  // What comes of a press is there with the next picture, however slow the computer is. A page nobody sees draws none.
+  const now = () => setTimeout(() => { const { what, n } = next!; next = undefined; void sound(SOUNDS[what](n)) }, 12)
+  if (!next) if (document.hidden) now(); else requestAnimationFrame(now)
   if (!next || RANK.indexOf(what) >= RANK.indexOf(next.what)) next = { what, n }
 }
 
+/** What the one before is heard through, how many there were in the last moments, and when that was counted. */
+let one: GainNode | undefined, many = 0, counted = 0
 async function sound(strikes: Strike[]) {
   const asked = Date.now(), ctx = audio ??= new AudioContext()
   clearTimeout(rest)
@@ -107,16 +110,23 @@ async function sound(strikes: Strike[]) {
   rest = setTimeout(() => void ctx.suspend(), 20_000)
   if (Date.now() - asked > 1000) return // it was let through only now: too late to say anything
   const kit = KITS[readPrefs().sounds], t = ctx.currentTime + 0.01, some = (much: number) => 1 + (Math.random() * 2 - 1) * much
+  // Whoever is quick hears one at a time, and each of many softer: nothing piles up.
+  many = many * 2 ** ((counted - asked) / 500) + 1
+  counted = asked
+  one?.gain.setTargetAtTime(0, ctx.currentTime, 0.015)
+  const own = one = ctx.createGain()
+  own.gain.value = 1 / (1 + 0.45 * (many - 1))
+  own.connect(ctx.destination)
   // No two are quite the same, as with everything that is struck by hand.
-  for (const [what, half, at = 0, loud = 1, long = 1] of strikes) for (const l of kit[what]) strike(ctx, l, 523.25 * 2 ** (half / 12) * some(0.003), t + at, loud * some(0.08), long)
+  for (const [what, half, at = 0, loud = 1, long = 1] of strikes) for (const l of kit[what]) strike(ctx, own, l, 523.25 * 2 ** (half / 12) * some(0.003), t + at, loud * some(0.08), long)
 }
 
-function strike(ctx: BaseAudioContext, { of, loud, in: rise = 0.001, out, x = 1, shakes, through, slides = [[0, 0]] }: Layer, note: number, t: number, much: number, long: number) {
+function strike(ctx: BaseAudioContext, to: AudioNode, { of, loud, in: rise = 0.001, out, x = 1, shakes, through, slides = [[0, 0]] }: Layer, note: number, t: number, much: number, long: number) {
   const gain = ctx.createGain(), end = t + rise + out * long
   gain.gain.setValueAtTime(0.0001, t)
   gain.gain.exponentialRampToValueAtTime(loud * much, t + rise)
   gain.gain.exponentialRampToValueAtTime(0.0001, end)
-  gain.connect(ctx.destination)
+  gain.connect(to)
   const starts = (n: AudioScheduledSourceNode) => { n.start(t); n.stop(end) }
   const moves = (p: AudioParam, height: number) => slides.forEach(([half, at], i) => { const to = height * 2 ** (half / 12); if (i) p.exponentialRampToValueAtTime(to, t + at); else p.setValueAtTime(to, t) })
   let last: AudioNode

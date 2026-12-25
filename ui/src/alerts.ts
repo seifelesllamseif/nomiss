@@ -1,5 +1,6 @@
 import { readPrefs } from "@/prefs"
 import { nameOf, stepName, type Run } from "@/agents"
+import { mascot } from "@/mascot"
 import { play } from "@/sound"
 
 /** What an alert is about: work is finished, an agent waits for an answer, or it stopped on an error. */
@@ -11,6 +12,7 @@ export const isBlocked = () => has("notification") && (!("Notification" in windo
 /** One page of the map tells it, however many are open. */
 function tell(news: News, title: string, body: string) {
   nth = 0
+  if (news === "asks") mascot.says(title); else mascot.does(news === "done" ? "glad" : "oops", title)
   if (!has("sound")) play(news) // in front of the page the person hears it as all else that happens there
   if (readPrefs().alerts === "none") return
   void navigator.locks.request("nomiss-alert", { ifAvailable: true }, async (mine) => {

@@ -1,5 +1,3 @@
-import { Spring } from "@/dot"
-
 const EASE = "cubic-bezier(0.2, 0.1, 0.3, 1)"
 export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches
 
@@ -115,50 +113,4 @@ export function settle(was: Places, now: Places) {
     // Added to a glide under way, so that a quick second answer does not make it jump.
     else if ((before.top !== top || before.left !== left) && !("dragging" in el.dataset) && !still()) el.animate({ transform: [`translate(${before.left - left}px, ${before.top - top}px)`, "none"] }, { duration: 280, easing: EASE, composite: "add" })
   }
-}
-
-/** How many strips a page is, and how soft: the seconds its far edge is behind the one at the spine. */
-const STRIPS = 18, SOFT = 0.26
-/** `cover` stays where it is, and the page after it opens out of it like that of a book: to the side, or down where there is no room beside it. It bends as paper does, being strips on springs: what turns the first gets to the last a little later. `back`: it shuts. */
-export function opens(cover: HTMLElement, delay: number, back = false) {
-  const page = cover.nextElementSibling as HTMLElement, card = cover.parentElement!, beside = page.offsetTop === cover.offsetTop
-  const { offsetWidth: w, offsetHeight: h, offsetLeft: x, offsetTop: y } = page, size = Math.ceil((beside ? w : h) / STRIPS) // whole pixels: its words stay sharp
-  if (still() || card.querySelector(".bends")) return
-  const spine = new Spring(1, 90, 16), strips = Array.from({ length: STRIPS }, () => new Spring(1, 2 * (STRIPS / SOFT) ** 2, 8)), at: string[][] = strips.map(() => [])
-  const place = (along: number, up: number, turn: number) => beside ? `translate3d(${along}px, 0, ${up}px) rotateY(${-turn}rad)` : `translate3d(0, ${along}px, ${up}px) rotateX(${turn}rad)`
-  spine.to = 0
-  // Four steps for each picture, of which there are sixty a second. It shuts from where it lay flat first.
-  for (let n = 0; n < 4 * (back ? 47 : 96); n++) {
-    let along = 0, up = 0
-    if (n % 4 === 0) strips.forEach((s, i) => {
-      const turn = (s.x * Math.PI) / 2
-      at[i].push(place(along, up, turn))
-      along += Math.cos(turn) * size
-      up += Math.sin(turn) * size
-    })
-    strips.forEach((s, i) => { s.to = ((strips[i - 1] ?? spine).x + (strips[i + 1] ?? s).x) / 2 })
-    for (const s of [spine, ...strips]) s.step(1 / 240)
-  }
-  const how: KeyframeAnimationOptions = back ? { duration: 260, easing: "ease-out", direction: "reverse", fill: "both" } : { duration: (at[0].length * 1000) / 60, delay, fill: "both" }
-  const sheet = document.createElement("div")
-  sheet.className = "bends"
-  sheet.inert = true
-  sheet.ariaHidden = "true"
-  // Near, it is larger than it will be: it has the room around the card, and no more, or the page would scroll.
-  sheet.style.cssText = `left: ${x}px; top: ${y - 72}px; width: ${w + 12}px; height: ${h + 144}px; perspective-origin: ${beside ? 0 : w / 2}px ${72 + (beside ? h / 2 : 0)}px; --to: ${beside ? "right" : "bottom"}`
-  sheet.append(...strips.map((_, i) => {
-    const strip = document.createElement("div"), copy = page.cloneNode(true) as HTMLElement, light = document.createElement("i"), off = i * size, wide = size + +(i < STRIPS - 1)
-    strip.style.cssText = beside ? `width: ${wide}px; height: ${h}px; transform-origin: 0 50%` : `width: ${w}px; height: ${wide}px; transform-origin: 50% 0`
-    copy.style.cssText = light.style.cssText = `width: ${w}px; height: ${h}px; ${beside ? "left" : "top"}: ${-off}px`
-    strip.append(copy, light)
-    strip.animate({ transform: [...at[i], place(off, 0, 0)] }, how)
-    light.animate({ opacity: [0.16, 0] }, how)
-    return strip
-  }))
-  card.append(sheet)
-  // Shut, the cover is a card of its own, with an edge at the fold too, and the shadow is that of the whole card.
-  const alone = { ...how, duration: 260, easing: "ease-out" }
-  cover.animate([{ borderRadius: "var(--radius-2xl)", boxShadow: `inset ${beside ? "-1px 0" : "0 -1px"} var(--border)`, offset: 0 }], alone)
-  const waits = [page.animate({ opacity: [0, 0] }, how), card.animate([{ boxShadow: "none" }, { boxShadow: "none", offset: 0.5 }, {}], how)]
-  if (!back) waits[0].onfinish = () => { sheet.remove(); for (const a of waits) a.cancel() }
 }

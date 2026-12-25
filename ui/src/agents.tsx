@@ -293,7 +293,7 @@ export function AgentStrip({ idea, onOpen, onFollow }: { idea: boolean; onOpen: 
           <AgentStar state={a.state} />
           {prefs.min ? <span className="pe-1 text-sm tabular-nums">{plural(busy.length, "agent")} at work</span> : <span key={a.name + a.state} className="agent-strip-text flex min-w-0 flex-1 items-baseline gap-2.5">
             <span className={cn("truncate font-medium", a.state !== "done" && "shimmer")}><span className="max-sm:sr-only">{LABEL[a.state]} </span>{stepName(a.step)}</span>
-            {own ? a.state !== "done" && <Clock since={own.since[0]} className="shrink-0 text-xs text-muted-foreground" /> : a.name !== "agent" && <span className="shrink-0 text-xs text-muted-foreground">{nameOf(a.name)}</span>}
+            {own ? a.state !== "done" && <Clock since={own.since[0]} className="shrink-0 text-xs text-muted-foreground" /> : a.name !== "agent" && <span className="shrink-0 max-[18rem]:hidden text-xs text-muted-foreground">{nameOf(a.name)}</span>}
           </span>}
           {busy.length > 1 && !prefs.min && <span title={plural(busy.length, "agent") + " at work"} className="shrink-0 max-sm:hidden text-xs text-muted-foreground tabular-nums">{mine ? `+${busy.length - 1}` : `${(turn % busy.length) + 1}/${busy.length}`}</span>}
         </button>

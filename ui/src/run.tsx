@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { AgentStar, AutoButton, activity, followAgents, isBusy, nameOf, setAuto, stepName, useActivity, type Run } from "@/agents"
 import { Ask, Body, Card, Choices, Field, Foot, ROW, Wrong } from "@/ask"
 import { reveal } from "@/canvas"
+import { mascot } from "@/mascot"
 import { fades, smooth, swaps } from "@/motion"
 import { StatusIcon } from "@/status"
 import { Switch } from "@/settings"
@@ -239,7 +240,7 @@ export function StartPill({ step, moved }: { step: Step; moved: () => boolean })
 }
 
 /** Why something asked for on the map did not happen, on the card above the toolbar. */
-export const tell = (why: string) => set({ note: why, wrong: true })
+export const tell = (why: string) => { set({ note: why, wrong: true }); mascot.does("oops", "Oops") }
 /** Stops the agent at work, or puts away what it did. A page whose link is old may not, and says so. */
 const halt = () => void write("halt", {}).catch((error: Error) => tell(error.message))
 

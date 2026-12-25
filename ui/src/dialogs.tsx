@@ -24,6 +24,7 @@ import { StartHere } from "@/run"
 import { play } from "@/sound"
 import { StatusIcon } from "@/status"
 import { Copied, More, Roll, Slide, TURNS } from "@/swap"
+import { mascot } from "@/mascot"
 import { grows, shows, still, swaps, unfolds } from "@/motion"
 import { DATA, LOOK_BACK, OPEN, P, STATUS, canEdit, canWrite, guest, press, write, linkTo, links, isLocal, removeLocal, nowOf, num, phaseById, phaseOf, reached, settled, stage, stepById, statusOf, steps, waiting, waitsFor, written, type Phase, type Status, type Step, type Version } from "@/data"
 
@@ -323,6 +324,7 @@ function SayWrong({ step }: { step: Step }) {
   if (!canWrite || step.local || !step.project || step.broken) return null
   const send = (wrong: string) => {
     wrote("Tasks")
+    mascot.does("oops", "Oops")
     return save(press("reopen", step.id, { wrong }, { status: "in-progress", tasks: [...step.tasks ?? [], { text: `${me()} says this is wrong: ${wrong}`, done: false }] }))
   }
   return <div className="mt-4 grid gap-2">{failed}<Say name="Something is wrong" label="What is wrong" icon={<CircleAlert />} className="justify-end" onSend={send} /></div>

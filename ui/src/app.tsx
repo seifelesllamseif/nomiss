@@ -31,6 +31,7 @@ import { Details, Logo, type Open } from "@/dialogs"
 import { Copied, Slide, Swap } from "@/swap"
 import { AS, ExportDialog, downloadHtml, quickExport, scopeKind, type Kind } from "@/export"
 import { beside, Segmented, SettingsPanel } from "@/settings"
+import { Home, useCompany } from "@/nod"
 import { said } from "@/past"
 import { usePrefs } from "@/prefs"
 import { StatusLegend } from "@/legend"
@@ -144,6 +145,7 @@ export function App() {
   }, [])
   const viewing = useViewing()
   const prefs = usePrefs()
+  useCompany()
   const moved = Object.keys(useLayout()).length > 0
   const scope = selected ?? (open && "id" in open ? open.id : null)
   useEffect(() => lookAt(scope), [scope])
@@ -291,7 +293,7 @@ export function App() {
       <Canvas tool={tool} away={idea} onBackground={() => { select(null); closeStart() }}>
         <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={onPhase} fits={fits} turn={turn} />
       </Canvas>
-      {idea && <Idea min={min} first={first.current} onOpen={openStep} />}
+      {idea && <Idea min={min} first={first.current} out={open?.kind === "step" ? open.id : null} onOpen={openStep} />}
 
       <Sidebar min={min} idea={idea} onPage={page} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settings={settings} onSettings={() => setSettings((s) => !s)} onAddPhase={() => setAdding(true)} />
 
@@ -350,11 +352,13 @@ export function App() {
         : gone && <Cover icon={<FolderX />} title={gone.title}>{gone.why}</Cover>}
 
       {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap; what is above it has that room too. In a row, or in two where someone set their text large on a phone. */}
-      <section aria-label="Tools" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center gap-2 max-sm:w-full max-sm:gap-1 max-[18rem]:h-auto max-[18rem]:flex-wrap rounded-xl border border-transparent p-2 text-sidebar-foreground transition-[left] duration-220 ease-spring motion-reduce:transition-none [--room:calc(100vw-1.5rem)]", !min && "md:left-[calc(50%+9.75rem)] md:[--room:calc(100vw-21rem)]")}>
+      <section aria-label="Tools" data-floor="" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center gap-2 max-sm:w-full max-sm:gap-1 max-[18rem]:h-auto max-[18rem]:flex-wrap rounded-xl border border-transparent p-2 text-sidebar-foreground transition-[left] duration-220 ease-spring motion-reduce:transition-none [--room:calc(100vw-1.5rem)]", !min && "md:left-[calc(50%+9.75rem)] md:[--room:calc(100vw-21rem)]")}>
         {/* Its glass is behind it: a blur on the bar itself would leave the cards above it, which are in it, nothing to blur. */}
         <div aria-hidden className="behind absolute -inset-px -z-10 rounded-xl border bg-sidebar shadow-md" />
+        {/* Beside it where there is room, or else on it. */}
+        {prefs.mascot && <svg aria-hidden viewBox="-1 -1 2 2" className="pointer-events-none absolute right-4 bottom-full size-8.5 overflow-visible lg:right-auto lg:bottom-0 lg:left-full lg:ms-7 lg:size-10"><Home /></svg>}
         {canWrite && (
-          <div id="above" inert={filtering} className={cn("pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center transition-opacity duration-150 *:pointer-events-auto", filtering && "opacity-0")}>
+          <div id="above" data-edge="in" inert={filtering} className={cn("pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center transition-opacity duration-150 *:pointer-events-auto", filtering && "opacity-0")}>
             <Above fitting={fitting} onOpen={openStep} onFits={setFits} onFitted={() => setFitting(false)} />
             <AgentStrip idea={idea} onOpen={openStep} onFollow={follow} />
             {canFit && !fitting && !idea && <FitHint onOpen={() => setFitting(true)} />}
@@ -580,7 +584,7 @@ function Sidebar({ min, idea, onPage, selected, onToggle, onOverview, onSearch, 
   const row = "flex min-h-8 py-1.5 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring data-selected:bg-sidebar-accent data-selected:font-medium data-selected:text-sidebar-accent-foreground"
 
   return (
-    <aside ref={smooth} aria-label="Layers" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80 max-sm:max-w-[calc(100vw-12.5rem)]" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
+    <aside ref={smooth} aria-label="Layers" data-floor="" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80 max-sm:max-w-[calc(100vw-12.5rem)]" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
       <header className={cn("flex h-12 shrink-0 items-center gap-1 border-b px-2", min && "border-transparent")}>
         {/* First, so that it stays under the pointer when the panel opens and closes. */}
         <Tip label={label} keys={[MOD, "B"]} side="bottom">

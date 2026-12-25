@@ -1,11 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { StepAgents, useActivity } from "@/agents"
+import { useLayoutEffect, useRef, useState } from "react"
+import { StepAgents } from "@/agents"
 import { viewport } from "@/canvas"
 import { Button } from "@/components/ui/button"
 import { P, STATUS, canWrite, guest, outOfScope, phaseOf, statusOf, stepById, useViewing, waitsFor, write, type Status, type Step } from "@/data"
-import { dot, type Dot, type Mood } from "@/dot"
+import { Home } from "@/nod"
+import { usePrefs } from "@/prefs"
 import { cn } from "@/lib/utils"
-import { fades, opens, still } from "@/motion"
+import { mascot } from "@/mascot"
+import { fades, still } from "@/motion"
 import { tell } from "@/run"
 import { play } from "@/sound"
 import { StatusIcon } from "@/status"
@@ -64,90 +66,88 @@ function fly(svg: SVGSVGElement, map: boolean, back = false) {
   })
 }
 
-/** What agents do about the idea, as the creature shows it. */
-function useMood(): Mood {
-  const { agents, run } = useActivity(), states = agents.filter((a) => IDEA.includes(a.step!)).map((a) => a.state)
-  return states.includes("asks") ? "ask" : states.includes("writing") ? "write" : states.includes("thinking") ? "think" : run?.state === "failed" && IDEA.includes(run.step!) ? "oops" : "rest"
-}
-
-/** The dot under the flower, alive (dot.ts): it is glad about each step that is settled, and waves to who comes in. */
-function Creature({ greets }: { greets: boolean }) {
-  const at = useRef<SVGGElement>(null), it = useRef<Dot>(null), had = useRef<number>(null), mood = useMood(), done = IDEA.filter((id) => fullOf(id) === 1).length
-  useLayoutEffect(() => { it.current = dot(at.current!, (n) => play("pluck", n % 8), true); return it.current.end }, [])
-  useEffect(() => it.current!.be(mood), [mood])
-  useEffect(() => { if (had.current !== null && done > had.current) it.current!.glad(); had.current = done }, [done])
-  useEffect(() => {
-    if (!greets) return
-    // Two notes, the way one calls out to somebody.
-    const said = [setTimeout(() => { it.current!.hello(); play("pluck", 3) }, HELLO), setTimeout(() => play("pluck", 2), HELLO + 170)]
-    return () => said.forEach(clearTimeout)
-  }, [])
-  return <g transform={`translate(24 ${DOT}) scale(${ROUND})`}><g ref={at} className="dot" /></g>
-}
-
 /** Where the dot is in the drawing, and half its width. */
 const DOT = 42.9, ROUND = 4.3
 const share = (n: number) => `${(n / 48) * 100}%`
-/** It says hello once, as long as the page is open: when it has landed, and then the card opens. */
-let met = false
-const HELLO = 620
-
 const words = (s: Step, then: boolean) => (!then && (s.status === "not-yet" ? waitsFor(s) : s.gist)) || STATUS[statusOf(s)]
+/** He opens the folder himself the first time it is there, as long as the page is open. */
+let seen = false
 
-/** The idea on one page: its flower, and what was decided about each part of it. `first`: the page starts with it, and there was no map to come from. */
-export function Idea({ min, first, onOpen }: { min: boolean; first: boolean; onOpen: (id: string) => void }) {
-  const viewing = useViewing(), [lit, setLit] = useState<number | null>(null), [greets] = useState(() => !met && !still()), ref = useRef<HTMLElement>(null)
+/** The idea as a folder: on its front the flower and what the idea is, in it a paper for each part. `first`: the page starts with it, and there was no map to come from. `out`: the paper someone reads. */
+export function Idea({ min, first, out, onOpen }: { min: boolean; first: boolean; out: string | null; onOpen: (id: string) => void }) {
+  const viewing = useViewing(), { mascot: lively } = usePrefs(), [open, setOpen] = useState(still), [lit, setLit] = useState<number | null>(null), ref = useRef<HTMLElement>(null), front = useRef<HTMLElement>(null)
+  /** Where each paper is while the folder is shut, from where it is once it is open: in it, and its upper edge looks out. The folder itself is in the middle then. */
+  const measure = () => {
+    const mouth = front.current!, folder = mouth.parentElement!, papers = folder.querySelectorAll<HTMLElement>(".slip"), all = [folder, ...papers], shut = !("open" in folder.dataset)
+    if (shut) for (const el of all) el.style.transition = "none"
+    folder.style.setProperty("--rise", `${-mouth.offsetTop / 2 + 24}px`)
+    papers.forEach((el, i) => {
+      el.style.setProperty("--dx", `${mouth.offsetLeft + mouth.offsetWidth / 2 - el.offsetLeft - el.offsetWidth / 2}px`)
+      el.style.setProperty("--dy", `${mouth.offsetTop - el.offsetTop - 12 - (i * 11) % 26}px`)
+    })
+    if (shut) { getComputedStyle(papers[0]).translate; for (const el of all) el.style.transition = "" }
+  }
+  /** A petal, its name or its paper: each has its note. */
+  const point = (i: number | null) => { if (i !== null && i !== lit) play("pluck", i); setLit(i) }
+  const turn = (to: boolean) => { mascot.does(to ? "pull" : "push", undefined, front.current!); setTimeout(() => { setOpen(to); if (to) IDEA.forEach((_, i) => setTimeout(() => play("pluck", i), 60 + i * 45)); else play("down") }, lively && !still() ? 330 : 0) }
   useLayoutEffect(() => {
-    const el = ref.current!, svg = el.querySelector("svg")!, cover = el.querySelector<HTMLElement>("[data-cover]")!, gone = fades(el)
-    met = true
+    const el = ref.current!, svg = el.querySelector("svg")!, gone = fades(el), show = !seen && lively
+    seen = true
+    measure()
     fly(svg, !first)
-    opens(cover, greets ? HELLO + 280 : 60)
+    const opens = still() ? 0 : show ? setTimeout(() => turn(true), 640) : setTimeout(() => setOpen(true), 140)
     // The toolbar and what stands on it cover nothing of the page for good.
-    const above = document.getElementById("above"), room = new ResizeObserver(() => el.style.setProperty("--foot", above!.offsetHeight + above!.parentElement!.offsetHeight + "px"))
-    if (above) [above, above.parentElement!].forEach((part) => room.observe(part))
-    return () => { room.disconnect(); fly(svg, true, true); opens(cover, 0, true); gone() }
+    const above = document.getElementById("above"), room = new ResizeObserver(() => { measure(); el.style.setProperty("--foot", (above ? above.offsetHeight + above.parentElement!.offsetHeight : 48) + "px") })
+    for (const part of [above, above?.parentElement, el]) if (part) room.observe(part)
+    return () => {
+      clearTimeout(opens); room.disconnect(); fly(svg, true, true); gone()
+      // Once it is back in the page, to fade: the papers go in.
+      queueMicrotask(() => { const folder = el.querySelector<HTMLElement>("[data-folder]")!; getComputedStyle(folder.querySelector(".slip")!).translate; delete folder.dataset.open })
+    }
   }, [])
   return (
-    <main ref={ref} aria-label="Idea" className={cn("@container absolute inset-0 overflow-y-auto scroll-pt-18 scroll-pb-[calc(2rem+var(--foot,3rem))] px-3 pt-18 pb-[calc(2rem+var(--foot,3rem))] transition-[padding] duration-220 ease-spring motion-reduce:transition-none", !min && "md:ps-81")}>
-      <div className="grid min-h-full place-items-center">
-        <div className="card-in relative w-full max-w-108 rounded-2xl text-card-foreground shadow-sm @3xl:flex @3xl:max-w-4xl">
-          <div data-cover className="@container relative z-1 flex shrink-0 rounded-t-2xl border border-b-0 bg-card pt-16 pb-6 @3xl:w-[calc(26rem+1px)] @3xl:rounded-tr-none @3xl:rounded-bl-2xl @3xl:border-r-0 @3xl:border-b @3xl:pt-18 @3xl:pb-14">
-            <div className="relative m-auto aspect-square w-[clamp(min(9rem,100%),(50cqw-5.5rem)*2.8,17rem)]">
-              <Flower className="size-full" lit={lit} onPick={onOpen} onPoint={setLit}><Creature greets={greets} /></Flower>
-              {greets && <span aria-hidden style={{ right: share(24 + ROUND * 1.05), bottom: share(48 - DOT + ROUND * 0.55) }} className="says absolute rounded-2xl rounded-br-sm bg-foreground px-3 py-1.5 text-[13px] leading-4 font-semibold text-background">Hello</span>}
+    <main ref={ref} aria-label="Idea" className={cn("absolute inset-0 overflow-y-auto scroll-pt-18 scroll-pb-[calc(2rem+var(--foot,3rem))] px-3 pt-18 pb-[calc(2rem+var(--foot,3rem))] transition-[padding] duration-220 ease-spring motion-reduce:transition-none", !min && "md:ps-81")}>
+      <div className="@container grid min-h-full place-items-center">
+        <div data-folder data-open={open || undefined} className="card-in day">
+          <section ref={front} data-front data-needs="">
+            <button type="button" aria-expanded={open} aria-label={open ? "Close the folder" : "Open the folder"} onClick={() => turn(!open)} className="absolute inset-0 rounded-[inherit] outline-none focus-visible:ring-3 focus-visible:ring-ring" />
+            <div data-flower className="pointer-events-none relative size-(--flower)">
+              <Flower className="size-full *:pointer-events-auto" lit={lit} onPick={onOpen} onPoint={point}>{lively ? <Home at={`translate(24 ${DOT}) scale(${ROUND})`} /> : undefined}</Flower>
               {IDEA.map((id, i) => {
                 const turn = (TURNS[i] * Math.PI) / 180, out = TIP + 1
                 return (
-                  <span key={id} aria-hidden onClick={() => onOpen(id)} onPointerEnter={() => setLit(i)} onPointerLeave={() => setLit(null)}
+                  <span key={id} aria-hidden onClick={() => onOpen(id)} onPointerEnter={(e) => e.pointerType !== "touch" && point(i)} onPointerLeave={() => point(null)}
                     style={{ top: share(17 - Math.cos(turn) * out), [TURNS[i] < 0 ? "right" : "left"]: share(24 + Math.abs(Math.sin(turn)) * out) }}
-                    className={cn("absolute hidden cursor-pointer px-1.5 py-1 text-[13px] leading-4 font-medium whitespace-pre transition-colors @min-[17.5rem]:block", fullOf(id) !== 1 && lit !== i && "text-muted-foreground", TURNS[i] ? "-translate-y-1/2" : "-translate-x-1/2 -translate-y-full text-center", TURNS[i] < 0 && "text-end")}>
+                    className={cn("pointer-events-auto absolute cursor-pointer px-1.5 py-1 text-[13px] leading-4 font-medium whitespace-pre transition-opacity", fullOf(id) !== 1 && lit !== i && "opacity-60", TURNS[i] ? "-translate-y-1/2" : "-translate-x-1/2 -translate-y-full text-center", TURNS[i] < 0 && "text-end")}>
                     {stepById.get(id)!.title.replace(" ", "\n")}
                   </span>
                 )
               })}
             </div>
-          </div>
-          <div className="min-w-0 flex-1 rounded-b-2xl border border-t-0 bg-card px-6 pb-6 @3xl:rounded-tr-2xl @3xl:rounded-bl-none @3xl:border-t @3xl:border-l-0 @3xl:py-8 @3xl:ps-0 @3xl:pe-10">
-            <h2 dir="auto" className="text-[22px] leading-7 font-semibold tracking-tight text-balance wrap-anywhere">{P!.name}</h2>
-            <p dir="auto" className="mt-1.5 text-sm leading-6 text-pretty text-muted-foreground wrap-anywhere">{P!.gist}</p>
-            <div className="-mx-3 mt-4 grid gap-0.5">
-              {IDEA.map((id, i) => {
-                const s = stepById.get(id)!
-                return (
-                  <div key={id} className="relative" onPointerEnter={() => setLit(i)} onPointerLeave={() => setLit(null)}>
-                    <button type="button" onClick={() => onOpen(id)} className={cn("flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left text-sm leading-5 outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50", lit === i && "bg-muted")}>
-                      <StatusIcon status={statusOf(s)} className="mt-0.5" />
-                      <span className="min-w-0 flex-1 wrap-anywhere">
-                        <span className="font-medium">{s.title}</span><span className="sr-only">: {STATUS[statusOf(s)]}</span>
-                        <span dir="auto" className="line-clamp-2 text-[13px] text-muted-foreground">{words(s, !!viewing.rev)}</span>
-                      </span>
-                    </button>
-                    {(canWrite || guest) && <StepAgents id={id} />}
-                  </div>
-                )
-              })}
+            <div className="pointer-events-none relative min-w-0 self-center">
+              <h2 dir="auto" className="text-[clamp(1.125rem,4.4cqw,1.5rem)] leading-[1.2] font-semibold tracking-tight text-balance wrap-anywhere">{P!.name}</h2>
+              <p dir="auto" className="mt-1.5 line-clamp-6 text-sm leading-5.5 text-pretty text-current/70 wrap-anywhere">{P!.gist}</p>
             </div>
-          </div>
+          </section>
+          <div aria-hidden data-back><span>Idea</span></div>
+          <ul data-papers inert={!open}>
+            {IDEA.map((id, i) => {
+              const s = stepById.get(id)!, points = lit === null ? 0 : Math.sign(i - lit)
+              return (
+                <li key={id} data-out={out === id || undefined} data-lit={lit === i || undefined} className="slip" style={{ "--i": i, "--push": points } as React.CSSProperties} onPointerEnter={(e) => e.pointerType !== "touch" && point(i)} onPointerLeave={() => point(null)}>
+                  <button type="button" onClick={() => onOpen(id)} onFocus={(e) => e.target.matches(":focus-visible") && setLit(i)} onBlur={() => setLit(null)}>
+                    <span className="flex items-start justify-between">
+                      <svg aria-hidden viewBox="-7 -7 14 14" fill="currentColor" className="-ms-0.5 size-6 overflow-visible"><g transform={`rotate(${TURNS[i]}) translate(0 5.7)`}><Leaf d={LEAF} full={fullOf(id)} /></g></svg>
+                      <StatusIcon status={statusOf(s)} />
+                    </span>
+                    <span className="mt-1.5 block text-[15px] leading-5 font-semibold text-balance wrap-anywhere">{s.title}<span className="sr-only">: {STATUS[statusOf(s)]}</span></span>
+                    <span dir="auto" className="gist mt-1 block text-[13px] leading-[1.125rem] text-muted-foreground wrap-anywhere">{words(s, !!viewing.rev)}</span>
+                  </button>
+                  {(canWrite || guest) && <StepAgents id={id} />}
+                </li>
+              )
+            })}
+          </ul>
         </div>
       </div>
     </main>

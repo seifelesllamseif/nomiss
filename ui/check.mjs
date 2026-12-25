@@ -508,7 +508,7 @@ async function exporting() {
   assert.doesNotMatch(paper, /nomiss/i)
 }
 
-/** The page of the idea: each petal comes from the card of its step and is as full as that one is settled, and opens it. What an agent does shows in the dot, and noguess goes on from there. */
+/** The page of the idea is a folder with a flower on it: each petal comes from the card of its step and is as full as that one is settled. A paper for each step comes out of it, and opens that. Nod does what an agent does, and noguess goes on from there. */
 async function idea() {
   const part = (name, status, said) => writeFileSync(join(temp, `idea/map/01-idea/${name}.md`), `---\nstatus: ${status}\nguidance: 1\n---\n\n## Decision\n\n${said}\n`)
   mkdirSync(join(temp, "idea/map/01-idea"), { recursive: true })
@@ -516,35 +516,40 @@ async function idea() {
   part("target-audience", "in-progress", "- **Small** shops\n- Cafés")
   const { page, dir } = await open("idea", { bypassCSP: true }), main = page.getByRole("main", { name: "Idea" }), dialog = page.getByRole("dialog"), world = page.locator("[class*=group\\/world]")
   const to = (name) => page.getByRole("complementary").getByRole("button", { name, exact: true }), row = (name) => main.getByRole("button", { name: new RegExp(`^${name}`) }), petal = main.locator(".petal")
-  const full = () => petal.locator(".full").evaluateAll((all) => all.map((e) => +/[\d.]+/.exec(e.style.transform)[0])), is = (mood) => main.locator(`.dot[data-mood=${mood}]`).waitFor()
+  const full = () => petal.locator(".full").evaluateAll((all) => all.map((e) => +/[\d.]+/.exec(e.style.transform)[0])), is = (does) => page.locator(`.mascot[data-does="${does}"]`).waitFor()
   const agent = (...words) => spawnSync(nomiss, ["working", ...words, "--as", "claude"], { env, cwd: dir })
   // Where a petal comes from: "far" from a card, or grown where it is.
   const watch = () => { window.flown = []; const animate = Element.prototype.animate; Element.prototype.animate = function (frames, how) { if (this.matches(".petal") && frames[0]) window.flown.push(frames[0].translate ? "far" : "here"); return animate.call(this, frames, how) } }
   const flown = () => page.evaluate(() => window.flown.splice(0).join(" "))
-  await page.addInitScript(watch)
-  await page.evaluate(watch)
+  // What Nod thinks of by himself is up to chance: here he thinks of nothing.
+  const calmly = () => { Math.random = () => 0.9 }
+  for (const script of [watch, calmly]) { await page.addInitScript(script); await page.evaluate(script) }
   // Someone looks at another part of the map, with no step of the idea in it.
   await page.mouse.move(800, 400)
   await page.mouse.wheel(2400, 0)
   const stood = await world.evaluate((e) => e.style.transform)
-  // It says hello, once, and the page opens out of its cover; then it lies there as it is, and nothing is left of that.
-  const hello = main.getByText("Hello", { exact: true }), bent = page.locator(".bends")
+  // The folder opens by itself, and its papers stand around it. One press shuts it, and what is in it is out of reach then.
+  const papers = main.locator("[data-papers] > li"), folder = main.locator("[data-folder]"), inside = () => papers.evaluateAll((all) => all.filter((e) => { const { top, bottom } = e.getBoundingClientRect(), front = document.querySelector("[data-front]").getBoundingClientRect(); return top >= front.top - 40 && top < front.bottom }).length)
   await to("Idea").click()
   await main.getByRole("heading", { name: "shop" }).first().waitFor()
-  assert.deepEqual([await hello.count(), await bent.count()], [1, 1])
   assert.equal(await flown(), "far far far far far far here")
-  await bent.waitFor({ state: "detached" })
+  await button(page, "Close the folder").waitFor()
+  assert.equal(await papers.count(), 6)
+  await until(async () => (await inside()) === 0, "the papers are still in the folder")
+  await button(page, "Close the folder").click()
+  await button(page, "Open the folder").waitFor()
+  await until(async () => (await inside()) === 6, "the papers are still out")
+  assert.ok(await main.locator("[data-papers]").evaluate((e) => e.inert), "what is in a shut folder can be pressed")
   await to("Lifecycle").click()
   await to("Idea").click()
-  await until(async () => await bent.count() && !(await main.first().locator(".leaving").count()), "it opens again")
-  assert.equal(await hello.count(), 0, "it says hello each time")
-  await until(async () => !(await bent.count()), "the page lies there")
+  await until(async () => await folder.last().evaluate((e) => "open" in e.dataset), "it opens again")
+  await until(async () => (await main.count()) === 1, "the one before is still there")
   assert.match(await flown(), /far here$/)
   assert.deepEqual(await full(), [1, 0.5, 0, 0, 0, 0, 0.25])
   assert.match(await row("Problem").innerText(), /Shops cannot take cards$/)
   assert.match(await row("Target").innerText(), /Small shops, Cafés$/)
   await page.locator(CARD).waitFor({ state: "hidden" })
-  await is("rest")
+  await is("")
   await violations(page, "the idea")
   await shot(page, "idea")
   for (const key of ["h", "Shift+1", "Escape"]) await page.keyboard.press(key) // the map's own
@@ -567,9 +572,12 @@ async function idea() {
   await is("write")
   part("value-proposition", "done", "Paid in a minute.")
   await is("glad")
+  agent("01-idea/value-proposition") // it thinks again meanwhile, and he is glad to the end
+  await sleep(600)
+  assert.equal(await page.locator(".mascot").getAttribute("data-does"), "glad", "what the agent does next cuts his joy short")
   assert.deepEqual((await full()).slice(0, 6), [1, 0.5, 0, 0, 1, 0])
   agent("--done")
-  await is("rest")
+  await is("")
 
   // Its address is known a moment after the press, and an old tab of the map is where it was.
   await page.context().route(/^http:..127.0.0.1:6410|^https:..github.com/, (route) => route.fulfill({ contentType: "text/html", body: "there" }))
@@ -585,7 +593,7 @@ async function idea() {
   await page.getByText("this map cannot be read").waitFor()
 
   await page.reload()
-  await is("rest")
+  await is("")
   assert.equal(await flown(), "here here here here here here here")
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" })
   await page.setViewportSize({ width: 320, height: 640 })
@@ -597,13 +605,14 @@ async function idea() {
   await violations(page, "the idea, dark on a small phone")
   await shot(page, "idea-phone")
   assert.equal(await flown(), "")
-  const fits = () => main.evaluate((e) => e.scrollWidth <= innerWidth && e.querySelector("svg").clientWidth > 100)
+  const fits = () => main.evaluate((e) => [e, ...e.querySelectorAll("[data-front], [data-front] *, .slip")].every((x) => x.closest("svg, .sr-only") || Math.round(x.getBoundingClientRect().right) <= innerWidth) && e.scrollWidth <= innerWidth && e.querySelector("[data-flower] svg").clientWidth > 100)
   assert.ok(await fits(), "it does not fit the screen")
   // Twice the text, as a person sets it in the browser.
   const chrome = await page.context().newCDPSession(page), text = (standard) => chrome.send("Page.setFontSizes", { fontSizes: { standard, fixed: 13 } })
   await chrome.send("Page.enable")
   await text(32)
   await shot(page, "idea-large-text")
+  if (process.env.NOMISS_SHOTS) { await main.evaluate((e) => { e.scrollTop = e.querySelector("[data-front]").offsetTop }); await shot(page, "idea-large-text-front") }
   assert.ok(await fits(), "it does not fit the screen in twice the text")
   const squeezed = await page.locator("[aria-label=Tools] .slide").evaluateAll((all) => all.filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.offsetWidth < e.querySelector("button").offsetWidth).map((e) => e.innerText))
   assert.deepEqual(squeezed, [], "buttons without room")

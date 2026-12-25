@@ -6,7 +6,7 @@
 const PANELS = '[data-glass] :is(aside, header, section, #minimap, #above > *, .behind, [role="dialog"], [role="menu"]):is(.bg-sidebar, .bg-popover, .bg-card, .agent-strip)'
 const RIM = 28 // how far in from the edge the glass bends, px
 const PUSH = 22 // how far it moves what is behind at the very edge, px
-const BLUR = "blur(10px) saturate(1.7)" // lighter than index.css, so the bent rim shows
+const BLUR = "blur(10px) saturate(1.7) brightness(var(--glass-dim, 1))" // lighter than index.css, so the bent rim shows
 
 const NS = "http://www.w3.org/2000/svg"
 const ids = new WeakMap<Element, { id: string; size: string; map: SVGFilterElement }>()

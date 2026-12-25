@@ -13,7 +13,10 @@ checks for updates, and each release on GitHub carries its section.
 - **Compare opens under what you press.** Compare with latest showed its answer at the top of the page, out of sight.
 - **More can be pressed.** The names in the stack and the icon and name of a tool open their websites, and Copy link shows that it copied.
 - **Two more switches in Settings.** Highlighter takes the strokes off the guidance, and Open in noguess takes that button off the Idea page. In noguess, Unlink lets go of the project.
-- **The Idea page greets you.** The dot under the flower waves, and the page opens out of its cover like that of a book.
+- **The idea is a folder.** Its papers, one for each step it is made of, lie in it and fan out as you open it: white by day, black by night. A paper and its petal light up together under the pointer, and either opens the step.
+- **Nod.** The dot under the flower has a face and two hands. He says hello, reads, searches and writes while an agent does, is glad when a step is done, and can be petted, carried off and thrown. Settings can send him away. On the map he sits beside the toolbar, and he lives in noguess too.
+- **Quick hands, quiet sounds.** One sound ends the one before it, and many in a row get softer.
+- **Large text on a small phone.** The Idea page stands in one column then, and the bar of an agent no longer writes its name over its buttons.
 
 ## 0.3.3 (2026-12-25)
 
