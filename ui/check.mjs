@@ -576,6 +576,9 @@ async function idea() {
   await sleep(600)
   assert.equal(await page.locator(".mascot").getAttribute("data-does"), "glad", "what the agent does next cuts his joy short")
   assert.deepEqual((await full()).slice(0, 6), [1, 0.5, 0, 0, 1, 0])
+  await is("think")
+  part("initial-feasibility", "done", "Two weeks of work.") // written and done in one go
+  await is("glad")
   agent("--done")
   await is("")
 

@@ -17,7 +17,8 @@ let has = new Map<string, [done: boolean, ticked: number]>()
 derive(() => {
   const had = has
   has = new Map(steps.map((s) => [s.id, [["done", "for-now"].includes(nowOf(s)), s.tasks?.filter((t) => t.done).length ?? 0]]))
-  const turned = steps.filter(({ id }) => had.has(id) && had.get(id)![0] !== isDone(id)), closed = turned.find(({ id }) => isDone(id))
+  // A step the map did not have before may come done already. What is there as the page opens is no news.
+  const turned = had.size ? steps.filter(({ id }) => !!had.get(id)?.[0] !== isDone(id)) : [], closed = turned.find(({ id }) => isDone(id))
   if (closed) {
     const phase = phaseOf(closed.id)
     mascot.does("glad", phase.items.every((s) => !OPEN.has(nowOf(s))) ? `Phase ${num(phase.num)} is done` : "Well done")
