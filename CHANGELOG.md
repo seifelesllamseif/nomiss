@@ -14,7 +14,7 @@ checks for updates, and each release on GitHub carries its section.
 - **More can be pressed.** The names in the stack and the icon and name of a tool open their websites, and Copy link shows that it copied.
 - **Two more switches in Settings.** Highlighter takes the strokes off the guidance, and Open in noguess takes that button off the Idea page. In noguess, Unlink lets go of the project.
 - **The idea is a folder.** Its papers, one for each step it is made of, lie in it and fan out as you open it: white by day, black by night. A paper and its petal light up together under the pointer, and either opens the step.
-- **Nod is a cat.** The dot under the flower grew ears, whiskers and a tail, and takes the shape of what an agent does: a magnifier while it searches, a line of text while it writes, a cursor that points. He says hello, is glad when a step is done, and can be petted, carried off and thrown. White in the dark, black in the light. Settings can send him away. On the map he sits beside the toolbar, and he lives in noguess too.
+- **Nod is a cat.** The dot under the flower grew ears, whiskers and a tail. He thinks and types while an agent does, tilts his head while it waits for your answer, says hello, is glad when a step is done, and can be petted, carried off and thrown. White in the dark, black in the light. Settings can send him away. On the map he sits beside the toolbar, and he lives in noguess too.
 - **Quick hands, quiet sounds.** One sound ends the one before it, and many in a row get softer.
 - **Printing leaves your theme alone.** It could turn the page white.
 - **Large text on a small phone.** The Idea page stands in one column then, and the bar of an agent no longer writes its name over its buttons.
