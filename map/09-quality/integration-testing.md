@@ -78,6 +78,7 @@ Tests run the commands against map folders and small git repositories built on d
 - New: tests/server.rs has three guests ask at once on a computer where one look at the map takes seconds, and the map change while one of them waits; `inviting` in ui/check.mjs drops the line of a guest twice as a change comes. The stand-in for the tunnel there closed by itself after 100 seconds, which on a slow machine of CI was before the last new link, and that puts everyone out, as it should: it stays open now until nomiss ends.
 - New: `pinching` in ui/check.mjs puts two fingers on the map of a phone, lifts one, comes down with a second beside one that moves a phase, and has the phone take a finger away; `tying` takes a tie from beside it with the map far away, and puts a second finger beside the one that holds a tie or draws a line. Each fails on the page as it was.
 - Each page check closes its pages when it ends. Thirty of them went on drawing until the last one was through, so on a slow runner two checks ran out of time and a third did not come to its end; all of them together take two thirds of the time now. `sounding` tells sounds apart by the call that makes them; by a clock, one with a pause in it counted as two on a slow runner.
+- A page check listens for a file or an answer before the click that brings it. `speaking` began to listen after the click: a file that came while the run was held up went unheard, and the check waited for it until its time was over.
 
 ## From experience
 

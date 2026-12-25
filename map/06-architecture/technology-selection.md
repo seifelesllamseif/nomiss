@@ -110,3 +110,4 @@ What would reopen this: the Windows program passing its size limit (2,324,992 of
 - Still holds: the flower and its dot are drawn and moved with what the browser has; no crate or library was added, and the page grew by 8 KB as it is sent.
 - Still holds: nothing was added to what the program or the page is built from; two fingers are followed with the browser's own pointer events, no gesture library.
 - Still holds: when a page check closes its pages and how it tells sounds apart changed, nothing it is made with.
+- Still holds: two page checks listen before the click; nothing they are made with changed.

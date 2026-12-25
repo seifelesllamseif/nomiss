@@ -367,8 +367,7 @@ async function handmade() {
   const box = page.getByRole("checkbox").first()
   await page.route("**/data", (request) => request.abort())
   writeFileSync(step, readFileSync(step, "utf8").replace("- [ ] Split", "- [ ] New\n- [ ] Split"))
-  await box.evaluate((e) => e.click())
-  await page.waitForResponse((r) => r.url().endsWith("/api/task"))
+  await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/task")), box.evaluate((e) => e.click())])
   assert.match(readFileSync(step, "utf8"), /- \[ \] New\n- \[x\] Split/)
   await page.unroute("**/data")
   await page.getByRole("navigation", { name: "Where you are" }).getByRole("button", { name: "shop" }).click()
@@ -702,7 +701,7 @@ async function speaking() {
   await box.waitFor({ state: "detached" })
 
   // From the menu it goes out in the languages picked last: at once where all was said, else as soon as it is.
-  await menu("Save as SVG").then(() => page.waitForEvent("download"))
+  await Promise.all([page.waitForEvent("download"), menu("Save as SVG")])
   assert.equal(await box.count(), 0)
   await menu("Save as PDF")
   assert.match(await printed(), /Split the cart\.[^]*قال Split the cart\./)
