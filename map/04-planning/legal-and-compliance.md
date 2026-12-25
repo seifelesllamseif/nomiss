@@ -31,3 +31,7 @@ What would reopen this: income, a second owner, or a contributor whose employer 
 - Holds: Every key dependency and asset has its licence checked. Checked: each crate in `cargo tree` and the Rust standard library by its Cargo.toml, each npm package in the page by the list Vite writes while building (`ui/dist/licenses.md`), and Inter, Tailwind, shadcn/ui, Pin UI and musl by hand, all in THIRD-PARTY.md.
 - Holds: Signed documents are stored where a second person can reach them. Checked: vacuous: nothing has been signed.
 - Holds: The name has been checked as a domain, as handles and in the app stores the product may use, and the founder has seen what is taken. Checked: with nomiss name on 2026-12-24, and the owner was told on 2026-12-25: nomiss.com, the name in the App Store and Google Play, and the handle on YouTube, TikTok, Instagram, Facebook and X are other people's. nomiss.dev, nomiss.sh and nomiss.build look free as domains; getnomiss, usenomiss and nomissmap look free everywhere.
+
+## Notes
+
+- Still holds for 0.3.3: only the version number changed in Cargo.toml, no crate came or went.

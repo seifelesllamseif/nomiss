@@ -39,4 +39,4 @@ What would reopen this: several people deciding at once, who need to see a decis
 
 ## Notes
 
-- Still holds for 0.3.2: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
+- Still holds for 0.3.3: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.

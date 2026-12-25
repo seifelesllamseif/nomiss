@@ -3,7 +3,7 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
-## 0.3.3
+## 0.3.3 (2026-12-25)
 
 - **The idea has a page of its own.** Idea, above Lifecycle, draws it as a flower: a petal for each step it is made of, as full as that step is settled, with what was decided beside it. A petal or a line opens its step, and the dot under the flower thinks, writes and is glad with the agent that works on them. Open in noguess takes the idea there to think it over, and what changes comes back as tasks.
 - **What was decided, in plain words.** Where one line says what a step decided, in the overview and in a phase, it showed the marks of a list, a table or a link along with the words. It says the words now.

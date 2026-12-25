@@ -51,5 +51,5 @@ What would reopen this: a release after which nothing public had to change for a
 - Still holds: docs/usage.md gained lines on sharing, sounds and ties; no command, option, exit code, name in `--json` or line of a map changed.
 - Still holds: exports in other languages are of the page, which is private; no command, option, exit code, name in `--json` or line of a map changed.
 - Still holds: docs/usage.md says how long the first link of a shared map can take and until when one lasts; no command, option, exit code, name in `--json` or line of a map changed.
-- Still holds for 0.3.2: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
+- Still holds for 0.3.3: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
 - Still holds: docs/usage.md gained the Idea page; no command, option, exit code, name in `--json` or line of a map changed.

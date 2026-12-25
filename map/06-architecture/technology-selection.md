@@ -106,7 +106,7 @@ What would reopen this: the Windows program passing its size limit (2,324,992 of
 - Still holds: a file of our own takes the text of an export apart (ui/src/lib/text.ts), without a library, and a number in a map is a whole one, so the program leaves out Rust's reader and printer of decimals and is 28 KB smaller.
 - Still holds: the guests' door tells the browser to come back by https only (`SAFE` in src/server/share.rs); nothing was added for it.
 - Still holds: the two tunnels are the same. The name server is asked with a plain question over UDP, as before, without a library.
-- Still holds for 0.3.2: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
+- Still holds for 0.3.3: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
 - Still holds: the flower and its dot are drawn and moved with what the browser has; no crate or library was added, and the page grew by 8 KB as it is sent.
 - Still holds: nothing was added to what the program or the page is built from; two fingers are followed with the browser's own pointer events, no gesture library.
 - Still holds: when a page check closes its pages and how it tells sounds apart changed, nothing it is made with.
