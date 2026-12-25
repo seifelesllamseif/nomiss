@@ -40,3 +40,12 @@ What would reopen this: npm changing how it picks a package for a system, or how
 - Still holds: the README's new link to docs/architecture.md is a relative one like the others, rewritten when the package is made; the npm job is the same.
 - Still holds: the README says that guests write their own name; its links did not change.
 - Still holds: only the address of the README's CI badge changed.
+- Still holds: the README names noguess, whose pictures and link are full addresses, so nothing of them is rewritten.
+
+## For the blueprint
+
+- Publish a first version as soon as the name is chosen, before it stands in a README, a picture or a film: a registry can refuse a name that looks free, for being close to another one.
+
+## From experience
+
+- I took an empty page on npm for a free name. `npx noguess` stood in the README of noguess, in its docs and in the last seconds of its film when npm refused the first publish: a package `no_guess`, with one version from 2023, was too close. It is `noguess-cli` there now, and all of that was written and drawn again.

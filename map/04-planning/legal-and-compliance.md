@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 guidance: 2
 ---
 
@@ -20,10 +20,6 @@ Turned down, all weighed later:
 
 What would reopen this: income, a second owner, or a contributor whose employer holds the rights.
 
-## Tasks
-
-- [ ] Show the owner what is taken: `nomiss` is another product's name in the App Store and Google Play, a handle on YouTube, TikTok, Instagram, Facebook and X, and nomiss.com. nomiss.dev, nomiss.sh and nomiss.build look free as domains; getnomiss, usenomiss and nomissmap look free everywhere.
-
 ## Evidence
 
 - LICENSE
@@ -34,3 +30,4 @@ What would reopen this: income, a second owner, or a contributor whose employer 
 - Holds: Each contributor has signed terms that say who owns their work. Checked: vacuous: `gh api repos/seifelesllamseif/nomiss/contributors` lists the owner alone. A pull request from someone else would come in under the repository's own licence, by GitHub's terms.
 - Holds: Every key dependency and asset has its licence checked. Checked: each crate in `cargo tree` and the Rust standard library by its Cargo.toml, each npm package in the page by the list Vite writes while building (`ui/dist/licenses.md`), and Inter, Tailwind, shadcn/ui, Pin UI and musl by hand, all in THIRD-PARTY.md.
 - Holds: Signed documents are stored where a second person can reach them. Checked: vacuous: nothing has been signed.
+- Holds: The name has been checked as a domain, as handles and in the app stores the product may use, and the founder has seen what is taken. Checked: with nomiss name on 2026-12-24, and the owner was told on 2026-12-25: nomiss.com, the name in the App Store and Google Play, and the handle on YouTube, TikTok, Instagram, Facebook and X are other people's. nomiss.dev, nomiss.sh and nomiss.build look free as domains; getnomiss, usenomiss and nomissmap look free everywhere.

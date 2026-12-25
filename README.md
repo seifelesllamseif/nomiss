@@ -126,6 +126,19 @@ only what the code cannot answer, one question at a time. Finish with `nomiss ch
 Press **Share** on the map and send the link. They sign with their own name and view it, or
 work on the phases you give them, from any browser. [How it works](docs/usage.md#sharing-it).
 
+## Only an idea so far?
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/seifelesllamseif/noguess/main/docs/assets/to-nomiss-dark.webp">
+    <img src="https://raw.githubusercontent.com/seifelesllamseif/noguess/main/docs/assets/to-nomiss-light.webp" alt="The flower of noguess folds in and opens as the star of nomiss" width="480">
+  </picture>
+</p>
+
+[noguess](https://github.com/seifelesllamseif/noguess) is for the time before there is a
+project. It turns an idea into versions, keeps what you know apart from what is still a
+guess, and hands the one you choose over to nomiss: `npx noguess-cli`, on macOS and Linux.
+
 ## Docs
 
 → **[Using nomiss](docs/usage.md)**: every command, the live page, what `check` reports, the GitHub Action<br>

@@ -43,3 +43,7 @@ What would reopen this: a tool that keeps such a record for the whole life of a 
 - Holds: It describes today's situation without naming the product or a feature. Checked: the same sentence names neither nomiss nor a feature.
 - Holds: The success sign is something the system could detect or count. Checked: `nomiss check --release` run in this repository exits 1 and lists the unfinished steps, so passing or not is detected.
 - Holds: Someone outside the project can read it and say who it is not for. Checked: the second paragraph of the Decision in this file.
+
+## Notes
+
+- Still holds: the README names noguess for the time before there is a project; the problem nomiss solves is the same.

@@ -33,3 +33,4 @@ A record in your repo of everything a software project has decided, from idea to
 - Still holds: the README says that guests write their own name; the promise is the same.
 - Still holds: only the address of the README's CI badge changed.
 - Still holds for 0.3.2: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
+- Still holds: the README names noguess for the time before there is a project; the promise is the same.
