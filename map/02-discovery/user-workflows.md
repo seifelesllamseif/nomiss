@@ -67,3 +67,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Still holds: "I don't know" ends each of the broad questions, beside "You decide", and keeps its steps in, to what the project is too; which program and which model an agent is are picked at once. The ways of working are the same.
 - Still holds: `nomiss working` also knows a step by its title, by short words such as CI and by what people say for it, such as log in, so a question in plain words leads to its step; the ways of working are the same.
 - Still holds: the skill's head is valid YAML, so that `npx skills add` takes it too, and it says how to get nomiss where the program is missing; the ways of working are the same.
+- Still holds: filling a map copies no secret into it, as it copied no code; the ways of working are the same.

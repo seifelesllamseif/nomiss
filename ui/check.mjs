@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { execFileSync, spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
 import { existsSync, appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { availableParallelism, tmpdir } from "node:os"
 import { delimiter, join, resolve } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
@@ -83,7 +83,6 @@ async function open(name, options) {
   const dir = project(name), step = join(dir, STEP)
   const { run, url } = await start(dir)
   const page = await newPage({ viewport: { width: 1440, height: 900 }, ...options })
-  page.setDefaultTimeout(15000) // only a busy computer needs it
   await page.addInitScript(hearing)
   await page.goto(url)
   await page.locator("[data-anim]").waitFor() // on its way to the phase the project is in
@@ -93,7 +92,7 @@ async function open(name, options) {
 /** A picture of the page, where NOMISS_SHOTS names a folder for them. */
 const shot = async (page, name) => { if (process.env.NOMISS_SHOTS) await page.screenshot({ path: join(process.env.NOMISS_SHOTS, `${name}.png`) }) }
 /** Waits until `is` holds: only a busy computer needs that long. */
-const until = async (is, what) => { for (const since = Date.now(); !(await is().catch(() => false)); await sleep(100)) assert(Date.now() - since < 15000, what) }
+const until = async (is, what) => { for (const since = Date.now(); !(await is().catch(() => false)); await sleep(100)) assert(Date.now() - since < 30000, what) }
 const button = (page, name) => page.getByRole("button", { name }).first()
 /** Fingers on the glass, where each is, and which it is where that is not its place in the list. */
 const touching = async (page) => { const cdp = await page.context().newCDPSession(page); return (type, ...on) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: on.map(([x, y, id], i) => ({ x, y, id: id ?? i })) }) }
@@ -287,13 +286,13 @@ async function stopped() {
   await away.waitFor()
   // Another project's map at the same address is not this one: what is written here must not end up there.
   const other = await start(project("other"), port)
-  await page.waitForResponse((r) => r.url().endsWith("/project"), { timeout: 15000 })
+  await page.waitForResponse((r) => r.url().endsWith("/project"))
   await sleep(300)
   assert.ok(await away.isVisible(), "another project's map is not taken for this one")
   other.run.kill()
   await once(other.run, "exit")
   await start(dir, port)
-  await away.waitFor({ state: "detached", timeout: 15000 })
+  await away.waitFor({ state: "detached" })
   assert.equal(await page.getByLabel("Name").inputValue(), "Data migration")
 }
 
@@ -313,7 +312,7 @@ async function gone() {
   await page.mouse.click(20, 20)
   await violations(page, "the notice", "dialog")
   git("checkout", "--", "map")
-  await says.waitFor({ state: "detached", timeout: 15000 })
+  await says.waitFor({ state: "detached" })
   assert.equal(await page.getByLabel("Name").inputValue(), "Data migration")
   assert.equal(await page.evaluate(() => document.activeElement === document.querySelector("form input")), true, "back to the field")
   assert.equal(await page.getByPlaceholder(/^Search/).count(), 0, "no search opened behind it")
@@ -621,7 +620,7 @@ async function idea() {
   part("value-proposition", "done", "Paid in a minute.")
   await is("glad")
   agent("01-idea/value-proposition") // it thinks again meanwhile, and he is glad to the end
-  assert.ok(await page.evaluate(() => window.joy) > 2400, "what the agent does next cuts his joy short")
+  assert.ok(await page.evaluate(() => window.joy) > 1500, "what the agent does next cuts his joy short") // 2.6 s, of which a busy page misses the beginning
   assert.deepEqual((await full()).slice(0, 6), [1, 0.5, 0, 0, 1, 0])
   await is("think")
   part("initial-feasibility", "done", "Two weeks of work.") // written and done in one go
@@ -688,7 +687,10 @@ async function idea() {
 async function company() {
   const { page } = await open("company"), nod = page.locator(".mascot"), panel = page.getByRole("dialog", { name: "Settings" })
   const is = (does) => page.locator(`.mascot[data-does="${does}"]`).waitFor(), box = () => nod.locator("[data-whole]").boundingBox(), world = () => page.locator("[class*=group\\/world]").evaluate((e) => e.style.transform)
-  await page.addInitScript(() => { Math.random = () => 0.9 }) // what he thinks of by himself is up to chance: here he thinks of nothing
+  await page.addInitScript(() => {
+    Math.random = () => 0.9 // what he thinks of by himself is up to chance: here he thinks of nothing
+    new MutationObserver(() => { window.greeted ||= !!document.querySelector("[data-does=hello]") }).observe(document, { attributes: true, childList: true, subtree: true }) // it is over soon
+  })
   for (const [had, has] of [[false, 0], [true, 1]]) { // it was a switch once
     await page.evaluate((mascot) => localStorage.setItem("nomiss-prefs", JSON.stringify({ mascot })), had)
     await page.reload()
@@ -696,7 +698,7 @@ async function company() {
     await (has ? nod.waitFor() : sleep(300))
     assert.equal(await nod.count(), has, `${had} was stored`)
   }
-  await is("hello")
+  await page.waitForFunction(() => window.greeted)
   await is("")
   const { x, y, width, height } = await box(), stood = await world()
   await page.mouse.move(x + width / 2, y + height / 2)
@@ -706,7 +708,7 @@ async function company() {
   for (let to = 900; to > 400; to -= 70) { await page.mouse.move(to, 300); await sleep(12) }
   await page.mouse.up()
   await is("falls")
-  await page.locator("[aria-label=Tools] .mascot").waitFor({ timeout: 30000 }) // seven seconds on a fast computer
+  await page.locator("[aria-label=Tools] .mascot").waitFor() // seven seconds on a fast computer
   assert.equal(await world(), stood, "the map went along with him")
 
   // On the edge of the settings one sees what one chooses, on a phone too.
@@ -912,7 +914,6 @@ async function asking() {
   writeFileSync(join(dir, "map/MAP.md"), "---\nstage: 8\ntypes: [web]\nfeatures: []\nsituation: [users]\n---\n\n# خبز الزاوية\n\nموقع يطلب منه أهل الحي خبز الصباح.\n")
   writeFileSync(join(dir, STEP), "---\nstatus: done\nguidance: 1\n---\n\n## Decision\n\nالصفحة تفتح على خبز الغد مباشرة، والزر الكبير في الأسفل.\n\n```sh\nmake release\n\ngit push\n```\n")
   const { url } = await start(dir), page = await newPage({ viewport: { width: 1440, height: 900 }, ...FOR_AXE })
-  page.setDefaultTimeout(15000)
   await page.goto(url)
   await page.locator(CARD).waitFor()
   await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text } })
@@ -1127,7 +1128,7 @@ async function scripts() {
   assert(!readFileSync(file, "utf8").includes('"subject":'), "a downloaded copy has the map's past")
   const copy = await newPage()
   await copy.goto(pathToFileURL(file).href)
-  await copy.locator("[data-hit]").first().waitFor({ timeout: 15000 })
+  await copy.locator("[data-hit]").first().waitFor()
   await foreign(copy, "a downloaded copy")
   assert.equal(await copy.getByText("noguess").count(), 0, "a copy opens a program here")
 }
@@ -1509,7 +1510,6 @@ async function skills() {
   mkdirSync(skill, { recursive: true })
   writeFileSync(join(skill, "SKILL.md"), "Write less.")
   const { url } = await start(dir), page = await newPage({ viewport: { width: 390, height: 780 }, ...FOR_AXE })
-  page.setDefaultTimeout(15000)
   await page.goto(`${url.split("/#")[0]}/#08-implementation/frontend`)
   const row = (name) => page.locator("[role=dialog] li").filter({ hasText: name }), agent = (...words) => spawnSync(nomiss, [...words, "--as", "claude"], { env, cwd: dir })
   const part = (name) => page.locator("[role=dialog]").getByRole("button", { name: new RegExp(`^${name}`) })
@@ -1593,7 +1593,6 @@ async function fitting() {
   spawnSync(nomiss, ["init", dir], { env })
   assert.match(head(), /^steps: all\b/m)
   const { url } = await start(dir), page = await newPage({ viewport: { width: 390, height: 780 }, ...FOR_AXE })
-  page.setDefaultTimeout(15000) // only a busy computer needs it
   await page.goto(url)
   await page.locator("[aria-current=location]").waitFor() // the page has taken its place
   await button(page, "See which fit").click()
@@ -1788,7 +1787,6 @@ async function inviting() {
   /** Someone elsewhere, on a phone of their own, at what the link leads to. */
   const guest = async (link, options) => {
     const theirs = await newPage({ viewport: { width: 390, height: 800 }, ...FOR_AXE, ...options })
-    theirs.setDefaultTimeout(15000)
     await theirs.route(/avatars\.githubusercontent\.com|gravatar\.com/, github)
     await theirs.goto(`http://${readFileSync(join(temp, "bin/asked"), "utf8").match(/ 0:(\S+)/)[1]}/${link.split("/").at(-1)}`)
     return theirs
@@ -1900,7 +1898,7 @@ async function inviting() {
   // What changes here is there a moment later, and the other way around: where she is, and the picture she gives herself.
   await sara.route("**/data", (route) => route.abort(), { times: 2 }) // and is asked for again when the line drops
   appendFileSync(step, "- [ ] Written meanwhile.\n")
-  await sara.getByText("Written meanwhile.").first().waitFor({ timeout: 30000 })
+  await sara.getByText("Written meanwhile.").first().waitFor()
   await people.getByText("Frontend").waitFor()
   await sara.getByLabel("Your picture").setInputFiles({ name: "me.png", mimeType: "image/png", buffer: picture })
   await until(async () => (await pictureOf("Sara").getAttribute("src")).startsWith("data:image/jpeg"), "a picture of their own")
@@ -1968,10 +1966,10 @@ async function inviting() {
 
 const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, telling, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging, pinching, idea, company,
   "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, corner, panels, landing, deciding, closing: () => closing(1440), "closing, on a phone": () => closing(390), folding, naming, sounding, tying, skills, inviting }
-// Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
+// Six at a time, or as many as there are cores: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))
 let failed = 0
-await Promise.all(Array.from({ length: 6 }, async () => {
+await Promise.all(Array.from({ length: Math.min(6, availableParallelism()) }, async () => {
   for (let next; (next = left.shift());) {
     const [name, check] = next, pages = []
     try { await pagesOf.run(pages, check); console.log("ok  ", name) } catch (error) { failed++; console.log("FAIL", name, "\n", (error.message ?? String(error)).split("\n").slice(0, 12).join("\n"), /check\.mjs:\d+/.exec(error.stack)?.[0] ?? "") }

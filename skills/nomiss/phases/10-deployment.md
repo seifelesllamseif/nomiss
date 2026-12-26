@@ -14,7 +14,7 @@ project is past it. `nomiss check` lists what is due.
 - **release-pipeline**: Look: deploy workflows, host auto-deploy settings, preview deployments, CI gates, per deployable. Ask: how does each deployable reach production? Missed when a deployable has no pipeline and ships from a laptop, or auto-deploy is off with no reason recorded.
 - **release-integrity**: Look: release builds in CI, lockfile installs, signing and checksum steps, a dependency list (SBOM) per release. Ask: can you prove a release came from a reviewed commit through CI? Missed when anything ships from a laptop.
 - **migrations**: Look: the migrations folder, how and when they run against production, RPCs or endpoints the mobile app calls. Ask: how a schema change reaches production without breaking the running version, or app versions still installed in the field? Missed when a migration renames or drops something an older app build still calls.
-- **production-secrets**: Look: code fallbacks for missing secrets, keys committed by mistake. List every secret and where it is set.
+- **production-secrets**: Look: code fallbacks for missing secrets, keys committed by mistake. List every secret by name, never its value, and where it is set.
 - **backups**: Look: database plan's backup setting, storage copies. Phase 11's backups-and-restore proves they restore.
 - **staged-rollout**: Look: canary or percentage rollout settings, store staged release, flags around new paths. Ask: who halts a release, on what signal? Missed when every release goes to all users at once.
 - **early-access**: Look: invite lists, beta flags, a pilot group, a feedback channel for it. Ask: who uses it before everyone, and what tells you it is ready to go wide?

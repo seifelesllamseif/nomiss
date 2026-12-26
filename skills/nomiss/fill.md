@@ -48,7 +48,7 @@ You fill it, not the user: the code answers most of it. Ask them only what they 
    - Holds: <a Done when line>. Checked: app/api/contact/route.ts rejects a missing token.
    ```
 
-   Point at files and commits instead of copying code.
+   Point at files and commits: copy no code and no secret.
 
 5. **Ask the collected questions**, at most ten on top of the scan's, those on key steps first, one at a time in your tool's question prompt: say "Question 2 of 7 (Discovery)", give two or three likely answers as options, the one you suggest first, then "You decide", and let the user type their own. Each asks one thing: who it is for and who it is not for are two questions. Write each answer into its step before asking the next; an answer that leaves part of its question open gets a follow-up question, not a silent task. "You decide" settles a choice: take the one you suggest and say in the Decision that the user left it to you. A fact only they know stays a task. Only without a question prompt, ask them all in one message, grouped by phase, each answerable in a line. A subagent cannot ask: it returns the questions to its parent, which asks. A question that is skipped, dismissed or comes back empty is not an answer, and neither is one past the tenth: open its step as `in-progress` with `- Ask the user: <the question>` under **Tasks** and no Decision. The map then shows it waiting on the user, not missed.
 
