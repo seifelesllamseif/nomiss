@@ -396,9 +396,10 @@
 .acts:not(:has(.slide:not(.invisible))) { grid-template-rows: 0fr; margin-inline-start: -0.5rem; }
 @container (width < 30rem) { .acts { width: 100%; } .acts:not(:has(.slide:not(.invisible))) { margin: -0.75rem 0 0; } }
 @media (prefers-reduced-motion: reduce) { .acts { transition: none; } }
-/* The toolbar, and the card above it, take the corner's room where they would meet. */
+/* The toolbar, and the card above it, take the corner's room where they would meet. The small map is asked, never :root:
+   that styles the whole page anew with each part that comes or goes, and it stood still for seconds. */
 @media (width < 64rem) { #minimap { display: none; } }
-@media (width < 80rem) { :root:has(#above > .card-in) #minimap { display: none; } }
+@media (width < 80rem) { #minimap:has(~ section > #above > .card-in) { display: none; } }
 .shimmer { background: linear-gradient(90deg, var(--muted-foreground) 35%, var(--foreground) 50%, var(--muted-foreground) 65%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 2.2s linear infinite; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .agent-strip, .agent-strip-text, .card-in, .shimmer { animation: none; } .shimmer { color: var(--muted-foreground); background: none; } }

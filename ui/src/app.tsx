@@ -30,7 +30,7 @@ import { AddInline, Canvas, Minimap, World, autoLayout, showIdle, useLayout, fit
 import { Details, Logo, type Open } from "@/dialogs"
 import { Copied, Slide, Swap } from "@/swap"
 import { AS, ExportDialog, downloadHtml, quickExport, scopeKind, type Kind } from "@/export"
-import { beside, Segmented, SettingsPanel } from "@/settings"
+import { isPhone, Segmented, SettingsPanel, useBeside } from "@/settings"
 import { Home, useCompany } from "@/nod"
 import { said } from "@/past"
 import { usePrefs } from "@/prefs"
@@ -95,7 +95,7 @@ export function App() {
   const selected = picked && known(picked) ? picked : null, open = opened && (opened.kind === "overview" || known(opened.id)) ? opened : null
   const [cmd, setCmd] = useState(false)
   const dark = useDark()
-  const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN_KEY); return saved ? saved === "1" : matchMedia("(max-width: 767px)").matches })
+  const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN_KEY); return saved ? saved === "1" : matchMedia("(width < 48rem)").matches })
   const [onIdea, setIdea] = useState(() => sessionStorage.getItem(PAGE_KEY) === "idea" && (!linked(hash) || IDEA.includes(hash))), idea = onIdea && hasIdea(), first = useRef(true)
   useEffect(() => { first.current = false; sessionStorage.setItem(PAGE_KEY, idea ? "idea" : "map") }, [idea])
   const [tool, setTool] = useState<Tool>("move")
@@ -191,7 +191,7 @@ export function App() {
   const openPerson = useCallback((who: string) => setOpen({ kind: "overview", tab: "people", who }), [])
   /** To what is on the map only, from the other page too. */
   const onMap = (run: () => void) => () => { setIdea(false); run() }
-  const page = (to: boolean) => { setIdea(to); setFitting(false); if (matchMedia("(width < 40rem)").matches) setMin(true) }
+  const page = (to: boolean) => { setIdea(to); setFitting(false); if (isPhone()) setMin(true) }
   /** The map goes with an agent, behind the idea too: the page someone is on stays. */
   const follow = useCallback((id: string) => select(id, true), [select])
   // The hand tool (or holding Space) only moves the canvas: a click picks the card and shows its connections, no dialog.
@@ -305,7 +305,7 @@ export function App() {
 
       <Sidebar min={min} idea={idea} onPage={page} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settings={settings} onSettings={() => setSettings((s) => !s)} onAddPhase={() => setAdding(true)} />
 
-      <header className="absolute top-3 right-3 z-10 flex h-12 items-center gap-1 rounded-xl border bg-sidebar ps-3 pe-2 text-sidebar-foreground shadow-md">
+      <header data-floor="" className="absolute top-3 right-3 z-10 flex h-12 items-center gap-1 rounded-xl border bg-sidebar ps-3 pe-2 text-sidebar-foreground shadow-md">
         <span dir="auto" className="me-1 hidden max-w-72 truncate text-sm text-muted-foreground lg:block">{stageText()}</span>
         <Slide on={!idea} className={cn(idea && "-ms-1")}><ZoomMenu selected={selected} /></Slide>
         <DropdownMenu>
@@ -359,8 +359,8 @@ export function App() {
         ? <Cover icon={<Power />} title="The server is stopped">Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> again, and this page goes on where it was.</Cover>
         : gone && <Cover icon={<FolderX />} title={gone.title}>{gone.why}</Cover>}
 
-      {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap; what is above it has that room too. In a row, or in two where someone set their text large on a phone. */}
-      <section aria-label="Tools" data-floor="" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center gap-2 max-sm:w-full max-sm:gap-1 max-[18rem]:h-auto max-[18rem]:flex-wrap rounded-xl border border-transparent p-2 text-sidebar-foreground transition-[left] duration-220 ease-spring motion-reduce:transition-none [--room:calc(100vw-1.5rem)]", !min && "md:left-[calc(50%+9.75rem)] md:[--room:calc(100vw-21rem)]")}>
+      {/* Centred in the room beside the open sidebar (18rem plus its 0.75rem gap), so the two never overlap; what is above it has that room too. In a narrow window they do: a card that asks something lies over the sidebar, the bar alone under it. In a row, or in two where someone set their text large on a phone. */}
+      <section aria-label="Tools" data-floor="" className={cn("absolute bottom-3 left-1/2 z-10 flex h-12 w-max max-w-(--room) -translate-x-1/2 items-center gap-2 sm:has-[#above>section]:z-20 max-sm:w-full max-sm:gap-1 max-[18rem]:h-auto max-[18rem]:flex-wrap rounded-xl border border-transparent p-2 text-sidebar-foreground transition-[left] duration-220 ease-spring motion-reduce:transition-none [--room:calc(100vw-1.5rem)]", !min && "md:left-[calc(50%+9.75rem)] md:[--room:calc(100vw-21rem)]")}>
         {/* Its glass is behind it: a blur on the bar itself would leave the cards above it, which are in it, nothing to blur. */}
         <div aria-hidden className="behind absolute -inset-px -z-10 rounded-xl border bg-sidebar shadow-md" />
         {/* Beside it where there is room, or else on it. */}
@@ -590,7 +590,7 @@ function Sidebar({ min, idea, onPage, selected, onToggle, onOverview, onSearch, 
   const row = "flex min-h-8 py-1.5 w-full min-w-0 items-center gap-2 rounded-md px-2 text-left text-sm outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring data-selected:bg-sidebar-accent data-selected:font-medium data-selected:text-sidebar-accent-foreground"
 
   return (
-    <aside ref={smooth} aria-label="Layers" data-floor="" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80 max-sm:max-w-[calc(100vw-12.5rem)]" : "bottom-3 w-72 max-sm:right-3 max-sm:z-20 max-sm:w-auto")}>
+    <aside ref={smooth} aria-label="Layers" data-floor="" className={cn("absolute top-3 left-3 z-10 flex flex-col overflow-hidden rounded-xl border bg-sidebar text-sidebar-foreground shadow-md", min ? "h-12 max-w-80 max-sm:max-w-[calc(100vw-12.5rem)]" : "bottom-3 w-72 max-md:z-20 max-sm:right-3 max-sm:w-auto")}>
       <header className={cn("flex h-12 shrink-0 items-center gap-1 border-b px-2", min && "border-transparent")}>
         {/* First, so that it stays under the pointer when the panel opens and closes. */}
         <Tip label={label} keys={[MOD, "B"]} side="bottom">
@@ -754,7 +754,7 @@ function Version() {
           {label}{warn || (newer && <span aria-hidden className="size-1.5 rounded-full bg-info" />)}
         </PopoverTrigger>
       </Tip>
-      <PopoverContent {...beside()} initialFocus={head} className="w-96 max-w-[calc(100vw-1.5rem)] gap-0 overflow-hidden rounded-xl p-0">
+      <PopoverContent {...useBeside()} initialFocus={head} className="w-96 gap-0 overflow-hidden rounded-xl p-0">
         <img src={banner} alt="nomiss" width={768} height={232} className="h-auto w-full bg-black" />
         <div className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-3">
           <p ref={head} tabIndex={-1} className="font-semibold outline-none" aria-live="polite">{title}</p>
@@ -769,18 +769,18 @@ function Version() {
           <div className="grid gap-4">
             {info?.releases?.map((r, i, all) => (
               <section key={r.version} className="grid gap-1.5">
-                <h3 className="flex items-baseline gap-2 text-sm">
+                <h3 className="flex flex-wrap items-baseline gap-x-2 text-sm">
                   <span className="font-semibold tabular-nums">{r.version}</span>
                   <span className="text-xs text-muted-foreground">{ago(r.date)}</span>
                   {r.version === DATA.version ? <span className="flex items-center gap-1 text-xs text-success"><Check className="size-3.5" />This one</span>
                     : i < all.findIndex((x) => x.version === DATA.version) && <span className="text-xs font-medium text-info">New</span>}
                 </h3>
-                <div className="text-sm leading-6 text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground [&_li]:my-1 [&_ul]:list-disc [&_ul]:ps-5 [&_ul]:marker:text-muted-foreground/60" dangerouslySetInnerHTML={{ __html: r.html }} />
+                <div className="text-sm leading-6 wrap-anywhere text-muted-foreground [&_b]:font-semibold [&_b]:text-foreground [&_li]:my-1 [&_ul]:list-disc [&_ul]:ps-5 [&_ul]:marker:text-muted-foreground/60" dangerouslySetInnerHTML={{ __html: r.html }} />
               </section>
             ))}
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2 border-t p-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t p-3">
           <a href="https://github.com/seifelesllamseif/nomiss" target="_blank" rel="noreferrer" className="me-auto rounded-md px-1 text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">GitHub</a>
           <Button variant="outline" disabled={busy} onClick={recheck}><RefreshCw className={cn(state === "checking" && "animate-spin motion-reduce:animate-none")} />Check now</Button>
           {info?.newer && info.run && !busy && state !== "gone" && <HoldButton onDone={update} label={`Hold to update to ${info.latest}`}>Hold to update</HoldButton>}
@@ -814,7 +814,7 @@ function Help() {
       <Tip label="What the icons mean, and shortcuts" side="top">
         <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label="Help" className="text-muted-foreground" />}><CircleHelp /></PopoverTrigger>
       </Tip>
-      <PopoverContent {...beside()} aria-label="Help" className="max-h-(--available-height) w-[25rem] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-xl p-3">
+      <PopoverContent {...useBeside()} aria-label="Help" className="w-[25rem] rounded-xl p-3">
         <Tabs defaultValue="marks" className="gap-3">
         <TabsList className="relative isolate h-9 w-full">
           <TabsTrigger value="marks" className={HELP_TAB}>Marks</TabsTrigger>
@@ -822,14 +822,14 @@ function Help() {
           <TabsIndicator className="rounded-md bg-background shadow-sm dark:bg-input/60" />
         </TabsList>
         {/* Both in one place, so the panel is as high for the one as for the other. */}
-        <div className="stacked grid *:col-start-1 *:row-start-1">
+        <div className="stacked grid grid-cols-1 *:col-start-1 *:row-start-1">
         <TabsContent value="marks" keepMounted className={HELP_PANEL}><StatusLegend /></TabsContent>
         <TabsContent value="keys" keepMounted className={HELP_PANEL}>
         <dl className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 text-[13px] [&_kbd]:h-5 [&_kbd]:min-w-5 [&_kbd]:text-[11px]">
           {rows.map(([label, combos]) => (
             <div key={label} className="contents">
               <dt>{label}</dt>
-              <dd className="flex items-center gap-1.5 text-muted-foreground">
+              <dd className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
                 {combos.map((keys, i) => (
                   <span key={i} className="contents">
                     {i > 0 && "or"}

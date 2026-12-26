@@ -27,7 +27,7 @@ body { height: 100dvh; overflow: clip; background: radial-gradient(circle, var(-
 #tag:active:not(:has(:is(input, button):active)) { cursor: grabbing }
 #tag::before { content: ""; position: absolute; top: .875rem; left: calc(50% - .5rem); width: 1rem; height: 1rem; border-radius: 50%; background: var(--back); box-shadow: inset 0 1.5px 3px rgb(0 0 0 / .35), 0 0 0 1px rgb(255 255 255 / .12) }
 #map { height: 20px; padding: 0 1.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 13px; line-height: 20px; color: var(--quiet) }
-#flower { position: relative; width: 240px; height: 240px; margin: 0 auto .5rem }
+#flower { position: relative; width: clamp(3rem, 100dvh - 18.5rem, 240px); aspect-ratio: 1; margin: 0 auto .5rem }
 #flower canvas { display: block; width: 100%; height: 100% }
 #flower img { position: absolute; inset: 0; width: 44px; height: 44px; margin: auto; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 4px var(--tag) }
 input { display: block; width: 100%; height: 3rem; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: 600 34px/1.2 Inter, system-ui, sans-serif; letter-spacing: -.025em; outline: none; user-select: text; -webkit-user-select: text; transition: font-size .2s var(--spring) }

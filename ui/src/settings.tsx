@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useSyncExternalStore } from "react"
 import { Check } from "lucide-react"
 import { Popover, PopoverContent } from "@/components/ui/popover"
 import { isBlocked, type News } from "@/alerts"
@@ -29,7 +29,7 @@ function Mini({ dark }: { dark?: boolean }) {
 
 function Tiles<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: [T, string, React.ReactNode][] }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid grid-cols-3 gap-3">
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-[repeat(auto-fit,minmax(2.25rem,1fr))] gap-3">
       {options.map(([v, name, pic]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)} className="group grid gap-2 text-start outline-none">
           <span className={cn("relative block aspect-[2/1] overflow-hidden rounded-lg ring-1 ring-border transition-shadow group-hover:ring-foreground/30 group-focus-visible:ring-3 group-focus-visible:ring-ring/50", value === v && "ring-2 ring-foreground group-hover:ring-foreground")}>
@@ -45,7 +45,7 @@ function Tiles<T extends string>({ label, value, onChange, options }: { label: s
 /** One choice of a few, on a pill that slides; a choice with an icon shows only it, and says its name and keys on hover. */
 export function Segmented<T extends string>({ label, value, onChange, options, className }: { label: string; value: T; onChange: (v: T) => void; options: [T, string, React.ComponentType?, string[]?][]; className?: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("relative isolate inline-flex rounded-full bg-muted p-0.5", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("relative isolate inline-flex rounded-[1.125rem] bg-muted p-0.5", className)}>
       <Pill className="rounded-full bg-background shadow-sm dark:bg-input" />
       {options.map(([v, name, Icon, keys]) => {
         const button = (
@@ -86,13 +86,13 @@ export function Switch({ label, on, onChange, disabled }: { label: string; on: b
 }
 
 const Line = ({ name, children }: { name: React.ReactNode; children: React.ReactNode }) => (
-  <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-1 max-[22rem]:gap-x-2"><span>{name}</span>{children}</div>
+  <div className="flex min-h-10 flex-wrap items-center justify-between *:max-w-full *:flex-wrap gap-x-3 gap-y-1 max-[22rem]:gap-x-2"><span>{name}</span>{children}</div>
 )
 
 /** Opens below the row before it, pushing the rest down, and closes the same way. */
 export const Fold = ({ open, children }: { open: boolean; children: React.ReactNode }) => (
   <div inert={!open} className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-spring motion-reduce:transition-none", open ? "grid-rows-[1fr]" : "grid-rows-[0fr] opacity-0")}>
-    <div className="min-h-0 overflow-hidden">{children}</div>
+    <div className="-mx-1 min-h-0 overflow-hidden px-1">{children}</div>
   </div>
 )
 
@@ -116,11 +116,15 @@ function Heard() {
   </>
 }
 
+/** By the size of the text, as the styles have it: who reads twice as large has a phone's layout on a small laptop. */
+export const isPhone = () => matchMedia("(width < 40rem)").matches
+const aside = () => document.querySelector("aside") ?? undefined
+/** The sidebar, and on a phone its last row. Looked up each time: a window gets narrow and a phone is turned with a panel open. The panel goes along while the sidebar grows. */
+const sidebar = { get contextElement() { return aside() }, getBoundingClientRect: () => ((isPhone() && document.querySelector("aside footer")) || aside())?.getBoundingClientRect() ?? new DOMRect() }
 /** Beside the open sidebar, so that what it lists stays in view. A phone has no room there: above its last row. */
-export const beside = () => {
-  const phone = innerWidth < 640
-  return { side: phone ? "top" : "right", align: "end", sideOffset: 8, anchor: () => document.querySelector(phone ? "aside footer" : "aside") ?? document.querySelector("aside") } as const
-}
+export const useBeside = () => ({
+  side: useSyncExternalStore((l) => (addEventListener("resize", l), () => removeEventListener("resize", l)), isPhone) ? "top" : "right", align: "end", sideOffset: 8, anchor: sidebar,
+}) as const
 
 /** What gets the focus as the panel closes: its button, unless the person is in something else by then. */
 const back = () => { const at = document.activeElement; return !at || at === document.body || at.closest("[aria-label=Settings]") ? document.getElementById("settings") : false }
@@ -133,12 +137,12 @@ export function SettingsPanel({ open, onClose }: { open: boolean; onClose: () =>
   return (
     // The button that opened it closes it by itself.
     <Popover open={open} onOpenChange={(o, { event }) => !o && !(event.target as Element | null)?.closest?.("#settings") && onClose()}>
-      <PopoverContent {...beside()} data-edge="" aria-label="Settings" finalFocus={back} className="max-h-(--available-height) w-96 max-w-[calc(100vw-1.5rem)] gap-4 overflow-y-auto overscroll-contain rounded-xl p-4">
+      <PopoverContent {...useBeside()} data-edge="" aria-label="Settings" finalFocus={back} className="w-96 gap-4 rounded-xl p-4">
         <Tiles<Mode> label="Theme" value={mode} onChange={(m) => setTheme(m)} options={[
           ["light", "Light", <Mini key="l" />], ["dark", "Dark", <Mini key="d" dark />],
           ["system", "System", <span key="s" className="absolute inset-0 grid grid-cols-2"><Mini /><Mini dark /></span>],
         ]} />
-        <div className="grid">
+        <div className="grid grid-cols-1">
           <Line name="Corners"><Segmented label="Corners" value={prefs.corners} onChange={pref("corners")} options={[["round", "Round"], ["sharp", "Sharp"]]} /></Line>
           <Line name="Background"><Segmented label="Background" value={prefs.background} onChange={pref("background")} options={[["dots", "Dots"], ["noise", "Grain"], ["none", "Plain"]]} /></Line>
           <Line name="Moving arrows"><Segmented label="Moving arrows" value={prefs.animate} onChange={pref("animate")} options={[["off", "Off"], ["here", "Near you"], ["all", "All"]]} /></Line>

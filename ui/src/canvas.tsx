@@ -190,12 +190,12 @@ function show(el: Element, anim = false) {
 const here = (anim: boolean) => (stage ? look(stage, anim) : fit(all(), anim))
 /** To the phase the project is in, and to the next one with it. */
 export const goHere = () => to(here)
-/** The phase before and the one after too, where they can be read: as large as there is room for, on a large screen more than life-size. */
+/** The phase before and the one after too, where they can be read (as `isHere` has it), or else it alone: as large as there is room for, on a large screen more than life-size. */
 function look(p: Phase, anim: boolean) {
-  const ps = drawn(), i = Math.max(0, ps.indexOf(p)), rs = i - (i % PER_ROW), room = area().w, n = room < 640 ? 1 : 3
-  const start = n === 1 ? i : Math.max(rs, Math.min(i - 1, rs + PER_ROW - 3))
-  const r = union(ps.slice(start, start + n).map((p) => box(col(p.id)!))), z = n === 1 ? 1 : Math.min(1.25, Math.floor(((room - 96) / r.w) * 20) / 20)
-  fit(r, anim, { most: z, least: z, top: true })
+  const ps = drawn(), i = Math.max(0, ps.indexOf(p)), rs = i - (i % PER_ROW), start = Math.max(rs, Math.min(i - 1, rs + PER_ROW - 3))
+  const three = union(ps.slice(start, start + 3).map((p) => box(col(p.id)!))), z = Math.min(1.25, Math.floor(((area().w - 96) / three.w) * 20) / 20)
+  if (z < 0.6) fit(box(col(p.id)!), anim, { most: 1, least: 1, top: true })
+  else fit(three, anim, { most: z, least: z, top: true })
 }
 /** Shows or hides the phases that wait. The view stays, unless there would be nothing to see of it. */
 export function showIdle(on: boolean) {

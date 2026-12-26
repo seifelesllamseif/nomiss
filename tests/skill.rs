@@ -46,3 +46,14 @@ fn every_npx_line_an_agent_is_given_names_the_registry() {
     }
     assert!(lines > 0);
 }
+
+/// Programs that hand out skills read the head as YAML, where `: ` inside a value and ` #` have a meaning of their own: they leave the whole skill out.
+#[test]
+fn the_head_of_each_skill_is_plain_yaml() {
+    for file in ["skills/nomiss/SKILL.md", "packaging/plugin/skills/forgot/SKILL.md"] {
+        let text = std::fs::read_to_string(assets::home().join(file)).unwrap();
+        for line in text.split("---").nth(1).unwrap().trim().lines() {
+            assert!(line.matches(": ").count() == 1 && !line.contains(" #"), "{file}: {line}");
+        }
+    }
+}

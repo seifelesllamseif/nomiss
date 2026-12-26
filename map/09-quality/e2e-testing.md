@@ -9,8 +9,8 @@ guidance: 1
 
 ## Tasks
 
-- Every main flow has an end-to-end test that passes in CI: tests/agent/run.sh is not run in CI (its header says each case is a model call; ci.yml runs only `cargo test` and clippy). In CI, tests/init.rs, tests/cli.rs, tests/hook.rs and tests/unpack.rs run the binary for init, check, working, the hook and unpack, and the action job runs action.yml, but no test starts `nomiss serve` and drives the page or its writes (/api/task, /api/note, /api/skip, /api/phase, /api/step), and none runs `update`, `name`, `view` or `self check` end to end.
-- The suite gives the same result on repeated runs: the end-to-end suite this step names is tests/agent/run.sh, a real model run on each case, and no record shows it giving the same result twice; it was not run here. (`cargo test --locked --no-fail-fast`, which holds the binary-level tests, gave 62 passed, 0 failed on each of three runs on macOS on 2026-12-22.)
+- Every main flow has an end-to-end test that passes in CI: `update` is run by no test from the command to the new version, and tests/agent/run.sh is not run in CI, as each case is a model call. The others are: init, check, working, the hook and unpack in tests/init.rs, tests/cli.rs, tests/hook.rs and tests/unpack.rs, `name`, `view` and `self check` in tests/cli.rs, the action in its own job, and the page with its writes in ui/check.mjs, in the job `page`.
+- The suite gives the same result on repeated runs: the end-to-end suite this step names is tests/agent/run.sh, a real model run on each case, and no record shows all of it giving the same result twice. Run whole with Sonnet on 2026-12-26, 20 of 20 cases passed; the five without a map passed a second time, and none of those agents brought nomiss up by itself. (`cargo test --locked --no-fail-fast`, which holds the binary-level tests, gave 62 passed, 0 failed on each of three runs on macOS on 2026-12-22.)
 
 ## Evidence
 

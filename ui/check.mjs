@@ -237,8 +237,9 @@ async function writing() {
   await page.locator("[id='n:08-implementation/error-handling']").focus()
   await page.keyboard.press("Enter")
   await dictate()
+  const added = page.waitForFunction(() => [...document.querySelectorAll("[role=dialog]")].some((e) => e.textContent.includes("Note added"))) // for less than a second
   await button(page, "Add note").click()
-  await page.getByText("Note added").waitFor()
+  await added
   // It closes by itself once the note is saved, and the note shows the day it was taken.
   await page.getByRole("group").getByRole("button", { name: "Dictate a note" }).waitFor({ state: "detached" })
   await page.getByRole("dialog").getByText("Not decided yet").waitFor()
@@ -701,7 +702,7 @@ async function company() {
   assert.equal(await world(), stood, "the map went along with him")
 
   // On the edge of the settings one sees what one chooses, on a phone too.
-  const stands = async () => { const [him, it] = [await box(), await panel.boundingBox()]; return him.y < it.y - 10 && Math.abs(him.y + him.height - it.y) < 12 && him.x > it.x && him.x + him.width < it.x + it.width }
+  const stands = async (on = panel) => { const [him, it] = [await box(), await on.boundingBox()]; return him.y < it.y - 10 && Math.abs(him.y + him.height - it.y) < 12 && him.x > it.x && him.x + him.width < it.x + it.width }
   const choose = async (what) => { await panel.getByRole("radio", { name: what, exact: true }).click(); await still(page) }
   for (const [name, viewport] of [["wide", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]]) {
     await page.setViewportSize(viewport)
@@ -726,6 +727,29 @@ async function company() {
     await page.keyboard.press("Escape")
     await panel.waitFor({ state: "detached" })
   }
+  // Under the open sidebar he says nothing, as his words are over all of the page, and what he was saying is gone as it opens.
+  const speaks = async () => { await page.evaluate(() => dispatchEvent(new CustomEvent("mascot", { detail: ["hello", "Can you hear me? ".repeat(12)] }))); await sleep(200); return page.locator(".says").count() } // for thirteen seconds
+  assert.equal(await speaks(), 0, "his words lie over the sidebar")
+  await button(page, "Minimize UI").click()
+  await until(async () => await speaks() === 1, "nobody hears him")
+  await button(page, "Expand UI").click()
+  await until(async () => !(await page.locator(".says").count()), "what he said lies over the sidebar")
+  // On a phone the filter opens where he lives: it lifts him, and he lies on nothing it offers.
+  await button(page, "Minimize UI").click()
+  await button(page, /^Filter/).click()
+  await until(() => stands(page.getByRole("menu")), "he lies on what the filter offers")
+  // On a low window a card reaches up to the bar at the top: he would stand on its buttons.
+  await page.setViewportSize({ width: 320, height: 390 })
+  await page.getByRole("menuitem", { name: /^Which steps fit/ }).click()
+  await page.locator("#above > section").waitFor()
+  await until(async () => !(await page.locator(".over .mascot").count()), "he stands on the bar at the top")
+  // And where a panel is as high as the window, no strip of him is left above it.
+  await page.setViewportSize({ width: 1280, height: 640 })
+  await button(page, "Expand UI").click()
+  await button(page, "Settings").click()
+  await panel.waitFor()
+  await sleep(1200)
+  await until(async () => (await nod.boundingBox()).y > 0, "a strip of him is left over a panel as high as the window")
 }
 
 /** The dialog shows the first page and the picture of what is chosen, and each is the button that makes it. */
@@ -1513,6 +1537,48 @@ async function skills() {
   await row("Penpot").waitFor()
 }
 
+/** On half a laptop's screen nothing lies over the last row of the sidebar. What opens from that row stands beside it or above it, wholly on the screen: pressed while the sidebar still grows, and as the window gets narrow or a phone is turned. */
+async function panels() {
+  const { page } = await open("panels", { viewport: { width: 683, height: 700 } }), panel = page.getByRole("dialog")
+  await page.locator("[aria-current=location]").waitFor() // three phases would be too small to read here, and the way to the one they are in would lead nowhere
+  const chrome = await page.context().newCDPSession(page)
+  await chrome.send("Page.enable")
+  const names = ["Settings", "Help", /check for updates/]
+  // Twice the text makes a phone's layout of a small laptop's.
+  for (const [standard, windows] of [[32, [[1024, 600], [390, 844], [320, 640]]], [16, [[683, 700], [390, 844], [844, 390]]]]) {
+    await chrome.send("Page.setFontSizes", { fontSizes: { standard, fixed: 13 } })
+    for (const name of names) {
+      await page.setViewportSize({ width: windows[0][0], height: windows[0][1] })
+      if (await button(page, "Expand UI").count()) await button(page, "Expand UI").click()
+      await button(page, name).dispatchEvent("click") // at once
+      for (const [width, height] of windows) {
+        await page.setViewportSize({ width, height })
+        await until(() => panel.evaluate((e) => { const b = e.getBoundingClientRect(), row = document.querySelector("aside footer").getBoundingClientRect(); return b.x >= 0 && b.y >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && b.height > 100 && (b.x >= row.right || b.bottom <= row.top) && ![...e.querySelectorAll(":not(svg *)")].some((x) => x.getBoundingClientRect().right > b.right + 1) }), `${name} is not wholly on the screen, beside or above its button, or what is in it goes on past it, ${width} by ${height}, letters of ${standard}`)
+      }
+      await page.keyboard.press("Escape")
+      await panel.waitFor({ state: "detached" })
+    }
+  }
+  await page.setViewportSize({ width: 683, height: 700 })
+  for (const name of names) await button(page, name).click({ trial: true }) // nothing lies over it
+  await button(page, "Start an agent").click()
+  await page.locator("#above > section button").first().click({ trial: true, position: { x: 12, y: 12 } }) // nor the sidebar over a card
+}
+
+/** Between a phone and a large screen the card takes the small map's corner. And no rule asks the whole page what it holds, to style something in it: all of it would be styled anew with each part that comes or goes. */
+async function corner() {
+  const { page } = await open("corner", { viewport: { width: 1200, height: 800 } }), map = page.locator("#minimap")
+  await map.waitFor()
+  await button(page, "Start an agent").click()
+  await map.waitFor({ state: "hidden" })
+  await page.keyboard.press("Escape")
+  await map.waitFor()
+  assert.deepEqual(await page.evaluate(() => {
+    const all = (rules) => [...rules].flatMap((r) => [r.selectorText ?? "", ...all(r.cssRules ?? [])])
+    return [...document.styleSheets].flatMap((sheet) => all(sheet.cssRules)).filter((asks) => /(^|[\s,>+~(])((:root|html|body|\[data-glass\])[^\s,]*|\*?):has\(.*\)\s/.test(asks))
+  }), [])
+}
+
 /** All the steps count until the person takes the smaller map, and they can have them back. */
 async function fitting() {
   const dir = join(temp, "fitting"), head = () => readFileSync(join(dir, "map/MAP.md"), "utf8")
@@ -1768,6 +1834,10 @@ async function inviting() {
   await sara.getByRole("textbox", { name: "Your name" }).fill("Sara")
   await violations(sara, "the door, with a name")
   await shot(sara, "share-door")
+  await sara.setViewportSize({ width: 844, height: 390 })
+  await until(() => button(sara, "Open the map").evaluate((e) => e.getBoundingClientRect().bottom < innerHeight), "on a phone held sideways the way in is below the window")
+  await shot(sara, "share-door-sideways")
+  await sara.setViewportSize({ width: 390, height: 800 })
   await says(sara, "Sara")
   await inside(sara)
   assert.equal(sara.url().split("/").at(-1), "")
@@ -1890,7 +1960,7 @@ async function inviting() {
 }
 
 const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, telling, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging, pinching, idea, company,
-  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, landing, deciding, closing: () => closing(1440), "closing, on a phone": () => closing(390), folding, naming, sounding, tying, skills, inviting }
+  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, corner, panels, landing, deciding, closing: () => closing(1440), "closing, on a phone": () => closing(390), folding, naming, sounding, tying, skills, inviting }
 // Six at a time: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))
 let failed = 0

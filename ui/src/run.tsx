@@ -163,7 +163,7 @@ function AgentCard({ offer, likely }: { offer: Offer | null; likely: string }) {
     <Card escape label="Which agent" icon={<Bot />} title={offer ? [offer.title, offer.hint].filter(Boolean).join(", ") : "Start an agent"} onClose={offer ? closeStart : () => set({ card: "start" })}>
       <Body>
         <Ask>Which agent should do it?</Ask>
-        <div className="px-2 pb-2"><Segmented label="Agent" value={at} onChange={(to) => { touched.current = true; setText(null); setAt(to) }} options={[...programs.map((p) => [p.id, p.name] as [string, string]), [COPY, "Another one"]]} className="max-w-full flex-wrap rounded-[1.125rem]" /></div>
+        <div className="px-2 pb-2"><Segmented label="Agent" value={at} onChange={(to) => { touched.current = true; setText(null); setAt(to) }} options={[...programs.map((p) => [p.id, p.name] as [string, string]), [COPY, "Another one"]]} className="max-w-full flex-wrap" /></div>
         <div className="relative"><div key={at} ref={swaps}>
           <Choices focus={!touched.current} list={models} picked={starting.agent === at ? [now] : []} onPick={pick} />
           {p && <div className="relative flex min-h-11 items-center">{text === null ? <button ref={swaps} type="button" onClick={() => setText("")} className={ROW}><span className="grid size-6 shrink-0 place-items-center text-muted-foreground"><PencilLine className="size-4" /></span>Another model</button>

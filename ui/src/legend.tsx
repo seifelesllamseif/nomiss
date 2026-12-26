@@ -10,7 +10,7 @@ const ITEMS: [Status, string][] = [
 export function StatusLegend() {
   return (
     <div className="grid gap-2.5">
-      <dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-[13px] leading-4 [&_dd]:mt-0.5 [&_dd]:text-xs [&_dd]:leading-4">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-x-5 gap-y-2 text-[13px] leading-4 [&_dd]:mt-0.5 [&_dd]:text-xs [&_dd]:leading-4">
         {ITEMS.map(([s, hint]) => (
           <div key={s} className="flex items-start gap-2">
             <StatusIcon status={s} className="mt-0.5" />
