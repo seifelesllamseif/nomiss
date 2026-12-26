@@ -1229,7 +1229,8 @@ async function deciding() {
   await violations(page, "another agent is at work", ABOVE)
   await press(page, "Opus")
   await press(page, /Next step/)
-  await press(page, "Opus") // two could write over each other: it asks once more
+  await card.getByText(/^Next step, /).waitFor() // two could write over each other: it asks once more, and the card before it names Opus too
+  await press(page, "Opus")
   await page.getByText("How should people sign in?").waitFor()
   await page.waitForFunction(() => window.tones > 0)
   assert.equal(started().length, 1)
