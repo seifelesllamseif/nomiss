@@ -231,7 +231,7 @@ async function writing() {
   await page.unroute("**/api/note")
   await button(page, "Save note").click()
   await page.getByRole("dialog").getByText("Ask about refunds and returns").first().waitFor()
-  assert.match(readFileSync(step, "utf8"), /Ask about refunds and returns/)
+  await until(async () => readFileSync(step, "utf8").includes("Ask about refunds and returns"), "the note is written") // shown before it is
   // A step nobody opened yet takes one too, and is still to decide.
   await page.keyboard.press("Escape")
   await page.locator("[id='n:08-implementation/error-handling']").focus()
@@ -260,10 +260,10 @@ async function writing() {
   await page.locator("[id='l:13-growth']").click()
   await button(page, "Skip this phase").click()
   await button(page, "Bring back").waitFor()
-  assert.equal(readFileSync(skip, "utf8"), "---\nstatus: skipped\n---\n")
+  await until(async () => readFileSync(skip, "utf8") === "---\nstatus: skipped\n---\n", "the phase is skipped in the map")
   await button(page, "Bring back").click()
   await button(page, "Skip this phase").waitFor()
-  assert.throws(() => readFileSync(skip))
+  await until(async () => !existsSync(skip), "the phase is as it was in the map")
   assert.equal(loads, 0, "the page never loads anew")
 }
 
@@ -758,6 +758,31 @@ async function choosing() {
   assert.match(download.suggestedFilename(), /^06 .*\.png$/)
   await box.getByRole("button", { name: "Save as PDF" }).click()
   assert.match(await (await page.waitForFunction(() => window.paper)).jsonValue(), /Technology selection/)
+  // On a phone held sideways the window keeps to the screen and scrolls, and a list in it is in sight as it opens.
+  await page.setViewportSize({ width: 844, height: 390 })
+  const edges = (el) => el.evaluate((e) => { const { top, bottom } = e.getBoundingClientRect(); return [top, bottom].map(Math.round) }), list = page.getByRole("menu")
+  await box.getByRole("button", { name: /^What: / }).click()
+  await list.waitFor()
+  await still(page)
+  for (const el of [box, list]) { const [top, bottom] = await edges(el); assert.ok(top >= 0 && bottom <= 390, `from ${top} to ${bottom} of 390`) }
+  await shot(page, "choosing-sideways")
+  await page.keyboard.press("Escape")
+  await list.waitFor({ state: "detached" })
+  await box.evaluate((e) => { e.scrollTop = 0 })
+  await box.getByRole("button", { name: "Close" }).click({ timeout: 3000 })
+  // Where one pressed to open a list, a second press closes it: nothing moves under the pointer.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await button(page, "Add phase").click()
+  await still(page)
+  const after = box.getByRole("button", { name: /^After / }), said = await after.innerText(), was = await edges(after)
+  await after.click()
+  await list.waitFor()
+  await still(page)
+  await shot(page, "choosing-after")
+  assert.deepEqual(await edges(after), was, "the button moved away from under the pointer")
+  await page.mouse.click(...await after.evaluate((e) => { const { x, y, width, height } = e.getBoundingClientRect(); return [x + width / 2, y + height / 2] }))
+  await list.waitFor({ state: "detached" })
+  assert.equal(await after.innerText(), said)
 }
 
 /** What goes out speaks the language one picks, or two. Each line is asked for once, only what is shown before a file is wanted, and Stop ends it. */

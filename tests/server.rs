@@ -838,14 +838,17 @@ fn a_name_is_no_proof_of_who_somebody_is() {
     git_in(&dir, &["config", "user.name", "Lab Owner"]);
     let (door, word) = Door::open(&dir);
     // The name of the person who serves the map, or one that only looks like another.
-    for taken in ["Lab Owner", "Lab", "Sara\u{200b}", "\u{202e}Sara", "Sara\u{a0}Adel", "Li\u{200c}na", "Mo\u{200d}na", "Li\u{34f}na", "Lina\u{fe0f}", "Lina\u{180b}"] {
+    for taken in ["Lab Owner", "Lab", "Sara\u{200b}", "\u{202e}Sara", "Sara\u{a0}Adel", "L\u{200d}ab", "\u{200d} \u{200d}"] {
         assert_eq!(door.join(&word, taken), Err(400), "{taken:?}");
     }
     // Under the name of someone a phase is given to, they look like anyone else, and take nothing from that person as they go.
     let note = |cookie: &str| door.post("note", cookie, json!({ "id": "05-design/user-flows", "note": "x" }));
     let head = || fs::read_to_string(dir.join("map/MAP.md")).unwrap();
     let lina = door.join(&word, "Lina").unwrap();
-    assert_eq!((door.join(&word, "lina"), note(&lina)), (Err(400), 400));
+    // One typed with signs nobody sees is the name without them.
+    for lina in ["lina", "Li\u{200c}na", "Li\u{34f}na", "Lina\u{fe0f}", "Lina\u{180b} ", "Lina\u{e0100}"] { assert_eq!(door.join(&word, lina), Err(400), "{lina:?}") }
+    assert!(door.join(&word, "Mona ❤\u{fe0f}").is_ok() && door.join(&word, "Mona ❤").is_err());
+    assert_eq!(note(&lina), 400);
     assert_eq!((door.allow("Lina", &[]), door.remove("Lina"), note(&lina)), (204, 204, 403));
     assert!(head().contains("who: [05-design Lina]\n"), "{}", head());
     // It is theirs once the person says so, and whoever was here under the name before gets nothing of it.

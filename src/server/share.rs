@@ -425,11 +425,11 @@ fn join(project: &Path, body: &Value) -> Result<String, (u16, String)> {
     let map = Project::load(project);
     let Some(name) = body["name"].as_str().map(str::trim) else { return Err((200, map.head.as_ref().map_or_else(String::new, |_| called(&map)))) };
     let no = |why: &str| Err((400, why.into()));
-    // What joins letters or picks how one looks shows nothing either: in a name a stranger gives, it makes that look like someone else's.
-    let bare = |c| matches!(c, '\u{200c}' | '\u{200d}' | '\u{34f}' | '\u{17b4}' | '\u{17b5}' | '\u{180b}'..='\u{180f}' | '\u{fe00}'..='\u{fe0f}' | '\u{fff0}'..='\u{ffff}' | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}');
-    if !is_person(name) || name.contains(bare) { return no("Up to 40 letters, no comma or bracket") }
+    // What joins letters or picks how one looks is in names as people type them, and shows nothing: with it, one could look like someone else's.
+    let name = name.replace(|c| matches!(c, '\u{200c}' | '\u{200d}' | '\u{34f}' | '\u{17b4}' | '\u{17b5}' | '\u{180b}'..='\u{180f}' | '\u{fe00}'..='\u{fe0f}' | '\u{fff0}'..='\u{ffff}' | '\u{1bca0}'..='\u{1bca3}' | '\u{1d173}'..='\u{1d17a}' | '\u{e0100}'..='\u{e01ef}'), "");
+    if !is_person(name.trim()) { return no("Up to 40 letters, no comma or bracket") }
     // Two spaces are one on the page, and "the user" is what the map calls the person themselves.
-    let name = collapse(name);
+    let name = collapse(&name);
     let mut guests = GUESTS.lock().unwrap();
     if guests.iter().any(|guest| guest.name.to_lowercase() == name.to_lowercase()) || map.is_me()(&name) || name.eq_ignore_ascii_case("the user") { return no("Someone here has that name") }
     if guests.len() >= MOST { return no("There is no more room here") }

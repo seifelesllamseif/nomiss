@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils"
 /** `head` stands apart from what is above it, and what is `under` it is set in. */
 export interface Item { value: string; label: string; head?: boolean; under?: boolean }
 
-/** The list opens where the one that is picked is. */
-const inSight = (el: HTMLElement | null) => { const menu = el?.closest("[role=menu]"); if (menu) menu.scrollTop = el!.offsetTop - menu.clientHeight / 2 }
+/** The list opens where the one that is picked is, and in sight where the window scrolls. */
+const inSight = (el: HTMLElement | null) => { const menu = el?.closest("[role=menu]"); if (menu) { menu.scrollTop = el!.offsetTop - menu.clientHeight / 2; menu.scrollIntoView({ block: "nearest" }) } }
 
 /** One out of a list: a button that says which it is. The list opens in the window itself, in the place of what `data-lists` marks there (index.css): nothing opens over a window. */
 export function OneOf({ label, before, said, list, value, onPick, className }: { /** What it is about, where that does not stand before it on the button. */ label?: string; before?: string; /** What the button says, where that is shorter than in the list. */ said?: string; list: Item[]; value: string; onPick: (value: string) => void; className?: string }) {
