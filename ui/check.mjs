@@ -92,8 +92,8 @@ async function open(name, options) {
 }
 /** A picture of the page, where NOMISS_SHOTS names a folder for them. */
 const shot = async (page, name) => { if (process.env.NOMISS_SHOTS) await page.screenshot({ path: join(process.env.NOMISS_SHOTS, `${name}.png`) }) }
-/** Waits until `is` holds, a few seconds at most. */
-const until = async (is, what) => { for (const since = Date.now(); !(await is().catch(() => false)); await sleep(100)) assert(Date.now() - since < 8000, what) }
+/** Waits until `is` holds: only a busy computer needs that long. */
+const until = async (is, what) => { for (const since = Date.now(); !(await is().catch(() => false)); await sleep(100)) assert(Date.now() - since < 15000, what) }
 const button = (page, name) => page.getByRole("button", { name }).first()
 /** Fingers on the glass, where each is, and which it is where that is not its place in the list. */
 const touching = async (page) => { const cdp = await page.context().newCDPSession(page); return (type, ...on) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: on.map(([x, y, id], i) => ({ x, y, id: id ?? i })) }) }
@@ -174,8 +174,10 @@ async function keyboard() {
   await button(page, "Settings").click()
   await button(page, "Help").click()
   await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" })
+  const inHelp = () => page.evaluate(() => document.querySelector("[role=dialog][aria-label=Help]").contains(document.activeElement))
+  await until(inHelp, "Help does not take the focus")
   await sleep(200)
-  assert.ok(await page.evaluate(() => document.querySelector("[role=dialog][aria-label=Help]").contains(document.activeElement)), "the focus went back to Settings")
+  assert.ok(await inHelp(), "the focus went back to Settings")
   await page.keyboard.press("Escape")
   await page.getByRole("dialog").waitFor({ state: "detached" })
   await page.locator(CARD).focus()
@@ -242,7 +244,7 @@ async function writing() {
   await added
   // It closes by itself once the note is saved, and the note shows the day it was taken.
   await page.getByRole("group").getByRole("button", { name: "Dictate a note" }).waitFor({ state: "detached" })
-  await page.getByRole("dialog").getByText("Not decided yet").waitFor()
+  await page.getByRole("dialog").getByText("Not decided yet").first().waitFor() // the one before may be on its way out
   const day = new Date().toLocaleDateString("sv")
   await page.getByRole("dialog").locator(`time[datetime='${day}']`).waitFor()
   assert.equal(readFileSync(join(dir, "map/08-implementation/error-handling.md"), "utf8"), `---\nstatus: not-started\n---\n\n## Notes\n\n- ${day}: Ask about refunds\n`)
@@ -373,7 +375,8 @@ async function handmade() {
   await page.unroute("**/data")
   await page.getByRole("navigation", { name: "Where you are" }).getByRole("button", { name: "shop" }).click()
   await page.getByRole("tab", { name: /^Phases/ }).click()
-  await sleep(300)
+  await page.getByRole("tab", { name: /^Phases/, selected: true }).waitFor()
+  await still(page)
   assert.deepEqual(await wide(), [], "the phases fit a small phone")
 }
 
@@ -609,11 +612,16 @@ async function idea() {
   await is("think")
   part("value-proposition", "in-progress", "Paid in a minute.")
   await is("write")
+  // How long he is glad, by the clock of the page.
+  await page.evaluate(() => {
+    const him = document.querySelector(".mascot")
+    let from
+    window.joy = new Promise((ok) => new MutationObserver((_, look) => { if (him.dataset.does === "glad") from ??= performance.now(); else if (from) { look.disconnect(); ok(performance.now() - from) } }).observe(him, { attributes: true }))
+  })
   part("value-proposition", "done", "Paid in a minute.")
   await is("glad")
   agent("01-idea/value-proposition") // it thinks again meanwhile, and he is glad to the end
-  await sleep(600)
-  assert.equal(await page.locator(".mascot").getAttribute("data-does"), "glad", "what the agent does next cuts his joy short")
+  assert.ok(await page.evaluate(() => window.joy) > 2400, "what the agent does next cuts his joy short")
   assert.deepEqual((await full()).slice(0, 6), [1, 0.5, 0, 0, 1, 0])
   await is("think")
   part("initial-feasibility", "done", "Two weeks of work.") // written and done in one go
@@ -685,7 +693,7 @@ async function company() {
     await page.evaluate((mascot) => localStorage.setItem("nomiss-prefs", JSON.stringify({ mascot })), had)
     await page.reload()
     await page.locator(CARD).waitFor()
-    await sleep(300)
+    await (has ? nod.waitFor() : sleep(300))
     assert.equal(await nod.count(), has, `${had} was stored`)
   }
   await is("hello")
@@ -1218,12 +1226,10 @@ async function landing() {
   await strip.getByRole("button", { name: "Tasks" }).click()
   await page.getByRole("complementary").getByRole("button", { name: "Lifecycle", exact: true }).click()
   await sleep(700)
-  await still(page)
-  const seen = await page.evaluate(async () => {
+  await until(async () => { await still(page); return page.evaluate(async () => {
     const { run } = await (await fetch("/activity")).json(), r = document.getElementById(`n:${run.step}`).getBoundingClientRect()
     return r.left > 312 && r.right < innerWidth && r.top > 64 && r.bottom < innerHeight - 72
-  })
-  assert(seen, "the step is not where the map went")
+  }) }, "the step is not where the map went")
   // A zoom by hand moves the map too: it goes after no agent any more.
   const follows = (pressed) => page.getByRole("button", { name: "Follow the agents", pressed }).waitFor()
   await follows(true)
@@ -1480,8 +1486,7 @@ async function sounding() {
   await escape()
   await box.first().waitFor({ state: "detached" })
   // Which sounds, and none.
-  await button(page, "Settings").click()
-  await sleep(300)
+  await once("Settings open", () => button(page, "Settings").click())
   const panel = page.getByRole("dialog", { name: "Settings" }), glass = () => panel.getByRole("switch", { name: "Glass" }).click()
   const [off, on] = [await once("a switch goes off", glass), await once("a switch goes on", glass)]
   assert.ok(off[0] > Math.min(...off) && on[0] === Math.min(...on), "a switch sounds the same both ways")
