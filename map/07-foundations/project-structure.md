@@ -71,4 +71,4 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - Still holds: no file was added, for two fingers on the map neither.
 - Still holds: the README gained a section that names noguess; no folder was added.
 - Still holds: no file was added, for windows on a low screen neither.
-- Still holds: no file was added; what `forgot` looks for stays in src/scan/forgotten.txt, with two new kinds of line, `tool` and `test`, a mark for where a word begins, and one for what may not follow it; what people call a thing and the steps do not is the table `MEANT` in src/cli/find.rs. The new page check stands in ui/check.mjs with the others.
+- Still holds: no file was added; what `forgot` looks for stays in src/scan/forgotten.txt, with two new kinds of line, `tool` and `test`, a mark for where a word begins, and one for what may not follow it; what people call a thing and the steps do not is the table `MEANT` in src/cli/find.rs. The new page checks, and the slow panel in one of them, stand in ui/check.mjs with the others.

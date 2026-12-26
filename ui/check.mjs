@@ -743,13 +743,15 @@ async function company() {
   await page.getByRole("menuitem", { name: /^Which steps fit/ }).click()
   await page.locator("#above > section").waitFor()
   await until(async () => !(await page.locator(".over .mascot").count()), "he stands on the bar at the top")
-  // And where a panel is as high as the window, no strip of him is left above it.
+  // And where a panel is as high as the window, no strip of him is left above it. He is on his way there while it still grows, which takes a slow computer this long.
   await page.setViewportSize({ width: 1280, height: 640 })
   await button(page, "Expand UI").click()
+  await sleep(600)
+  await page.addStyleTag({ content: "[role=dialog] { animation-duration: 1.5s !important }" })
   await button(page, "Settings").click()
   await panel.waitFor()
-  await sleep(1200)
-  await until(async () => (await nod.boundingBox()).y > 0, "a strip of him is left over a panel as high as the window")
+  await sleep(3000)
+  assert.ok((await nod.boundingBox()).y > 0, "a strip of him is left over a panel as high as the window")
 }
 
 /** The dialog shows the first page and the picture of what is chosen, and each is the button that makes it. */

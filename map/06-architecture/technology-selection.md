@@ -114,4 +114,4 @@ What would reopen this: the Windows program passing its size limit (2,324,992 of
 - Still holds: nothing was added to what the program or the page is built from.
 - Still holds: the page is built from the same libraries, with one part less of theirs in it (03-product-definition/non-functional-requirements); the lists of a window open inside it with the menu there was, and come in sight by what the browser has. The checks of the page run on what they ran on.
 - Still holds: what a manifest lists is read with the patterns and the JSON reader there were; no library was added.
-- Still holds: one page check waits a moment longer, one is new, and one style rule says the same another way; nothing it is made with changed.
+- Still holds: one page check waits a moment longer, one makes a panel grow as slowly as a slow computer does, one is new, and one style rule says the same another way; nothing it is made with changed.
