@@ -29,11 +29,14 @@ const sample = (): Plugin => ({
 })
 
 type P = [number, number]
-/** A drawing on a grid of ten to a unit. A curve that is all but straight is a line there, and lines that go on the same way are one. */
+/** How fine the grid of a drawing is, for each of its 24 units: src/stack.tsx draws it on that. At 5 the icons are 1% off their own, the worst 4%,
+ *  as large as they are drawn. Ten gave 0.6% and as much for the worst, and 3 KB more. */
+const GRID = 5
+/** A drawing on that grid. A curve that is all but straight is a line there, and lines that go on the same way are one. */
 const lean = (d: string) => {
-  const path = svgpath(d).unshort().unarc().scale(10).abs().round(0), out: typeof path.segments = []
+  const path = svgpath(d).unshort().unarc().scale(GRID).abs().round(0), out: typeof path.segments = []
   let from: P = [0, 0], run: P[] = []
-  const near = ([x, y]: P, [a, b]: P, [c, e]: P) => { const w = c - a, h = e - b, t = Math.max(0, Math.min(1, ((x - a) * w + (y - b) * h) / (w * w + h * h || 1))); return Math.hypot(x - a - t * w, y - b - t * h) < 1.5 }
+  const near = ([x, y]: P, [a, b]: P, [c, e]: P) => { const w = c - a, h = e - b, t = Math.max(0, Math.min(1, ((x - a) * w + (y - b) * h) / (w * w + h * h || 1))); return Math.hypot(x - a - t * w, y - b - t * h) < 0.18 * GRID }
   const end = () => { if (run.length) out.push(["L", ...run.at(-1)!]); run = [] }
   path.iterate((s, _, x, y) => {
     const [c, ...n] = s as [string, ...number[]], to: P = c === "H" ? [n[0], y] : c === "V" ? [x, n[0]] : [n.at(-2)!, n.at(-1)!]

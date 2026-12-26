@@ -21,7 +21,7 @@ function tone(hex: string) {
 }
 
 const Logo = ({ icon, className }: { icon: SimpleIcon; className: string }) => (
-  <svg viewBox={import.meta.env.DEV ? "0 0 24 24" : "0 0 240 240"} aria-hidden className={cn("shrink-0 fill-current", className)} style={{ color: tone(icon.hex) }}><path d={icon.path} /></svg>
+  <svg viewBox={import.meta.env.DEV ? "0 0 24 24" : "0 0 120 120"} aria-hidden className={cn("shrink-0 fill-current", className)} style={{ color: tone(icon.hex) }}><path d={icon.path} /></svg>
 )
 
 /** Where each is at home: by the first part of its address, or by the name before it. */
