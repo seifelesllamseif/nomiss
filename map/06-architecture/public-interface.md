@@ -55,3 +55,4 @@ What would reopen this: a release after which nothing public had to change for a
 - Still holds: docs/usage.md gained the Idea page; no command, option, exit code, name in `--json` or line of a map changed.
 - Still holds: docs/usage.md says that the parts of a step fold, that its last task closes it and what the two new switches do; no command, option, exit code, name in `--json` or line of a map changed.
 - New line of a map: `unsure`, what nobody knows yet of its types, features and situation (FORMAT.md). It is optional, and 0.3.3 passes over it, so nothing breaks; `nomiss scan` prints it in the line an agent fills in. No command, option, exit code or name in `--json` changed.
+- Still holds: `forgot` says one thing more in its text for people, and two steps have another title (Technology stack, Analytics events) with the id they had. No command, option, exit code, name in `--json` or line of a map changed.

@@ -1,5 +1,5 @@
 ---
-title: Event tracking
+title: Analytics events
 version: 1
 required_from: 10
 changeability: moderate

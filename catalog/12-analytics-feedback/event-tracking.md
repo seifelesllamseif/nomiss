@@ -1,4 +1,4 @@
-# Event tracking
+# Analytics events
 
 - **PostHog**: product analytics with events, funnels, retention, session replay and flags in one tool; cloud or self-hosted. Fits when: one tool should answer what users do and why. https://posthog.com
 - **Plausible** (web): privacy-first web analytics without cookies, so often without a consent banner. Fits when: you need page views and sources, not per-user events. https://plausible.io

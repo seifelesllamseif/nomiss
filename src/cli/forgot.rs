@@ -29,7 +29,7 @@ pub fn run(dir: &Path) -> i32 {
         let _ = writeln!(out, "   {}", step.section("What breaks").split_whitespace().collect::<Vec<_>>().join(" "));
     }
     if all.len() > MOST {
-        let _ = write!(out, "\nThen: {}\n", all[MOST..].iter().map(|one| one.missing).collect::<Vec<_>>().join("; "));
+        let _ = write!(out, "\nThen: {}\n", all[MOST..].iter().map(|one| one.missing.as_str()).collect::<Vec<_>>().join("; "));
     }
     out += if Project::has_map(dir) { "\nThis project has a map: nomiss check knows what was decided about each.\n" } else { "\nThis is what shows from outside. To go through all of it with your agent, and keep the answers in the repository: nomiss init\n" };
     say(&out)

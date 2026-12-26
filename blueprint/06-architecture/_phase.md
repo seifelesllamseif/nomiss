@@ -18,7 +18,7 @@ nobody able to say why the system is the way it is.
 
 ## How the nodes fit
 
-- **The stack and its shape**: technology selection, architecture pattern,
+- **The stack and its shape**: technology stack, architecture pattern,
   system design.
 - **The data**: database design, data relationships, training data for a
   project with its own models.

@@ -9,6 +9,8 @@ The map page is a canvas of the 14 phases with a card per step, a sidebar, and d
 
 Beside it stands one more page, Idea, above Lifecycle in the sidebar: the six steps the idea is made of (`IDEA` in ui/src/idea.tsx) as a folder: a paper for each, with what was decided, and on its front one flower, each petal as full as its step is settled. It opens the same dialogs, is still there after a reload and while an agent works, and goes when its phase is skipped. While it is in front, the map behind it stays where the person left it, and a step it does not have, opened from a link, the search or the layers, leads to the map.
 
+The search finds a step by its title first, then by the words of its Decision, the one that says a word earliest first, so that someone new to a project gets from the name of a tool to why it is there.
+
 A name or a picture of a person, wherever it stands, opens all they did on the map; what the reader did is under the name git has for them.
 
 Lines join a step only while it is picked, to the steps it is connected to. They run through a tie where they leave the card, which the reader can move, add and cut; that stays in their browser, like the phases they moved.

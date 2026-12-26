@@ -34,3 +34,4 @@ A record in your repo of everything a software project has decided, from idea to
 - Still holds: only the address of the README's CI badge changed.
 - Still holds for 0.3.3: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
 - Still holds: the README names noguess for the time before there is a project; the promise is the same.
+- Still holds: `forgot` finds more, and names what is installed and used by no code; the promise is the same.

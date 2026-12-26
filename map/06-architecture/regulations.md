@@ -80,3 +80,4 @@ What would reopen this: earning money with nomiss, holding data of its users, or
 - Still holds: a guest's page also says how many changes the map has had since nomiss started, which it asked for anyway, and nothing else leaves the computer.
 - Still holds: what a person says is wrong carries the name git has for them, where it said "the user". Their commits carry it already, and nothing more leaves the computer for it.
 - Still holds: that someone does not know an answer, or what their project is, is written into their own map, a guest's name is kept without the signs nobody sees, and nothing more leaves the computer for either.
+- Still holds: the search of the page reads the decisions it has already, in the browser; nothing more is read or sent.

@@ -27,8 +27,9 @@ npx nomiss forgot
 ```
 
 It lists what such a project should show and does not, the worst first, each with the
-file that says it matters. It changes nothing and sends nothing. Or ask inside your
-agent, which looks deeper:
+file that says it matters. Error tracking or analytics that is installed but used by no
+code is on the list too. It changes nothing and sends nothing. Or ask inside your agent,
+which looks deeper:
 
 ```text
 Claude Code   /plugin install nomiss --marketplace seifelesllamseif/nomiss
@@ -69,7 +70,7 @@ blueprint says what and why, real project maps show what it looked like done.
 
 ## Light on your machine and your tokens
 
-- **One small program.** About 1 MB to download, 1.6 to 2.35 MB on disk with the
+- **One small program.** About 1 MB to download, 1.6 to 2.4 MB on disk with the
   map page in it, plus the 1 MB of guidance it unpacks the first time. It needs
   only git: no runtime, no packages, no account.
 - **About 300 tokens in a session** until a task needs more. A typo costs

@@ -17,7 +17,7 @@ nothing happens.
 
 ## How the nodes fit
 
-- **Measure**: event tracking, which every other number reads from.
+- **Measure**: analytics events, which every other number reads from.
 - **What the numbers say**: activation, funnels, engagement, retention, feature
   adoption, business metrics.
 - **Listen**: user feedback, bug reports, feature requests, support.
@@ -28,5 +28,5 @@ nothing happens.
 This phase sends work across the whole map. Bug reports go to bug triage in
 quality, feature requests to scope boundaries, triage to prioritization, funnel
 drops and weak activation to user flows, support pain to admin tools and
-documentation. Event tracking also goes back to personal data and the app
+documentation. Analytics events also go back to personal data and the app
 store, because what you collect has to match what you disclose.

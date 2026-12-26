@@ -26,6 +26,9 @@ checks for updates, and each release on GitHub carries its section.
 - **One update at a time.** Two open pages that both update no longer run it twice.
 - **Large text on a small phone.** The Idea page stands in one column then, and the bar of an agent no longer writes its name over its buttons.
 - **Writing in Japanese or Chinese.** The Enter that ends a word adds no step, picks nothing in a search, and in Safari sends no note any more.
+- **`nomiss forgot` finds more.** A word that only looks like the thing kept lines quiet: "scrollbar" stood for Rollbar, "is entry" for Sentry and an `Access-Control-Allow-Origin` header for a test of who may see what, so many a project was never told that nothing says when it breaks for a user. Pictures and the project's own map do not count any more either, and files such as `clock.ts` are read, not taken for lock files.
+- **Installed is not the same as on.** When a `package.json` lists a well-known tool for errors, analytics, rate limits or webhooks and no code uses it, `nomiss forgot` says so, by its name.
+- **Ask the way people ask.** "Do we have analytics?", "is the stack stable?", "set up CI" or "users can't log in" now leads an agent to the step it is about, and the search on the map finds what was decided, such as the name of a tool, not only titles. Technology selection is called Technology stack now, and Event tracking Analytics events.
 
 ## 0.3.3 (2026-12-25)
 

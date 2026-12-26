@@ -14,17 +14,19 @@ type Group = "Recent" | "Places" | "Steps" | "Go to" | "Phases" | "Actions" | "P
 type Bars = { word: string; n: number; tone: string }
 type Row = {
   id: string; label: string; hint?: string; icon?: Icon; lead?: ReactNode; group: Group; scope: Scope; keys?: string
-  shortcut?: string; bars?: Bars; when?: string; score?: number; more?: Scope; step?: string; run: () => void
+  shortcut?: string; bars?: Bars; when?: string; score?: number; more?: Scope; step?: string; says?: string; run: () => void
 }
 
 const PREFIX: [string, Scope, string][] = [[">", "steps", "steps"], ["#", "phases", "phases"], ["/", "go", "go to"], ["!", "do", "actions"], ["@", "people", "people"]]
 const ORDER: Group[] = ["Recent", "Places", "Steps", "Go to", "Phases", "Actions", "People"]
+const SIGNS = { lt: "<", gt: ">", quot: '"', "#39": "'", amp: "&" }
 const COLS = 4
 const CAP = 5
 
 const parseQuery = (raw: string): { scope: Scope; term: string } => {
   const text = raw.trimStart()
-  const hit = PREFIX.find(([p]) => text.startsWith(p))
+  // @sentry/nextjs is a package and nobody's name.
+  const hit = /^@\S*\//.test(text) ? null : PREFIX.find(([p]) => text.startsWith(p))
   return hit ? { scope: hit[1], term: text.slice(1).trim() } : { scope: "all", term: text.trim() }
 }
 const byGroup = <T,>(items: T[], groupOf: (t: T) => Group): [Group, T[]][] => {
@@ -33,13 +35,16 @@ const byGroup = <T,>(items: T[], groupOf: (t: T) => Group): [Group, T[]][] => {
   return [...out]
 }
 
-function scoreOf(label: string, more: string, query: string): number {
+function scoreOf(label: string, more: string, says: string, query: string): number {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
-  const l = label.toLocaleLowerCase()
-  const m = more.toLocaleLowerCase()
+  const [l, m, d] = [label, more, says].map((text) => text.toLocaleLowerCase())
   let total = 0
   for (const w of words) {
-    const s = l.startsWith(w) ? 4 : ` ${l}`.includes(` ${w}`) ? 3 : l.includes(w) ? 2 : m.includes(w) ? 1 : 0
+    // In what a step says a word is found by its beginning, or rust would be in trust. The earlier it stands there, the more
+    // the step is about it.
+    let at = d.indexOf(w)
+    while (at > 0 && /[\p{sc=Latin}\d]/u.test(d[at - 1])) at = d.indexOf(w, at + 1)
+    const s = l.startsWith(w) ? 4 : ` ${l}`.includes(` ${w}`) ? 3 : l.includes(w) ? 2 : m.includes(w) ? 1 : at < 0 ? 0 : 1 / (at + 2)
     if (!s) return 0
     total += s
   }
@@ -97,6 +102,7 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase, onPer
       return {
         id: `${group}:${s.id}`, label: s.title, hint: `${s.status === "not-yet" ? "Not yet, " : ""}${num(ph.num)} ${ph.title}`, lead: <StatusIcon status={statusOf(s)} />, group, scope: "steps",
         keys: s.id, bars: barsOf(s), when: at ? since(at) : undefined, step: s.id, run: () => onStep(s.id),
+        says: s.project?.sections.find(([name]) => name === "Decision")?.[1].replace(/<[^>]*>/g, " ").replace(/&(lt|gt|quot|#39|amp);/g, (_, sign: keyof typeof SIGNS) => SIGNS[sign]),
       }
     }
     const act = (a: PaletteAction, group: Group, scope: Scope): Row => ({ ...a, group, scope })
@@ -127,7 +133,7 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase, onPer
       })),
     ]
     const found = all.filter((r) => scope === "all" || r.scope === scope)
-      .map((r) => ({ ...r, score: term ? scoreOf(r.label, `${r.hint ?? ""} ${r.keys ?? ""}`, term) : 1 }))
+      .map((r) => ({ ...r, score: term ? scoreOf(r.label, `${r.hint ?? ""} ${r.keys ?? ""}`, r.says ?? "", term) : 1 }))
       .filter((r) => r.score > 0)
     const groups = byGroup(found, (r) => r.group).map(([g, items]) => [g, [...items].sort((a, b) => b.score - a.score)] as const)
     groups.sort(([ga, a], [gb, b]) => b[0].score - a[0].score || ORDER.indexOf(ga) - ORDER.indexOf(gb))
@@ -180,7 +186,7 @@ export function Palette({ open, onClose, places, actions, onStep, onPhase, onPer
         <div className="flex items-center gap-2.5 border-b px-4">
           <Search className="size-[18px] shrink-0 text-muted-foreground" />
           {label && <span className="shrink-0 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-foreground">{label}</span>}
-          <input ref={input} value={label ? query.trimStart().slice(1).trimStart() : query} onChange={(e) => setQuery(label ? `${prefixOf(scope)} ${e.target.value}` : e.target.value)} onKeyDown={keys} dir="auto"
+          <input ref={input} value={label ? query.trimStart().slice(1).trimStart() : query} onChange={(e) => setQuery(label ? prefixOf(scope) + e.target.value : e.target.value)} onKeyDown={keys} dir="auto"
             role="combobox" aria-expanded aria-controls="palette-list" aria-activedescendant={rows[active] ? `palette-${active}` : undefined} aria-label="Search and run"
             placeholder={label ? `Search ${label}…` : "Search steps, or run…"}
             className="h-14 w-full bg-transparent text-[15px] outline-none placeholder:text-muted-foreground" />

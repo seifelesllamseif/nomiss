@@ -3,6 +3,11 @@
 # missing <what nobody finds a trace of>
 # trace <words>: any of them in any file, docs and settings too. In small letters, without spaces, - or _, as the text
 #   is read too: ratelimit finds rate_limit, Rate limit and rateLimit.
+#   |sentry is found only where a word begins: not in "this entry". |walg!reens is not found where reens follows.
+# test <words>: as trace, only in the files of tests, and in their paths too.
+# tool <names>: as trace, until a package.json lists one. That does nothing until something uses it, so then only code, a
+#   script or a setting that names one counts, and the line says that it is installed. A thing with nothing but tools
+#   is asked for only then.
 # path <a regex over the paths in small letters>
 # found <the same>: the other way round, wrong because it is there
 # A trace is generous: one that is wrong hides a line, while a line that is wrong costs the reader's trust.
@@ -14,19 +19,26 @@ found (^|/)\.env(\.(local|prod|production|staging))?$
 [09-quality/access-control-testing accounts database|backend]
 missing a test where one user asks for another user's data
 trace anotheruser anothertenant anotheraccount anothercustomer anotherorg anotherowner otheruser othertenant otheraccount othercustomer otherorg otherowner
-trace differentuser differenttenant seconduser wronguser wrongtenant crosstenant crossuser notowner nottheowner notyours tenantisolation accesscontrol someoneelse
+trace differentuser differenttenant seconduser wronguser wrongtenant crosstenant crossuser notowner nottheowner notyours tenantisolation someoneelse
+trace accesscontrol!alloworigin!allowmethods!allowheaders!allowcredentials!allowprivatenetwork!exposeheaders!maxage!requestmethod!requestheaders!requestprivatenetwork
+test |idor |rls doesnotown doesn'town dataisolation userisolation usersisolation accountisolation orgisolation organizationisolation workspaceisolation
+test teamisolation customerisolation isolation.test.ts isolation.spec.ts isolationtest.go isolationspec.rb
 
 [11-production-operations/backups-and-restore database]
 missing a backup of the data, or a restore anyone tried
-trace backup backingup pgdump mysqldump mongodump pointintime litestream restic pgbackrest walg barman
+trace backup backingup pgdump mysqldump mongodump pointintime litestream pgbackrest
+trace |restic autorestic |barman pgbarman |walg!reens |wal|g!a!e!i!l!o!r!u
 
 [08-implementation/webhooks webhooks]
 missing a check that a webhook comes from who it says
-trace constructevent signature hmac timingsafeequal comparedigest svix
+trace constructevent signature timingsafeequal comparedigest verifywebhook webhookverif
+trace |hmac standardwebhooks
+tool svix
 
 [08-implementation/abuse-prevention backend accounts|payments|llm|user-content|email]
 missing a limit on how often anyone can call the server
-trace ratelimit throttl toomanyrequests slowdown captcha turnstile arcjet requestsperminute
+trace toomanyrequests requestsperminute throttl captcha turnstile limitreq bucket4j ratebased
+tool ratelimit |limiter slowdown arcjet
 
 [08-implementation/ai-features llm]
 missing a limit on what the model may cost
@@ -34,11 +46,13 @@ trace maxtokens maxoutputtokens maxcompletiontokens budget spendlimit spendingli
 
 [11-production-operations/error-tracking web|service|mobile|desktop]
 missing anything that tells you when it breaks for a user
-trace sentry bugsnag rollbar honeybadger crashlytics datadog newrelic opentelemetry applicationinsights applicationinsight highlight.run glitchtip airbrake appsignal errortrack crashreport captureexception betterstack logtail axiomhq
+trace crashlytics opentelemetry errortrack crashreport captureexception
+tool |sentry bugsnag |rollbar honeybadger datadog newrelic applicationinsight highlight.run glitchtip airbrake appsignal betterstack |logtail axiomhq ddtrace
 
 [10-deployment/rollback web|service]
 missing a way back from a bad release
-trace rollback rollingback rollsback rolledback previousversion previousrelease previousdeploy previousimage lastgood revertthedeploy revertarelease bluegreen canary
+trace rollback |rolling|back |rollingback rollsback rolledback rolloutundo previousversion previousrelease previousdeploy lastgood revertthedeploy revertarelease bluegreen canary!}}
+trace previousimage!"!'!<!(!} thepreviousimage $previousimage ${previousimage {{previousimage
 
 [10-deployment/migrations database]
 missing a record of how the database changed
@@ -52,7 +66,7 @@ trace removeaccount removeuser closeaccount eraseaccount eraseuser deactivateacc
 
 [08-implementation/email-delivery email]
 missing the DNS records that keep your mail out of spam
-trace dmarc dkim v=spf1
+trace |dmarc opendmarc domainkey |dkim opendkim v=spf1
 
 [10-deployment/legal-pages accounts web|mobile|desktop]
 missing a privacy page
@@ -71,4 +85,9 @@ trace #[test] #[cfg(test)] unittest
 [14-maintenance/security-patches]
 missing anything that tells you a dependency has a hole
 path dependabot|renovate
-trace npmaudit pnpmaudit yarnaudit cargoaudit cargodeny pipaudit bundleaudit bundleraudit composeraudit dependabot renovate snyk trivy osvscanner govulncheck safetycheck
+trace npmaudit pnpmaudit yarnaudit cargoaudit cargodeny pipaudit bundleaudit bundleraudit composeraudit dependabot renovate |snyk trivy osvscanner govulncheck safetycheck
+
+[12-analytics-feedback/event-tracking]
+missing analytics that is on
+tool posthog mixpanel segment/analytics vercel/analytics googleanalytics |gtag reactga4 hotjar logrocket @fullstory matomo @openpanel webanalytics
+tool @amplitude amplitudejs amplitude.init plausible.io plausibletracker plausibleanalytics nextplausible nuxtjs/plausible @umami nextumami nuxtumami umami.is

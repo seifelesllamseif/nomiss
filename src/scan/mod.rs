@@ -24,6 +24,10 @@ pub struct Scan {
     pub features: Vec<Found>,
     /// People with at least three, and a twentieth, of the last 200 commits: two or more is a team.
     pub people: usize,
+    /// Every name its manifests depend on, and how that is shown.
+    names: Vec<(String, String)>,
+    /// What its package.json files run.
+    scripts: String,
 }
 
 #[derive(Default)]
@@ -118,15 +122,15 @@ pub fn scan(dir: &Path) -> Option<Scan> {
     let aside = |file: &str| is_aside(file) || skills.iter().any(|folder| file.starts_with(folder));
     let own: Vec<&str> = list.lines().filter(|file| !aside(file)).collect();
     let mut out = Scan { people: people(dir, &skills), ..Scan::default() };
-    let mut names: Vec<(String, &str)> = Vec::new();
     for file in &own {
         let Some(pattern) = manifest(base(file)) else { continue };
         let text = read(&dir.join(file));
         let used = dependencies(base(file), pattern, &text);
+        if base(file) == "package.json" { out.scripts += &json(&text)["scripts"].to_string() }
         for word in ships(file, &text, &used, &own) {
             out.add(true, word, file.to_string());
         }
-        names.extend(used.into_iter().map(|name| (name, *file)));
+        out.names.extend(used.into_iter().map(|name| { let shown_by = format!("{file}: {name}"); (name, shown_by) }));
     }
     // Each path from the root, in small letters: `/app/api/route.ts`.
     let paths: Vec<String> = own.iter().map(|file| format!("/{}", file.to_ascii_lowercase())).collect();
@@ -135,7 +139,7 @@ pub fn scan(dir: &Path) -> Option<Scan> {
         paths.iter().position(|path| tests.iter().any(|(plain, whole)| path.contains(plain) && whole.is_match(path))).map(|i| own[i].to_string())
     };
     for sign in SIGNS.iter() {
-        let by_name = names.iter().find(|(name, _)| sign.uses(name)).map(|(name, file)| format!("{file}: {name}"));
+        let by_name = out.names.iter().find(|(name, _)| sign.uses(name)).map(|(_, shown_by)| shown_by.clone());
         if let Some(shown_by) = by_name.or_else(|| at_path(sign)) {
             out.add(sign.is_type, sign.word, shown_by);
         }
@@ -146,7 +150,7 @@ pub fn scan(dir: &Path) -> Option<Scan> {
     }
     // A page library or a bare index.html is a site only when nothing else here would hold it, as an app or a game does.
     if out.types.iter().all(|t| t.word == "service") {
-        let library = names.iter().find(|(name, _)| ["react-dom", "vue", "svelte", "@angular/core", "solid-js", "preact"].contains(&name.as_str())).map(|(name, file)| format!("{file}: {name}"));
+        let library = out.names.iter().find(|(name, _)| ["react-dom", "vue", "svelte", "@angular/core", "solid-js", "preact"].contains(&name.as_str())).map(|(_, shown_by)| shown_by.clone());
         let page = || own.iter().find(|file| re!(r"^((public|site|website|landing|src|web|www)/)?index\.html$").is_match(file)).map(|file| file.to_string());
         if let Some(shown_by) = library.or_else(page) {
             out.add(true, "web", shown_by);
@@ -186,7 +190,7 @@ fn in_code(dir: &Path, out: &mut Scan, aside: impl Fn(&str) -> bool) {
 /// Something a project like this one has, and nothing here shows.
 pub struct Forgotten {
     pub step: &'static str,
-    pub missing: &'static str,
+    pub missing: String,
     /// What says the project is of that kind, or the file that should not be there.
     pub shown_by: Vec<String>,
 }
@@ -197,25 +201,33 @@ const WRITTEN: u64 = 256 << 10;
 /// The worst first. None outside git.
 pub fn forgotten(dir: &Path) -> Option<Vec<Forgotten>> {
     let list = git::output(dir, &["ls-files", "--cached", "--others", "--exclude-standard"])?;
-    let tracked = git::output(dir, &["ls-files", "--cached"])?.lines().filter(|file| !is_aside(file)).collect::<Vec<_>>().join("\n");
+    let tracked = git::output(dir, &["ls-files", "--cached"])?;
+    let tracked: Vec<&str> = tracked.lines().filter(|file| !is_aside(file)).collect();
     let here = scan(dir)?;
     let skills = skills(&list);
+    // What agents are told, and the map, name everything without having done it. The rest is of machines, or not theirs.
+    let told = |file: &str| re!(r"(?i)^map/.*\.md$|(^|/)(agents|claude|gemini)\.md$|(^|/)\.(claude|agents|cursor|codex)/|(^|/)(node_modules|vendor|third_party|pods)/|([.-]|py)(lock|shrinkwrap)(b|file|\.(json|ya?ml|toml|hcl))?$|\.(sum|resolved|svg|csv|map|snap)$|\.min\.").is_match(file) || skills.iter().any(|folder| file.starts_with(folder));
+    let files: Vec<&str> = list.lines().filter(|file| !told(file)).collect();
     let shown = |word: &str| word.split('|').find_map(|word| here.types.iter().chain(&here.features).find(|found| found.word == word)).map(|found| found.shown_by.clone());
-    let at_path = |pattern: &str, files: &str| Regex::new(pattern).ok().and_then(|r| files.lines().find(|file| r.is_match(&file.to_ascii_lowercase())).map(String::from));
-    // What is asked of this project and no path answers, each with the words that would.
-    let mut open: Vec<(Forgotten, Vec<&str>)> = Vec::new();
+    let at_path = |pattern: &str, files: &[&str]| Regex::new(pattern).ok().and_then(|r| files.iter().find(|file| r.is_match(&file.to_ascii_lowercase())).map(|file| file.to_string()));
+    let scripts = flat(&here.scripts);
+    // What is asked of this project and no path answers, each with the traces, the words of tests and the tools that would,
+    // and whether one of the tools is installed.
+    let mut open: Vec<(Forgotten, [Vec<&str>; 3], bool)> = Vec::new();
     'block: for block in re!(r"\r?\n\r?\n").split(&FORGOTTEN) {
         let mut lines = block.lines();
         let Some(mut head) = lines.next().and_then(|line| line.strip_prefix('[')?.strip_suffix(']')).map(|head| head.split(' ')) else { continue };
         let step = head.next().unwrap_or_default();
         let Some(mut shown_by) = head.map(shown).collect::<Option<Vec<String>>>() else { continue };
         shown_by.dedup();
-        let (mut missing, mut traces) = ("", vec![]);
+        let (mut missing, mut traces, mut tests, mut tools) = (String::new(), vec![], vec![], vec![]);
         for (kind, what) in lines.filter_map(|line| line.split_once(' ')) {
             match kind {
-                "missing" => missing = what,
+                "missing" => missing += what,
                 "trace" => traces.extend(what.split(' ')),
-                "path" if at_path(what, &list).is_some() => continue 'block,
+                "test" => tests.extend(what.split(' ')),
+                "tool" => tools.extend(what.split(' ')),
+                "path" if at_path(what, &files).is_some() => continue 'block,
                 "found" => match at_path(what, &tracked) {
                     Some(file) => shown_by.push(file),
                     None => continue 'block,
@@ -223,24 +235,55 @@ pub fn forgotten(dir: &Path) -> Option<Vec<Forgotten>> {
                 _ => {}
             }
         }
-        open.push((Forgotten { step, missing, shown_by }, traces));
+        let installed = here.names.iter().find(|(name, shown)| shown.contains("package.json: ") && names(&flat(name), &tools) && !names(&scripts, &tools));
+        match installed {
+            Some((name, shown)) => {
+                missing.extend([": ", name, " is installed, and no code here uses it"]);
+                shown_by.push(shown.clone());
+            }
+            None if traces.is_empty() && !tools.is_empty() => continue,
+            None => {}
+        }
+        open.push((Forgotten { step, missing, shown_by }, [traces, tests, tools], installed.is_some()));
     }
-    // What agents are told, and the map, name everything without having done it. The rest is of machines, or not theirs.
-    let told = |file: &str| re!(r"(?i)^map/|(^|/)(agents|claude|gemini)\.md$|(^|/)\.(claude|agents|cursor|codex)/|(^|/)(node_modules|vendor|third_party|pods)/|lock|\.(sum|svg|csv|map|snap)$|\.min\.").is_match(file) || skills.iter().any(|folder| file.starts_with(folder));
-    let files: Vec<&str> = list.lines().filter(|file| !told(file)).collect();
     let left: Vec<AtomicBool> = open.iter().map(|_| AtomicBool::new(true)).collect();
     let next = AtomicUsize::new(0);
     std::thread::scope(|scope| for _ in 0..std::thread::available_parallelism().map_or(2, |n| n.get().min(8)) {
         scope.spawn(|| while let Some(file) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
             let path = dir.join(file);
             if !path.symlink_metadata().is_ok_and(|found| found.is_file() && found.len() <= WRITTEN) { continue }
-            let text: String = read(&path).chars().filter(|c| !matches!(c, ' ' | '-' | '_')).map(|c| c.to_ascii_lowercase()).collect();
-            for ((_, traces), left) in open.iter().zip(&left) {
-                if left.load(Ordering::Relaxed) && traces.iter().any(|trace| text.contains(trace)) { left.store(false, Ordering::Relaxed) }
+            let text = read(&path);
+            if text.contains('\0') { continue } // a picture, a sound
+            // To tell people of a tool, name its key, let it build or list it is not to use it.
+            let uses = !re!(r"(?i)\.(md|txt|rst|adoc)$|\.env(rc|\.[^/]*)?$|(^|/)env\.\w+$|env\.d\.ts$|(^|/)(pnpm-workspace\.yaml|package\.json)$").is_match(file);
+            let is_test = uses && re!(r"(?i)(^|[/._-])test[/._-]|tests[/._-]|e2e|(^|/)cypress/|[-_.]cy\.|[-_.]spec\.([cm]?[jt]sx?|rb)$|(?-i:Test)[/.]").is_match(file);
+            let text = flat(&if is_test { format!("{file} {text}") } else { text });
+            for ((_, [traces, tests, tools], installed), left) in open.iter().zip(&left) {
+                if left.load(Ordering::Relaxed) && (names(&text, traces) || is_test && names(&text, tests) || (uses || !installed) && names(&text, tools)) { left.store(false, Ordering::Relaxed) }
             }
         });
     });
-    Some(open.into_iter().zip(left).filter(|(_, left)| left.load(Ordering::Relaxed)).map(|((one, _), _)| one).collect())
+    Some(open.into_iter().zip(left).filter(|(_, left)| left.load(Ordering::Relaxed)).map(|((one, ..), _)| one).collect())
+}
+
+/// Written as the words in forgotten.txt are: without a mark, and with a | where each word begins.
+fn flat(text: &str) -> [String; 2] {
+    let (mut marked, mut before) = (String::new(), ' ');
+    for c in text.chars() {
+        if c.is_ascii_uppercase() && before.is_ascii_lowercase() || c.is_ascii_alphabetic() && !before.is_ascii_alphabetic() { marked.push('|') }
+        if !c.is_ascii_whitespace() && !matches!(c, '-' | '_') { marked.push(c.to_ascii_lowercase()) }
+        before = c;
+    }
+    [marked.replace('|', ""), marked]
+}
+
+fn names(text: &[String; 2], words: &[&str]) -> bool {
+    words.iter().any(|word| {
+        let text = &text[usize::from(word.starts_with('|'))];
+        let mut parts = word.split('!');
+        let word = parts.next().unwrap_or_default();
+        text.match_indices(word).any(|(at, _)| !parts.clone().any(|but| text[at + word.len()..].starts_with(but)))
+    })
 }
 
 /// One person under several names and addresses counts once: a shared one joins them, and so does the login in
@@ -301,13 +344,17 @@ fn manifest(base: &str) -> Option<&'static str> {
 
 fn dependencies(base: &str, pattern: &str, text: &str) -> Vec<String> {
     if pattern.is_empty() {
-        let json: Value = serde_json::from_str(text).unwrap_or_default();
+        let json = json(text);
         // What a published package only develops with is for its own tests and samples.
         let lists = if published(&json) { &["dependencies", "require"][..] } else { &["dependencies", "require", "devDependencies"] };
         return lists.iter().filter_map(|key| json[*key].as_object()).flat_map(|list| list.keys()).map(|name| name.to_lowercase()).collect();
     }
     let text = if base == "libs.versions.toml" { &text.replace("\", name = \"", ":") } else { text };
     Regex::new(pattern).map(|r| r.captures_iter(text).map(|c| c[1].to_lowercase()).collect()).unwrap_or_default()
+}
+
+fn json(text: &str) -> Value {
+    serde_json::from_str(text).unwrap_or_default()
 }
 
 fn published(json: &Value) -> bool {
@@ -322,7 +369,7 @@ fn ships(file: &str, text: &str, used: &[String], own: &[&str]) -> Vec<&'static 
     let folder = &file[..file.len() - base(file).len()];
     match base(file) {
         "package.json" => {
-            let json: Value = serde_json::from_str(text).unwrap_or_default();
+            let json = json(text);
             match (!json["engines"]["vscode"].is_null(), published(&json), json["bin"].is_null()) {
                 (true, ..) => vec!["extension"],
                 (_, true, true) => vec!["library"],

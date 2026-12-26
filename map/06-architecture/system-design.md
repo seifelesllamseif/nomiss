@@ -50,3 +50,4 @@ Text in the repository changes in the same commit as the code, and GitHub draws 
 - Still holds: the server also remembers when an agent began with its step and how long the ones before took (src/server/run.rs), in its memory like the rest of a run; no part and no connection was added.
 - Still holds: a second update asked for while one runs waits for it (`UPDATE` in src/server/update.rs), and the page that asked goes on once the new version answers; no part and no connection was added.
 - Still holds: the door takes what nobody sees out of a guest's name, so that it cannot look like somebody else's, and `check` takes it that nobody knows yet what the project is; no part and no connection was added.
+- Still holds: no part and no connection was added; `forgot` reads the files it read and the page searches the data it has.

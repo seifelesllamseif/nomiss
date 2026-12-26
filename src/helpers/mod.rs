@@ -1,5 +1,5 @@
 #[macro_use]
-mod pattern;
+pub(crate) mod pattern;
 pub mod clock;
 pub mod fs;
 pub mod git;

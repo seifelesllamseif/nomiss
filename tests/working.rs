@@ -44,6 +44,24 @@ fn a_task_in_words_finds_the_steps_it_touches_and_what_was_decided_there() {
     // The words a step opens with do not have to be the word the task uses.
     let (_, said) = nomiss(&dir, &["working", "stop password guessing on the sign-in page"]);
     assert!(said.contains("/authentication (") || said.contains("/auth (") || said.contains("/abuse-prevention ("), "{said}");
+    // What someone new to a project asks is answered by the step it is about, first.
+    for (asked, step) in [("do we have analytics", "12-analytics-feedback/event-tracking"), ("do we have CI?", "07-foundations/ci-foundations"), ("set up ci", "07-foundations/ci-foundations"), ("is the stack stable", "06-architecture/technology-selection"), ("do we have unit tests", "09-quality/unit-testing"), ("our MVP", "03-product-definition/mvp"), ("fix the sign in", "08-implementation/auth"), ("sign up", "08-implementation/auth"),
+        ("tests are not running", "09-quality/"), ("back button does nothing", "08-implementation/frontend"), ("fix a stack trace", "11-production-operations/error-tracking"),
+        ("back up the db", "/backups"), ("how do we roll back a bad release?", "10-deployment/rollback"), ("is the data backed up", "backups"), ("the login is broken", "08-implementation/auth"), ("users get logged out", "08-implementation/auth"), ("fix the back end", "08-implementation/backend"), ("add logging in the checkout", "/logging")] {
+        let (_, said) = nomiss(&dir, &["working", asked]);
+        let first = said.lines().next().unwrap_or_default();
+        assert!(first.contains(step), "{asked}: {first}");
+    }
+    // The little words of other languages say as little as the English ones.
+    let dir = tree(&[
+        ("map/MAP.md", &fm("stage: 8\ntypes: [web]\nfeatures: [payments]\nsituation: [users]", "# shop\n\nA shop.\n")),
+        ("map/08-implementation/payments.md", &fm("status: done", "## Decision\n\nالدفع بالبطاقة عبر مزود خارجي، ولا نحفظ رقم البطاقة.")),
+        ("map/03-product-definition/vision.md", &fm("status: done", "## Decision\n\nتطبيق يساعد أصحاب المحلات. ما يميزه هو البساطة: لا حاجة إلى تدريب، وكل شيء يظهر في شاشة واحدة.")),
+    ]);
+    let (_, said) = nomiss(&dir, &["working", "ما هو الحل لو لا يعمل الدفع"]);
+    assert!(said.lines().next().unwrap_or_default().contains("08-implementation/payments"), "{said}");
+    let (_, said) = nomiss(&dir, &["working", "cette page-ci ne s'affiche pas"]);
+    assert!(!said.lines().next().unwrap_or_default().contains("ci-foundations"), "{said}");
 }
 
 #[test]

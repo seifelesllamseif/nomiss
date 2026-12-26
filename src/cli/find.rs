@@ -5,16 +5,30 @@ use crate::store::{Blueprint, Project, phase_of};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Words that say nothing about which step a task is about.
-const FILLER: &str = " about add adds after all also and any are bad before but can cannot could did does doing done each every fix for from get gets give good had has have here how into its just let like look make makes makes may more must need needs new not now off one only our out over page pages please should show shows some than that the their them then there these they this those too two under until use used uses using very want was way were what when where which while who whole why will with without work would yet you your ";
+const FILLER: &str = " about add adds after all also and any are bad before broken but can cannot could did does doing done each every fix for from get gets give good got had has have here how into its just let like look make makes makes may more must need needs new not now off one only our out over page pages please running set should show shows some than that the their them then there these they this those too two under until use used uses using very want was way were what when where which while who whole why will with without work working would yet you your ";
+/// The words of two letters that do say it. The others are little words, in every language.
+const SHORT: &str = " ai cd ci db pr qa ui ux ";
+/// What the steps call it, and what people say.
+const MEANT: [(&str, &str); 7] = [
+    ("backup", "back up|back ups|backed up|backing up"),
+    ("rollback", "roll back|rolled back|rolling back"),
+    ("backend", "back end"),
+    ("frontend", "front end"),
+    ("backoffice", "back office"),
+    ("error tracking", "stack trace|stack traces"),
+    ("sign in", "log in|login|log out|logout|logged out"),
+];
 
 /// Of the steps given, those the task's words point at, the closest first.
 pub fn find(task: &str, steps: &BTreeSet<String>, blueprint: &Blueprint, project: &Project) -> Vec<String> {
     let steps: Vec<(&String, BTreeMap<String, f64>)> = steps.iter().map(|id| {
+        let guide = blueprint.steps.get(id);
+        let name = format!("{} {}", id.rsplit('/').next().unwrap_or(id).replace('-', " "), guide.and_then(|guide| guide.text("title")).unwrap_or_default());
         let mut words_of: BTreeMap<String, f64> = BTreeMap::new();
+        for word in words(&name) { words_of.insert(word, 3.0); } // in both, it counts once
         let mut add = |text: &str, weight: f64| for word in words(text) { *words_of.entry(word).or_default() += weight };
-        add(&id.rsplit('/').next().unwrap_or(id).replace('-', " "), 3.0);
-        if let Some(guide) = blueprint.steps.get(id) {
-            for part in [&guide.text("title").unwrap_or_default(), guide.section("Guidance"), guide.section("Done when")] { add(part, 0.6) }
+        if let Some(guide) = guide {
+            for part in [guide.section("Guidance"), guide.section("Done when")] { add(part, 0.6) }
         }
         if let Some(step) = project.steps.get(id) {
             for (part, weight) in [("Decision", 2.0), ("Tasks", 1.5), ("Rationale", 0.7), ("Evidence", 0.7)] { add(step.section(part), weight) }
@@ -38,7 +52,15 @@ pub fn find(task: &str, steps: &BTreeSet<String>, blueprint: &Blueprint, project
 
 fn words(text: &str) -> impl Iterator<Item = String> {
     let text = text.to_lowercase();
-    runs(&text, "").filter(|word| word.chars().count() > 2 && !FILLER.contains(&format!(" {word} "))).map(|word| stem(word).to_string()).collect::<Vec<_>>().into_iter()
+    let one_of = |list: &str, word: &str| list.contains(&format!(" {word} "));
+    // The ai of j'ai and the ci of celle-ci are no words of their own.
+    let joined = |word: &str| text[..word.as_ptr() as usize - text.as_ptr() as usize].ends_with(['\'', '’', '-']);
+    let mut said = String::from(" ");
+    for word in runs(&text, "").filter(|word| !one_of(SHORT, word) || !joined(word)) { said.extend([word, " "]) }
+    for (step, people) in MEANT {
+        for words in people.split('|') { said = said.replace(&format!(" {words} "), &format!(" {step} ")) }
+    }
+    said.split(' ').filter(|word| if word.chars().count() > 2 { !one_of(FILLER, word) } else { one_of(SHORT, word) }).map(|word| stem(word).to_string()).collect::<Vec<_>>().into_iter()
 }
 
 /// A word without its ending, so that expires, expiry and expired are one. What is left has four letters or more.

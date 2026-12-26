@@ -3,9 +3,15 @@
 /// `text::runs` for `\w`.
 macro_rules! re {
     ($pattern:expr) => {{
-        static REGEX: std::sync::LazyLock<::regex::Regex> = std::sync::LazyLock::new(|| ::regex::Regex::new($pattern).unwrap());
-        &*REGEX
+        static MADE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+        $crate::helpers::pattern::ready(&MADE, $pattern)
     }};
+}
+
+/// One function for all of them: a LazyLock each would carry a copy of it for every pattern.
+#[inline(never)]
+pub fn ready(made: &'static std::sync::OnceLock<regex::Regex>, pattern: &str) -> &'static regex::Regex {
+    made.get_or_init(|| regex::Regex::new(pattern).unwrap())
 }
 
 /// Inside a `[...]`: the blanks of every script, such as the no-break space and the ideographic one.

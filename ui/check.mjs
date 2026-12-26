@@ -740,7 +740,7 @@ async function choosing() {
   await box.evaluate((e) => new MutationObserver(() => { window.faded ||= !!e.querySelector(".leaving") }).observe(e, { childList: true, subtree: true })) // it is gone in a moment
   await box.getByRole("menuitemradio", { name: /^06 / }).click() // in the window, not over it
   await still(page)
-  await sheet.getByText("Technology selection").waitFor()
+  await sheet.getByText("Technology stack").waitFor()
   assert.ok(await page.evaluate(() => window.faded), "the old page is gone at once")
   assert.equal(await seen.count(), 1)
   const [w, h, outer] = await seen.evaluate((e) => [e.offsetWidth, e.offsetHeight, e.parentElement.offsetHeight])
@@ -753,7 +753,7 @@ async function choosing() {
   const [download] = await Promise.all([page.waitForEvent("download"), box.getByRole("button", { name: "Save as PNG" }).click()])
   assert.match(download.suggestedFilename(), /^06 .*\.png$/)
   await box.getByRole("button", { name: "Save as PDF" }).click()
-  assert.match(await (await page.waitForFunction(() => window.paper)).jsonValue(), /Technology selection/)
+  assert.match(await (await page.waitForFunction(() => window.paper)).jsonValue(), /Technology stack/)
   // On a phone held sideways the window keeps to the screen and scrolls, and a list in it is in sight as it opens.
   await page.setViewportSize({ width: 844, height: 390 })
   const edges = (el) => el.evaluate((e) => { const { top, bottom } = e.getBoundingClientRect(); return [top, bottom].map(Math.round) }), list = page.getByRole("menu")
@@ -1373,11 +1373,32 @@ async function naming() {
   await at().waitFor()
   await page.keyboard.press("Escape")
   await dialog.waitFor({ state: "detached" })
-  // The search closes with what was found still in it.
-  await page.evaluate(() => { window.empty = 0; new MutationObserver(() => { window.empty += document.body.textContent.includes("Nothing found") }).observe(document.body, { childList: true, subtree: true }) })
+  // What was decided is found by its words, not by their ends, and first in the step that begins with them.
+  await Promise.all([page.waitForResponse("**/data"), writeFileSync(join(dir, "map/08-implementation/backend.md"), "---\nstatus: done\n---\n\n## Decision\n\nIt takes what React/Supabase sends on Wednesdays, and that's\nall. AT&T calls it a \"strict mode\", `@sentry/nextjs` a Map<string>. Über alles.\n")])
   await page.keyboard.press("Control+k")
+  for (const word of ["supabase", "that's", "at&t", '"strict', "map<string>", "react"]) {
+    await page.getByRole("combobox").fill(word)
+    await page.getByRole("option", { name: /^Backend/ }).waitFor()
+  }
+  assert.match((await page.getByRole("option").allTextContents())[0], /^Frontend/)
+  for (const end of ["nesdays", "ber alles"]) {
+    await page.getByRole("combobox").fill(end)
+    await page.getByText("Nothing found.").waitFor()
+    await page.getByRole("combobox").fill("")
+  }
+  // An @ is for people, until it is the name of a package.
+  await page.getByRole("combobox").fill("")
+  await page.keyboard.type("@mir")
+  await page.getByRole("option", { name: /^Mira/ }).waitFor()
+  assert.equal(await page.getByRole("combobox").inputValue(), "mir")
+  await page.getByRole("combobox").fill("")
+  await page.keyboard.type("sentry/nextjs")
+  await page.getByRole("option", { name: /^Backend/ }).waitFor()
+  assert.equal(await page.getByRole("combobox").inputValue(), "@sentry/nextjs")
+  // The search closes with what was found still in it.
   await page.getByRole("combobox").fill("mira")
   await page.getByRole("option", { name: /^Mira/ }).waitFor()
+  await page.evaluate(() => { window.empty = 0; new MutationObserver(() => { window.empty += document.body.textContent.includes("Nothing found") }).observe(document.body, { childList: true, subtree: true }) })
   await page.keyboard.press("Enter")
   await at().waitFor()
   await page.getByRole("combobox").waitFor({ state: "detached" })

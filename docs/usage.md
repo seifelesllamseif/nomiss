@@ -13,7 +13,9 @@ code, then looks for what such a project should show and lists what left no trac
 worst first: a backup, a test that one user cannot read another's data, a limit on how
 often the server can be called, a check on webhooks, error tracking, a way back from a
 bad release, a way to delete an account. Each line names the file that says it matters
-here. It changes nothing and sends nothing.
+here. Installed is not the same as on: a well-known tool for errors, analytics or rate
+limits that a `package.json` lists and no code uses is on the list too, by its name. It
+changes nothing and sends nothing.
 
 It only knows that nothing in the repository shows a thing: a backup your host makes is
 not in there. A trace is not proof either, so what is missing from the list may still be
@@ -241,6 +243,11 @@ computer, unless you share it, and has no login, so on one with several accounts
 while it runs. Starting, answering and stopping an agent, stopping the server, sharing the map,
 assigning a phase, taking a change back and updating nomiss take the whole link `serve`
 prints, which ends in a key only your account can read, a new one each time it runs.
+
+Whoever is new to the project can read it here instead of asking around. **Idea** says
+what it is, who it is for and why; each step what was decided, why and with what proof;
+**History** what was done since the map began. The search (⌘K, or Ctrl-K) finds a step by
+its title and by what was decided there, such as the name of a tool.
 
 The page also shows who is working. Each agent runs `nomiss working "<its
 task>" --as <name>` when it starts and `--done` when it ends, as the line in

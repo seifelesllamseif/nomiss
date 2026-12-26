@@ -1,5 +1,5 @@
 ---
-title: Technology selection
+title: Technology stack
 version: 2
 changeability: hard
 ongoing: false
