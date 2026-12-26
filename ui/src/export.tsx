@@ -5,19 +5,20 @@ import { Check, Square } from "lucide-react"
 import { Download, FileDown, ImageDown } from "@/icons"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Languages } from "@/languages"
+import { OneOf } from "@/one-of"
 import { useActivity } from "@/agents"
 import { Wrong } from "@/ask"
 import { bloom as flower } from "@/bloom"
 import { StatusIcon } from "@/status"
 import { blocks, bullets, isCode, sections } from "@/lib/text"
 import { cn, compare } from "@/lib/utils"
-import { swaps } from "@/motion"
+import { fades, swaps } from "@/motion"
 import { Swap } from "@/swap"
 import { setAgent, useStarting } from "@/run"
 import { Fold, Segmented, Switch } from "@/settings"
 import { readPrefs, setPref, usePrefs } from "@/prefs"
-import { called, codeOf, lacks, loadWords, outOf, own, setOut, spoken, tongues, translate, translator, translators, type Tongue } from "@/words"
+import { called, lacks, loadWords, outOf, own, setOut, spoken, tongues, translate, translator, translators, type Tongue } from "@/words"
 import { CURRENT, DATA, OPEN, P, STATUS, at, fedBy, neededBy, num, phaseById, phaseOf, statusAt, stepById, steps, useMap, versionsOf, sentMap, server, type Phase, type Snap, type Status, type Step } from "@/data"
 
 const scopeSteps = (scope: string) => (!scope ? steps : stepById.has(scope) ? [stepById.get(scope)!] : phaseById.get(scope)!.items)
@@ -429,9 +430,6 @@ export const ExportDialog = ({ open, onClose, onMade, initial }: { open: boolean
   </Dialog>
 )
 
-const PILL = "h-9! max-w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate data-placeholder:text-foreground border-transparent bg-muted ps-3 dark:bg-muted dark:hover:bg-accent"
-const LIST = "max-h-80 w-max max-w-[calc(100vw-2rem)] min-w-(--anchor-width)"
-
 /** One of the files there are to have: what it looks like, and all of it is the button that makes it, once all of it is said. */
 function Tile({ id, label, icon, off, dim, onClick, children }: { id?: string; label: string; icon: ReactNode; off: boolean; dim: boolean; onClick: () => void; children: ReactNode }) {
   return (
@@ -497,17 +495,20 @@ function Export({ initial, wants, onMade }: { initial: string; wants?: Kind; onM
   const [plain] = useMemo(() => tongues(), [])
   const scopes = [
     { value: "", label: P ? "Whole map" : "Whole blueprint" },
-    ...DATA.phases.flatMap((ph) => [{ value: ph.id, label: `${num(ph.num)} ${ph.title}` }, ...ph.items.map((s) => ({ value: s.id, label: s.title }))]),
+    ...DATA.phases.flatMap((ph) => [{ value: ph.id, label: `${num(ph.num)} ${ph.title}`, head: true }, ...ph.items.map((s) => ({ value: s.id, label: s.title, under: true }))]),
   ]
   const vItems = versions.map((x, i) => ({ value: String(i), label: label(x, plain) }))
   const bItems = [{ value: "-1", label: "Nothing" }, ...vItems.filter((x) => Number(x.value) !== vi)]
-  const day = (i: string) => (versions[+i] ? when(versions[+i], plain) || "Current" : "Nothing") // what it was called is in the list
+  const day = (i: number) => (versions[i] ? when(versions[i], plain) || "Current" : "Nothing") // what it was called is in the list
+  const [listing, setListing] = useState(false), speak = (to: string[]) => { setListing(false); setOut(to); putOut(to) }
   const tile = { off: short || far !== undefined, dim: short }
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <DialogTitle className="flex min-h-8 items-center gap-2 ps-3 pe-10 text-[13px] leading-5 font-normal text-muted-foreground"><Download aria-hidden className="size-4 shrink-0" />{wants ? AS[wants] : "Export"}</DialogTitle>
-      <div className="grid grid-cols-2 gap-2">
+      {/* Which language takes the place of what it is for: nothing grows, and all of them have room. */}
+      <div className="relative">
+      <div inert={listing} className={cn("grid grid-cols-2 gap-2 transition-opacity duration-200", listing && "opacity-0")}>
         <Tile {...tile} id={at && (stepById.has(scope) ? at.key : at.id)} label={AS.pdf} icon={<FileDown />} onClick={() => void have("pdf")}>
           {at && (
             <div className="relative h-[calc(1123px*var(--k))] w-[calc(794px*var(--k))] shrink-0 overflow-hidden rounded-[3px] bg-white shadow-lg ring-1 ring-black/10 dark:ring-white/15">
@@ -519,37 +520,19 @@ function Export({ initial, wants, onMade }: { initial: string; wants?: Kind; onM
           {at && <img alt="" src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(at.picture)} className="max-h-full max-w-full rounded-[3px] shadow-lg ring-1 ring-black/10 dark:ring-white/15" />}
         </Tile>
       </div>
+      {listing && <div ref={fades} className="absolute inset-0 animate-in overflow-clip rounded-xl bg-muted/50 duration-200 fade-in-0"><Languages picked={out ?? []} onAway={() => setListing(false)} onPick={(lang) => speak([lang])} /></div>}
+      </div>
       {/* Drawn where nobody sees it: that is how it is known what it lacks. */}
       {short && seen && <div hidden>{sheets.page}</div>}
       <div className="grid grid-cols-[minmax(0,1fr)] p-1">
-        {by && <Speaks out={out} asks={asks} far={far} stuck={stuck} by={by.id} can={translators().map((p) => [p.id, p.name])} onPick={(to) => { setOut(to); putOut(to) }} onStop={() => stop("")} go={short ? "Translate" : wants && AS[wants]} onGo={() => setStuck(undefined)} />}
+        {by && <Speaks out={out} asks={asks} far={far} stuck={stuck} by={by.id} can={translators().map((p) => [p.id, p.name])} listing={listing} onList={() => setListing(true)} onPick={speak} onStop={() => stop("")} go={short ? "Translate" : wants && AS[wants]} onGo={() => setStuck(undefined)} />}
         <Fold open={!wants && !asks}>
           <div className={cn("flex flex-wrap items-center gap-2 sm:flex-nowrap", by && "pt-2")}>
-            <Select items={scopes} value={scope} onValueChange={(x) => { setScope(x as string); setVi(0); setBi(-1) }}>
-              <SelectTrigger aria-label="What" className={PILL}><SelectValue /></SelectTrigger>
-              <SelectContent className={LIST}>
-                <SelectItem value="">{scopes[0].label}</SelectItem>
-                {DATA.phases.map((ph) => (
-                  <SelectGroup key={ph.id}>
-                    <SelectSeparator />
-                    <SelectItem value={ph.id} className="font-medium">{num(ph.num)} {ph.title}</SelectItem>
-                    {ph.items.map((s) => <SelectItem key={s.id} value={s.id} className="ps-6">{s.title}</SelectItem>)}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
-            {versions.length > 1 && (
-              <>
-                <Select items={vItems} value={String(vi)} onValueChange={(x) => { setVi(Number(x)); if (Number(x) === bi) setBi(-1) }}>
-                  <SelectTrigger aria-label="Version" className={cn(PILL, "sm:shrink-0")}><span className="text-muted-foreground">Version</span><SelectValue>{day}</SelectValue></SelectTrigger>
-                  <SelectContent className={LIST}>{vItems.map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}</SelectContent>
-                </Select>
-                <Select items={bItems} value={String(bi)} onValueChange={(x) => setBi(Number(x))}>
-                  <SelectTrigger aria-label="Compare with" className={cn(PILL, "sm:shrink-0")}><span className="shrink-0 text-muted-foreground">Compare with</span><SelectValue>{day}</SelectValue></SelectTrigger>
-                  <SelectContent className={LIST}>{bItems.map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}</SelectContent>
-                </Select>
-              </>
-            )}
+            <OneOf label="What" list={scopes} value={scope} onPick={(x) => { setScope(x); setVi(0); setBi(-1) }} />
+            {versions.length > 1 && <>
+              <OneOf before="Version" said={day(vi)} list={vItems} value={String(vi)} onPick={(x) => { setVi(Number(x)); if (Number(x) === bi) setBi(-1) }} className="sm:shrink-0" />
+              <OneOf before="Compare with" said={day(bi)} list={bItems} value={String(bi)} onPick={(x) => setBi(Number(x))} className="sm:shrink-0" />
+            </>}
             <span className="ms-auto flex shrink-0 items-center gap-2 px-2 text-sm text-muted-foreground">Legend<Switch label="Legend" on={legend} onChange={(on) => setPref("legend", on)} /></span>
           </div>
         </Fold>
@@ -559,14 +542,14 @@ function Export({ initial, wants, onMade }: { initial: string; wants?: Kind; onM
 }
 
 /** Which language it goes out in: as it is, in the map's own, in another one, or in both. Asked first where the map is not in ours. */
-function Speaks({ out, asks, far, stuck, by, can, go, onPick, onStop, onGo }: { out?: string[]; asks: boolean; far?: number; stuck?: string; by: string; can: [string, string][]; go?: string; onPick: (out: string[]) => void; onStop: () => void; onGo: () => void }) {
-  const [typing, setTyping] = useState(false), [name, setName] = useState(""), last = useRef<string>(null), mine = own()
+function Speaks({ out, asks, far, stuck, by, can, go, listing, onList, onPick, onStop, onGo }: { out?: string[]; asks: boolean; far?: number; stuck?: string; by: string; can: [string, string][]; go?: string; /** The list of all languages is open. */ listing: boolean; onList: () => void; onPick: (out: string[]) => void; onStop: () => void; onGo: () => void }) {
+  const last = useRef<string>(null), mine = own()
   // The other one: the one picked last, else what this map was put into before, else ours. No language is offered that they neither wrote it in nor picked for it.
   const second = [...(out ?? []), last.current, ...spoken().reverse(), "en"].find((lang) => lang && lang !== mine), known = (lang: string) => called(lang) ?? lang
   useEffect(() => { last.current = out?.find((lang) => lang !== mine) ?? last.current }, [out])
   // What is no language starts with a space, which none that is typed does.
-  const value = typing ? " more" : !out ? mine === "en" ? mine : "" : !out.length ? " as is" : out.length > 1 ? " both" : out[0]
-  const pick = (to: string) => { setTyping(to === " more"); if (to !== " more") onPick(to === " as is" ? [] : to === " both" ? [mine, second!] : [to]) }
+  const value = listing ? " more" : !out ? mine === "en" ? mine : "" : !out.length ? " as is" : out.length > 1 ? " both" : out[0]
+  const pick = (to: string) => to === " more" ? onList() : onPick(to === " as is" ? [] : to === " both" ? [mine, second!] : [to])
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] ps-2 text-sm text-muted-foreground">
       <Fold open={asks}><p className="pt-1 pb-3 text-[15px] leading-6 font-medium text-foreground">Which language do you want?</p></Fold>
@@ -581,13 +564,7 @@ function Speaks({ out, asks, far, stuck, by, can, go, onPick, onStop, onGo }: { 
           ? <span className="ms-auto flex animate-in items-center gap-2 duration-200 fade-in-0"><span role="status" className="shimmer">Translating</span>{far > 0 && <span className="tabular-nums">{Math.round(far * 100)}%</span>}<Button variant="ghost" size="sm" onClick={onStop}><Square className="size-3 fill-current" />Stop</Button></span>
           : stuck !== undefined && go && <Button variant="secondary" size="sm" onClick={onGo} className="ms-auto animate-in duration-200 fade-in-0">{go}</Button>}
       </div>
-      <Fold open={typing}>
-        <form className="flex gap-2 p-1 pt-2 ps-0" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { pick(codeOf(name.trim())); setName("") } }}>
-          <input aria-label="Which language?" placeholder="Which language?" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} ref={(el) => { if (typing) el?.focus() }} autoComplete="off" className="h-9 min-w-0 flex-1 rounded-lg border bg-transparent px-3 text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30" />
-          <Button type="submit" size="lg" disabled={!name.trim()} className="px-3.5">Translate</Button>
-        </form>
-      </Fold>
-      <Fold open={can.length > 1 && (asks || typing || !!out?.length && (mine !== "en" || out.some((lang) => lang !== "en")))}>
+      <Fold open={can.length > 1 && (asks || listing || !!out?.length && (mine !== "en" || out.some((lang) => lang !== "en")))}>
         <div className="flex min-h-9 items-center gap-2.5 pt-1"><span className="shrink-0">With</span><Segmented label="With" value={by} onChange={setAgent} options={can} className="max-w-full overflow-x-auto" /></div>
       </Fold>
       <Wrong>{stuck}</Wrong>

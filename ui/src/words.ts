@@ -8,12 +8,6 @@ import { stored } from "@/lib/utils"
 const NAMES = new Intl.DisplayNames(["en"], { type: "language", fallback: "none" })
 /** What a language is called, by its code; nothing where it is no code. */
 export const called = (code: string) => { try { return NAMES.of(code) } catch { return undefined } }
-/** A language by whatever a person calls it, in English or in itself: fr for French and for français. The agent knows the rest of them. */
-export function codeOf(name: string) {
-  if (called(name)) return Intl.getCanonicalLocales(name)[0]
-  const az = [..."abcdefghijklmnopqrstuvwxyz"], asked = name.toLowerCase()
-  return az.flatMap((a) => az.map((b) => a + b)).find((c) => called(c) && [called(c), new Intl.DisplayNames([c], { type: "language" }).of(c)].some((n) => n!.toLowerCase() === asked)) ?? name
-}
 
 let mine: string | undefined
 derive(() => { mine = undefined })

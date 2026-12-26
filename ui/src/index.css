@@ -245,6 +245,8 @@
 .sheet > .paper:not(:has(> .cover)) { padding: 18mm; }
 @media print {
   @page { margin: 18mm 18mm 20mm; font: 8pt "Inter", system-ui, sans-serif; color: #737373; }
+  /* A page's margins have the colour of the scheme, whatever lies on it: in the dark they were black around white paper. */
+  html { color-scheme: light !important; }
   html, body { background: #fff !important; }
   body > *:not(#paper) { display: none !important; }
   #paper { display: block; }

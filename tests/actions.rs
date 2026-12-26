@@ -50,6 +50,10 @@ fn a_situation_switch_changes_that_list_and_nothing_else() {
     assert_eq!(turn("---\nsituation: ask   # answer\n---\n", "money", true).unwrap(), "---\nsituation: [money]   # answer\n---\n");
     assert_eq!(turn("---\nsituation:\n---\n", "money", true).unwrap(), "---\nsituation: [money]\n---\n");
     assert!(turn("---\nstage: 8\n---\n\nsituation: [users]\n", "team", true).is_err());
+    // Known now, whichever it is: no longer among what nobody could say.
+    let unsure = "---\nsituation: [users]\nunsure: [team, money]\n---\n";
+    assert_eq!(turn(unsure, "team", true).unwrap(), "---\nsituation: [users, team]\nunsure: [money]\n---\n");
+    assert_eq!(turn(unsure, "team", false).unwrap(), "---\nsituation: [users]\nunsure: [money]\n---\n");
 }
 
 #[test]

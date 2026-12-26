@@ -26,7 +26,7 @@ import { fades, smooth, still } from "@/motion"
 import { cn, plural } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { Flower, IDEA, Idea, OpenInNoguess, canThink, hasIdea } from "@/idea"
-import { AddInline, Canvas, Minimap, World, autoLayout, showIdle, useLayout, fitAll, goHere, isPhase, restoreView, reveal, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
+import { AddInline, Canvas, Minimap, World, autoLayout, showIdle, useLayout, fitAll, goHere, isPhase, restoreView, reveal, stay, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
 import { Details, Logo, type Open } from "@/dialogs"
 import { Copied, Slide, Swap } from "@/swap"
 import { AS, ExportDialog, downloadHtml, quickExport, scopeKind, type Kind } from "@/export"
@@ -158,12 +158,20 @@ export function App() {
     const { left, top, right, bottom } = viewport.inset = { left: min ? 0 : 312, top: 64, right: 0, bottom: 72 }
     // What the browser's own search finds is not left under a panel.
     document.querySelector("main")!.style.scrollPadding = `${top}px ${right}px ${bottom}px ${left}px`
+    stay()
   }, [min])
 
   useEffect(() => {
     if (!linked(hash) && restoreView()) return
     document.fonts.ready.then(() => (selected ? zoomTo(selected) : goHere()))
   }, [])
+  // What the person is at stays in the room that is left, and is there again when they come back from the other page.
+  useEffect(() => {
+    const room = new ResizeObserver(() => stay())
+    for (const el of [viewport.canvas, document.getElementById("above")]) if (el) room.observe(el)
+    return () => room.disconnect()
+  }, [])
+  useEffect(() => { if (!idea) stay() }, [idea])
 
   const live = useRef({ open, cmd, selected, idea })
   live.current = { open, cmd, selected, idea }
@@ -227,10 +235,10 @@ export function App() {
       if (open || cmd || mod || typing || idea) return
       if (e.key === "Escape") select(null)
       else if (e.shiftKey && e.code === "Digit1") fitAll()
-      else if (e.shiftKey && e.code === "Digit2") zoomTo(selected)
+      else if (e.shiftKey && e.code === "Digit2") selected ? zoomTo(selected) : goHere()
       else if (e.shiftKey && e.code === "Digit0") zoomAt(1, undefined, undefined, true)
-      else if (e.key === "+" || e.key === "=") zoomAt(viewport.z * 2, undefined, undefined, true)
-      else if (e.key === "-") zoomAt(viewport.z / 2, undefined, undefined, true)
+      else if (e.key === "+" || e.key === "=") zoomAt(viewport.z * 1.5, undefined, undefined, true)
+      else if (e.key === "-") zoomAt(viewport.z / 1.5, undefined, undefined, true)
       else if (e.key === "v") setTool("move")
       else if (e.key === "h") setTool("hand")
     }
@@ -307,10 +315,10 @@ export function App() {
           <DropdownMenuContent align="end" className="w-64">
             <DropdownMenuGroup>
               <DropdownMenuLabel className="truncate first-letter:uppercase">{scopeKind(scope ?? "")}</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => quick("md")}><Copy />{AS.md}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => quick("pdf")}><FileDown />{AS.pdf}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => quick("png")}><ImageDown />{AS.png}</DropdownMenuItem>
               <DropdownMenuItem onClick={() => quick("svg")}><ImageDown />{AS.svg}</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => quick("md")}><Copy />{AS.md}</DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={downloadHtml}><FileCode />Download the page as HTML</DropdownMenuItem>
@@ -519,9 +527,10 @@ function Viewing({ min }: { min: boolean }) {
   )
 }
 
+const toHere = () => stage ? `Go to phase ${stage.num}` : "See everything"
 /** Back to the phase the project is in. There already, it is a lit icon, as in a maps app. */
 function GoButton() {
-  const here = useHere(), label = stage ? `Go to phase ${stage.num}` : "Zoom to fit"
+  const here = useHere(), label = toHere()
   return (
     <Tip label={here ? `You are at phase ${stage!.num}` : label}>
       <Button variant={canWrite || here ? "ghost" : "default"} aria-label={label} aria-current={here ? "location" : undefined} onClick={goHere} className={cn("gap-0 px-2", here && "text-info hover:text-info")}>
@@ -533,22 +542,19 @@ function GoButton() {
 }
 
 function ZoomMenu({ selected }: { selected: string | null }) {
-  const pct = useZoom()
-  const at = (z: number) => () => zoomAt(z, undefined, undefined, true)
+  const pct = useZoom(), at = (z: () => number) => () => zoomAt(z(), undefined, undefined, true)
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" aria-label={`Zoom, ${pct}%`} className="gap-1 px-2 tabular-nums max-sm:hidden" />}>
         {pct}%<ChevronDown className="text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuItem onClick={() => zoomAt(viewport.z * 2, undefined, undefined, true)}>Zoom in<DropdownMenuShortcut>+</DropdownMenuShortcut></DropdownMenuItem>
-        <DropdownMenuItem onClick={() => zoomAt(viewport.z / 2, undefined, undefined, true)}>Zoom out<DropdownMenuShortcut>−</DropdownMenuShortcut></DropdownMenuItem>
-        <DropdownMenuItem onClick={fitAll}>Zoom to fit<DropdownMenuShortcut>{SHIFT}1</DropdownMenuShortcut></DropdownMenuItem>
-        <DropdownMenuItem disabled={!selected} onClick={() => zoomTo(selected)}>Zoom to selection<DropdownMenuShortcut>{SHIFT}2</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem onClick={at(() => viewport.z * 1.5)}>Zoom in<DropdownMenuShortcut>+</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem onClick={at(() => viewport.z / 1.5)}>Zoom out<DropdownMenuShortcut>−</DropdownMenuShortcut></DropdownMenuItem>
+        <DropdownMenuItem onClick={at(() => 1)}>Zoom to 100%<DropdownMenuShortcut>{SHIFT}0</DropdownMenuShortcut></DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={at(0.5)}>Zoom to 50%</DropdownMenuItem>
-        <DropdownMenuItem onClick={at(1)}>Zoom to 100%<DropdownMenuShortcut>{SHIFT}0</DropdownMenuShortcut></DropdownMenuItem>
-        <DropdownMenuItem onClick={at(2)}>Zoom to 200%</DropdownMenuItem>
+        <DropdownMenuItem onClick={fitAll}>See everything<DropdownMenuShortcut>{SHIFT}1</DropdownMenuShortcut></DropdownMenuItem>
+        {(selected || stage) && <DropdownMenuItem onClick={() => selected ? zoomTo(selected) : goHere()}>{selected ? `Go to this ${isPhase(selected) ? "phase" : "step"}` : toHere()}<DropdownMenuShortcut>{SHIFT}2</DropdownMenuShortcut></DropdownMenuItem>}
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -718,9 +724,12 @@ function Version() {
     try {
       await write("update", {})
     } catch (error) {
-      const text = error instanceof Error ? error.message : ""
-      setOutput((() => { try { return JSON.parse(text).output } catch { return text } })() || "The update did not run.")
-      return setState("failed")
+      // No answer at all: another page's update came first, and this nomiss is gone.
+      if (!(error instanceof TypeError)) {
+        const text = error instanceof Error ? error.message : ""
+        setOutput((() => { try { return JSON.parse(text).output } catch { return text } })() || "The update did not run.")
+        return setState("failed")
+      }
     }
     // The server starts again on the new version: reload once it answers with it.
     updating = true // away for a moment, not stopped
@@ -793,9 +802,9 @@ function Help() {
     ["Untie them", [["Double-click"]]],
     ["Zoom", [[MOD, "Scroll"]]],
     ["Zoom in, out", [["+"], ["−"]]],
-    ["Zoom to fit", [[SHIFT, "1"]]],
-    ["Zoom to selection", [[SHIFT, "2"]]],
     ["Zoom to 100%", [[SHIFT, "0"]]],
+    ["See everything", [[SHIFT, "1"]]],
+    ["Go to where you are", [[SHIFT, "2"]]],
     ["Deselect, close", [["Esc"]]],
     ["Sidebar", [[MOD, "B"]]],
     ...(canWrite ? [["Undo, redo", [[MOD, "Z"], REDO]] as [string, string[][]]] : []),

@@ -41,3 +41,4 @@ The skill, blueprint, catalog and page travel inside the binary. How each is pul
 - The size limit went from 2.3 to 2.35 MB: Auto, alerts and the choice of a model took the Windows program to 2.32.
 - Still holds: what ships, and how, is the same; a release that stopped halfway can be finished by running its failed jobs again.
 - Still holds for 0.3.3: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
+- Still holds: the size limit, in CI and in CONTRIBUTING.md, is 2.37 MB now (03-product-definition/non-functional-requirements).

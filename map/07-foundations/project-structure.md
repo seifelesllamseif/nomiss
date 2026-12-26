@@ -29,7 +29,7 @@ src/ by area, tests/ one file per area, blueprint/ and catalog/ one folder per p
 - What comes, goes and moves smoothly is in ui/src/motion.ts.
 - The redrawn sheet stays in ui/src/add-phase.tsx.
 - The path on every dialog is `Path` in ui/src/dialogs.tsx.
-- The look of every menu is in ui/src/components/ui/dropdown-menu.tsx and select.tsx, not where a menu is used.
+- The look of every menu is in ui/src/components/ui/dropdown-menu.tsx, not where a menu is used; one out of many is picked with ui/src/one-of.tsx, in that same menu, and a language with ui/src/languages.tsx.
 - What a change to the map redraws is worked out in `derive` (ui/src/data.ts); the document and picture are in ui/src/export.tsx, their print look in ui/src/index.css.
 - Which phases only wait is `idle` in ui/src/data.ts, hiding them `showIdle` in ui/src/canvas.tsx, the hover card ui/src/components/ui/preview-card.tsx.
 - The highlight of a row of choices is ui/src/pill.tsx, for the toolbar and the settings.

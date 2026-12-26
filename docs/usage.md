@@ -291,16 +291,17 @@ or signs up for one.
 **Start an agent**, in the bottom toolbar, starts one on this computer and lets
 you watch it work. Choose what it works on: the step the map needs most, every
 open step of its phase one after another (each with a fresh agent), the whole
-map, or the questions that wait for you. On a new map the button is **Fill the
+map, or the questions that wait for you. Its steps light up on the map as you point at
+one. On a new map the button is **Fill the
 map**. **Start** on a step's card, in an open step and in a phase starts it there.
 
-The first time, it asks which agent should do it and suggests one: the agent that
+The first time, it asks which agent should do it, of those on this computer, and on
+which model, and suggests one: the agent that
 ran `nomiss serve`, else the last that worked on the map, else the only one the
-project has files for. The others on this computer are under **Another agent**, and
-one tap starts it. It remembers your choice, and
+project has files for. One tap starts it. It remembers your choice, and
 **Change** in the same place picks another. The bar above the toolbar says what
 the agent is doing, and the list of agents at the top right which model it is on; the map
-follows it, and a step whose status changes lights up. **Stop** ends it at once; closing the page
+follows it until you move the map, and a step whose status changes lights up. **Stop** ends it at once; closing the page
 does not, stopping `nomiss serve` does. What an agent left running, such as a dev
 server, ends with its turn.
 
@@ -337,7 +338,7 @@ a tab for it.
 
 It runs the Claude Code, Codex, Gemini CLI or OpenCode you have installed, signed
 in as you: nomiss reads no key of theirs, and it counts on your plan like any other session.
-The start menu says which model it works on, and **Change** picks another. Claude Code
+The start menu says which one and which model it works on. Claude Code
 starts with Sonnet for the steps before design, which are text, and Opus for the
 rest; the others start with the model set in them, and so can Claude Code.
 Nobody can approve commands from the page, so each runs in the mode its maker
@@ -404,9 +405,11 @@ step. Use the name git has for that person (`git config user.name`), or its firs
 
 A new map holds every step. **Which steps fit**, under Filter in the toolbar, opens
 what the code shows and a few questions, one at a time, and the map shrinks to the
-steps that fit as you answer. Take only those, or keep them all: until you say,
+steps that fit as you answer. **I don't know** keeps every step it is about. Take only
+those that fit, or keep them all: until you say,
 nothing changes, and the same place changes it back. In
-`map/MAP.md` it is the line `steps: all` or `steps: fit`.
+`map/MAP.md` it is the line `steps: all` or `steps: fit`, and what nobody knows yet is
+in the line `unsure`.
 
 Under each phase, a line such as "4 not yet" stands for the steps that wait until
 the project grows: point at it to see which, click it to read them. The eye in
@@ -430,7 +433,8 @@ It is laid out like a Figma file:
 - **The canvas**: every phase is a frame, every step a card inside it, joined
   in lifecycle order. Your current phase has a blue outline and "You are here".
   Dashed cards are steps with no guidance written yet. Drag or scroll to move
-  around, pinch or ⌘ + scroll to zoom, `⇧1` to fit everything.
+  around, pinch or ⌘ + scroll to zoom, `⇧1` to see everything, `⇧2` to go to where you are.
+  It keeps to the phase or step you went to until you move it.
 - **Layers** (left): the phases and their steps as a list. Click one to zoom
   to it.
 - **A step, opened**: click its card for the project's decision, its tasks and its

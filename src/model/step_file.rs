@@ -1,4 +1,4 @@
-use super::document::{Document, code, set_line, without_comments};
+use super::document::{Document, body, code, set_line, without_comments};
 use crate::helpers::text::collapse;
 use std::ops::Range;
 
@@ -115,13 +115,20 @@ pub fn set_task(text: &str, index: usize, task: &str, done: bool) -> Result<Stri
 pub fn tick(text: &str, index: usize, task: &str, done: bool) -> Result<String, String> {
     let text = set_task(text, index, task, done)?;
     let step = Document::parse(&text);
-    let (status, left) = (step.text("status").unwrap_or_default(), tasks(step.section("Tasks")).iter().any(|task| !task.done));
+    let (status, left) = (step.text("status").unwrap_or_default(), tasks(step.section("Tasks")).iter().any(|task| !task.done) || has_open_box(&text));
     let to = match status.as_str() {
         "" | "not-started" | "in-progress" | "blocked" if done && !left => "done",
         "done" if !done => "in-progress",
         _ => return Ok(text),
     };
     set_line(&text, "status", to).ok_or("this step has no head".into())
+}
+
+/// Whether any box is open, one the page does not list as a task too: under another task, numbered, or in another section.
+fn has_open_box(text: &str) -> bool {
+    let body = body(text);
+    let lines: Vec<&str> = body.split('\n').collect();
+    lines.iter().zip(code(&lines)).any(|(line, code)| !code && re!(r"^\s*(?:[-*+]|\d+[.)])\s+\[ \](?:\s|$)").is_match(line))
 }
 
 pub fn add_note(text: &str, note: &str) -> String {

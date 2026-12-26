@@ -27,7 +27,7 @@ impl<'a> Scope<'a> {
 
     /// Only the steps that fit what MAP.md says of the project, even where it asks for every step.
     pub fn fitted(blueprint: &'a Blueprint, project: &'a Project, report: &mut Report) -> Self {
-        let (types, features, situation) = (project.types(), project.features(), project.situation());
+        let (types, mut features, mut situation, unsure) = (project.types(), project.features(), project.situation(), project.unsure());
         let situations: Vec<String> = blueprint.situations.iter().map(|(word, _)| word.clone()).collect();
         let known_types = blueprint.known_types.as_deref().unwrap_or(&types);
         let known_features = blueprint.known_features.as_deref().unwrap_or_default();
@@ -38,6 +38,7 @@ impl<'a> Scope<'a> {
             ("type", types.as_slice(), known_types),
             ("feature", features_now, known_features),
             ("situation", situation_now, &situations),
+            ("unsure", &unsure, &[known_features, &situations].concat()),
             ("began", &then, &[known_types, known_features, &situations].concat()),
         ] {
             for name in have.iter().filter(|name| !known.contains(name)) {
@@ -48,6 +49,7 @@ impl<'a> Scope<'a> {
         if project.product().is_some() {
             out.extend(blueprint.product_phases());
         }
+        for words in [&mut features, &mut situation].into_iter().flatten() { words.extend_from_slice(&unsure) }
         Scope { blueprint, project, types, features, situation, stage, began, then, out }
     }
 

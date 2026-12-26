@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { OneOf } from "@/one-of"
 import { Tabs, TabsContent, TabsIndicator, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Stack, ToolIcons, toolNames, Tools } from "@/stack"
 import { Tip } from "@/tip"
@@ -240,13 +240,7 @@ const when = (v: Version) => (v.date ? new Date(v.date).toLocaleDateString(undef
 const labelOf = (v: Version) => (v.rev ? `${when(v)} / ${v.subject}` : "Not committed yet")
 
 function VersionPick({ versions, value, onChange, label }: { versions: Version[]; value: number; onChange: (i: number) => void; label: string }) {
-  const items = versions.map((v, i) => ({ value: String(i), label: labelOf(v) }))
-  return (
-    <Select items={items} value={String(value)} onValueChange={(v) => onChange(Number(v))}>
-      <SelectTrigger aria-label={label} className="w-72 max-w-full bg-background"><SelectValue /></SelectTrigger>
-      <SelectContent>{items.map((it) => <SelectItem key={it.value} value={it.value}>{it.label}</SelectItem>)}</SelectContent>
-    </Select>
-  )
+  return <OneOf label={label} list={versions.map((v, i) => ({ value: String(i), label: labelOf(v) }))} value={String(value)} onPick={(v) => onChange(Number(v))} className="w-72 border bg-background" />
 }
 
 /** What one version says and the other does not, each time with a little of what is around it. */
@@ -778,7 +772,7 @@ function Waiting({ onOpen }: { onOpen: (id: string) => void }) {
           <div className="flex items-start justify-between gap-6">
             <div className="grid gap-1">
               <h3 className="text-[15px] font-semibold first-letter:uppercase">{means}</h3>
-              <p className="text-sm leading-6 text-muted-foreground">{on ? "True now" : these.length ? `${plural(these.length, "step")} ${these.length === 1 ? "waits" : "wait"} for this` : "No step waits for this"}</p>
+              <p className="text-sm leading-6 text-muted-foreground">{on ? "True now" : P!.unsure.includes(word) ? "Nobody knows yet, so its steps count" : these.length ? `${plural(these.length, "step")} ${these.length === 1 ? "waits" : "wait"} for this` : "No step waits for this"}</p>
             </div>
             {canWrite && <Grown word={word} means={means} on={on} disabled={implied} />}
           </div>

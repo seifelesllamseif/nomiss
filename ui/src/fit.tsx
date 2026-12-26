@@ -14,7 +14,7 @@ type Word = { word: string; means: string; shown: string | null }
 type Question = { ask: string; many: boolean; choices: [string, number, string[]][] }
 interface Scan {
   types: Word[]; features: Word[]; questions: Question[]; team: boolean
-  said: { stage: number | null; types: string[]; features: string[] | null; situation: string[] | null }
+  said: { stage: number | null; types: string[]; features: string[] | null; situation: string[] | null; unsure: string[] }
 }
 
 export let canFit: boolean
@@ -28,6 +28,9 @@ const LABEL: Record<string, string> = {
 const named = (word: string) => LABEL[word] ?? word
 const listed = (words: string[]) => new Intl.ListFormat("en").format(words.map((w) => named(w).replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase())))
 const LATER = "nomiss-fit-later"
+/** An answer to every question: it counts with all it could be, and the map does not say that it is so. */
+const UNSURE = "I don't know", unsure = (given: string[] = []) => !given.length || given.includes(UNSURE)
+const DUNNO = { id: UNSURE, label: UNSURE, note: "keeps what it could need" }
 
 /** How many of the blueprint's steps are on this map. */
 export const fitNow = () => scope?.all ? scope.total : scope?.fit ?? steps.length
@@ -49,9 +52,10 @@ export function FitHint({ onOpen }: { onOpen: () => void }) {
 }
 
 /** The answers a map already holds, as the choices that give them. None for a question it does not answer. */
-function choicesIn(questions: Question[], { stage, situation }: Scan["said"]): string[][] {
+function choicesIn(questions: Question[], { stage, situation, unsure }: Scan["said"]): string[][] {
   return questions.map(({ many, choices }) => {
     if (!situation) return []
+    if (choices.some(([, , words]) => words.some((w) => unsure.includes(w)))) return [UNSURE]
     const true_ = choices.filter(([, at, words]) => at <= (stage ?? 0) && words.every((w) => situation.includes(w)))
     const said = true_.filter(([, , words]) => words.length)
     return (many && said.length ? said : true_.slice(-1)).map(([answer]) => answer)
@@ -70,9 +74,10 @@ export function FitCard({ onFits, onClose }: { onFits: (ids: Set<string> | null)
   const moved = useRef(false), going = useRef(false)
   useEffect(() => {
     fetch("/scan").then((r) => r.json()).then((s: Scan) => {
-      const found = (list: Word[]) => list.filter((w) => w.shown).map((w) => w.word)
+      const found = (list: Word[]) => list.filter((w) => w.shown).map((w) => w.word), { types, features, situation, unsure } = s.said
       setScan(s)
-      setOn({ types: s.said.types.length ? s.said.types : found(s.types), features: s.said.features ?? found(s.features) })
+      // Once it was asked, a map without an answer means that they do not know.
+      setOn({ types: types.length ? types : situation ? [UNSURE] : found(s.types), features: s.features.some((w) => unsure.includes(w.word)) ? [UNSURE] : features ?? found(s.features) })
       setGiven(choicesIn(s.questions, s.said))
       setAt(s.said.situation ? -1 : 0)
     }, () => setWhy("The server did not answer."))
@@ -81,8 +86,8 @@ export function FitCard({ onFits, onClose }: { onFits: (ids: Set<string> | null)
 
   // The history shows a team by itself.
   const asked = scan?.questions.filter((q) => !(scan.team && q.choices.some(([, , words]) => words.includes("team")))) ?? []
-  const left = asked.filter((q) => !given[scan!.questions.indexOf(q)]?.length).length
-  const known = on.types.length > 0
+  const left = asked.filter((q) => unsure(given[scan!.questions.indexOf(q)])).length + [on.types, on.features].filter((words) => words.includes(UNSURE)).length
+  const known = on.types.some((w) => w !== UNSURE)
   const screens = [...(known && !changing ? ["shown"] : ["types", "features"]), ...asked, "result"]
   const here = at < 0 ? screens.length - 1 : at, screen = screens[here]
   /** A question without an answer counts with all it could be, so the number only falls while someone answers. */
@@ -91,13 +96,11 @@ export function FitCard({ onFits, onClose }: { onFits: (ids: Set<string> | null)
     // What a map says can be finer than these answers, so an answer left as it was leaves the map's own words.
     const before = choicesIn(questions, said), same = (i: number) => !!said.situation && given[i].join() === before[i].join()
     const own = (said.situation ?? []).filter((w) => !questions.some((q) => q.choices.some(([, , words]) => words.includes(w))))
-    const words = questions.flatMap((q, i) => {
-      const about = q.choices.flatMap(([, , w]) => w)
-      if (same(i)) return said.situation!.filter((w) => about.includes(w))
-      return q.choices.filter(([answer]) => !given[i].length || given[i].includes(answer)).flatMap(([, , w]) => w)
-    })
-    const stage = questions[0].choices.find(([answer]) => given[0].includes(answer))?.[1]
-    return { ...on, stage: same(0) ? said.stage : stage ?? null, situation: [...new Set([...words, ...(team ? ["team"] : []), ...own])] }
+    const about = (q: Question) => q.choices.flatMap(([, , w]) => w), known = (words: string[]) => words.filter((w) => w !== UNSURE)
+    const words = questions.flatMap((q, i) => same(i) ? said.situation!.filter((w) => about(q).includes(w)) : q.choices.filter(([answer]) => given[i].includes(answer)).flatMap(([, , w]) => w))
+    const open = [...(on.features.includes(UNSURE) ? scan!.features.map((w) => w.word) : []), ...questions.flatMap((q, i) => unsure(given[i]) ? about(q) : [])]
+    const stage = questions[0].choices.find(([answer]) => given[0].includes(answer))?.[1], situation = [...new Set([...words, ...(team ? ["team"] : []), ...own])]
+    return { types: known(on.types), features: known(on.features), stage: same(0) ? said.stage : stage ?? null, situation, unsure: [...new Set(open)].filter((w) => !situation.includes(w)) }
   }
   const body = scan && JSON.stringify(answers())
   useEffect(() => {
@@ -108,34 +111,34 @@ export function FitCard({ onFits, onClose }: { onFits: (ids: Set<string> | null)
   }, [body, onFits])
 
   const go = (to: number) => { moved.current = true; setAt(to) }
-  const toggle = (list: string[], word: string) => (list.includes(word) ? list.filter((w) => w !== word) : [...list, word])
+  const toggle = (list: string[], word: string) => (word === UNSURE ? [UNSURE] : list.includes(word) ? list.filter((w) => w !== word) : [...list.filter((w) => w !== UNSURE), word])
   const answer = (q: Question, choice: string) => {
     if (going.current) return
     setGiven((all) => all.map((g, i) => (scan!.questions[i] !== q ? g : q.many ? toggle(g, choice) : [choice])))
-    if (q.many) return
-    going.current = true
-    setTimeout(() => { going.current = false; go(here + 1) }, 180)
+    if (!q.many || choice === UNSURE) onward()
   }
+  /** What was picked is seen, and then the next question. */
+  const onward = () => { going.current = true; setTimeout(() => { going.current = false; go(here + 1) }, 180) }
   const save = (all: boolean) => write("scope", { ...answers(), all }).then(onClose, (e: Error) => setWhy(e.message))
   const next = (ready: boolean) => <Foot><Button size="lg" disabled={!ready} onClick={() => go(here + 1)} className="ms-auto px-3.5">Next</Button></Foot>
   const now = (all: boolean) => (scope.asked && scope.all === all ? "as it is now" : undefined)
   const view = () => {
     if (!scan) return null
     if (screen === "shown") return <Body>
-      <Ask>The code shows {listed([...on.types, ...on.features])}. Is that right?</Ask>
+      <Ask>The code shows {listed([...on.types, ...on.features].filter((w) => w !== UNSURE))}. Is that right?</Ask>
       <Choices focus={moved.current} list={[{ id: "yes", label: "Yes" }, { id: "no", label: "No, change it" }]} onPick={(id) => { if (id === "yes") return go(here + 1); setChanging(true); go(0) }} />
     </Body>
     if (screen === "types" || screen === "features") return <>
       <Body key={screen}>
         <Ask many={screen === "types"}>{screen === "types" ? "What is it?" : "What does it have, or will it?"}</Ask>
-        <Choices columns focus={moved.current} picked={on[screen]} list={scan[screen].map((w) => ({ id: w.word, label: named(w.word) }))} onPick={(word) => { setChanging(true); setOn({ ...on, [screen]: toggle(on[screen], word) }) }} />
+        <Choices columns focus={moved.current} picked={on[screen]} list={[...scan[screen].map((w) => ({ id: w.word, label: named(w.word) })), { id: UNSURE, label: UNSURE }]} onPick={(word) => { if (going.current) return; setChanging(true); setOn({ ...on, [screen]: toggle(on[screen], word) }); if (word === UNSURE) onward() }} />
       </Body>
       {next(screen === "features" || on.types.length > 0)}
     </>
     if (typeof screen === "object") return <>
       <Body key={screen.ask}>
         <Ask many={screen.many}>{screen.ask}</Ask>
-        <Choices focus={moved.current} picked={given[scan.questions.indexOf(screen)]} list={screen.choices.map(([id]) => ({ id, label: id }))} onPick={(id) => answer(screen, id)} />
+        <Choices focus={moved.current} picked={given[scan.questions.indexOf(screen)]} list={[...screen.choices.map(([id]) => ({ id, label: id })), DUNNO]} onPick={(id) => answer(screen, id)} />
       </Body>
       {screen.many && next(given[scan.questions.indexOf(screen)].length > 0)}
     </>

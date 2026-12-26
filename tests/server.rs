@@ -196,7 +196,7 @@ fn the_page_can_leave_out_the_steps_that_do_not_fit_and_take_them_back() {
     assert!(web["shown"].as_str().unwrap().starts_with("package.json") && web["means"].as_str().unwrap().len() > 10, "{web}");
     assert_eq!((shown["questions"].as_array().unwrap().len(), &shown["said"]["situation"]), (5, &Value::Null));
 
-    let answers = json!({ "stage": 8, "types": ["web"], "features": ["backend"], "situation": ["users"] });
+    let answers = json!({ "stage": 8, "types": ["web"], "features": ["backend"], "situation": ["users"], "unsure": [] });
     let (code, fit) = server.post("fit", answers.clone());
     let fit: Vec<String> = serde_json::from_str(&fit).unwrap();
     assert!(code == 200 && (20..150).contains(&fit.len()) && fit.iter().any(|id| id == "08-implementation/frontend"), "{fit:?}");
@@ -209,10 +209,20 @@ fn the_page_can_leave_out_the_steps_that_do_not_fit_and_take_them_back() {
     let fitted = head();
     assert_eq!(scope(true), 204);
     assert_eq!(head(), fitted.replace("steps: fit", "steps: all"));
+    // What the person does not know keeps its steps, and is written as that, not as a fact.
+    let mut body = answers.clone();
+    (body["unsure"], body["all"]) = (json!(["payments", "money"]), false.into());
+    let more: Vec<String> = serde_json::from_str(&server.post("fit", body.clone()).1).unwrap();
+    assert!(more.len() > fit.len() && fit.iter().all(|id| more.contains(id)), "{more:?}");
+    assert_eq!(server.post("scope", body).0, 204);
+    assert_eq!(head(), fitted.replace("users]\r\n---", "users]\r\nunsure: [payments, money]\r\n---"));
+    let said = server.get("/scan")["said"].take();
+    assert_eq!((&said["unsure"], &said["situation"]), (&json!(["payments", "money"]), &json!(["users"])));
+    assert_eq!((scope(false), head()), (204, fitted.replace("users]\r\n---", "users]\r\nunsure: []\r\n---")));
     // A word the map has from its owner stays, and where the project stood is written once.
     let own = "---\ntypes: \"kiosk\"  # ours\nsituation: ask\nbegan: [4]\n---\n";
     fs::write(dir.join("map/MAP.md"), own).unwrap();
-    let body = json!({ "stage": 8, "types": ["kiosk", "web"], "features": [], "situation": ["users"], "all": true });
+    let body = json!({ "stage": 8, "types": ["kiosk", "web"], "features": [], "situation": ["users"], "unsure": [], "all": true });
     assert_eq!((server.post("fit", body.clone()).0, server.post("scope", body).0), (200, 204));
     assert_eq!(head(), "---\ntypes: [kiosk, web]  # ours\nsituation: [users]\nbegan: [4]\nsteps: all\nfeatures: []\nstage: 8\n---\n");
     for wrong in [Value::Null, json!(["nope"])] {
@@ -628,7 +638,7 @@ fn a_guest_sees_the_map_and_changes_only_their_own_phases() {
     }
     let joined = join(word, json!("Sara"));
     assert!(code(&joined) == 204 && safe(&joined) && joined.contains("; HttpOnly; Secure; SameSite=Lax") && !joined.contains(word), "{joined}");
-    assert_eq!(code(&join(word, json!("sara"))), 400, "someone here has that name");
+    for taken in ["sara", " SARA ", "the  user"] { assert_eq!(code(&join(word, json!(taken))), 400, "someone here has that name: {taken}") }
     let cookie = cookie_in(&joined);
     let token = cookie.split('=').nth(1).unwrap().to_string();
     let cookie = cookie.replace("Cookie: ", "Cookie: other=1; ");
@@ -1222,6 +1232,18 @@ fn a_look_for_a_new_release_is_not_repeated_and_not_run_in_the_project() {
     assert_eq!(fs::read_to_string(bin.join("curl-asked")).unwrap().lines().count(), 1);
     let at = fs::read_to_string(bin.join("git-at")).unwrap();
     assert!(at.lines().count() == 1 && Path::new(at.trim()) != dir.canonicalize().unwrap(), "{at}");
+}
+
+/// Two pages can ask for the new release at once: one update is over before the other begins.
+#[cfg(unix)]
+#[test]
+fn two_updates_do_not_run_at_once() {
+    let dir = tree(&[("map/MAP.md", &fm("stage: 8", "\n# shop\n"))]);
+    let bin = tree(&[("git", "#!/bin/sh\ncase \" $* \" in *\" ls-remote \"*) echo begins >> \"$0.said\"; sleep 0.4; echo ends >> \"$0.said\";; esac\nexit 1\n")]);
+    fs::set_permissions(bin.join("git"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let server = Server::start(&dir, &bin);
+    std::thread::scope(|scope| for _ in 0..2 { scope.spawn(|| assert_eq!(server.post("update", json!({ "key": server.key })).0, 500)); });
+    assert_eq!(fs::read_to_string(bin.join("git.said")).unwrap(), "begins\nends\n".repeat(2));
 }
 
 /// The idea behind the map opens in noguess, at the address it says. It goes on when the map ends: someone may be writing there.

@@ -20,6 +20,8 @@ const CHANGELOG_URL: &str = "https://raw.githubusercontent.com/seifelesllamseif/
 const KEEP: Duration = Duration::from_secs(3600);
 type Found = (Result<String, String>, String);
 static LOOKED_UP: Mutex<Option<(Instant, Found)>> = Mutex::new(None);
+/// Two at once, from two pages, would write over each other, and the first to end would end the other half way.
+static UPDATE: Mutex<()> = Mutex::new(());
 
 /// The changelog nomiss came with: packed with its other files, where it is a third of its size.
 fn changelog() -> String {
@@ -80,6 +82,7 @@ pub fn status(mut stream: TcpStream, fresh: bool) -> io::Result<()> {
 
 /// POST /api/update: runs `nomiss update`, then starts the new nomiss in this one's place with the same arguments.
 pub fn run(mut stream: TcpStream) -> io::Result<()> {
+    let _one = UPDATE.lock().unwrap();
     if super::run::is_working() {
         return respond(&mut stream, 500, Some("application/json"), &json!({ "output": "An agent is at work on the map. Update once it is done, or stop it first." }).to_string());
     }

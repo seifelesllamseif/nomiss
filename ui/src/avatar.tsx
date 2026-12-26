@@ -50,9 +50,11 @@ export const Person = ({ name, className }: { name: string; className?: string }
   <button type="button" data-person={name} className={cn("inline-flex max-w-full items-center gap-1.5 rounded-sm align-top font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50", className)}><Face name={name} className="size-5" /><bdi className="truncate">{name}</bdi></button>
 )
 
-/** Who a note or a task is by, and what they say: it begins with their name. One of before calls them the user, and is by whoever wrote it into the map. */
+/** Who a note or a task is by, and what they say: it begins with their name. One of before calls them the user, and is by whoever wrote it into the map.
+ *  A guest's name can be any words, "Sam says" too: all that stands before it is theirs. */
 export function signed(text: string, step: Step): [who: string, says: string] | null {
-  const name = ["The user", ...names, ...here.map((p) => p.name)].find((n) => text.startsWith(n) && /^(, a guest:| (says|kept|changed)\b)/.test(text.slice(n.length)))
+  const by = /^([^,]+), a guest:/.exec(text)?.[1]
+  const name = by ? [...names, ...here.map((p) => p.name)].find((n) => n === by) : ["The user", ...names].find((n) => text.startsWith(n) && /^ (says|kept|changed)\b/.test(text.slice(n.length)))
   const who = name === "The user" ? step.history.findLast((v) => v.text.includes(text))?.author ?? DATA.me : name
   return name && who ? [who, text.slice(name.length)] : null
 }

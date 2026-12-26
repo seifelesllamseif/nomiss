@@ -39,7 +39,7 @@ pub fn text(dir: &Path) -> String {
     let answered = project.head.as_ref().filter(|head| head.get("situation").is_some() && !project.is_unanswered());
     out += "\n";
     out += &match answered {
-        Some(head) => format!("ANSWERED already in map/MAP.md: {}. Ask again only what the user says has changed; these are the questions\n", ["stage", "steps", "situation"].iter().filter_map(|key| head.text(key).map(|value| format!("{key}: {}", if value.is_empty() { "none" } else { &value }))).collect::<Vec<_>>().join(", ")),
+        Some(head) => format!("ANSWERED already in map/MAP.md: {}. Ask again only what the user says has changed; these are the questions\n", ["stage", "steps", "situation", "unsure"].iter().filter_map(|key| head.text(key).map(|value| format!("{key}: {}", if value.is_empty() { "none" } else { &value }))).collect::<Vec<_>>().join(", ")),
         None => "ASK THE USER now what they have not told you yet, before you write any step. One at a time, with the choices as they are. No question prompt? Send them all as your reply and stop there, unless you were told that nobody will answer: then every step stays\n".into(),
     };
     let everything: Vec<&str> = blueprint.situations.iter().map(|(word, _)| word.as_str()).collect();
@@ -55,6 +55,7 @@ pub fn text(dir: &Path) -> String {
             let _ = writeln!(out, "     - {answer}{}", if sets.is_empty() { String::new() } else { format!(" -> {}", sets.join(", ")) });
         }
     }
+    let _ = writeln!(out, "  2 to {last} each end with \"I don't know\" -> unsure: every word its choices could set, and no stage");
     out += "\nWRITE the answers into the head of map/MAP.md, then run nomiss check\n  stage: <from the second answer>\n  steps: <from the first; all until the user says otherwise>\n";
     let _ = writeln!(out, "  types: [{}]\n  features: [{}]", words(&found.types), words(&found.features));
     if shown("backend") && !["database", "accounts", "payments"].iter().any(|word| shown(word)) {

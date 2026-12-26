@@ -48,3 +48,4 @@ The code host's release tags and changelog, its author pictures on the map page 
 - noguess is a program on this computer, and no service was added: it is given the folder of the project and says its address, or why it has none, within ten seconds, or it is ended with all it started (`an_idea_opens_in_noguess_and_stays_open_there` in tests/server.rs).
 - Still holds: nothing here changed; a guest's page asks once more when an answer is lost in the tunnel.
 - Still holds: no service was added. The parts of the stack link to their own websites (`SITES` in ui/src/stack.tsx), which the browser opens when a person presses one and nomiss never asks. noguess keeps its link to a project until Unlink there; nomiss knows of none and only shows the way to it.
+- Still holds: no service was added. Languages are named by the browser itself (`Intl` in ui/src/languages.tsx), in their own words too.

@@ -34,28 +34,32 @@ pub enum Action {
     Who { who: Vec<(String, String)> },
 }
 
-/// What the project is, as the page's questions have it. No stage while the user has not said how far it is.
+/// What the project is, as the page's questions have it, and what the user does not know of it. No stage while they have not said how far it is.
 pub struct Answers {
     stage: Option<i64>,
     types: Vec<String>,
     features: Vec<String>,
     situation: Vec<String>,
+    unsure: Vec<String>,
 }
 
 impl Answers {
     /// Words the blueprint knows, and any the map at `map` already has: those are the person's own.
     pub fn parse(body: &Value, blueprint: &Blueprint, map: &Path) -> Result<Answers, String> {
         let head = Document::load(&map.join("MAP.md"));
-        let words = |key: &str, known: Vec<&String>| -> Result<Vec<String>, String> {
+        let [types, features] = [&blueprint.known_types, &blueprint.known_features].map(|words| words.as_deref().unwrap_or_default());
+        let situations: Vec<String> = blueprint.situations.iter().map(|(word, _)| word.clone()).collect();
+        let words = |key: &str, known: &[&[String]]| -> Result<Vec<String>, String> {
             let own = head.list(key);
             let given: Vec<String> = body.get(key).and_then(Value::as_array).ok_or_else(bad_request)?.iter().filter_map(Value::as_str).map(String::from).collect();
-            if given.iter().all(|word| known.contains(&word) || own.contains(word) && word != ASK) { Ok(given) } else { Err(bad_request()) }
+            if given.iter().all(|word| known.iter().any(|words| words.contains(word)) || own.contains(word) && word != ASK) { Ok(given) } else { Err(bad_request()) }
         };
         Ok(Answers {
             stage: body.get("stage").and_then(Value::as_i64).filter(|stage| (1..=14).contains(stage)),
-            types: words("types", blueprint.known_types.iter().flatten().collect())?,
-            features: words("features", blueprint.known_features.iter().flatten().collect())?,
-            situation: words("situation", blueprint.situations.iter().map(|(word, _)| word).collect())?,
+            types: words("types", &[types])?,
+            features: words("features", &[features])?,
+            situation: words("situation", &[&situations])?,
+            unsure: words("unsure", &[features, &situations])?,
         })
     }
 
@@ -69,9 +73,10 @@ impl Answers {
         for (key, words) in [("types", &self.types), ("features", &self.features), ("situation", &self.situation)] {
             text = set_line(&text, key, &list(words))?;
         }
+        if !self.unsure.is_empty() || before.get("unsure").is_some() { text = set_line(&text, "unsure", &list(&self.unsure))? }
         let Some(stage) = self.stage else { return Some(text) };
         text = set_line(&text, "stage", &stage.to_string())?;
-        let stood = [vec![stage.to_string()], self.types.clone(), self.features.clone(), self.situation.clone()].concat();
+        let stood = [vec![stage.to_string()], self.types.clone(), self.features.clone(), self.situation.clone(), self.unsure.clone()].concat();
         if first && stage > 1 { set_line(&text, "began", &list(&stood)) } else { Some(text) }
     }
 
@@ -235,6 +240,7 @@ impl Action {
             }
             Action::Situation { word, on } => {
                 let text = whole(&file).map_err(io_error)?;
+                let text = set_in_list(&text, "unsure", &word, false).unwrap_or(text);
                 write_in(map, &file, &set_in_list(&text, "situation", &word, on).ok_or("map/MAP.md has no situation line")?).map_err(io_error)
             }
             Action::Skill { name, on } => {

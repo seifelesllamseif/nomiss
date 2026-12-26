@@ -36,6 +36,12 @@ fn the_last_task_closes_a_step_and_an_open_one_opens_it_again() {
     assert_eq!(tick(&step("done", "xx"), 0, "A", false).unwrap(), step("in-progress", " x"));
     assert_eq!(tick(&step("done", "  "), 0, "A", true).unwrap(), step("done", "x "), "a done step with work left in it is not opened by doing some of it");
     for settled in ["deferred", "n/a"] { assert_eq!(tick(&step(settled, "x "), 1, "B", true).unwrap(), step(settled, "xx")) }
+    // Work the page does not list as a task is work left too, and a box in an example is none.
+    for (more, b) in [("  - [ ] Part of B\n", "B - [ ] Part of B"), ("1. [ ] C\n", "B"), ("\n## Later\n\n- [ ] C\n", "B")] {
+        assert_eq!(tick(&(step("in-progress", "x ") + more), 1, b, true).unwrap(), step("in-progress", "xx") + more);
+    }
+    let example = "\n```\n- [ ] an example\n```\n";
+    assert_eq!(tick(&(step("in-progress", "x ") + example), 1, "B", true).unwrap(), step("done", "xx") + example);
 }
 
 #[test]

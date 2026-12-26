@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Frame } from "@/icons"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { OneOf } from "@/one-of"
 import { DATA, addPhase, canWrite, num, stage, write } from "@/data"
 
 export const AddPhaseDialog = ({ open, onClose }: { open: boolean; onClose: () => void }) => (
@@ -17,7 +17,6 @@ function NewPhase({ onClose }: { onClose: () => void }) {
   const [after, setAfter] = useState((stage ?? AFTER.at(-1)!).id)
   const [about, setAbout] = useState("")
   const [error, setError] = useState("")
-  const items = AFTER.map((p) => ({ value: p.id, label: `${num(p.num)} ${p.title}` }))
   const add = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!title.trim()) return
@@ -31,10 +30,7 @@ function NewPhase({ onClose }: { onClose: () => void }) {
           <textarea aria-label="What it is for" value={about} onChange={(e) => setAbout(e.target.value)} placeholder="What it is for" maxLength={2000} dir="auto" className="field-sizing-content max-h-[40dvh] min-h-24 w-full resize-none overscroll-contain bg-transparent px-3 py-1 text-base leading-6 outline-none placeholder:text-muted-foreground md:text-[15px]" />
           {error && <p role="alert" className="px-3 py-1 text-destructive first-letter:uppercase">{error}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 p-1">
-            <Select items={items} value={after} onValueChange={(v) => v && setAfter(v as string)}>
-              <SelectTrigger aria-label="Comes after" className="h-9! max-w-full min-w-0 border-transparent bg-muted ps-3 dark:bg-muted dark:hover:bg-accent"><span className="text-muted-foreground">After</span><SelectValue /></SelectTrigger>
-              <SelectContent className="max-h-80 w-max max-w-[calc(100vw-2rem)] min-w-(--anchor-width)">{items.map((x) => <SelectItem key={x.value} value={x.value}>{x.label}</SelectItem>)}</SelectContent>
-            </Select>
+            <OneOf before="After" list={AFTER.map((p) => ({ value: p.id, label: `${num(p.num)} ${p.title}` }))} value={after} onPick={setAfter} />
             <Button type="submit" size="lg" disabled={!title.trim()} className="ms-auto px-3.5">Add phase</Button>
           </div>
         </form>

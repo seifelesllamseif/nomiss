@@ -386,6 +386,35 @@ async function going() {
   await words.waitFor()
   await go.click()
   await there.waitFor()
+  // It stays with what the person is at, whatever becomes of the room for it, until they move the map themselves.
+  const title = page.locator("[id^='f:01-'] [data-title]"), at = async () => { await still(page); const { x, y } = await title.boundingBox(); return [Math.round(x), Math.round(y)] }, free = () => title.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left > 0 && r.right < innerWidth && r.top > 64 && r.bottom < document.getElementById("above").getBoundingClientRect().top })
+  const stood = await at()
+  await page.setViewportSize({ width: 900, height: 620 })
+  await sleep(100); await at()
+  assert.ok(await free(), "the phase is not where it can be seen any more")
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await sleep(100)
+  assert.deepEqual(await at(), stood)
+  // What an offer comes to stands out on the map, and all is as it was once the card is closed.
+  await page.locator("#start").click()
+  const lit = () => page.locator("[data-spot] [data-lit]").evaluateAll((all) => all.map((e) => e.id))
+  await until(async () => (await lit()).length > 5, "the steps it comes to do not stand out")
+  await page.locator("#above > section").getByRole("button", { name: /Next step/ }).hover()
+  await until(async () => (await lit()).length === 1, "the next step does not stand out")
+  await still(page)
+  assert.ok(await page.locator("[data-lit]").evaluate((e) => { const r = e.getBoundingClientRect(); return r.top > 64 && r.bottom < document.getElementById("above").getBoundingClientRect().top }), "the next step is under the card")
+  await shot(page, "offer")
+  await page.keyboard.press("Escape")
+  await page.locator("[data-spot]").waitFor({ state: "detached" })
+  await page.waitForFunction(() => !document.querySelector("#above > section"))
+  assert.deepEqual(await at(), stood, "it does not go back to where it was")
+  await page.mouse.move(1000, 700)
+  await page.mouse.wheel(0, 90)
+  const moved = await at()
+  assert.notDeepEqual(moved, stood)
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await sleep(100)
+  assert.deepEqual(await at(), moved, "it goes on by itself after the hand moved it")
 }
 
 /** The same path on every dialog: up to the phase and the project, beside with an arrow, down from a list. */
@@ -698,10 +727,12 @@ async function choosing() {
   await page.getByRole("menuitem", { name: "More options" }).click()
   const box = page.getByRole("dialog"), sheet = box.locator(".sheet"), seen = box.locator("img[src^='data:image/svg+xml;charset']")
   await sheet.filter({ hasText: "shop" }).waitFor()
-  await box.getByRole("combobox", { name: "What" }).click()
-  await Promise.all([box.locator(".leaving").first().waitFor({ state: "attached" }), page.getByRole("option", { name: /^06 / }).click()]) // it is gone in a moment
+  await box.getByRole("button", { name: /^What: / }).click()
+  await box.evaluate((e) => new MutationObserver(() => { window.faded ||= !!e.querySelector(".leaving") }).observe(e, { childList: true, subtree: true })) // it is gone in a moment
+  await page.getByRole("menuitemradio", { name: /^06 / }).click()
   await still(page)
   await sheet.getByText("Technology selection").waitFor()
+  assert.ok(await page.evaluate(() => window.faded), "the old page is gone at once")
   assert.equal(await seen.count(), 1)
   const [w, h, outer] = await seen.evaluate((e) => [e.offsetWidth, e.offsetHeight, e.parentElement.offsetHeight])
   assert.ok(w > 50 && h <= outer, `the picture is ${w} by ${h} in ${outer}`)
@@ -1057,11 +1088,17 @@ async function agents(colorScheme, viewport) {
   await page.getByText("Which agent should do it?").waitFor()
   await violations(page, "which agent", ABOVE)
   assert.throws(() => readFileSync(join(dir, "told.txt")), "no agent starts before one is named")
-  assert.deepEqual(await card.locator("li").allInnerTexts().then((all) => all.map((t) => t.replace(/^\d\s*/, ""))), ["Claude Code recommended", "Another agent"])
-  await press(page, "Another agent")
-  await card.getByRole("button", { name: /Codex/ }).waitFor()
-  await violations(page, "the other agents", ABOVE)
-  await press(page, /Claude Code/)
+  // Which one, and on which model, are one step: a press shows the models of another one.
+  const agent = card.getByRole("radiogroup", { name: "Agent" })
+  // Whatever else this computer has comes between them.
+  const named = await agent.getByRole("radio").allInnerTexts()
+  assert.deepEqual([...named.slice(0, 2), named.at(-1)], ["Claude Code", "Codex", "Another one"])
+  await agent.getByRole("radio", { name: "Codex" }).click()
+  await card.getByText("As set in Codex").waitFor()
+  await violations(page, "the models of another agent", ABOVE)
+  await shot(page, `agent-${colorScheme}`)
+  await agent.getByRole("radio", { name: "Claude Code" }).click()
+  await press(page, /for code/)
   await page.getByText("How should people sign in?").waitFor()
   assert.equal(await page.locator("[role=dialog]").count(), 0)
   await violations(page, "a question", ABOVE)
@@ -1086,7 +1123,9 @@ async function agents(colorScheme, viewport) {
   await page.getByText("People sign in by a link.").waitFor()
   await press(page, "Close")
   await main.click()
-  await card.getByRole("button", { name: /With Claude Code/ }).waitFor()
+  await card.getByRole("button", { name: /^Claude Code .* Change$/ }).waitFor()
+  await still(page)
+  await shot(page, `start-${colorScheme}`)
   const wide = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll("#above > section")].some((e) => e.getBoundingClientRect().right > innerWidth))
   assert.equal(wide, false, "the card fits the screen")
 }
@@ -1102,7 +1141,7 @@ async function landing() {
   await page.locator("#start").click()
   await press(page, /Next step/)
   const card = await page.locator("#above > section").evaluate((e) => e.offsetWidth)
-  await press(page, /Claude Code/)
+  await press(page, /for code/)
   await strip.getByRole("timer").first().waitFor()
   assert.ok(await idea.isVisible(), "the page someone is on goes away under them")
   assert.equal(await strip.evaluate((e) => e.offsetWidth), card)
@@ -1138,12 +1177,11 @@ async function deciding() {
 
   await button(page, "Minimize the agents bar").click()
   await page.locator("#start").click()
-  await press(page, /for code/)
-  await violations(page, "which model", ABOVE)
+  await press(page, /^Which agent/)
+  await violations(page, "another agent is at work", ABOVE)
   await press(page, "Opus")
   await press(page, /Next step/)
-  await violations(page, "another agent is at work", ABOVE)
-  await press(page, /Claude Code/)
+  await press(page, "Opus") // two could write over each other: it asks once more
   await page.getByText("How should people sign in?").waitFor()
   await page.waitForFunction(() => window.tones > 0)
   assert.equal(started().length, 1)
@@ -1329,7 +1367,7 @@ async function sounding() {
   const escape = () => page.keyboard.press("Escape"), box = page.locator("[role=dialog], [role=menu]")
   for (const [name, opens, closes] of [
     ["a step", () => page.locator(CARD).click(), () => box.getByRole("button", { name: "Close" }).click()], ["a menu", () => button(page, "Zoom").click(), escape],
-    ["a panel", () => button(page, "Settings").click(), () => button(page, "Settings").click()], ["a dialog", () => button(page, "Add phase").click(), null], ["a list", () => page.getByRole("combobox", { name: "Comes after" }).click(), escape],
+    ["a panel", () => button(page, "Settings").click(), () => button(page, "Settings").click()], ["a dialog", () => button(page, "Add phase").click(), null], ["a list", () => page.getByRole("button", { name: /^After / }).click(), escape],
   ]) {
     const up = await once(`${name} opens`, opens)
     await sleep(250)
@@ -1414,10 +1452,7 @@ async function fitting() {
   const { url } = await start(dir), page = await newPage({ viewport: { width: 390, height: 780 }, ...FOR_AXE })
   page.setDefaultTimeout(15000) // only a busy computer needs it
   await page.goto(url)
-  const where = () => page.evaluate(() => document.querySelector("[data-hit]").getBoundingClientRect().toJSON())
   await page.locator("[aria-current=location]").waitFor() // the page has taken its place
-  await sleep(350)
-  const stood = await where()
   await button(page, "See which fit").click()
   const card = page.locator("#above > section"), done = card.getByRole("button", { name: /^Show only these/ }), next = card.getByRole("button", { name: "Next", exact: true })
   await press(page, "Web app or site")
@@ -1425,17 +1460,33 @@ async function fitting() {
   await next.click()
   // One question at a time, however slow the computer: it is answered, and then the next one is waited for.
   const asked = async () => (await card.locator("h2").allTextContents()).join()
-  for (let said; (said = await asked());) {
-    await sleep(350) // no answer counts the moment a question comes up
-    const many = await next.count()
-    if (!many || await next.isDisabled()) await card.locator("li button").first().click()
-    if (many) await next.click()
-    await until(async () => await asked() !== said, `the question after: ${said}`)
-  }
+  const answer = async (how) => { for (let said; (said = await asked());) { await sleep(350); await how(); await until(async () => await asked() !== said, `the question after: ${said}`) } } // no answer counts the moment a question comes up
+  const fits = () => card.getByText(/ of \d+ steps fit$/).innerText()
+  let unsure = 0
+  await answer(async () => { unsure++; await card.locator("li button").last().filter({ hasText: "I don't know" }).click() })
   await done.waitFor()
-  assert.match(head(), /^steps: all\b/m, "nothing is written before the person says so")
+  assert.ok(unsure > 3 && /^At most /.test(await fits()), "not knowing is no answer")
+  await violations(page, "nothing known", ABOVE)
+  await shot(page, "unsure-phone")
+  await done.click()
+  await card.waitFor({ state: "detached" })
+  assert.match(head(), /^unsure: \[[a-z, -]+\]$/m)
+  // It is asked again, and what is known by then takes the place of that.
+  await button(page, /^Filter/).click()
+  await page.getByRole("menuitem", { name: /^Which steps fit/ }).click()
+  await press(page, "Answer again")
+  const most = await fits()
+  await answer(async () => {
+    const many = await next.count()
+    if (!many || await next.isDisabled() || await card.locator("[aria-pressed=true]").filter({ hasText: "I don't know" }).count()) await card.locator("li button").first().click()
+    if (many) await next.click()
+  })
+  await done.waitFor()
+  assert.notEqual(await fits(), most)
   await page.waitForFunction(() => !document.querySelector(".leaving")) // what fades out is taken away
-  assert.deepEqual(await where(), stood, "the map stays where the person was looking")
+  await still(page)
+  const [phase, above] = [await page.locator("[id^='f:01-'] [data-title]").boundingBox(), await card.boundingBox()]
+  assert.ok(phase.y > 60 && phase.y + phase.height < above.y, "what the person is at is under the card")
   await violations(page, "which steps fit", ABOVE)
   await press(page, /^Show only these/)
   await card.waitFor({ state: "detached" })

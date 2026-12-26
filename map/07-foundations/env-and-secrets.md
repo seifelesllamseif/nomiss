@@ -55,3 +55,4 @@ No `.env` files. nomiss needs no variable to run. The ones it or its installers 
 - Still holds for 0.3.3: the new version number, in Cargo.toml and in the workflow example of docs/usage.md.
 - Still holds: opening the idea in noguess takes the key there is; no variable or secret was added.
 - Still holds: no variable or secret was added; git is asked for the name of the person as before, in one place now.
+- Still holds: no variable or secret was added.

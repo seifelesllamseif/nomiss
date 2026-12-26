@@ -75,6 +75,11 @@ impl Project {
         self.head.as_ref().filter(|head| head.has("situation") && !head.is("situation", ASK)).map(|head| with_users(head.list("situation")))
     }
 
+    /// What nobody could say of it yet, of the features and the situation: it counts as if it were so, and is not said to be.
+    pub fn unsure(&self) -> Vec<String> {
+        with_users(self.head.as_ref().map(|head| head.list("unsure")).unwrap_or_default())
+    }
+
     pub fn product(&self) -> Option<String> {
         self.head.as_ref().and_then(|head| head.text("product")).filter(|p| !p.is_empty())
     }

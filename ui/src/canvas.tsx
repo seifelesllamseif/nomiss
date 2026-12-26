@@ -1,5 +1,5 @@
 import { StackIcons } from "@/stack"
-import { PhaseAgents, StepAgents } from "@/agents"
+import { PhaseAgents, StepAgents, followAgents } from "@/agents"
 import { StepPerson } from "@/invite"
 import { StartPill, tell } from "@/run"
 import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
@@ -47,17 +47,27 @@ export const viewport = {
   away: false,
 }
 
+/** What the view was last sent to. It goes along with that as the map or the room for it changes, until someone moves it by hand. */
+let aim: ((anim: boolean) => void) | undefined
+const to = (go: (anim: boolean) => void, anim = true) => { aim = go; go(anim) }
+/** The map changed, or the room there is for it. */
+export const stay = (anim = true) => (aim ? aim(anim) : apply())
+/** Moved by hand: it stays there, and goes after no agent. */
+const free = () => { aim = undefined; followAgents(false) }
+
 function apply(anim = false) {
   const { world, canvas, x, y, z } = viewport
-  if (!world) return
+  if (!world || !canvas) return
   world.toggleAttribute("data-anim", anim)
   world.toggleAttribute("data-far", z < 0.6)
   world.toggleAttribute("data-tiny", z < 0.17)
   world.style.transform = `translate(${x}px, ${y}px) scale(${z})`
   world.style.setProperty("--z", String(z))
 
-  if (canvas) { const g = 24 * (z < 0.5 ? z * 2 : z); canvas.style.backgroundSize = `${g}px ${g}px`; canvas.style.backgroundPosition = `${x}px ${y}px` }
-  sessionStorage.setItem(SPOT, JSON.stringify({ x, y, z }))
+  const g = 24 * (z < 0.5 ? z * 2 : z)
+  canvas.style.backgroundSize = `${g}px ${g}px`
+  canvas.style.backgroundPosition = `${x}px ${y}px`
+  sessionStorage.setItem(SPOT, JSON.stringify({ x, y, z, here: aim === here }))
   tick++
   listeners.forEach((l) => l())
 }
@@ -69,7 +79,7 @@ const useView = () => useSyncExternalStore(subscribe, () => tick)
 const clamp = (z: number) => Math.min(4, Math.max(viewport.world ? fitZoom() * 0.8 : 0.05, 0.05, z))
 const area = () => {
   const c = viewport.canvas!, i = viewport.inset, above = document.getElementById("above")?.offsetHeight ?? 0
-  return { x: i.left, y: i.top, w: c.clientWidth - i.left - i.right, h: c.clientHeight - i.top - i.bottom - above }
+  return { x: i.left, y: i.top, w: c.clientWidth - i.left - i.right, h: Math.max(160, c.clientHeight - i.top - i.bottom - above) }
 }
 export function zoomAt(z: number, px?: number, py?: number, anim = false) {
   const a = area()
@@ -77,6 +87,7 @@ export function zoomAt(z: number, px?: number, py?: number, anim = false) {
   px ??= a.x + a.w / 2
   py ??= a.y + a.h / 2
   z = clamp(z)
+  aim = undefined
   viewport.x = px - ((px - viewport.x) / viewport.z) * z
   viewport.y = py - ((py - viewport.y) / viewport.z) * z
   viewport.z = z
@@ -102,13 +113,14 @@ function box(el: HTMLElement): Rect {
 const col = (id: string) => document.getElementById("f:" + id)
 const card = (id: string) => document.getElementById("n:" + id)
 
-function fit(r: Rect, maxZ = 1, top = false) {
-  const a = area(), pad = 48, label = 56
-  const z = clamp(Math.min((a.w - pad * 2) / r.w, top ? maxZ : (a.h - pad * 2 - label) / r.h, maxZ))
+/** All of it in the middle, or what can still be read of it from its top: no smaller than `least`, and no larger than `most`. */
+function fit(r: Rect, anim: boolean, { most = 1, least = 0, top = false } = {}) {
+  const a = area(), pad = 48, label = 56, wide = (a.w - pad * 2) / r.w
+  const z = clamp(Math.max(Math.min(wide, (a.h - pad * 2 - label) / r.h, most), Math.min(wide, least)))
   viewport.z = z
   viewport.x = a.x + (a.w - r.w * z) / 2 - r.x * z
-  viewport.y = a.y + label + (top ? pad / 2 : (a.h - label - r.h * z) / 2) - r.y * z
-  apply(true)
+  viewport.y = a.y + label + (top ? pad / 2 : Math.max((a.h - label - r.h * z) / 2, pad / 2)) - r.y * z
+  apply(anim)
 }
 const union = (bs: Rect[]): Rect => {
   const x = Math.min(...bs.map((b) => b.x)), y = Math.min(...bs.map((b) => b.y))
@@ -118,19 +130,40 @@ const union = (bs: Rect[]): Rect => {
 const drawn = () => DATA.phases.filter((p) => col(p.id))
 const all = () => union(drawn().map((p) => box(col(p.id)!)))
 const fitZoom = () => { const a = area(), r = all(); return Math.min((a.w - 96) / r.w, (a.h - 152) / r.h) }
-export const fitAll = () => fit(all())
-export function zoomTo(id: string | null) {
-  if (!id) return
+export const fitAll = () => to((anim) => fit(all(), anim))
+/** A step with what is around it, or a phase. */
+export const zoomTo = (id: string) => to((anim) => {
   const c = card(id), f = col(id.split("/")[0])
   if (!f) return
-  const fb = box(f)
-  if (c) { const b = box(c); fit({ x: fb.x - 40, y: b.y - 140, w: fb.w + 80, h: 280 }, 1) }
-  else fit(fb, 1.5)
-}
+  const r = box(f)
+  if (!c) return fit(r, anim, { most: 1.5, least: 0.7 })
+  // As much of what is around it as can still be read there.
+  const b = box(c), h = Math.min(280, (area().h - 152) / 0.6)
+  fit({ x: r.x - 40, y: b.y + (b.h - h) / 2, w: r.w + 80, h }, anim)
+})
 
-export function reveal(id: string) {
+export const reveal = (id: string) => to((anim) => {
   const el = card(id) ?? col(id)
-  if (el && !viewport.away) show(el, true)
+  if (el && !viewport.away) show(el, anim)
+})
+
+let before: { view: Pick<typeof viewport, "x" | "y" | "z">; aim: typeof aim; on: typeof aim } | undefined
+/** The steps something is about stand out, and the view goes to where they begin. With none it goes back to where it was, unless it was moved meanwhile or is to stay. */
+export function spot(ids: string[] = [], back = true) {
+  const world = viewport.world!, { x, y, z } = viewport, had = before
+  world.toggleAttribute("data-spot", ids.length > 0)
+  for (const el of world.querySelectorAll("[id^='n:']")) el.toggleAttribute("data-lit", ids.includes(el.id.slice(2)))
+  before = undefined
+  if (ids.length) {
+    const { view, aim: then } = had ?? { view: { x, y, z }, aim }
+    zoomTo(ids[0])
+    before = { view, aim: then, on: aim }
+  } else if (had && back && aim === had.on) {
+    Object.assign(viewport, had.view)
+    aim = had.aim
+    if (aim) aim(true)
+    else apply(true)
+  }
 }
 
 /** Where `el` is once the map is done moving: on its way, the page still shows it elsewhere. */
@@ -140,7 +173,7 @@ function landed(el: Element) {
   return new DOMRect(viewport.x - canvas.scrollLeft + (r.left - w.left) * k, viewport.y - canvas.scrollTop + (r.top - w.top) * k, r.width * k, r.height * k)
 }
 
-/** Moves the view when `el` is not inside the part of it the panels and the minimap leave free. */
+/** Moves the view when `el` is not inside the part of it the panels and the minimap leave free, and says whether it did. */
 function show(el: Element, anim = false) {
   if (!viewport.canvas) return
   const a = area(), m = 24, r = landed(el)
@@ -150,21 +183,25 @@ function show(el: Element, anim = false) {
   viewport.x += a.x + a.w / 2 - (r.left + r.width / 2)
   viewport.y += a.y + a.h / 2 - (r.top + Math.min(r.height, a.h - 2 * m) / 2)
   apply(anim)
+  return true
 }
 
-export const goHere = () => (stage ? look(stage) : fitAll())
-/** The phase before and the one after too, where they can be read. */
-function look(p: Phase) {
-  const ps = drawn(), i = ps.indexOf(p), rs = i - (i % PER_ROW), n = area().w < 640 ? 1 : 3
+const here = (anim: boolean) => (stage ? look(stage, anim) : fit(all(), anim))
+/** To the phase the project is in, and to the next one with it. */
+export const goHere = () => to(here)
+/** The phase before and the one after too, where they can be read: as large as there is room for, on a large screen more than life-size. */
+function look(p: Phase, anim: boolean) {
+  const ps = drawn(), i = Math.max(0, ps.indexOf(p)), rs = i - (i % PER_ROW), room = area().w, n = room < 640 ? 1 : 3
   const start = n === 1 ? i : Math.max(rs, Math.min(i - 1, rs + PER_ROW - 3))
-  const bs = ps.slice(start, start + n).map((p) => box(col(p.id)!))
-  fit(union(bs), 1, true)
+  const r = union(ps.slice(start, start + n).map((p) => box(col(p.id)!))), z = n === 1 ? 1 : Math.min(1.25, Math.floor(((room - 96) / r.w) * 20) / 20)
+  fit(r, anim, { most: z, least: z, top: true })
 }
 /** Shows or hides the phases that wait. The view stays, unless there would be nothing to see of it. */
 export function showIdle(on: boolean) {
   flushSync(() => setPref("idle", on))
   const seen = (p: Phase) => { const a = area(), r = col(p.id)!.getBoundingClientRect(); return r.right > a.x && r.left < a.x + a.w && r.bottom > a.y && r.top < a.y + a.h }
-  if (!(on ? idle : drawn()).some(seen)) on ? look(idle[0]) : goHere()
+  const [first] = idle
+  if (!(on ? idle : drawn()).some(seen)) on ? to((anim) => look(first, anim)) : goHere()
 }
 /** The phase the project is in can be read where the view is now: going there would change nothing. */
 function isHere() {
@@ -174,9 +211,10 @@ function isHere() {
 }
 export const useHere = () => useSyncExternalStore(subscribe, isHere)
 export function restoreView() {
-  const saved = JSON.parse(sessionStorage.getItem(SPOT) ?? "null")
-  if (!saved) return false
+  const { here: at, ...saved } = JSON.parse(sessionStorage.getItem(SPOT) ?? "{}")
+  if (!saved.z) return false
   Object.assign(viewport, saved)
+  if (at) aim = here
   apply()
   return true
 }
@@ -216,7 +254,7 @@ export function Canvas({ tool, away, onBackground, children }: { tool: Tool; awa
       const r = el.getBoundingClientRect()
 
       if (e.ctrlKey || e.metaKey) zoomAt(viewport.z * Math.exp(-e.deltaY * (e.ctrlKey && !e.metaKey ? 0.01 : 0.002)), e.clientX - r.left, e.clientY - r.top)
-      else { viewport.x -= e.deltaX; viewport.y -= e.deltaY; apply() }
+      else { free(); viewport.x -= e.deltaX; viewport.y -= e.deltaY; apply() }
     }
     // Every finger on it, and where. It goes along with one, and with what is between two, closer or further away as they part or meet.
     const on = new Map<number, [x: number, y: number]>()
@@ -238,6 +276,7 @@ export function Canvas({ tool, away, onBackground, children }: { tool: Tool; awa
       if (!viewport.moved) {
         if (Math.abs(e.clientX - at[0]) + Math.abs(e.clientY - at[1]) <= 3) return
         viewport.moved = true
+        free()
         // Not before: a card that is only pressed gets its own click.
         el.setPointerCapture(e.pointerId)
         setGrabbing(true)
@@ -262,9 +301,10 @@ export function Canvas({ tool, away, onBackground, children }: { tool: Tool; awa
     const kd = (e: KeyboardEvent) => { viewport.moved = false; if (e.code === "Space" && !typing(e) && onCanvas(e)) { e.preventDefault(); if (!e.repeat) setSpace(true) } }
     const ku = (e: KeyboardEvent) => { if (e.code === "Space") { if (onCanvas(e)) e.preventDefault(); setSpace(false) } }
     // Tab reaches cards that are out of view or under a panel: move the view to them.
-    const focus = (e: FocusEvent) => { if (e.target instanceof Element && e.target.matches(":focus-visible")) show(e.target) }
+    const focus = (e: FocusEvent) => { if (e.target instanceof Element && e.target.matches(":focus-visible") && show(e.target)) aim = undefined }
     // The browser's own search scrolls the canvas to what it finds: that is a move of the view too.
     const scroll = () => {
+      if (el.scrollLeft || el.scrollTop) aim = undefined
       viewport.x -= el.scrollLeft
       viewport.y -= el.scrollTop
       el.scrollTo(0, 0)
@@ -408,8 +448,8 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
     document.fonts.ready.then(draw)
   }, [layout, now])
   useLayoutEffect(() => wires.current!.draw(), [sel])
-  // The view stays; the overview draws the steps left. Not at first: where the view starts is not known yet.
-  useEffect(() => { if (before.current !== now) apply(); before.current = now }, [now])
+  // Not at first: where the view starts is not known yet.
+  useEffect(() => { if (before.current !== now) stay(); before.current = now }, [now])
 
   return (
     <div
@@ -462,6 +502,7 @@ export const World = memo(function World({ selected, filter, onStep, onPhase, fi
                 unwritten && "border-dashed bg-card/50 text-muted-foreground shadow-none",
                 faded && "bg-transparent text-muted-foreground shadow-none",
                 turned.has(s.id) && "turned",
+                "group-data-spot/world:not-data-lit:opacity-40",
               )}
               style={turned.has(s.id) ? { "--turned": `var(--${TURNED[s.status] ?? "muted-foreground"})` } as React.CSSProperties : undefined}
             >
@@ -582,6 +623,7 @@ export function Minimap({ away }: { away: boolean }) {
     if (e.type === "pointermove" && !e.buttons) return
     const r = e.currentTarget.getBoundingClientRect()
     const wx = m.x + (e.clientX - r.left) / k, wy = m.y + (e.clientY - r.top) / k
+    free()
     viewport.x = a.x + a.w / 2 - wx * z
     viewport.y = a.y + a.h / 2 - wy * z
     apply()

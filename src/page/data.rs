@@ -54,6 +54,7 @@ fn about(project: &Project, github: Option<String>) -> Option<Value> {
         "github": github,
         "auto": project.is_auto(),
         "situation": project.situation(),
+        "unsure": project.unsure(),
     }))
 }
 

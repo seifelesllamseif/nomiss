@@ -228,7 +228,7 @@ type StripPrefs = { follow: boolean; list: boolean; cleared: number; min: boolea
 let strip: StripPrefs = { follow: false, list: false, cleared: 0, min: false, ...stored(STRIP_KEY) }
 const setStrip = (p: Partial<StripPrefs>) => { strip = { ...strip, ...p }; localStorage.setItem(STRIP_KEY, JSON.stringify(strip)); listeners.forEach((l) => l()) }
 /** Someone who starts an agent wants to see where it works. */
-export const followAgents = () => setStrip({ follow: true })
+export const followAgents = (follow = true) => { if (strip.follow !== follow) setStrip({ follow }) }
 // One look for every control; a toggle that is on gets a filled background.
 const round = "size-7 rounded-full p-0 text-muted-foreground hover:text-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground [&_svg]:size-3.5"
 
@@ -299,7 +299,7 @@ export function AgentStrip({ idea, onOpen, onFollow }: { idea: boolean; onOpen: 
         </button>
         {!prefs.min && <>
           <AutoButton />
-          <Slide on={!idea} className={cn(idea && "-ms-1")}><Tip label={prefs.follow ? "Stop following" : "Follow: the map moves to each step an agent works on"}>
+          <Slide on={!idea} className={cn(idea && "-ms-1")}><Tip label={prefs.follow ? "Stop following" : "Follow: the map goes along until you move it"}>
             <Button variant="ghost" aria-label="Follow the agents" aria-pressed={prefs.follow} onClick={() => setStrip({ follow: !prefs.follow })} className={round}>
               <LocateFixed />
             </Button>

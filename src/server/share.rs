@@ -10,6 +10,7 @@ use super::{undo, watch};
 use crate::assets;
 use crate::helpers::clock::now_ms;
 use crate::helpers::fs::{names, own_temp};
+use crate::helpers::text::collapse;
 use crate::page::{called, for_others, render};
 use crate::store::{Blueprint, Project, phase_of, project::is_person};
 use serde_json::{Value, json};
@@ -426,11 +427,13 @@ fn join(project: &Path, body: &Value) -> Result<String, (u16, String)> {
     let no = |why: &str| Err((400, why.into()));
     // The two that join letters show nothing either: in a name a stranger gives, they make it look like someone else's.
     if !is_person(name) || name.contains(['\u{200c}', '\u{200d}']) { return no("Up to 40 letters, no comma or bracket") }
+    // Two spaces are one on the page, and "the user" is what the map calls the person themselves.
+    let name = collapse(name);
     let mut guests = GUESTS.lock().unwrap();
-    if guests.iter().any(|guest| guest.name.to_lowercase() == name.to_lowercase()) || map.is_me()(name) { return no("Someone here has that name") }
+    if guests.iter().any(|guest| guest.name.to_lowercase() == name.to_lowercase()) || map.is_me()(&name) || name.eq_ignore_ascii_case("the user") { return no("Someone here has that name") }
     if guests.len() >= MOST { return no("There is no more room here") }
     let token = secret();
-    guests.push(Guest { name: name.into(), token: token.clone(), works: false, face: face(body), seen: now_ms(), at: None });
+    guests.push(Guest { name, token: token.clone(), works: false, face: face(body), seen: now_ms(), at: None });
     drop(guests);
     watch::changed();
     Ok(token)

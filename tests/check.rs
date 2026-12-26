@@ -886,6 +886,11 @@ fn a_step_waits_until_the_project_grows_into_it() {
     let unanswered = check("situation: ask", &[]);
     assert!(unanswered.failing() && unanswered.missed.is_empty() && unanswered.gaps[0].starts_with("MAP: not answered yet; run nomiss scan"), "{unanswered:?}");
     assert_eq!(check("situation: [user]", &[]).invalid, ["map/MAP.md: situation \"user\" is not one of users, public, team"]);
+    // What nobody could say yet counts as if it were so, a feature or a situation, and is asked about no more.
+    let unsure = check("situation: []\nunsure: [team, payments]", &[]);
+    assert_eq!((unsure.missed.len(), unsure.not_started, unsure.not_yet), (4, vec!["08-implementation/api".to_string(), "08-implementation/review".into()], vec!["08-implementation/help (users, public)".to_string()]));
+    assert!(unsure.gaps.is_empty() && unsure.invalid.is_empty(), "{:?} {:?}", unsure.gaps, unsure.invalid);
+    assert_eq!(check("situation: []\nunsure: [teem]", &[]).invalid, ["map/MAP.md: unsure \"teem\" is not one of payments, email, users, public, team"]);
     // Kept by the user: every step counts, and the lines that say what the project is leave none out.
     let all = check("situation: []\nsteps: all\nbegan: [8, web]", &[]);
     assert_eq!((all.missed.len(), all.not_yet.len(), all.gaps.len(), all.invalid.len()), (5, 0, 0, 0), "{all:?}");

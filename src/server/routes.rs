@@ -113,7 +113,7 @@ fn questions(project: &Path) -> Value {
         "features": words(&blueprint.known_features, &found.features),
         "questions": QUESTIONS.iter().map(|q| json!({ "ask": q.ask, "many": q.many, "choices": q.choices })).collect::<Vec<_>>(),
         "team": found.people > 1,
-        "said": { "stage": map.head.as_ref().and_then(|head| head.json("stage")), "types": map.types(), "features": map.features(), "situation": map.situation() },
+        "said": { "stage": map.head.as_ref().and_then(|head| head.json("stage")), "types": map.types(), "features": map.features(), "situation": map.situation(), "unsure": map.unsure() },
     })
 }
 

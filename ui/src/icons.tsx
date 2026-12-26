@@ -110,7 +110,6 @@ export const Mic = drawn(<><Solid m="hop" d="M8.5 1.5h7v3.7h-7zM8.5 7h7v7.5h-7z"
 export const Globe = drawn(<><Ring r={9} n={2} gap={1.5} at={-2.5} /><Path data-m="open" strokeLinejoin="bevel" d="M12 3 8 8v8l4 5 4-5V8z" /><Path d="M3 12h18" /></>)
 export const PencilLine = drawn(<><Path data-m="wave" d="M15.5 3.5l5 5L9 20H4v-5zM12 7l5 5" /><Draw d="M13.5 20h8" /></>)
 export const Bot = drawn(<><Path d="M3.5 8.5H16l4.5 4.5v7.5h-17z" /><g data-m="rise"><Path d="M12 8.5V5.5" /><Dot x={12} y={3.5} /></g><Path data-m="blink" strokeWidth="2.4" d="M8.5 12.5v4M14.5 12.5v4" /></>)
-export const Cpu = drawn(<><Path d="M9.5 6H6v12h12V6h-4.5M9 2.8V6M15 2.8V6M9 18v3.2M15 18v3.2M2.8 9H6M2.8 15H6M18 9h3.2M18 15h3.2" /><Solid m="grow" d="M9.8 9.8h4.4v4.4H9.8z" /></>)
 export const Route = drawn(<><Draw d="M10 18.5h9.5V12h-15V5.5h9" /><Dot m="grow" x={5.5} y={18.5} s={6} /><Path data-m="grow" d="M16 3h5v5h-5z" /></>)
 export const Layers2 = drawn(<><Path data-m="rise" d="m12 3 8.5 4.8-8.5 4.7-8.5-4.7z" /><Path d="m3 13.5 9 5 3.5-1.95M18 15.2l3-1.7" /></>)
 /** A skill an agent follows. */

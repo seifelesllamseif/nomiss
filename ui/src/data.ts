@@ -58,7 +58,7 @@ export interface Phase {
 }
 
 export interface Data {
-  project: { name: string; stage: number; about: string; /** In one line. */ gist: string; github: string | null; /** Agents decide in place of asking. */ auto: boolean; situation: string[] | null } | null
+  project: { name: string; stage: number; about: string; /** In one line. */ gist: string; github: string | null; /** Agents decide in place of asking. */ auto: boolean; situation: string[] | null; /** What nobody could say yet: it counts as if it were so. */ unsure: string[] } | null
   /** What can be true of a project, such as team, each with what it means. */
   situations: [string, string][]
   summary: { missed: number; stale: number; changed?: number; unreviewed?: number; gaps: number; blocked: number; older?: number } | null

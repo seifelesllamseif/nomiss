@@ -67,7 +67,7 @@ const MARK = "grid size-6 shrink-0 place-items-center rounded-md border text-xs 
 interface Choice { id: string; label: string; note?: string }
 
 /** Answers to pick from, by pointer or by the number they show. A long list goes in columns, without numbers. */
-export function Choices({ list, picked = [], columns, focus, onPick }: { list: Choice[]; picked?: string[]; columns?: boolean; focus?: boolean; onPick: (id: string) => void }) {
+export function Choices({ list, picked = [], columns, focus, onPoint, onPick }: { list: Choice[]; picked?: string[]; columns?: boolean; focus?: boolean; /** The one someone is about to pick. */ onPoint?: (id: string) => void; onPick: (id: string) => void }) {
   // One tap can start an agent: the second click of a double one, however slow (its `detail` is 2), or a key held down,
   // is no answer to what has just come up.
   const [since] = useState(() => performance.now())
@@ -84,7 +84,7 @@ export function Choices({ list, picked = [], columns, focus, onPick }: { list: C
   return (
     <ul onKeyDown={(e) => { if (e.repeat && e.key === "Enter") e.preventDefault() }} className={cn("agent-strip-text grid", columns ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-1")}>
       {list.map(({ id, label, note }, i) => (
-        <li key={id}>
+        <li key={id} onFocus={() => onPoint?.(id)} onPointerEnter={(e) => e.pointerType !== "touch" && onPoint?.(id)}>
           <button type="button" autoFocus={focus && !i} aria-pressed={picked.includes(id)} onClick={(e) => e.detail < 2 && pick(id)} className={cn(ROW, columns && "gap-2.5 leading-5")}>
             <span aria-hidden className={cn(MARK, columns && "size-5 border-muted-foreground/60")}>{picked.includes(id) ? <Check /> : !columns && i + 1}</span>
             <span className="min-w-0 wrap-anywhere first-letter:uppercase">{label}{note && <span className="text-muted-foreground"> {note}</span>}</span>
