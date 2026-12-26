@@ -388,13 +388,12 @@ async function going() {
   await there.waitFor()
   // It stays with what the person is at, whatever becomes of the room for it, until they move the map themselves.
   const title = page.locator("[id^='f:01-'] [data-title]"), at = async () => { await still(page); const { x, y } = await title.boundingBox(); return [Math.round(x), Math.round(y)] }, free = () => title.evaluate((e) => { const r = e.getBoundingClientRect(); return r.left > 0 && r.right < innerWidth && r.top > 64 && r.bottom < document.getElementById("above").getBoundingClientRect().top })
-  const stood = await at()
+  const stood = await at(), comes = (to, what) => until(async () => String(await at()) === String(to), what)
+  const wheels = async (from, y) => { await page.mouse.wheel(0, y); await until(async () => String(await at()) !== String(from), "the wheel moves nothing"); return at() }
   await page.setViewportSize({ width: 900, height: 620 })
-  await sleep(100); await at()
-  assert.ok(await free(), "the phase is not where it can be seen any more")
+  await until(free, "the phase is not where it can be seen any more")
   await page.setViewportSize({ width: 1440, height: 900 })
-  await sleep(100)
-  assert.deepEqual(await at(), stood)
+  await comes(stood, "it does not come back as the window grows")
   // What an offer comes to stands out on the map, and all is as it was once the card is closed.
   await page.locator("#start").click()
   const lit = () => page.locator("[data-spot] [data-lit]").evaluateAll((all) => all.map((e) => e.id))
@@ -407,24 +406,21 @@ async function going() {
   await page.keyboard.press("Escape")
   await page.locator("[data-spot]").waitFor({ state: "detached" })
   await page.waitForFunction(() => !document.querySelector("#above > section"))
-  assert.deepEqual(await at(), stood, "it does not go back to where it was")
+  await comes(stood, "it does not go back to where it was")
   // Moved by hand while the card was open, it goes back to where the hand left it.
   await page.locator("#start").click()
   await until(async () => (await lit()).length > 5, "the steps it comes to do not stand out")
   await page.mouse.move(1000, 300)
-  await page.mouse.wheel(0, 60)
-  const left = await at()
-  assert.notDeepEqual(left, stood)
+  const left = await wheels(stood, 60)
   await page.locator("#above > section").getByRole("button", { name: /Next step/ }).hover()
   await until(async () => (await lit()).length === 1, "the next step does not stand out")
   await page.keyboard.press("Escape")
   await page.locator("[data-spot]").waitFor({ state: "detached" })
   await page.waitForFunction(() => !document.querySelector("#above > section"))
-  assert.deepEqual(await at(), left, "it goes back past where the hand moved it")
+  await sleep(300) // it may be there already, and only then go on
+  await comes(left, "it goes back past where the hand moved it")
   await page.mouse.move(1000, 700)
-  await page.mouse.wheel(0, 90)
-  const moved = await at()
-  assert.notDeepEqual(moved, stood)
+  const moved = await wheels(left, 90)
   await page.setViewportSize({ width: 1440, height: 700 })
   await sleep(100)
   assert.deepEqual(await at(), moved, "it goes on by itself after the hand moved it")
@@ -701,7 +697,7 @@ async function company() {
   for (let to = 900; to > 400; to -= 70) { await page.mouse.move(to, 300); await sleep(12) }
   await page.mouse.up()
   await is("falls")
-  await page.locator("[aria-label=Tools] .mascot").waitFor({ timeout: 9000 })
+  await page.locator("[aria-label=Tools] .mascot").waitFor({ timeout: 30000 }) // seven seconds on a fast computer
   assert.equal(await world(), stood, "the map went along with him")
 
   // On the edge of the settings one sees what one chooses, on a phone too.

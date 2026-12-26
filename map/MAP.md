@@ -28,4 +28,4 @@ nomiss is a command-line tool, a blueprint of lifecycle steps and an agent skill
 - `cargo test` fails when ==the version in Cargo.toml has no CHANGELOG section==. (10-deployment/release-notes)
 - The release build stops when ==the tag differs from the Cargo.toml version==. (10-deployment/release-pipeline)
 - The npm publish stops when ==a relative link is left in the README==. (10-deployment/package-publishing)
-- CI stops when ==the Windows program passes 2.37 MB==, and with 0.3.4 it has about 6 KB left (reckoned from how much the Mac build grew, code counting 2.3 times as much there): collecting text into a sorted set cost it 10.7 KB, a plain list for the same job 2 KB. (03-product-definition/non-functional-requirements)
+- CI stops when ==the Windows program passes 2.37 MB==, and 0.3.4 has 3.5 KB left, a build with it takes 2,366,464 bytes there: only CI measures that, and what one reckons from the Mac build is often wrong. Collecting text into a sorted set cost it 10.7 KB, a plain list for the same job 2 KB. (03-product-definition/non-functional-requirements)
