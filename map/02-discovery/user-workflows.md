@@ -64,4 +64,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Still holds: the page also shows the idea as a flower and can open it in noguess; the ways of working are the same.
 - Still holds: the README names noguess for the time before there is a project; what it hands over is a map like any other.
 - Still holds: on the page the last task closes its step, the parts of a step fold and a name opens what that person did; the ways of working are the same.
-- Still holds: "I don't know" ends each of the broad questions, beside "You decide", and keeps its steps in; which program and which model an agent is are picked at once. The ways of working are the same.
+- Still holds: "I don't know" ends each of the broad questions, beside "You decide", and keeps its steps in, to what the project is too; which program and which model an agent is are picked at once. The ways of working are the same.

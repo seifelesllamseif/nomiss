@@ -103,9 +103,10 @@ whatever is true. `nomiss scan` reads the code and has the questions that set
 this line; `init` writes `situation: ask`, and until they are answered `check`
 asks for that and nothing else. With no such line every step counts.
 
-`unsure: [money, client]` lists the words of `features` and `situation` nobody
-could say yet. Their steps count as if they were true, and nothing says that
-they are. A word leaves the line once it is known.
+`unsure: [money, client]` lists the words of `types`, `features` and `situation`
+nobody could say yet. Their steps count as if they were true, and nothing says
+that they are. A word leaves the line once it is known, and those of `types` all
+do with the first type.
 
 `steps` says how many of them count: `all`, which is what `init` writes, or `fit`,
 only those that fit the types, features and situation. Only the person's word

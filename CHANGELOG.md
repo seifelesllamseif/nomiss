@@ -6,11 +6,12 @@ checks for updates, and each release on GitHub carries its section.
 ## 0.3.4
 
 - **An agent at work, seen from the Idea page too.** Starting one there no longer takes you to the map. The bar above the toolbar has the step's whole name again and says for how long the agent is on it and on what it does now. Its list keeps the steps it is done with and what each took, and a long task is two lines at most. No "someone" stays behind after a step your own agent did.
-- **The map stays with you.** It keeps to the phase or the step you went to, whatever opens on it and however small the window gets, until you move it yourself, which also ends Follow. The zoom menu says where it goes: See everything, Go to phase 6, Go to this step.
-- **See what an agent would work on.** Each thing you can start one on lights up its steps on the map as you point at it, and the map is as it was once you close the card.
+- **The map stays with you.** It keeps to the phase or the step you went to, whatever opens on it and however small the window gets, until you move or zoom it yourself, which also ends Follow. The zoom menu says where it goes: See everything, Go to phase 6, Go to this step.
+- **See what an agent would work on.** Each thing you can start one on lights up its steps on the map as you point at it. The map moves only where they are out of sight, and is as it was once you close the card.
 - **Agent and model in one step.** From Claude Code on one model to Codex on another is one press now, and what an agent works on is apart from how it works.
 - **"I don't know" is an answer.** Every question of Which steps fit ends with it. The steps it is about stay on the map, and the map says that nobody knows yet instead of saying that it is so.
 - **PDF first, in any language.** The export menu begins with the PDF and ends with Markdown. Other… opens all languages, each under its own name, and finds one by either name. A long list opens where the one you have is.
+- **Lists open inside their window.** What, Version, Compare with and After take the place of what is under them instead of lying over the window, and Escape closes the list alone.
 - **The last task closes its step.** Tick it and the step is done, with nothing else to press, unless another box in it is still open; untick it and the step is open again. **Mark as done** is at the top now, beside Start an agent, and answers at once.
 - **Nothing jumps.** Something is wrong turns into the field you write in and back, buttons slide in and out, a heading goes with its text, and a panel that folds no longer flashes back to its full height. Glass is blurred all the way while a panel grows.
 - **Each part of a step folds.** Close what you do not need, and it stays closed in every step until you open it. What you look up now and then, such as evidence, notes and tools, starts closed, and what you write opens the part it goes to.
@@ -24,6 +25,7 @@ checks for updates, and each release on GitHub carries its section.
 - **Printing leaves your theme alone.** It could turn the page white, and a PDF in another language could lose its colors and its columns.
 - **One update at a time.** Two open pages that both update no longer run it twice.
 - **Large text on a small phone.** The Idea page stands in one column then, and the bar of an agent no longer writes its name over its buttons.
+- **Writing in Japanese or Chinese.** The Enter that ends a word adds no step, picks nothing in a search, and in Safari sends no note any more.
 
 ## 0.3.3 (2026-12-25)
 

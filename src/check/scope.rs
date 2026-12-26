@@ -38,7 +38,7 @@ impl<'a> Scope<'a> {
             ("type", types.as_slice(), known_types),
             ("feature", features_now, known_features),
             ("situation", situation_now, &situations),
-            ("unsure", &unsure, &[known_features, &situations].concat()),
+            ("unsure", &unsure, &[known_types, known_features, &situations].concat()),
             ("began", &then, &[known_types, known_features, &situations].concat()),
         ] {
             for name in have.iter().filter(|name| !known.contains(name)) {

@@ -206,7 +206,7 @@ fn an_unfinished_map_head_is_a_gap() {
     let report = run_check(&fresh, &blueprint);
     assert_eq!(report.gaps, [
         "MAP: still says \"What this project is\"; write what it is, who uses it, whether it is live",
-        "MAP: types is empty; list what it ships, any of: web, library",
+        "MAP: types is empty; list what it ships, any of: web, library; while nobody knows, list in unsure what it could be",
     ]);
     assert!(report.next(&Blueprint::load(&blueprint)).unwrap().action.starts_with("fix map/MAP.md: still says"));
 
@@ -890,7 +890,10 @@ fn a_step_waits_until_the_project_grows_into_it() {
     let unsure = check("situation: []\nunsure: [team, payments]", &[]);
     assert_eq!((unsure.missed.len(), unsure.not_started, unsure.not_yet), (4, vec!["08-implementation/api".to_string(), "08-implementation/review".into()], vec!["08-implementation/help (users, public)".to_string()]));
     assert!(unsure.gaps.is_empty() && unsure.invalid.is_empty(), "{:?} {:?}", unsure.gaps, unsure.invalid);
-    assert_eq!(check("situation: []\nunsure: [teem]", &[]).invalid, ["map/MAP.md: unsure \"teem\" is not one of payments, email, users, public, team"]);
+    assert_eq!(check("situation: []\nunsure: [teem]", &[]).invalid, ["map/MAP.md: unsure \"teem\" is not one of web, cli, payments, email, users, public, team"]);
+    // Nobody knows what it is: that is an answer too, and every step it could need stays.
+    let any = check("situation: []\ntypes: []\nunsure: [web, cli]", &[]);
+    assert!(any.gaps.is_empty() && any.invalid.is_empty() && any.not_started.contains(&"08-implementation/api".to_string()), "{any:?}");
     // Kept by the user: every step counts, and the lines that say what the project is leave none out.
     let all = check("situation: []\nsteps: all\nbegan: [8, web]", &[]);
     assert_eq!((all.missed.len(), all.not_yet.len(), all.gaps.len(), all.invalid.len()), (5, 0, 0, 0), "{all:?}");
@@ -939,6 +942,9 @@ fn check_asks_about_what_the_code_shows_and_the_map_does_not_list() {
     ]);
     assert!(gaps("types: [web]\nfeatures: [payments]").is_empty());
     assert!(gaps("types: [cli]\nfeatures: []\nwithout: [web, payments]").is_empty());
+    // Where nobody knew what it is, the code says it as soon as it can.
+    let open = gaps("types: []\nfeatures: [payments]\nunsure: [web, cli]");
+    assert!(open.len() == 1 && open[0].starts_with("MAP: the code shows web (package.json: next) and types does not list it"), "{open:?}");
 }
 
 #[test]

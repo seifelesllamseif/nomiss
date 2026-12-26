@@ -90,4 +90,4 @@ What would reopen this: a second program that needs some of the parts, or a feat
 - Still holds: what a guest gets is kept a little longer and counted sooner, in the same file of the server.
 - Still holds: how the map takes fingers changed in the page only.
 - Still holds: the name of the person comes from one place (`me` in src/store/project.rs), and what a tick closes from another (`tick` in src/model/step_file.rs); no part was added.
-- Still holds: what nobody knows is read in one place (`unsure` in src/store/project.rs) by the check, the scan and the page; no part was added.
+- Still holds: what nobody knows is read in one place (`unsure` in src/store/project.rs) by the check, the scan and the page, what the project is among it; no part was added.

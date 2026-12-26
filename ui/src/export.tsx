@@ -504,10 +504,10 @@ function Export({ initial, wants, onMade }: { initial: string; wants?: Kind; onM
   const tile = { off: short || far !== undefined, dim: short }
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
+    <div onKeyDown={(e) => { if (listing && e.key === "Escape") { e.stopPropagation(); setListing(false) } }} className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <DialogTitle className="flex min-h-8 items-center gap-2 ps-3 pe-10 text-[13px] leading-5 font-normal text-muted-foreground"><Download aria-hidden className="size-4 shrink-0" />{wants ? AS[wants] : "Export"}</DialogTitle>
-      {/* Which language takes the place of what it is for: nothing grows, and all of them have room. */}
-      <div className="relative">
+      {/* Which language, and every other list, takes the place of what it is for: nothing grows, and all of it has room. */}
+      <div data-lists>
       <div inert={listing} className={cn("grid grid-cols-2 gap-2 transition-opacity duration-200", listing && "opacity-0")}>
         <Tile {...tile} id={at && (stepById.has(scope) ? at.key : at.id)} label={AS.pdf} icon={<FileDown />} onClick={() => void have("pdf")}>
           {at && (
@@ -520,7 +520,7 @@ function Export({ initial, wants, onMade }: { initial: string; wants?: Kind; onM
           {at && <img alt="" src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(at.picture)} className="max-h-full max-w-full rounded-[3px] shadow-lg ring-1 ring-black/10 dark:ring-white/15" />}
         </Tile>
       </div>
-      {listing && <div ref={fades} className="absolute inset-0 animate-in overflow-clip rounded-xl bg-muted/50 duration-200 fade-in-0"><Languages picked={out ?? []} onAway={() => setListing(false)} onPick={(lang) => speak([lang])} /></div>}
+      {listing && <div ref={fades} className="absolute inset-0 animate-in overflow-clip rounded-xl bg-muted/50 duration-200 fade-in-0"><Languages picked={out ?? []} onPick={(lang) => speak([lang])} /></div>}
       </div>
       {/* Drawn where nobody sees it: that is how it is known what it lacks. */}
       {short && seen && <div hidden>{sheets.page}</div>}

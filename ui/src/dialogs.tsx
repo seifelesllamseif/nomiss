@@ -271,7 +271,7 @@ function History({ versions }: { versions: Version[] }) {
           <ArrowRight className="size-4 text-muted-foreground" />
           <VersionPick label="Newer version" versions={versions} value={b} onChange={(i) => setPair([a, i])} />
         </div>
-        {a === b ? <Empty>The same version on both sides.</Empty> : <Changes old={versions[a]} now={versions[b]} />}
+        <div data-lists>{a === b ? <Empty>The same version on both sides.</Empty> : <Changes old={versions[a]} now={versions[b]} />}</div>
         </div>
       </Row>
       {versions.map((v, i) => (

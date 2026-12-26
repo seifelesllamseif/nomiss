@@ -336,8 +336,9 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
         && project.head.is_some()
         && limited
         && project.types().is_empty()
+        && !is_unknown(blueprint, project)
     {
-        report.gaps.push(format!("MAP: types is empty; list what it ships, any of: {}", known.join(", ")));
+        report.gaps.push(format!("MAP: types is empty; list what it ships, any of: {}; while nobody knows, list in unsure what it could be", known.join(", ")));
     }
     if let Some(known) = &blueprint.known_features
         && project.head.is_some()
@@ -373,10 +374,17 @@ fn check_head(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     }
 }
 
+/// Nobody could say yet what the project is: `unsure` has types, and `types` none.
+fn is_unknown(blueprint: &Blueprint, project: &Project) -> bool {
+    let unsure = project.unsure();
+    project.types().is_empty() && blueprint.known_types.iter().flatten().any(|word| unsure.contains(word))
+}
+
 /// The project grew: the code shows something MAP.md does not list, so steps are not asked for. `without` names what
 /// was looked at and is not so.
 fn check_growth(blueprint: &Blueprint, project: &Project, report: &mut Report) {
-    let types = Some(project.types()).filter(|types| !types.is_empty());
+    let unknown = is_unknown(blueprint, project);
+    let types = Some(project.types()).filter(|types| !types.is_empty() || unknown);
     let (features, situation) = (project.features(), project.situation());
     if types.is_none() && features.is_none() && situation.is_none() || project.holds_all() { return }
     let (Some(found), Some(head)) = (scan(&project.dir), &project.head) else { return };
@@ -392,7 +400,7 @@ fn check_growth(blueprint: &Blueprint, project: &Project, report: &mut Report) {
     };
     for (key, have, found) in [("types", &types, &found.types), ("features", &features, &found.features)] {
         let Some(have) = have else { continue };
-        for f in found.iter().filter(|f| !have.iter().any(|word| word == f.word) && opens(f.word)) {
+        for f in found.iter().filter(|f| !have.iter().any(|word| word == f.word) && (unknown && key == "types" || opens(f.word))) {
             ask(f.word, format!("the code shows {} ({}) and {key} does not list it", f.word, f.shown_by));
         }
     }

@@ -13,11 +13,11 @@ A name or a picture of a person, wherever it stands, opens all they did on the m
 
 Lines join a step only while it is picked, to the steps it is connected to. They run through a tie where they leave the card, which the reader can move, add and cut; that stays in their browser, like the phases they moved.
 
-The map keeps to what it was sent to, all of it, a phase or a step: when a panel opens on it, the window changes or the map itself does, it moves so that this stays in view. Moving it by hand lets go of that, and of an agent one follows.
+The map keeps to what it was sent to, all of it, a phase or a step: when a panel opens on it, the window changes or the map itself does, it moves so that this stays in view. Moving or zooming it by hand lets go of that, and of an agent one follows.
 
 ## For now
 
-- Moving the map by hand ends Follow, and the bar has it to press again. Could be: it goes on, and takes the map along at the agent's next step.
+- Moving or zooming the map by hand ends Follow, and the bar has it to press again. Could be: it goes on, and takes the map along at the agent's next step.
 - The map opens first and the idea is one press away. Could be: the idea first while the project is in phase 01; the page left last, in a new tab too.
 - The flower has the six steps noguess knows, so both draw the same one. Could be: all eight of the phase, feasibility and the opportunity with them.
 - Each part of a step folds by itself and stays so in every step, in that browser; what is looked up now and then (evidence, notes, tools, what done looks like) starts closed, and what someone writes opens the part it goes to. Could be: one part open at a time, the first at the start, which moves what is being read; everything open at the start.

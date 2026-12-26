@@ -51,15 +51,20 @@ export function FitHint({ onOpen }: { onOpen: () => void }) {
   )
 }
 
-/** The answers a map already holds, as the choices that give them. None for a question it does not answer. */
-function choicesIn(questions: Question[], { stage, situation, unsure }: Scan["said"]): string[][] {
-  return questions.map(({ many, choices }) => {
-    if (!situation) return []
-    if (choices.some(([, , words]) => words.some((w) => unsure.includes(w)))) return [UNSURE]
-    const true_ = choices.filter(([, at, words]) => at <= (stage ?? 0) && words.every((w) => situation.includes(w)))
-    const said = true_.filter(([, , words]) => words.length)
-    return (many && said.length ? said : true_.slice(-1)).map(([answer]) => answer)
-  })
+/** The answers a map already holds, as the choices that give them. None for a question it does not answer. What was written there since they did not know counts. */
+function choicesIn({ types, features, questions, said }: Scan) {
+  const { stage, situation, unsure } = said, found = (list: Word[]) => list.filter((w) => w.shown).map((w) => w.word)
+  return {
+    // Once it was asked, a map without an answer means that they do not know.
+    types: said.types.length ? said.types : situation ? [UNSURE] : found(types),
+    features: said.features?.length ? said.features : features.some((w) => unsure.includes(w.word)) ? [UNSURE] : said.features ?? found(features),
+    given: questions.map(({ many, choices }) => {
+      if (!situation) return []
+      const true_ = choices.filter(([, at, words]) => at <= (stage ?? 0) && words.every((w) => situation.includes(w))), known = true_.filter(([, , words]) => words.length)
+      if (!known.length && choices.some(([, , words]) => words.some((w) => unsure.includes(w)))) return [UNSURE]
+      return (many && known.length ? known : true_.slice(-1)).map(([answer]) => answer)
+    }),
+  }
 }
 
 /** What the project is, in the scan's words and a few questions, and how many steps that leaves: the map shows only those. */
@@ -74,11 +79,10 @@ export function FitCard({ onFits, onClose }: { onFits: (ids: Set<string> | null)
   const moved = useRef(false), going = useRef(false)
   useEffect(() => {
     fetch("/scan").then((r) => r.json()).then((s: Scan) => {
-      const found = (list: Word[]) => list.filter((w) => w.shown).map((w) => w.word), { types, features, situation, unsure } = s.said
+      const { given, ...on } = choicesIn(s)
       setScan(s)
-      // Once it was asked, a map without an answer means that they do not know.
-      setOn({ types: types.length ? types : situation ? [UNSURE] : found(s.types), features: s.features.some((w) => unsure.includes(w.word)) ? [UNSURE] : features ?? found(s.features) })
-      setGiven(choicesIn(s.questions, s.said))
+      setOn(on)
+      setGiven(given)
       setAt(s.said.situation ? -1 : 0)
     }, () => setWhy("The server did not answer."))
     return () => onFits(null)
@@ -94,13 +98,18 @@ export function FitCard({ onFits, onClose }: { onFits: (ids: Set<string> | null)
   const answers = () => {
     const { questions, team, said } = scan!
     // What a map says can be finer than these answers, so an answer left as it was leaves the map's own words.
-    const before = choicesIn(questions, said), same = (i: number) => !!said.situation && given[i].join() === before[i].join()
+    const before = choicesIn(scan!), as = (now: string[], was: string[]) => !!said.situation && now.join() === was.join(), same = (i: number) => as(given[i], before.given[i])
     const own = (said.situation ?? []).filter((w) => !questions.some((q) => q.choices.some(([, , words]) => words.includes(w))))
-    const about = (q: Question) => q.choices.flatMap(([, , w]) => w), known = (words: string[]) => words.filter((w) => w !== UNSURE)
+    const about = (q: Question) => q.choices.flatMap(([, , w]) => w), known = (words: string[]) => words.filter((w) => w !== UNSURE), types = known(on.types), features = known(on.features)
     const words = questions.flatMap((q, i) => same(i) ? said.situation!.filter((w) => about(q).includes(w)) : q.choices.filter(([answer]) => given[i].includes(answer)).flatMap(([, , w]) => w))
-    const open = [...(on.features.includes(UNSURE) ? scan!.features.map((w) => w.word) : []), ...questions.flatMap((q, i) => unsure(given[i]) ? about(q) : [])]
+    const open = (words: string[], left: boolean, unknown: boolean) => left ? said.unsure.filter((w) => words.includes(w)) : unknown ? words : []
+    const still = [
+      // The first type there is says what it is: the others are open no more.
+      ...(types.length ? [] : open(scan!.types.map((w) => w.word), as(on.types, before.types), true)), ...open(scan!.features.map((w) => w.word), as(on.features, before.features), on.features.includes(UNSURE)),
+      ...questions.flatMap((q, i) => open(about(q), same(i), unsure(given[i]))),
+    ]
     const stage = questions[0].choices.find(([answer]) => given[0].includes(answer))?.[1], situation = [...new Set([...words, ...(team ? ["team"] : []), ...own])]
-    return { types: known(on.types), features: known(on.features), stage: same(0) ? said.stage : stage ?? null, situation, unsure: [...new Set(open)].filter((w) => !situation.includes(w)) }
+    return { types, features, stage: same(0) ? said.stage : stage ?? null, situation, unsure: [...new Set(still)].filter((w) => ![...features, ...situation].includes(w)) }
   }
   const body = scan && JSON.stringify(answers())
   useEffect(() => {

@@ -219,6 +219,12 @@ fn the_page_can_leave_out_the_steps_that_do_not_fit_and_take_them_back() {
     let said = server.get("/scan")["said"].take();
     assert_eq!((&said["unsure"], &said["situation"]), (&json!(["payments", "money"]), &json!(["users"])));
     assert_eq!((scope(false), head()), (204, fitted.replace("users]\r\n---", "users]\r\nunsure: []\r\n---")));
+    // Not even what it is.
+    let mut body = answers.clone();
+    (body["types"], body["unsure"], body["all"]) = (json!([]), json!(["web", "mobile"]), false.into());
+    assert_eq!(server.post("scope", body).0, 204);
+    assert!(head().contains("types: []") && head().contains("unsure: [web, mobile]"), "{}", head());
+    assert_eq!(scope(false), 204);
     // A word the map has from its owner stays, and where the project stood is written once.
     let own = "---\ntypes: \"kiosk\"  # ours\nsituation: ask\nbegan: [4]\n---\n";
     fs::write(dir.join("map/MAP.md"), own).unwrap();
@@ -832,7 +838,7 @@ fn a_name_is_no_proof_of_who_somebody_is() {
     git_in(&dir, &["config", "user.name", "Lab Owner"]);
     let (door, word) = Door::open(&dir);
     // The name of the person who serves the map, or one that only looks like another.
-    for taken in ["Lab Owner", "Lab", "Sara\u{200b}", "\u{202e}Sara", "Sara\u{a0}Adel", "Li\u{200c}na", "Mo\u{200d}na"] {
+    for taken in ["Lab Owner", "Lab", "Sara\u{200b}", "\u{202e}Sara", "Sara\u{a0}Adel", "Li\u{200c}na", "Mo\u{200d}na", "Li\u{34f}na", "Lina\u{fe0f}", "Lina\u{180b}"] {
         assert_eq!(door.join(&word, taken), Err(400), "{taken:?}");
     }
     // Under the name of someone a phase is given to, they look like anyone else, and take nothing from that person as they go.

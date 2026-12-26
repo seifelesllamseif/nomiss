@@ -12,7 +12,7 @@ Thinking the idea over is a round trip: Open in noguess opens a tab of its own w
 ## For now
 
 - Where noguess is not installed, the tab leads to its page on GitHub. Could be: one press installs it from npm, as noguess does with nomiss; no button without it.
-- What an agent could work on is shown on the map itself while one points at it, and the map goes back after. Could be: only named in the card; the map stays there.
+- What an agent could work on is shown on the map itself while one points at it. The map moves only where that is out of sight, and goes back after, to where a hand moved it meanwhile. Could be: only named in the card; the map stays there.
 - Starting or following an agent moves the map behind, never the page the person is on. Could be: it leads to the step on the map.
 
 ## Tasks

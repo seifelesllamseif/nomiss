@@ -240,6 +240,13 @@
   &.two .part > div { display: block; }
   &.two .part:has(h4:empty) { margin-top: 3pt; }
 }
+/* A list of a window opens inside it, in the place of what is marked so there. */
+[data-lists] { position: relative; min-height: 0; transition: min-height 0.2s; }
+[data-lists]:has([role=menu]) { min-height: 15rem; }
+[data-lists] > * { transition: opacity 0.2s, visibility 0.2s; }
+[data-lists]:has([role=menu][data-open]) > :not(:has([role=menu])) { opacity: 0; visibility: hidden; }
+[data-lists] :has(> [role=menu]) { position: absolute !important; inset: 0 !important; transform: none !important; }
+[data-lists] [role=menu] { --tw-enter-scale: 1 !important; --tw-exit-scale: 1 !important; --tw-enter-translate-y: 0 !important; }
 .sheet { --page: 100%; }
 .sheet > .paper { height: 100%; }
 .sheet > .paper:not(:has(> .cover)) { padding: 18mm; }

@@ -103,7 +103,7 @@ export function Field({ label, action = "Send", value, focus = true, onChange, o
     <form ref={swaps} className="flex min-w-0 flex-[1_1_10rem] items-end gap-2 p-1" onSubmit={(e) => { e.preventDefault(); if (value.trim()) onSend() }}>
       <Textarea aria-label={label} placeholder={label} autoFocus={focus} rows={1} value={value} onChange={(e) => onChange(e.target.value)} maxLength={4000} dir="auto" className="max-h-40 min-h-9 min-w-0 resize-none overscroll-contain"
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit() }
+          if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form!.requestSubmit() }
           if (e.key === "Escape" && onAway) { e.stopPropagation(); onAway() }
         }} />
       <Button type="submit" size="lg" disabled={!value.trim()} className="px-3.5">{action}</Button>
@@ -129,7 +129,7 @@ export function Say({ name, label, action = "Send", icon, className, onSend }: {
           // Nothing written, and the person is at something else: it goes back by itself. Not where they only look at another window.
           onBlur={(e) => { if (!text.trim() && document.activeElement !== e.currentTarget) away() }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (text.trim()) void send() }
+            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (text.trim()) void send() }
             if (e.key === "Escape") { e.stopPropagation(); play("down"); button.current!.focus(); away() }
           }} />
       </div>

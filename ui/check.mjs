@@ -408,6 +408,19 @@ async function going() {
   await page.locator("[data-spot]").waitFor({ state: "detached" })
   await page.waitForFunction(() => !document.querySelector("#above > section"))
   assert.deepEqual(await at(), stood, "it does not go back to where it was")
+  // Moved by hand while the card was open, it goes back to where the hand left it.
+  await page.locator("#start").click()
+  await until(async () => (await lit()).length > 5, "the steps it comes to do not stand out")
+  await page.mouse.move(1000, 300)
+  await page.mouse.wheel(0, 60)
+  const left = await at()
+  assert.notDeepEqual(left, stood)
+  await page.locator("#above > section").getByRole("button", { name: /Next step/ }).hover()
+  await until(async () => (await lit()).length === 1, "the next step does not stand out")
+  await page.keyboard.press("Escape")
+  await page.locator("[data-spot]").waitFor({ state: "detached" })
+  await page.waitForFunction(() => !document.querySelector("#above > section"))
+  assert.deepEqual(await at(), left, "it goes back past where the hand moved it")
   await page.mouse.move(1000, 700)
   await page.mouse.wheel(0, 90)
   const moved = await at()
@@ -729,7 +742,7 @@ async function choosing() {
   await sheet.filter({ hasText: "shop" }).waitFor()
   await box.getByRole("button", { name: /^What: / }).click()
   await box.evaluate((e) => new MutationObserver(() => { window.faded ||= !!e.querySelector(".leaving") }).observe(e, { childList: true, subtree: true })) // it is gone in a moment
-  await page.getByRole("menuitemradio", { name: /^06 / }).click()
+  await box.getByRole("menuitemradio", { name: /^06 / }).click() // in the window, not over it
   await still(page)
   await sheet.getByText("Technology selection").waitFor()
   assert.ok(await page.evaluate(() => window.faded), "the old page is gone at once")
@@ -761,6 +774,15 @@ async function speaking() {
   await sheet.filter({ hasText: "shop" }).waitFor()
   assert.equal(await box.locator("[inert]").getByText("Which language do you want?").count(), 1, "a map in English asks nothing")
   assert.equal(await box.getByRole("radio", { name: "English" }).getAttribute("aria-checked"), "true")
+
+  // The list closes from wherever one is in the window, and nothing else does.
+  await pick("Other…")
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Tab")
+  await page.keyboard.press("Escape")
+  await box.getByRole("listbox").waitFor({ state: "detached" })
+  assert.ok(await box.evaluate((e) => e.contains(document.activeElement)), "Escape closes more than the list")
+  await page.waitForFunction(() => !document.querySelector(".leaving"))
 
   // Until all on the sheets is said they stay as they were, and Stop ends it.
   writeFileSync(bin("French.hold"), "")
@@ -1154,8 +1176,13 @@ async function landing() {
     const { run } = await (await fetch("/activity")).json(), r = document.getElementById(`n:${run.step}`).getBoundingClientRect()
     return r.left > 312 && r.right < innerWidth && r.top > 64 && r.bottom < innerHeight - 72
   })
-  rmSync(join(dir, "hold"))
   assert(seen, "the step is not where the map went")
+  // A zoom by hand moves the map too: it goes after no agent any more.
+  const follows = (pressed) => page.getByRole("button", { name: "Follow the agents", pressed }).waitFor()
+  await follows(true)
+  await page.keyboard.press("-")
+  await follows(false)
+  rmSync(join(dir, "hold"))
 }
 
 async function deciding() {
@@ -1503,6 +1530,18 @@ async function fitting() {
   await button(page, /^Filter/).click()
   await page.getByRole("menuitem", { name: /^Which steps fit/ }).click()
   await page.getByText("as it is now").waitFor()
+  await page.getByRole("menu").waitFor({ state: "detached" })
+  await page.keyboard.press("Escape")
+  await card.waitFor({ state: "detached" })
+  // What an agent wrote where nobody knew counts, and stays when one opens this and only looks. Not knowing what it is is an answer too.
+  const now = ["types: []", "features: [payments, email]", "unsure: [web, cli, accounts, money]"]
+  writeFileSync(join(dir, "map/MAP.md"), now.reduce((text, line) => text.replace(new RegExp(`^${line.split(":")[0]}: .*$`, "m"), line), head()))
+  await button(page, /^Filter/).click()
+  await page.getByRole("menuitem", { name: /^Which steps fit/ }).click()
+  await press(page, /^Show only these/)
+  await card.waitFor({ state: "detached" })
+  assert.deepEqual(now.filter((line) => !head().includes(`\n${line}`)), [], head())
+  assert.doesNotMatch(spawnSync(nomiss, ["check", dir], { env, encoding: "utf8" }).stdout, /types is empty/)
 }
 
 /** The wires of a step run through a cable tie on each side. It goes where the hand puts it, and back with the rest of the layout. */

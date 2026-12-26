@@ -87,7 +87,7 @@ export function zoomAt(z: number, px?: number, py?: number, anim = false) {
   px ??= a.x + a.w / 2
   py ??= a.y + a.h / 2
   z = clamp(z)
-  aim = undefined
+  free()
   viewport.x = px - ((px - viewport.x) / viewport.z) * z
   viewport.y = py - ((py - viewport.y) / viewport.z) * z
   viewport.z = z
@@ -155,8 +155,9 @@ export function spot(ids: string[] = [], back = true) {
   for (const el of world.querySelectorAll("[id^='n:']")) el.toggleAttribute("data-lit", ids.includes(el.id.slice(2)))
   before = undefined
   if (ids.length) {
-    const { view, aim: then } = had ?? { view: { x, y, z }, aim }
-    zoomTo(ids[0])
+    // Moved by hand since: that is where it goes back to.
+    const { view, aim: then } = had && aim === had.on ? had : { view: { x, y, z }, aim }
+    reveal(ids[0])
     before = { view, aim: then, on: aim }
   } else if (had && back && aim === had.on) {
     Object.assign(viewport, had.view)

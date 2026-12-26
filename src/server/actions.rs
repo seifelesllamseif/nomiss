@@ -59,7 +59,7 @@ impl Answers {
             types: words("types", &[types])?,
             features: words("features", &[features])?,
             situation: words("situation", &[&situations])?,
-            unsure: words("unsure", &[features, &situations])?,
+            unsure: words("unsure", &[types, features, &situations])?,
         })
     }
 
