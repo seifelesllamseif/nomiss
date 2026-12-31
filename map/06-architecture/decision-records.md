@@ -41,3 +41,4 @@ What would reopen this: several people deciding at once, who need to see a decis
 
 - Still holds for 0.3.4: the new version number, in Cargo.toml and in the workflow example of docs/usage.md, and how the page's font is made, in CONTRIBUTING.md.
 - Still holds: the size limit, in CI and in CONTRIBUTING.md, is 2.3 MB now (03-product-definition/non-functional-requirements).
+- Still holds: the lines the System page draws stand in the steps that decide them, beside their Decision.

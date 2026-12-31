@@ -21,6 +21,8 @@ Thinking the idea over is a round trip: Open in noguess opens a tab of its own w
 - The way out of a question says Answer later, on every page. Could be: Back to the map, as on the board; a cross alone.
 - The first answer of a question with one answer carries the word Suggested, since agents are told to put theirs first. Could be: no word; agents mark the one they suggest themselves.
 - Nod sits on the question at his own size, and in the bar above it once that has scrolled away; on a phone he waits under the window, as on the board. Could be: three times as large there, as on the board; in the bar on a phone too.
+- Draw the system is offered from phase 6 on while no step has its parts, and an agent on those steps is told how to write them until they are there, on a done step too. Could be: from the first day of a map; only when the person asks for it.
+- The agent writes the parts before it asks, so the map draws them while the person answers, and asks one thing: build on this, or which part should be another. Could be: it asks about each part; it asks nothing and the person changes the lines.
 
 ## Tasks
 

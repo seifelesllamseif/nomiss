@@ -96,6 +96,45 @@ fn a_project_with_nothing_built_is_told_how_to_suggest_its_stack() {
     assert!(nomiss(&dir, &["working", "06-architecture/technology-selection", "--as", "main"]).1.contains("## Suggest a stack"));
 }
 
+/// Until a step has the lines the System page draws, its brief says how they are written: once, and not for a step
+/// the project decided against.
+#[test]
+fn a_step_the_map_draws_is_told_how_until_the_map_has_its_lines() {
+    // What is asked about, and the steps the map has in 06-architecture.
+    let said = |names: &[&str], steps: &[(&str, String)]| {
+        let map = fm("stage: 6\ntypes: [web]\nfeatures: [database]\nsituation: []", "# shop\n\nA shop.\n");
+        let files: Vec<(String, &str)> = steps.iter().map(|(name, step)| (format!("map/06-architecture/{name}.md"), step.as_str())).collect();
+        let files: Vec<(&str, &str)> = [("map/MAP.md", map.as_str())].into_iter().chain(files.iter().map(|(file, step)| (file.as_str(), *step))).collect();
+        let ids: Vec<String> = names.iter().map(|name| format!("06-architecture/{name}")).collect();
+        nomiss(&tree(&files), &[&["working"][..], &ids.iter().map(String::as_str).collect::<Vec<_>>(), &["--as", "main"]].concat()).1
+    };
+    let (parts, kept) = ("## Draw the system", "## What it remembers");
+    let new = said(&["architecture-pattern"], &[]);
+    assert!(new.contains(parts) && new.contains("- <part> > <part>: ") && new.find("Done when:") < new.find(parts) && !new.contains(kept), "{new}");
+    assert!(said(&["architecture-pattern"], &[("architecture-pattern", fm("status: done", "## Decision\n\nOne app.\n\n## Evidence\n\n- src"))]).contains(parts));
+    assert!(said(&["database-design"], &[]).contains(kept) && !said(&["database-design"], &[]).contains(parts));
+    // An agent asked how the parts fit goes to the step named for it as often as to the one every map has: both say how, and one answer says it once.
+    assert!(said(&["system-design"], &[]).contains(parts) && said(&["data-relationships"], &[]).contains(kept));
+    let both = said(&["architecture-pattern", "system-design", "database-design", "data-relationships"], &[]);
+    assert!(both.matches(parts).count() == 1 && both.matches(kept).count() == 1 && both.find("# 06-architecture/system-design").unwrap() > both.find(parts).unwrap(), "{both}");
+    let shop = fm("status: in-progress", "## Decision\n\nOne app.\n\n## Parts\n\n- Shop, web, Astro: where people buy");
+    for (why, name, step) in [
+        ("it has its parts", "architecture-pattern", shop.clone()),
+        ("it was decided against", "architecture-pattern", fm("status: n/a", "## Decision\n\nOne script, nothing to cut.")),
+        ("it says what is kept", "database-design", fm("status: in-progress", "## Decision\n\nOne table.\n\n## Remembers\n\n- Order: when, total")),
+    ] {
+        let said = said(&[name], &[(name, step)]);
+        assert!(!said.contains(parts) && !said.contains(kept) && said.contains("Asks (guidance: "), "{why}: {said}");
+    }
+    // The lines of another step are the map's as well: the page draws them from whichever step has them.
+    let other = said(&["system-design", "technology-selection", "architecture-pattern"], &[("architecture-pattern", shop)]);
+    assert!(!other.contains(parts), "{other}");
+    // What is drawn is kept true where it is written, and where a tool it names is picked.
+    assert!(other.contains("The map's System page draws the lines under ## Parts: keep each true to the code."), "{other}");
+    assert!(other.contains("A tool that changes here is named under ## Parts in map/06-architecture/architecture-pattern.md too"), "{other}");
+    assert!(!said(&["technology-selection"], &[]).contains("System page"));
+}
+
 #[test]
 fn a_map_to_fill_is_printed_in_answers_no_tool_cuts() {
     let dir = tree(&[("map/MAP.md", &fm("stage: 11\ntypes: [web, mobile]\nfeatures: [backend, accounts, database, payments]\nsituation: [users, public, money]", "# shop\n\nA shop.\n"))]);

@@ -36,3 +36,4 @@ A record in your repo of everything a software project has decided, from idea to
 - Still holds: the README names noguess for the time before there is a project; the promise is the same.
 - Still holds: `forgot` finds more, and names what is installed and used by no code; the promise is the same.
 - Still holds: the README names 201 steps; the promise is the same.
+- Still holds: 0.3.5 adds the System page, a drawing of what a project has decided it is made of; still a record and no planner.

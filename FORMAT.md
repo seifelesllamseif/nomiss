@@ -184,7 +184,20 @@ by: worker              # who did the work; needed when MAP.md sets review
 ## Review         someone else's check against Done when (required when MAP.md sets review)
 ## For the blueprint  a lesson worth promoting into the blueprint (optional)
 ## From experience  an incident or near miss here, first person (optional)
+## Parts          what the system is made of, a line each: `- <name>, <kind>, <tool>: <what it is for>` (optional)
+## Needs          which part needs which: `- <part> > <part>: <what goes between them>` (optional)
+## Remembers      what is kept: `- <thing>: <what is kept of it, a comma between each>` (optional)
+## Belongs        which thing is another's: `- <thing> > <thing>` (optional)
 ```
+
+The last four are the lines the map draws as its **System** page, whichever
+steps hold them. A `<kind>` is one of the `types` of `map/MAP.md`, `database`
+for where things are kept, or `not ours` for a service someone else runs; the
+tool is left out while none is picked, and several have commas between them.
+`- A > B, later: …` is what A tells B by itself, with nobody waiting. `- <thing>, personal: …` marks what says who
+someone is, and `- <thing>, in <part>: …` names the part that keeps it.
+`- A > B: <how>` says how one thing is another's where that is not plain
+belonging.
 
 Deferred and n/a are decisions, not misses: say why in **Decision**.
 

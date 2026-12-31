@@ -7,6 +7,29 @@ guidance: 2
 
 One crate, a library and a thin binary, split by area (cli, model, store, scan, check, page, server, install, helpers). The blueprint, catalog and skill are files built into the binary and unpacked to `~/.nomiss`.
 
+## Parts
+
+- nomiss, cli, Rust: reads the map, checks it and serves its page
+- The map page, web, React: shows the map and takes what the person changes
+- A coding agent, not ours, the person's own: does the work a step asks for
+- GitHub, not ours, GitHub: holds the releases, the catalog and skills
+- A way in, not ours, Cloudflare: lets invited guests in, Pinggy where it cannot
+
+## Needs
+
+- The map page > nomiss: reads the map, sends changes
+- nomiss > The map page, later: says that the map changed
+- nomiss > A coding agent: starts it on a step
+- A coding agent > nomiss: asks the map, reports its work
+- nomiss > GitHub: looks for a release, fetches a skill
+- nomiss > A way in: opens the map to guests
+
+## Remembers
+
+- The map, in nomiss: each step, what was decided, its proof
+- History, in nomiss: who changed what, what agents did
+- The blueprint, in nomiss: the steps, the catalog, the skill
+
 ## Rationale
 
 One thing to install, update and test, which works offline and whose guidance always fits its version.
@@ -98,5 +121,6 @@ What would reopen this: a second program that needs some of the parts, or a feat
 - Still holds: when the list of languages closes, the page puts the focus back into its window; nothing between the parts changed.
 - Still holds: what stands where a phase has its number is said in the two files the views already share (ui/src/data.ts, ui/src/status.tsx), and a long name is cut where it stands, at its own end by one line in ui/src/index.css. Who is here is taken in as the map is, a newer answer never undone by an older one (ui/src/agents.tsx, ui/src/data.ts); no part was added.
 - Still holds: how a stack is suggested is one more file of the skill (skills/nomiss/stack.md), printed by the brief `nomiss working` already makes (`brief` in src/cli/working.rs), and one more offer among those the page has (ui/src/run.tsx); no part was added.
+- New: what nomiss is made of stands under Parts, Needs and Remembers above, as docs/architecture.md draws it and coarser, so the map's System page shows it. The page that draws it is one more file of the page (ui/src/system.tsx) and how to write the lines two more of the skill (skills/nomiss/system.md, kept.md), printed by the brief `nomiss working` already makes; no part was added.
 - Still holds: a question's window is the dialog the page had (ui/src/components/ui/dialog.tsx), filled by the file that held its card (ui/src/run.tsx, ui/src/ask.tsx), and the server keeps how it left its own writes in a list where it kept a map (src/server/watch.rs); no part was added.
 - Still holds: whether wires are tied is one more setting of the page, kept in the browser with the others (ui/src/prefs.ts); no part was added.

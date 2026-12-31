@@ -33,6 +33,12 @@ const ROOM: usize = 16_000;
 
 /// The step that picks the stack: while nothing is built, its brief says how to suggest one (skills/nomiss/stack.md).
 const STACK: &str = "06-architecture/technology-selection";
+/// The steps an agent goes to for the lines the map's System page draws, and the heading they begin with: until a step
+/// of the project has it, their brief says how the lines are written.
+const DRAWN: [(&[&str], &str, &str); 2] = [
+    (&["06-architecture/architecture-pattern", "06-architecture/system-design"], "Parts", "system.md"),
+    (&["06-architecture/database-design", "06-architecture/data-relationships"], "Remembers", "kept.md"),
+];
 
 pub fn run(args: &Args) -> i32 {
     if args.agent.as_deref().is_some_and(|a| a.trim().is_empty()) {
@@ -121,8 +127,9 @@ pub fn run(args: &Args) -> i32 {
         out += &rules(&project);
     }
     out += &skills::brief(&blueprint, &project, &about, agent);
+    let mut told = Vec::new();
     for id in &steps {
-        out += &brief(&blueprint, &project, &report, id);
+        out += &brief(&blueprint, &project, &report, id, &mut told);
     }
     if let Some(id) = steps.iter().find(|id| !project.steps.contains_key(*id)) {
         let _ = writeln!(out, "\n# A step file, if the work needs one that is not there\n{}", template(&version_of(blueprint.steps.get(id))));
@@ -139,7 +146,7 @@ pub fn run(args: &Args) -> i32 {
 pub fn step_brief(dir: &Path, id: &str, agent: &str) -> String {
     let (blueprint, project) = (Blueprint::installed(), Project::load(dir));
     let form = if project.steps.contains_key(id) { String::new() } else { format!("\n# The step file\n{}\n", template(&version_of(blueprint.steps.get(id)))) };
-    how_to_record(&blueprint, agent) + &rules(&project) + &skills::brief(&blueprint, &project, &[id.to_string()], agent) + &brief(&blueprint, &project, &check(&blueprint, &project), id) + &form
+    how_to_record(&blueprint, agent) + &rules(&project) + &skills::brief(&blueprint, &project, &[id.to_string()], agent) + &brief(&blueprint, &project, &check(&blueprint, &project), id, &mut Vec::new()) + &form
 }
 
 /// All an agent needs to take on the whole map: how to fill it while steps are missing, with what the code shows, and
@@ -220,8 +227,8 @@ pub fn resolve(names: &[String], blueprint: &Blueprint, project: &Project) -> Re
     Ok(found)
 }
 
-/// One step the work touches: what the project wrote, and what its guidance asks.
-fn brief(blueprint: &Blueprint, project: &Project, report: &Report, id: &str) -> String {
+/// One step the work touches: what the project wrote, and what its guidance asks. `told` holds what one answer says once.
+fn brief(blueprint: &Blueprint, project: &Project, report: &Report, id: &str, told: &mut Vec<&'static str>) -> String {
     let mut out = String::new();
     let (step, guide) = (project.steps.get(id), blueprint.steps.get(id));
     let key = if is_key(blueprint, id, step) { ", key" } else { "" };
@@ -238,6 +245,11 @@ fn brief(blueprint: &Blueprint, project: &Project, report: &Report, id: &str) ->
             for (name, text) in sections(&read(&project.map_dir().join(format!("{id}.md")))).iter().filter(|(name, _)| !["Review", "Notes", "For the blueprint"].contains(&name.as_str())) {
                 let _ = writeln!(out, "## {name}\n{}", clip(text));
             }
+            // What is drawn goes stale without a word: no check reads a picture.
+            let drawn: Vec<String> = ["Parts", "Needs", "Remembers", "Belongs"].iter().filter(|name| step.is_some_and(|step| !step.section(name).is_empty())).map(|name| format!("## {name}")).collect();
+            if !drawn.is_empty() && project.steps.values().any(|step| !step.section("Parts").is_empty()) {
+                let _ = writeln!(out, "The map's System page draws the lines under {}: keep each true to the code.", drawn.join(", "));
+            }
         }
         None => {
             let _ = writeln!(out, "\n# {id} (not opened yet{key}): write map/{id}.md");
@@ -249,10 +261,20 @@ fn brief(blueprint: &Blueprint, project: &Project, report: &Report, id: &str) ->
         if !left.is_empty() {
             let _ = writeln!(out, "Done when{}:\n{}", if step.is_some() { " (not in the step yet)" } else { "" }, left.join("\n"));
         }
-        if let Some(how) = (id == STACK).then(|| stack(blueprint, project)).flatten() {
-            let _ = writeln!(out, "\n{}", how.trim_end().replacen("# ", "## ", 1));
-        } else if status == "not-started" && blueprint.catalog_file(id).exists() {
+        let how = if id == STACK { stack(blueprint, project) } else {
+            // A step that was decided against has nothing to draw.
+            DRAWN.iter().find(|(at, lines, file)| at.contains(&id) && !told.contains(file) && !["n/a", "deferred"].contains(&status.as_str()) && project.steps.values().all(|step| step.section(lines).is_empty()))
+                .map(|(.., file)| { told.push(file); read(&skill(blueprint, file)) }).filter(|text| !text.trim().is_empty())
+        };
+        // A tool is named twice once the system is drawn: where it was picked, and on the part it runs.
+        if id == STACK && let Some((at, _)) = project.steps.iter().find(|(_, step)| !step.section("Parts").is_empty()) {
+            let _ = writeln!(out, "A tool that changes here is named under ## Parts in map/{at}.md too: the System page draws it from there.");
+        }
+        if status == "not-started" && blueprint.catalog_file(id).exists() && (id != STACK || how.is_none()) {
             out += "To pick a tool or service for it: nomiss skill more\n";
+        }
+        if let Some(how) = how {
+            let _ = writeln!(out, "\n{}", how.trim_end().replacen("# ", "## ", 1));
         }
     }
     out

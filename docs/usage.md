@@ -245,7 +245,8 @@ assigning a phase, taking a change back and updating nomiss take the whole link 
 prints, which ends in a key only your account can read, a new one each time it runs.
 
 Whoever is new to the project can read it here instead of asking around. **Idea** says
-what it is, who it is for and why; each step what was decided, why and with what proof;
+what it is, who it is for and why; **System** what it is made of and what each part needs
+from the others; each step what was decided, why and with what proof;
 **History** what was done since the map began. The search (⌘K, or Ctrl-K) finds a step by
 its title and by what was decided there, such as the name of a tool.
 
@@ -302,8 +303,11 @@ map, or the questions that wait for you. Its steps light up on the map as you po
 one. While nothing is built and no stack is written, **Suggest a stack** is there
 too: the agent takes what the map says already, settles what still narrows it and
 writes one whole stack into the step, with what each part could be instead. It sets
-nothing up, and ends there with Auto on, too. On a new map the button is **Fill the
-map**. **Start** on a step's card, in an open step and in a phase starts it there.
+nothing up, and ends there with Auto on, too. From the architecture phase on, while no
+step says what the system is made of, **Draw the system** is there: the agent writes
+the parts, what each needs from another and what is kept into the architecture steps,
+from the code where there is some, and the **System** page draws them. On a new map the
+button is **Fill the map**. **Start** on a step's card, in an open step and in a phase starts it there.
 
 The first time, it asks which agent should do it, of those on this computer, and on
 which model, and suggests one: the agent that
@@ -466,6 +470,19 @@ It is laid out like a Figma file:
   [noguess](https://github.com/seifelesllamseif/noguess), on macOS and Linux, to think it
   over; what changes there comes back as tasks of those steps. Settings can take that button
   away, and **Unlink** in noguess lets go of the project.
+- **System** (left, below Lifecycle): what the project is made of, as a drawing. What
+  people use stands on top, what runs without them lies under it, what is kept hangs as
+  cards under the part that keeps it, and a service someone else runs stands outside, with
+  a dashed edge. A cord goes from a part to the one it needs, dashed where the answer
+  comes back later, and a lock marks personal data. Point at a part to see only what it has
+  to do with; click it, or a card, to open the step that says so. On a phone it is a
+  list. More than six things kept in one row hang as small cards in columns: point at
+  one to read all it keeps and to see what it belongs to. The page is there once a step
+  has `## Parts`, and draws the lines under `## Parts`, `## Needs`, `## Remembers` and
+  `## Belongs` as [FORMAT.md](../FORMAT.md) has them: an agent that works on the
+  architecture steps is told how to write them and, once they are there, to keep them
+  true to the code. They are plain lines you can change by hand: another tool in a
+  part's line is another logo on the page.
 - **Lines**: from the step you picked to what it depends on (solid) and to where its
   findings feed back (dashed). Lines that leave the same side of a card run through a
   tie. Drag it where it suits you: the lines come along. Hold Shift and draw across some
@@ -719,7 +736,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: seifelesllamseif/nomiss@v0.3.4
+      - uses: seifelesllamseif/nomiss@v0.3.5
 ```
 
 The tag pins the nomiss version too, and so does a commit (from v0.3.0); use a

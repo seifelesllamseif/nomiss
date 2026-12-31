@@ -1140,6 +1140,127 @@ async function suggesting(viewport = { width: 1440, height: 900 }) {
   assert(told.includes(`Finish one step of this project's nomiss map: ${stack}`) && told.includes("## Suggest a stack"), "the agent is not told how to suggest one")
 }
 
+/** The System page: what four headings hold in the architecture steps is drawn, as a picture where there is room and as a list on a phone. A part says what it needs and opens the step that says so, and until a step has those lines an agent is offered to write them. */
+async function system(viewport = { width: 1440, height: 900 }) {
+  const pattern = "06-architecture/architecture-pattern", data = "06-architecture/database-design", { page, dir } = await open(`system-${viewport.width}`, { viewport, ...FOR_AXE })
+  const wide = viewport.width > 767, main = page.getByRole("main", { name: "System" }), dialog = page.getByRole("dialog"), card = page.locator("#above > section"), offer = card.getByRole("button", { name: "Draw the system" })
+  const row = page.getByRole("complementary").getByRole("button", { name: "System", exact: true }), part = (name) => main.getByRole("button", { name: new RegExp(`^${name}`) })
+  const write = (step, lines) => writeFileSync(join(dir, `map/${step}.md`), `---\nstatus: in-progress\nguidance: 1\n---\n\n## Decision\n\nAs drawn.\n${lines}`)
+  const opens = async (it, title) => {
+    await it.click()
+    await dialog.getByRole("heading", { name: title }).first().waitFor()
+    await page.keyboard.press("Escape")
+    await dialog.waitFor({ state: "detached" })
+    await main.waitFor()
+  }
+  writeFileSync(join(dir, "map/MAP.md"), "---\nstage: 8\ntypes: [web]\nfeatures: [database]\nsituation: [users]\n---\n\n# shop\n\nSells tea.\n")
+  mkdirSync(join(dir, "map/06-architecture"))
+  write(pattern, "")
+  if (!wide) await button(page, "Expand UI").click()
+  await page.getByRole("complementary").getByRole("button", { name: "Lifecycle", exact: true }).waitFor()
+  assert.equal(await row.count(), 0, "a page for a system that no step describes")
+  // Search is named by a need alone and Line by what belongs to what: both are drawn all the same.
+  write(pattern, "\n## Parts\n\n- Shop, web, Astro: where people buy\n- App, mobile: where people order\n- Orders, database, Supabase: keeps every order\n- Payments, not ours: takes the money\n\n## Needs\n\n- Shop > Orders: places an order\n- App > Orders: places an order\n- Orders > Payments: asks for the charge\n- Payments > Orders, later: says it is paid\n- Shop > Search: finds a tea\n")
+  write(data, "\n## Remembers\n\n- Customer, personal: name, phone\n- Order: when, total\n\n## Belongs\n\n- Order > Customer\n- Line > Order: is in\n")
+  await row.click()
+  await main.waitFor()
+  await still(page)
+  if (wide) {
+    await main.getByText("5 parts, 3 things kept").waitFor()
+    assert.deepEqual(await Promise.all([".face", ".bar", ".tile", ".kept", ".cord.draws", ".cord.later"].map((kind) => main.locator(kind).count())), [2, 2, 1, 3, 4, 2], "faces, machines, what is not ours, what is kept, cords that wait and cords that hear back later, the one of the legend with them")
+    await part("Shop, Astro: where people buy. needs Orders: places an order. needs Search: finds a tea$").waitFor()
+    await part("Payments: takes the money. answers Orders later: says it is paid$").waitFor()
+    await main.getByText("Not chosen yet").waitFor()
+    const boxes = await main.locator(".face, .bar, .tile, .kept, .words").evaluateAll((all) => all.map((e) => { const { left, top, right, bottom } = e.getBoundingClientRect(); return [left, top, right, bottom] }))
+    assert.ok(boxes.every(([l, t, r, b], i) => boxes.every(([l2, t2, r2, b2], j) => i >= j || r <= l2 || r2 <= l || b <= t2 || b2 <= t)), "two things of the drawing stand on each other")
+    assert.ok(await main.evaluate((e) => e.scrollWidth <= e.clientWidth), "a small system does not fit the window")
+    await violations(page, "the system")
+    await shot(page, "system")
+    // What a part has to do with is lit while the pointer is on it.
+    await part("Orders").hover()
+    await until(async () => (await main.locator(".cord[data-lit]").count()) === 4, "the cords of Orders are not lit")
+    await page.mouse.move(5, 5)
+    await until(async () => (await main.locator("[data-lit]").count()) === 0, "they stay lit")
+    await opens(part("Orders"), "Architecture pattern")
+    assert.match(await page.evaluate(() => document.activeElement.innerText), /^Orders/, "a closed step gives the focus back")
+    await opens(part("Customer\\s+personal data"), "Database design")
+    // A line an agent adds is drawn the moment it is written.
+    appendFileSync(join(dir, `map/${pattern}.md`), "- App > Payments: pays\n")
+    await until(async () => (await main.locator(".cord.draws").count()) === 5, "a new need is not drawn")
+    // Lines written carelessly are drawn all the same, with nothing left without a place or a size: a name twice or missing, a need of itself, needs in a ring and in a chain, something kept outside and twice, things that belong to each other.
+    const errors = []
+    page.on("pageerror", (error) => errors.push(String(error)))
+    const sound = async (says, what) => {
+      await main.getByText(says).waitFor()
+      await still(page)
+      assert.deepEqual(errors, [], what)
+      assert.ok(await main.evaluate((e) => [...e.querySelectorAll(".sys path")].every((path) => !/NaN|Infinity|undefined/.test(path.getAttribute("d")))
+        && [...e.querySelectorAll(".sys :is(.face, .bar, .tile, .kept, .words)")].every((it) => { const { width, height, left, top } = it.getBoundingClientRect(); return [left, top].every(Number.isFinite) && width > 0 && height > 0 })), what)
+    }
+    write(data, `\n## Remembers\n\n- Card, in Payments, personal: number\n- Card: twice\n- Order: ${"something long that is kept, ".repeat(12)}\n\n## Belongs\n\n- Order > Card\n- Card > Order\n- Order > Order\n`)
+    write(pattern, "\n## Parts\n\n- Shop, web: where people buy\n- shop, mobile: the same name again\n- , service: no name\n- Orders, database\n- Payments, not ours\n- Mail, not ours\n\n## Needs\n\n- Shop > Shop: itself\n- Shop > Orders > Payments: a chain\n- Orders > Shop: back again\n- Payments > Mail: not ours to not ours\n- > Orders: from nothing\n- Orders >\n")
+    await sound("4 parts, 2 things kept", "carelessly written")
+    assert.deepEqual(await Promise.all([".face", ".bar", ".cord.draws", ".kept"].map((kind) => main.locator(kind).count())), [1, 1, 4, 1], "one of each name, a cord for each pair of a chain and none to itself, and a card only under what is ours")
+    await main.locator(".sys").getByText("Keeps Card").waitFor()
+    write(pattern, "\n## Parts\n\n- Payments, not ours\n- Mail, not ours\n\n## Needs\n\n- Payments > Mail: sends a receipt\n")
+    await sound("2 parts, 2 things kept", "nothing of ours")
+    // A system far larger than any drawing suits, every part needing the three after it, is drawn without a wait.
+    write(pattern, `\n## Parts\n\n${Array.from({ length: 40 }, (_, i) => `- s${i}, service`).join("\n")}\n\n## Needs\n\n${Array.from({ length: 37 }, (_, i) => `- s${i} > s${i + 1} > s${i + 3}\n- s${i} > s${i + 2}`).join("\n")}\n`)
+    await sound("41 parts, 2 things kept", "a very large system") // with the one that keeps the card, which no line of its own names any more
+    // More than a line of cards hangs small, in columns under the part that keeps them. What one is tied to shows while it is held, and all it keeps is said above its column.
+    write(pattern, "\n## Parts\n\n- Shop, web: where people buy\n- Orders, database\n- Cache, database\n- Queue, service\n\n## Needs\n\n- Shop > Orders\n- Shop > Cache\n- Shop > Queue\n- Cache > Queue, later: something long that is said between the two of them\n")
+    write(data, `\n## Remembers\n\n${Array.from({ length: 20 }, (_, i) => `- T${i}: ${Array.from({ length: i % 9 + 1 }, (_, n) => `kept ${n}`).join(", ")}`).join("\n")}\n- Seen, in Cache: when\n\n## Belongs\n\n- T1 > T0\n- T2 > T0: is one\n- T19 > T0\n- Seen > T0\n- T7 > T1\n`)
+    await sound("4 parts, 21 things kept", "many things kept")
+    assert.deepEqual(await Promise.all([".kept.small", ".kept:not(.small)", ".loose", ".note"].map((kind) => main.locator(kind).count())), [21, 0, 5, 0], "small cards, whole ones, the threads between them and what one says of itself")
+    const [[l0, t0, r0, b0], ...small] = await main.locator(".folder, .kept").evaluateAll((all) => all.map((e) => { const { left, top, right, bottom } = e.getBoundingClientRect(); return [left, top, right, bottom] }))
+    assert.ok(small.every(([l, t, r, b], i) => l >= l0 && t >= t0 && r <= r0 && b <= b0 && small.every(([l2, t2, r2, b2], j) => i >= j || r <= l2 || r2 <= l || b <= t2 || b2 <= t)), "small cards stand on each other, or outside the folder")
+    const shown = (kind) => main.locator(kind).evaluateAll((all) => all.filter((e) => getComputedStyle(e).opacity === "1").length)
+    assert.equal(await shown(".loose"), 0, "a thread between small cards shows with nothing held")
+    await violations(page, "the system, with many things kept")
+    await part("T0\\s").hover()
+    await until(async () => (await shown(".loose")) === 4 && (await main.locator(".kept[data-lit]").count()) === 5, "what T0 is tied to is not lit")
+    assert.match(await main.locator(".note").innerText(), /^T0 Kept 0$/)
+    await part("T1\\s").focus()
+    await until(async () => /^T1 belongs to T0\. Kept 0, kept 1$/.test(await main.locator(".note").innerText()), "a card held by the keyboard does not say what it is tied to")
+    await page.mouse.move(5, 5)
+    await page.evaluate(() => document.activeElement.blur())
+    await until(async () => (await main.locator("[data-lit], .note").count()) === 0, "it stays held")
+    // Words with no room between two parts wait, whole, until one of the two is pointed at.
+    const tucked = main.locator(".words.tucked")
+    assert.deepEqual([await tucked.count(), await shown(".words.tucked")], [1, 0], "words without room show cut")
+    await part("Queue").hover()
+    await until(async () => (await shown(".words.tucked")) === 1, "they do not show when their part is pointed at")
+    assert.ok(await tucked.evaluate((e) => e.scrollWidth <= e.clientWidth), "and are cut then")
+    await page.mouse.move(5, 5)
+  } else {
+    const rows = main.getByRole("listitem")
+    assert.equal(await rows.count(), 8, "the parts, and what is kept")
+    assert.ok(await main.locator(".sys").isHidden(), "the drawing is squeezed into a phone")
+    assert.match(await rows.nth(5).innerText(), /^Customer\s+Personal data\s+name, phone$/i)
+    assert.match(await rows.nth(7).innerText(), /^Line\s+is in Order$/i)
+    assert.match(await rows.first().innerText(), /^Shop\s+Astro\s+where people buy\s+Needs Orders: places an order\s+Needs Search: finds a tea$/i)
+    assert.match(await rows.nth(2).innerText(), /Keeps Customer, Order, Line$/)
+    assert.match(await rows.nth(3).innerText(), /^Payments\s+Not ours\s+takes the money\s+Answers Orders later: says it is paid$/i)
+    await violations(page, "the system, on a phone")
+    await shot(page, "system-phone")
+    await opens(part("Orders"), "Architecture pattern")
+  }
+  // With its lines gone the page goes with them, and an agent is offered to write them: the parts first, then what is kept.
+  await page.locator("#start").click()
+  await card.getByRole("button", { name: /Next step/ }).waitFor()
+  assert.equal(await offer.count(), 0, "a system that is drawn is offered to be drawn")
+  write(pattern, "")
+  write(data, "")
+  await main.waitFor({ state: "detached" })
+  await press(page, "Draw the system")
+  await page.getByText("Which agent should do it?").waitFor()
+  const asked = page.waitForRequest("**/api/run")
+  await press(page, /for code/)
+  assert.deepEqual((await asked).postDataJSON().steps, [pattern, data])
+  await until(async () => existsSync(join(dir, "told.txt")), "no agent was started")
+  assert(readFileSync(join(dir, "told.txt"), "utf8").includes("## Draw the system"), "the agent is not told how to write the parts")
+}
+
 /** What waits is a look away: a phase says which of its steps do, and those with nothing else can be hidden and stay so. */
 async function waiting() {
   const { page, dir } = await open("waiting", { reducedMotion: "reduce", bypassCSP: true })
@@ -2143,7 +2264,7 @@ async function inviting() {
 }
 
 const checks = { "no violations, light": () => noViolations("light"), "no violations, dark": () => noViolations("dark"), keyboard, writing, stopped, gone, icons, handmade, scripts, exporting, choosing, telling, speaking, asking, waiting, undoing, tabbing, reading, going, moving, dragging, pinching, idea, company,
-  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, suggesting, "suggesting, on a phone": () => suggesting({ width: 390, height: 844 }), corner, panels, landing, deciding, closing: () => closing(1440), "closing, on a phone": () => closing(390), folding, naming, sounding, tying, skills, inviting }
+  "agents, light": () => agents("light", { width: 1440, height: 900 }), "agents, dark on a small phone": () => agents("dark", { width: 320, height: 640 }), "which steps fit": fitting, suggesting, "suggesting, on a phone": () => suggesting({ width: 390, height: 844 }), system, "system, on a phone": () => system({ width: 390, height: 844 }), corner, panels, landing, deciding, closing: () => closing(1440), "closing, on a phone": () => closing(390), folding, naming, sounding, tying, skills, inviting }
 // Six at a time, or as many as there are cores: with more, a page waits so long for its turn to draw that a click gives up. A name after the program runs only the checks with it.
 const left = Object.entries(checks).filter(([name]) => name.includes(process.argv[3] ?? ""))
 let failed = 0

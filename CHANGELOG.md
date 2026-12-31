@@ -3,8 +3,24 @@
 What changed in each release, newest first. The map page shows these when it
 checks for updates, and each release on GitHub carries its section.
 
-## 0.3.5
+## 0.3.5 (2027-01-01)
 
+- **The system, drawn.** A map has a third page, **System**: what the project
+  is made of, as a picture. What people use stands on top, what runs without
+  them lies under it, what is kept hangs as cards under the part that keeps
+  it, and a service someone else runs stands outside. A cord goes from a part
+  to the one it needs, dashed where the answer comes back later; a lock marks
+  personal data. Many things kept hang as small cards in columns, and pointing
+  at one shows all it keeps and what it belongs to. Point at a part to see
+  only what it has to do with, click it to open the step that says so; on a
+  phone it is a list. It is drawn from
+  plain lines under four headings in the architecture steps (`## Parts`,
+  `## Needs`, `## Remembers`, `## Belongs`, in FORMAT.md), which you can change
+  by hand. An agent that works on those steps is told how to write them, to
+  show you the parts before anything is built on them and to keep the lines
+  true once they are there, and from the
+  architecture phase on **Draw the system** starts one on it, from the code
+  where there is some.
 - **A stack, suggested.** While nothing is built and no stack is written,
   **Suggest a stack** is one of the things an agent can be started on, and an
   agent asked for the stack in a terminal does the same. It takes what the map

@@ -20,6 +20,7 @@ A release that breaks something public raises the second number of the version w
 - A breaking release raises the second number while nomiss is at 0.x, the first one after that. Could be: go to 1.0 now, so that a break always raises the first number; no promise about versions before 1.0
 - A changed default or a dropped system counts as breaking too, not only something removed or renamed. Could be: only what is removed, renamed or means something else
 - The old way keeps working for at least one release before it goes, where both can work. Could be: remove at once in the breaking release; keep it until the next first number
+- What a system is made of is plain lines under four headings of a step file (Parts, Needs, Remembers, Belongs), which the page draws and a person can change by hand; a map without them reads as before. Could be: a diagram language inside the step; a file of its own beside the steps; fields in the step's head
 
 ## Rationale
 

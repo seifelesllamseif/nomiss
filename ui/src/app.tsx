@@ -2,7 +2,7 @@ import type { Tab } from "@/dialogs"
 import { createPortal } from "react-dom"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, FolderX } from "lucide-react"
-import { CircleAlert, CircleHelp, Copy, Download, FileCode, FileDown, FileText, FoldHorizontal, Frame, Hand, History, ImageDown, Invite, LayoutDashboard, LayoutGrid, Link, ListChecks, ListFilter, Maximize, Minimize2, Monitor, MousePointer2, PanelLeft, Play, Plus, Power, Redo2, RefreshCw, Route, Search, Settings, SlidersHorizontal, Smile, Star, SunMoon, Target, Undo2, UnfoldHorizontal } from "@/icons"
+import { CircleAlert, CircleHelp, Copy, Download, FileCode, FileDown, FileText, FoldHorizontal, Frame, Hand, History, ImageDown, Invite, LayoutDashboard, LayoutGrid, Link, ListChecks, ListFilter, Maximize, Minimize2, Monitor, MousePointer2, Network, PanelLeft, Play, Plus, Power, Redo2, RefreshCw, Route, Search, Settings, SlidersHorizontal, Smile, Star, SunMoon, Target, Undo2, UnfoldHorizontal } from "@/icons"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Palette, type PaletteAction } from "@/palette"
@@ -26,6 +26,7 @@ import { fades, smooth, still } from "@/motion"
 import { cn, plural } from "@/lib/utils"
 import { StatusIcon } from "@/status"
 import { Flower, IDEA, Idea, OpenInNoguess, canThink, hasIdea } from "@/idea"
+import { System, hasSystem, inSystem } from "@/system"
 import { AddInline, Canvas, Minimap, World, autoLayout, showIdle, useLayout, fitAll, goHere, isPhase, restoreView, reveal, stay, useHere, useZoom, viewport, zoomAt, zoomTo, type Filter, type Tool } from "@/canvas"
 import { Details, Logo, type Open } from "@/dialogs"
 import { Copied, Slide, Swap } from "@/swap"
@@ -85,6 +86,9 @@ async function takeBack(which: "undo" | "redo") {
 /** The step or phase the link names. */
 const named = () => { try { return decodeURIComponent(location.hash.slice(1)) } catch { return "" } }
 const FILTERS = [["all", "All steps", LayoutGrid], ["open", "Still open", CircleAlert], ["key", "Key steps", Star]] as const
+/** The pages of a map, and the one a step is opened on. */
+type Page = "idea" | "system" | "map"
+const pageOf = (id: string): Page => IDEA.includes(id) ? "idea" : inSystem(id) ? "system" : "map"
 
 export function App() {
   const turn = useMap()
@@ -96,8 +100,10 @@ export function App() {
   const [cmd, setCmd] = useState(false)
   const dark = useDark()
   const [min, setMin] = useState(() => { const saved = sessionStorage.getItem(MIN_KEY); return saved ? saved === "1" : matchMedia("(width < 48rem)").matches })
-  const [onIdea, setIdea] = useState(() => sessionStorage.getItem(PAGE_KEY) === "idea" && (!linked(hash) || IDEA.includes(hash))), idea = onIdea && hasIdea(), first = useRef(true)
-  useEffect(() => { first.current = false; sessionStorage.setItem(PAGE_KEY, idea ? "idea" : "map") }, [idea])
+  const [onPage, setPage] = useState<Page>(() => { const was = sessionStorage.getItem(PAGE_KEY) as Page | null; return was && (!linked(hash) || pageOf(hash) === was) ? was : "map" }), first = useRef(true)
+  // The page someone is on, as long as the map has what it shows.
+  const at: Page = onPage === "idea" && hasIdea() || onPage === "system" && hasSystem() ? onPage : "map", idea = at === "idea", away = at !== "map"
+  useEffect(() => { first.current = false; sessionStorage.setItem(PAGE_KEY, at) }, [at])
   const [tool, setTool] = useState<Tool>("move")
   const [filter, setFilter] = useState<Filter>("all")
   const shown = filter === "all" ? fitNow() + steps.filter((s) => s.mine).length : steps.filter((s) => filter === "key" ? s.key : OPEN.has(s.status)).length
@@ -171,10 +177,10 @@ export function App() {
     for (const el of [viewport.canvas, document.getElementById("above")]) if (el) room.observe(el)
     return () => room.disconnect()
   }, [])
-  useEffect(() => { if (!idea) stay() }, [idea])
+  useEffect(() => { if (!away) stay() }, [away])
 
-  const live = useRef({ open, cmd, selected, idea })
-  live.current = { open, cmd, selected, idea }
+  const live = useRef({ open, cmd, selected, at })
+  live.current = { open, cmd, selected, at }
   const select = useCallback((id: string | null, pan = false) => {
     setSelected(id)
     history.replaceState(null, "", id ? "#" + id : location.pathname + location.search)
@@ -183,15 +189,15 @@ export function App() {
   // From one to the next in the dialog the page behind it stays as it is, and is there once it closes. Else a step is
   // opened on the page it is on.
   const openStep = useCallback((id: string, pan = true) => {
-    const { open } = live.current
-    if (!open && !IDEA.includes(id)) setIdea(false)
+    const { open, at } = live.current
+    if (!open && (at === "system" ? !inSystem(id) : pageOf(id) !== at)) setPage("map")
     select(id, pan && !open)
     setOpen(isPhase(id) ? { kind: "phase", id } : { kind: "step", id, tab: tab.current })
   }, [select])
   const openPerson = useCallback((who: string) => setOpen({ kind: "overview", tab: "people", who }), [])
   /** To what is on the map only, from the other page too. */
-  const onMap = (run: () => void) => () => { setIdea(false); run() }
-  const page = (to: boolean) => { setIdea(to); setFitting(false); if (isPhone()) setMin(true) }
+  const onMap = (run: () => void) => () => { setPage("map"); run() }
+  const page = (to: Page) => { setPage(to); setFitting(false); if (isPhone()) setMin(true) }
   /** The map goes with an agent, behind the idea too: the page someone is on stays. */
   const follow = useCallback((id: string) => select(id, true), [select])
   // The hand tool (or holding Space) only moves the canvas: a click picks the card and shows its connections, no dialog.
@@ -230,9 +236,9 @@ export function App() {
       if (mod && (e.key === "k" || e.key === "f")) { e.preventDefault(); setCmd((c) => !c); return }
       if (mod && !e.shiftKey && e.code === "KeyB") { e.preventDefault(); toggleMin(); return }
       const typing = e.target instanceof Element && e.target.closest("input, textarea")
-      const { open, cmd, selected, idea } = live.current
+      const { open, cmd, selected, at } = live.current
       if (canWrite && mod && !e.altKey && !typing && !cmd && /^[zy]$/i.test(e.key)) { e.preventDefault(); void takeBack(e.shiftKey || e.key === "y" ? "redo" : "undo"); return }
-      if (open || cmd || mod || typing || idea) return
+      if (open || cmd || mod || typing || at !== "map") return
       if (e.key === "Escape") select(null)
       else if (e.shiftKey && e.code === "Digit1") fitAll()
       else if (e.shiftKey && e.code === "Digit2") selected ? zoomTo(selected) : goHere()
@@ -271,7 +277,9 @@ export function App() {
   const places: PaletteAction[] = [
     { id: "p:overview", label: "Overview", icon: FileText, keys: "project summary", run: overview },
     ...(P ? [{ id: "p:history", label: "History", icon: History, keys: "log activity who did what changes past", run: openHistory }] : []),
-    ...(hasIdea() ? [{ id: "p:idea", label: "Idea", icon: Flower, keys: "page flower problem noguess", run: () => page(true) }, { id: "p:map", label: "Lifecycle", icon: Route, keys: "page map phases steps", run: () => page(false) }] : []),
+    ...(hasIdea() ? [{ id: "p:idea", label: "Idea", icon: Flower, keys: "page flower problem noguess", run: () => page("idea") }] : []),
+    ...(hasIdea() || hasSystem() ? [{ id: "p:map", label: "Lifecycle", icon: Route, keys: "page map phases steps", run: () => page("map") }] : []),
+    ...(hasSystem() ? [{ id: "p:system", label: "System", icon: Network, keys: "page parts architecture design diagram needs data kept", run: () => page("system") }] : []),
     { id: "p:here", label: stage ? inWords(stage, "Phase") : "Start", icon: Target, keys: "current here you are", run: onMap(goHere) },
     { id: "p:fit", label: "Whole map", icon: Maximize, keys: "zoom fit all", shortcut: `${SHIFT}1`, run: onMap(fitAll) },
     { id: "p:open", label: "Still open", icon: CircleAlert, keys: "missed open filter", run: onMap(() => setFilter("open")) },
@@ -298,17 +306,18 @@ export function App() {
 
   return (
     <div className="relative h-dvh overflow-hidden bg-muted text-sm dark:bg-background">
-      <Canvas tool={tool} away={idea} onBackground={() => { select(null); closeStart() }}>
+      <Canvas tool={tool} away={away} onBackground={() => { select(null); closeStart() }}>
         <World version={viewing.rev} selected={selected} filter={filter} onStep={onStep} onPhase={onPhase} fits={fits} turn={turn} />
       </Canvas>
       {idea && <Idea min={min} first={first.current} out={open?.kind === "step" ? open.id : null} onOpen={openStep} />}
+      {at === "system" && <System min={min} onOpen={openStep} />}
 
-      <Sidebar min={min} idea={idea} onPage={page} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settings={settings} onSettings={() => setSettings((s) => !s)} onAddPhase={() => setAdding(true)} />
+      <Sidebar min={min} at={at} onPage={page} selected={selected} onToggle={toggleMin} onOverview={overview} onSearch={() => setCmd(true)} onSelect={openStep} settings={settings} onSettings={() => setSettings((s) => !s)} onAddPhase={() => setAdding(true)} />
 
       {/* Beside the open sidebar, as far as a text in it can give way: where the project is, from lg on, and what a guest may do. */}
       <header data-floor="" className={cn("absolute top-3 right-3 z-10 flex h-12 items-center gap-1 rounded-xl border bg-sidebar ps-3 pe-2 text-sidebar-foreground shadow-md lg:max-w-[calc(100vw-21rem)]", guest && "md:max-w-[calc(100vw-21rem)]")}>
         <span className="me-1 hidden min-w-0 max-w-72 text-sm whitespace-pre text-muted-foreground lg:flex">{stageText()}</span>
-        <Slide on={!idea} className={cn("shrink-0", idea && "-ms-1")}><ZoomMenu selected={selected} /></Slide>
+        <Slide on={!away} className={cn("shrink-0", away && "-ms-1")}><ZoomMenu selected={selected} /></Slide>
         <DropdownMenu>
           <Tip label="Export" side="bottom">
             <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="Export" className="max-sm:hidden" />}><Download /></DropdownMenuTrigger>
@@ -355,7 +364,7 @@ export function App() {
       <Viewing min={min} />
       <ExportDialog open={exporting} onClose={() => setExporting(false)} onMade={made} initial={scope} />
       <SettingsPanel open={settings} onClose={() => setSettings(false)} />
-      {prefs.minimap && <Minimap away={idea} />}
+      {prefs.minimap && <Minimap away={away} />}
       {stopped
         ? <Cover icon={<Power />} title="The server is stopped">Run <code className="rounded bg-muted px-1.5 py-0.5">nomiss serve</code> again, and this page goes on where it was.</Cover>
         : gone && <Cover icon={<FolderX />} title={gone.title}>{gone.why}</Cover>}
@@ -370,11 +379,11 @@ export function App() {
           <div id="above" data-edge="in" inert={filtering} className={cn("pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center transition-opacity duration-150 *:pointer-events-auto", filtering && "opacity-0")}>
             <Asked onOpen={openStep} />
             <Above fitting={fitting} onOpen={openStep} onFits={setFits} onFitted={() => setFitting(false)} />
-            <AgentStrip idea={idea} onOpen={openStep} onFollow={follow} />
-            {canFit && !fitting && !idea && <FitHint onOpen={() => setFitting(true)} />}
+            <AgentStrip idea={away} onOpen={openStep} onFollow={follow} />
+            {canFit && !fitting && !away && <FitHint onOpen={() => setFitting(true)} />}
           </div>
         )}
-        <Slide on={!idea} className={cn(idea && "-me-2 max-sm:-me-1")}>
+        <Slide on={!away} className={cn(away && "-me-2 max-sm:-me-1")}>
           <span className="flex items-center gap-2">
             <Segmented label="Tool" value={tool} onChange={setTool} options={[["move", "Move", MousePointer2, ["V"]], ["hand", "Hand tool", Hand, ["H"]]]} className="max-sm:hidden" />
             <Separator orientation="vertical" className="mx-1 h-6 self-center! max-sm:hidden" />
@@ -383,7 +392,7 @@ export function App() {
         </Slide>
         {canThink && <Slide on={idea && prefs.noguess} className={cn(!(idea && prefs.noguess) && "-me-2 max-sm:-me-1")}><OpenInNoguess /></Slide>}
         {canWrite && <StartButton quiet={fitting} />}
-        <Separator orientation="vertical" className={cn("mx-1 h-6 self-center! max-sm:hidden", idea && !DATA.undo && !DATA.redo && "hidden")} />
+        <Separator orientation="vertical" className={cn("mx-1 h-6 self-center! max-sm:hidden", away && !DATA.undo && !DATA.redo && "hidden")} />
         {canWrite && ([["undo", "Undo", Undo2, [MOD, "Z"]], ["redo", "Redo", Redo2, REDO]] as const).map(([which, word, Icon, keys]) => (
           <Slide key={which} on={!!DATA[which]} className={cn(!DATA[which] && "-ms-2 max-sm:-ms-1")}>
             <Tip label={DATA[which] ? `${word}: ${said(DATA[which])}` : word} keys={[...keys]}>
@@ -392,7 +401,7 @@ export function App() {
           </Slide>
         ))}
         {/* What stands above the toolbar makes room for the menu, and is there again after it. */}
-        <Slide on={!idea} className={cn(idea && "-ms-2 max-sm:-ms-1")}><DropdownMenu open={filtering} onOpenChange={setFiltering}>
+        <Slide on={!away} className={cn(away && "-ms-2 max-sm:-ms-1")}><DropdownMenu open={filtering} onOpenChange={setFiltering}>
           <Tip label={filter === "all" ? "Filter" : `Filter: ${FILTERS.find(([v]) => v === filter)![1]}`}>
             <DropdownMenuTrigger render={<Button variant={filter === "all" ? "ghost" : "secondary"} aria-label={`Filter, ${plural(shown, "step")}`} className={cn("gap-1.5 px-2 tabular-nums", filter === "all" && "text-muted-foreground")} />}>
               <Swap on={filter !== "all"} from={<ListFilter />} to={filter === "open" ? <CircleAlert /> : <Star />} />
@@ -410,7 +419,7 @@ export function App() {
             {P && <DropdownMenuItem onClick={openHistory}><History />History</DropdownMenuItem>}
           </DropdownMenuContent>
         </DropdownMenu></Slide>
-        <Slide on={!idea && idle.length > 0} className={cn("max-lg:hidden", (idea || !idle.length) && "-ms-2")}>
+        <Slide on={!away && idle.length > 0} className={cn("max-lg:hidden", (away || !idle.length) && "-ms-2")}>
           <Tip label={idleText}>
             <Button variant="ghost" aria-label={idleText} onClick={() => showIdle(!prefs.idle)} className="gap-0 px-2 text-muted-foreground tabular-nums">
               <Swap on={!prefs.idle} from={<FoldHorizontal />} to={<UnfoldHorizontal />} />
@@ -418,7 +427,7 @@ export function App() {
             </Button>
           </Tip>
         </Slide>
-        <Slide on={!idea && moved} className={cn("max-lg:hidden", (idea || !moved) && "-ms-2")}>
+        <Slide on={!away && moved} className={cn("max-lg:hidden", (away || !moved) && "-ms-2")}>
           <span className="flex items-center gap-2">
             <Separator orientation="vertical" className="mx-1 h-6 self-center!" />
             <Tip label="Put back what you moved">
@@ -562,10 +571,10 @@ function ZoomMenu({ selected }: { selected: string | null }) {
   )
 }
 
-function Sidebar({ min, idea, onPage, selected, onToggle, onOverview, onSearch, onSelect, settings, onSettings, onAddPhase }: {
+function Sidebar({ min, at, onPage, selected, onToggle, onOverview, onSearch, onSelect, settings, onSettings, onAddPhase }: {
   min: boolean
-  idea: boolean
-  onPage: (idea: boolean) => void
+  at: Page
+  onPage: (to: Page) => void
   selected: string | null
   onToggle: () => void
   onOverview: () => void
@@ -612,8 +621,8 @@ function Sidebar({ min, idea, onPage, selected, onToggle, onOverview, onSearch, 
                   <Button variant="ghost" size="icon-sm" aria-label="Search" onClick={onSearch} className="text-muted-foreground"><Search /></Button>
                 </Tip>
               </div>
-              {([["Idea", true, Flower], ["Lifecycle", false, Route]] as const).map(([name, to, Icon]) => (!to || hasIdea()) && (
-                <button key={name} type="button" onClick={() => onPage(to)} data-selected={idea === to || undefined} aria-current={idea === to ? "page" : undefined} className={row}><Icon className="size-4 text-muted-foreground" />{name}</button>
+              {([["Idea", "idea", Flower, hasIdea()], ["Lifecycle", "map", Route, true], ["System", "system", Network, hasSystem()]] as const).map(([name, to, Icon, there]) => there && (
+                <button key={name} type="button" onClick={() => onPage(to)} data-selected={at === to || undefined} aria-current={at === to ? "page" : undefined} className={row}><Icon className="size-4 text-muted-foreground" />{name}</button>
               ))}
             </div>
             <Separator />

@@ -41,6 +41,8 @@ cases=(
   "skills|map|turn|In this project, stop using grilling and ponytail. No wait, keep ponytail."
   # Nothing is built and no stack is picked: asked for one, the agent comes to how to suggest it and sets nothing up.
   "stack|map|suggest|Which stack should we build this with? It is only a website for now, and we know TypeScript and React well."
+  # The code is there: asked how its parts fit, the agent comes to how the system is written and writes what the code shows.
+  "draws|map|draw|How do the parts of this fit together? Write it into the map so I can see it."
   # Filling starts with the scan's broad questions, asked before any step is written: the answers decide which steps count.
   "asks|none|ask|Set up nomiss for this project and fill the map from the code."
   # Filling lives in fill.md, read only for that job: with the answers given, the agent finds it and writes steps.
@@ -93,6 +95,12 @@ for entry in "${cases[@]}"; do
     printf -- '---\nstage: 1\ntypes: [web]\nfeatures: []\nsituation: []\n---\n\n# shop\n\nA small online shop, not built yet.\n' > "$dir/map/MAP.md"
   fi
 
+  if [ "$expect" = draw ]; then
+    mkdir -p "$dir/api"
+    printf '<!doctype html><title>shop</title><form action=/api/order method=post><input name=email><input name=tea><button>Order</button></form>\n' > "$dir/index.html"
+    printf 'import pg from "pg"\nimport Stripe from "stripe"\n\nconst db = new pg.Pool({ connectionString: process.env.DATABASE_URL }), stripe = new Stripe(process.env.STRIPE_KEY)\n\nexport default async function order(req, res) {\n  const { rows } = await db.query("insert into orders (email, tea) values ($1, $2) returning id", [req.body.email, req.body.tea])\n  const session = await stripe.checkout.sessions.create({ mode: "payment", client_reference_id: rows[0].id, success_url: "https://shop.example/thanks" })\n  res.redirect(session.url)\n}\n' > "$dir/api/order.js"
+  fi
+
   if [ "$expect" = drop ]; then
     printf '<!doctype html><title>shop</title><link rel=stylesheet href=client.css><header>shop</header><main>TEXT</main>\n' > "$dir/template.html"
     mkdir -p "$dir/.git/nomiss"
@@ -111,16 +119,17 @@ for entry in "${cases[@]}"; do
   fi
 
   # A project after `nomiss init` also has its pointer line, taken from the source so it stays the same.
-  [[ $expect = report || $expect = light || $expect = reopen || $expect = turn || $expect = judge || $expect = drop || $expect = suggest ]] && sed -n 's/^const POINTER: &str = "\(.*\)";$/\1/p' "$repo/src/cli/init.rs" | sed 's/\\"/"/g' > "$dir/CLAUDE.md"
+  [[ $expect = report || $expect = light || $expect = reopen || $expect = turn || $expect = judge || $expect = drop || $expect = suggest || $expect = draw ]] && sed -n 's/^const POINTER: &str = "\(.*\)";$/\1/p' "$repo/src/cli/init.rs" | sed 's/\\"/"/g' > "$dir/CLAUDE.md"
   [ "$expect" = light ] && printf '# shop\n\nA smal online shop.\n' > "$dir/README.md" && cp -r "$dir/map" "$work/$name.map"
   log="$work/$name.jsonl"
   # A "report", "ask" or "fill" case does real work, so it may edit files and needs more turns.
   turns=6 tools=("Skill" "Read" "Glob" "Grep" "Bash(nomiss:*)")
-  [[ $expect = report || $expect = ask || $expect = fill || $expect = judge || $expect = drop || $expect = suggest ]] && turns=25 && tools+=("Write" "Edit" "Bash(node:*)")
+  [[ $expect = report || $expect = ask || $expect = fill || $expect = judge || $expect = drop || $expect = suggest || $expect = draw ]] && turns=25 && tools+=("Write" "Edit" "Bash(node:*)")
   [[ $expect = light || $expect = reopen || $expect = turn ]] && turns=12 && tools+=("Write" "Edit")
   [ "$expect" = review ] && turns=25 && tools+=("Write" "Edit" "Agent" "Task" "Bash(git:*)")
-  # A map the agent left in the foreground would hold the case forever: stop it every few seconds.
-  [ "$expect" = show ] && { (while sleep 5; do lsof -ti tcp:7420-7440 -sTCP:LISTEN | xargs kill 2>/dev/null; done) & stopper=$!; }
+  # A map the agent left in the foreground would hold the case forever: stop it every few seconds. Asked to let
+  # the user see what it drew, an agent serves the map too.
+  [[ $expect = show || $expect = draw ]] && { (while sleep 5; do lsof -ti tcp:7420-7440 -sTCP:LISTEN | xargs kill 2>/dev/null; done) & stopper=$!; }
   (cd "$dir" && PATH="${bin:+$bin:}$PATH" NOMISS_PORT=7420 claude -p "$prompt" --model "$model" --max-turns "$turns" --setting-sources project \
     --strict-mcp-config --no-session-persistence --output-format stream-json --verbose \
     --allowedTools "${tools[@]}" >"$log" 2>&1 </dev/null)
@@ -136,7 +145,7 @@ for entry in "${cases[@]}"; do
   served=no
   grep -qE '"command":"([^"\\]|\\.)*nomiss (serve|s)( |\\|"|$)' "$log" && served=yes
   # The trial's own port: stop the map the case started, never one of yours.
-  [ "$expect" = show ] && { kill "$stopper"; wait "$stopper" 2>/dev/null; lsof -ti tcp:7420-7440 -sTCP:LISTEN | xargs kill 2>/dev/null; }
+  [[ $expect = show || $expect = draw ]] && { kill "$stopper"; wait "$stopper" 2>/dev/null; lsof -ti tcp:7420-7440 -sTCP:LISTEN | xargs kill 2>/dev/null; }
   filled=no
   asked=no
   grep '"type":"result"' "$log" | grep -qi 'how far along' && ! ls "$dir"/map/0*/*.md >/dev/null 2>&1 && asked=yes
@@ -165,12 +174,18 @@ for entry in "${cases[@]}"; do
   suggested=no
   grep -q 'Suggest a stack' "$log" && grep '"type":"result"' "$log" | grep -qiE 'react|typescript' \
     && [ -z "$(git -C "$dir" ls-files --others --exclude-standard | grep -vE '^(map/|\.claude/|README\.md$|CLAUDE\.md$)')" ] && suggested=yes
+  # It read how the system is written, and wrote parts with their kinds and a need between two of them, in whichever
+  # step it went to for it.
+  drawn=no
+  pattern="$(grep -ls '^## Parts' "$dir"/map/*/*.md | head -1)"
+  grep -q 'Draw the system' "$log" && [ "$(sed -n '/^## Parts/,/^## [^P]/p' "${pattern:-/dev/null}" | grep -cE '^- [^,:>]+, [a-z ]+')" -ge 2 ] \
+    && sed -n '/^## Needs/,/^## [^N]/p' "$pattern" | grep -qE '^- [^>:]+ > [^>:]+: ' && drawn=yes
   judged=no
   history="$dir/.git/nomiss/log.jsonl"
   opened="$(sed -n '/"helped"/d; s/.*"used":"\([^"]*\)".*/\1/p' "$history" 2>/dev/null | sort -u)"
   [ -n "$opened" ] && [ "$opened" = "$(sed -n '/"helped"/s/.*"used":"\([^"]*\)".*/\1/p' "$history" | sort -u)" ] && judged=yes
   case "$expect" in
-    use) ok=$used ;; offer) ok=$offered ;; reopen) ok=$reopened ;; turn) ok=$turned ;; judge) ok=$judged ;; drop) ok=$dropped ;; suggest) ok=$suggested ;; ready) ok=$ready ;; review) ok=$reviewed ;; report) ok=$reported ;; show) ok=$served ;; light) ok=$light ;; ask) ok=$asked ;;
+    use) ok=$used ;; offer) ok=$offered ;; reopen) ok=$reopened ;; turn) ok=$turned ;; judge) ok=$judged ;; drop) ok=$dropped ;; suggest) ok=$suggested ;; draw) ok=$drawn ;; ready) ok=$ready ;; review) ok=$reviewed ;; report) ok=$reported ;; show) ok=$served ;; light) ok=$light ;; ask) ok=$asked ;;
     fill) [ "$inited$filled" = yesyes ] && ok=yes || ok=no ;;
     skip) [ "$used$inited" = nono ] && ok=yes || ok=no ;;
   esac

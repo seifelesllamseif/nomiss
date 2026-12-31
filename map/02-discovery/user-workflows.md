@@ -72,3 +72,4 @@ Install, `nomiss init`, which asks once whether the agent should be asked to upd
 - Still holds: the README and the usage guide name 201 steps, and the idea has one more to think over; the ways of working are the same.
 - Still holds: where nothing is built and no stack is written, the page offers Suggest a stack and `nomiss working` on that step prints how (skills/nomiss/stack.md): the agent takes what the map answers, asks what still narrows it and writes one whole stack into the step. It is one more thing to start an agent on; the ways of working are the same.
 - Still holds: what an agent started on the page asks has the whole window, one question at a time, and "You decide" still ends each; put away, it waits in one line above the toolbar. The ways of working are the same.
+- Still holds: the usage page gained the System page and Draw the system; how someone installs, fills and reads a map is the same.

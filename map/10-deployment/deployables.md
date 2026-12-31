@@ -42,3 +42,4 @@ The skill, blueprint, catalog and page travel inside the binary. How each is pul
 - Still holds: what ships, and how, is the same; a release that stopped halfway can be finished by running its failed jobs again.
 - Still holds for 0.3.4: the new version number, in Cargo.toml and in the workflow example of docs/usage.md, and how the page's font is made, in CONTRIBUTING.md.
 - Still holds: the size limit, in CI and in CONTRIBUTING.md, is 2.3 MB now (03-product-definition/non-functional-requirements).
+- Still holds: 0.3.5 ships by its tag as every version does; the workflow example in docs/usage.md names it.

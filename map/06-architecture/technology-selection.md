@@ -123,4 +123,5 @@ What would reopen this: the Windows program passing its size limit (2,324,992 of
 - Still holds: the mark of an added phase is one of the icons the page had, and a long name is cut by a class it had, one in Arabic too; no library was added, for the order in which Share sends and hears neither.
 - Still holds: the catalog of this step lists far more to build with, and a project with nothing built can have a stack suggested from it; what nomiss itself is built with did not change, and no library was added.
 - Still holds: the question's window, its answers and its sizes are made with what the page had; no library was added.
+- Still holds: the drawing of a system is the page's own SVG and CSS (ui/src/system.tsx, ui/src/index.css); no library came in.
 - Still holds: the switch for the cable ties and a tool's link in a new tab are made with what the page had; no library was added.

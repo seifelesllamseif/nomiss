@@ -25,6 +25,10 @@ The map keeps to what it was sent to, all of it, a phase or a step: when a panel
 - The map opens first and the idea is one press away. Could be: the idea first while the project is in phase 01; the page left last, in a new tab too.
 - The flower has the seven steps noguess knows, so both draw the same one. Could be: all nine of the phase, feasibility and the opportunity with them.
 - Each part of a step folds by itself and stays so in every step, in that browser; what is looked up now and then (evidence, notes, tools, what done looks like) starts closed, and what someone writes opens the part it goes to. Could be: one part open at a time, the first at the start, which moves what is being read; everything open at the start.
+- System is the third page, below Lifecycle, and it is there only once a step holds lines for it. Could be: always there, with one button that starts an agent on it; a view of the map itself, like the phases.
+- A press on a part or a card of the system opens the step that says so. Could be: what one can do with it as cards on wires around it, as on the Idea page; a panel beside the drawing.
+- More than six things kept in a row hang as small cards in columns; what one is tied to shows while it is pointed at, and a note over its column says all it keeps. Could be: every table a whole card on a canvas that pans and zooms; only the main tables drawn and the rest counted.
+- The system makes itself as small as the window asks, down to two thirds, and scrolls from there; on a phone it is a list. Could be: a zoom and a hand of its own, like the map's; the drawing on a phone too.
 
 ## Rationale
 

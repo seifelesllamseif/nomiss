@@ -11,7 +11,8 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 const GUIDE_SECTIONS: [&str; 5] = ["Guidance", "Risks", "Deliverables", "Done when", "From experience"];
-const MAP_SECTIONS: [&str; 6] = ["Decision", "Rationale", "Tasks", "Evidence", "Notes", "For the blueprint"];
+/// With the lines the System page draws: the parts and what each needs, what is kept and what belongs to what.
+const MAP_SECTIONS: [&str; 10] = ["Decision", "Parts", "Needs", "Remembers", "Belongs", "Rationale", "Tasks", "Evidence", "Notes", "For the blueprint"];
 
 pub struct Steps<'a> {
     blueprint: &'a Blueprint,

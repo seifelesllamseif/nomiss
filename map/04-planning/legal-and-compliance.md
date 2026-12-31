@@ -35,3 +35,4 @@ What would reopen this: income, a second owner, or a contributor whose employer 
 ## Notes
 
 - Still holds for 0.3.4: only the version number changed in Cargo.toml, no crate came or went.
+- Still holds: 0.3.5 adds no dependency; the System page is drawn by the page's own code.

@@ -26,6 +26,8 @@ const label = (s: Step) => numbered(phaseOf(s.id), s.title)
 
 /** The step that picks the stack. */
 const STACK = "06-architecture/technology-selection"
+/** The steps that say what the system is made of and what it keeps: the System page draws their lines (system.tsx). */
+const DRAWN = ["06-architecture/architecture-pattern", "06-architecture/database-design"]
 
 /** Something an agent can be started on. */
 interface Offer { title: string; hint?: string; steps?: string[]; job?: "map" | "questions"; /** The steps it comes to, where those are not the ones it starts with. */ on?: string[]; /** It ends with its steps, on auto too. */ alone?: boolean }
@@ -63,6 +65,7 @@ derive(() => {
   const untouched = steps.filter((s) => nowOf(s) === "missed" && !s.project), behind = [...untouched, ...steps.filter((s) => s.stale || s.changed || s.gaps.length)]
   const waits = steps.flatMap((s) => ((OPEN.has(nowOf(s)) && s.tasks) || []).filter((t) => !t.done && /^(ask|confirm with) the user/i.test(t.text)).map(() => s))
   const phase = next && forPhase(phaseOf(next.id).id), every = next ? [next, ...rest(next)] : [], stack = stepById.get(STACK)
+  const draw = DRAWN.filter((id) => steps.some((s) => s.id === id && !s.local && !["n/a", "deferred"].includes(nowOf(s))))
   const map: Offer[] = behind.length ? [{ title: "The whole map", hint: `${plural(behind.length, "step")} behind`, job: "map", on: ids(behind) }] : []
   offers = [
     ...(untouched.length > 5 ? map : []),
@@ -70,6 +73,8 @@ derive(() => {
     ...(phase && phase.steps!.length > 1 ? [phase] : []),
     // Nothing is built and no stack is picked: one is suggested from what was answered, and the agent stops there.
     ...(DATA.stackless && stack && canStart(stack) ? [{ title: "Suggest a stack", steps: [STACK], alone: true }] : []),
+    // The project is at its architecture and no step says what its system is made of: an agent writes that, from the code where there is some, and the System page draws it.
+    ...(!DATA.stackless && P.stage >= 6 && draw[0] === DRAWN[0] && !steps.some((s) => s.project?.sections.some(([name]) => name === "Parts")) ? [{ title: "Draw the system", steps: draw, alone: true }] : []),
     ...(untouched.length > 5 ? [] : map),
     // It stops only for a question. On auto a single step goes on like this by itself.
     ...(!isAuto() && every.length > (phase ? phase.steps!.length : 0) + 1 ? [{ title: "Every open step", hint: String(every.length), steps: ids(every) }] : []),

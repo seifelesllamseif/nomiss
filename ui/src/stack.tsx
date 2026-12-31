@@ -12,7 +12,7 @@ const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "")
 const ALIAS: Record<string, string> = { drawio: "diagramsdotnet", mcp: "modelcontextprotocol", mcpinspector: "modelcontextprotocol", plausible: "plausibleanalytics", chrome: "googlechrome", tailwind: "tailwindcss", shadcn: "shadcnui", radix: "radixui", postgres: "postgresql", node: "nodedotjs", vue: "vuedotjs", tanstackquery: "reactquery", bunny: "bunnydotnet", bunnycdn: "bunnydotnet", rails: "rubyonrails", golang: "go", ga4: "googleanalytics", socketio: "socketdotio", threejs: "threedotjs" }
 const BY = new Map<string, SimpleIcon>()
 for (const i of ICONS) { BY.set(i.slug, i); BY.set(key(i.title), i) }
-const find = (name: string) => BY.get(ALIAS[key(name)] ?? key(name))
+export const find = (name: string) => BY.get(ALIAS[key(name)] ?? key(name))
 
 function tone(hex: string) {
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -20,7 +20,7 @@ function tone(hex: string) {
   return l < 0.2 || l > 0.85 ? undefined : `#${hex}`
 }
 
-const Logo = ({ icon, className }: { icon: SimpleIcon; className: string }) => (
+export const Logo = ({ icon, className }: { icon: SimpleIcon; className: string }) => (
   <svg viewBox={import.meta.env.DEV ? "0 0 24 24" : "0 0 120 120"} aria-hidden className={cn("shrink-0 fill-current", className)} style={{ color: tone(icon.hex) }}><path d={icon.path} /></svg>
 )
 
